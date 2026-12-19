@@ -18,7 +18,7 @@ Cada idea viene de un gesto literario y se convierte en una pregunta que se pued
 
 1. **Pilotos baratos (5 y 6).** Hechos: `piloto/resultados.md`. Usan el método tal como está y una herramienta pequeña nueva, sin interfaz. Dicen si el lenguaje converge y qué es esencial antes de agregar nada.
 2. **Preguntas al lenguaje actual (3, 7, 8, 9).** Hechas: `fase2/resultados.md`. Una forma o una herramienta nueva cada una, medidas sobre las cinco herramientas.
-3. **Cambios grandes (1, 2, 4).** Tocan los tipos o la superficie del lenguaje. Se diseñan en papel primero, con lo aprendido en las fases 1 y 2.
+3. **Cambios grandes (1, 2, 4).** Empezada: `fase3/diseno.md` y `fase3/resultados.md`. Tocan los tipos o la superficie del lenguaje. Se diseñan en papel primero, con lo aprendido en las fases 1 y 2.
 
 ## El piloto
 

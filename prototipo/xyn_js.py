@@ -23,6 +23,7 @@ BUILT = {
     'incluye': lambda a: f'({a[0]}).includes({a[1]})',
     'empieza_con': lambda a: f'({a[0]}).startsWith({a[1]})',
     'termina_con': lambda a: f'({a[0]}).endsWith({a[1]})',
+    'casi_igual': lambda a: f'(Math.abs(({a[0]}) - ({a[1]})) <= 1e-9 * Math.max(1, Math.abs({a[0]}), Math.abs({a[1]})))',
     'mayusculas': lambda a: f'({a[0]}).toUpperCase()',
     'palabras': lambda a: f"({a[0]}).split(' ').filter((p) => p !== '')",
     'juntar': lambda a: f'({a[0]}).join({a[1]})',
@@ -98,7 +99,7 @@ class JS:
             args = [self.e(a, env) for a in x[2]]
             if x[1] in self.ctor_args and self.ctor_args[x[1]]:
                 return f'({{c: {json.dumps(x[1])}, a: [' + ', '.join(args) + ']})'
-            if x[1] in BUILT and not (x[1] in ('textos_en', 'zonas_en', 'todas', 'alguna', 'primeros', 'incluye', 'empieza_con', 'termina_con', 'menor_de', 'mayor_de', 'mayusculas', 'palabras', 'juntar') and x[1] in self.fns_propias):
+            if x[1] in BUILT and not (x[1] in ('textos_en', 'zonas_en', 'todas', 'alguna', 'primeros', 'incluye', 'empieza_con', 'termina_con', 'menor_de', 'mayor_de', 'mayusculas', 'palabras', 'juntar', 'casi_igual') and x[1] in self.fns_propias):
                 return BUILT[x[1]](args)
             return f'f_{x[1]}(' + ', '.join(args) + ')'
         if k == 'lista':

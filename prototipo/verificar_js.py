@@ -128,7 +128,10 @@ def revisar(fuente, casos=300, semilla=2026, locale='es'):
                 vs.append({'recorrido': True, 'cual': orden_r[v]})
             else:
                 vs.append({'recorrido': False})
-        valores = [[None if t == ('Recorrido',) else plano(gen.valor(t)) for v, t in vars_] for _ in range(casos)]
+        valores = []
+        for _ in range(casos):
+            gen.nuevo_caso()
+            valores.append([None if t == ('Recorrido',) else plano(gen.valor(t)) for v, t in vars_])
         plan.append({'vars': vs, 'valores': valores})
     with tempfile.TemporaryDirectory() as tmp:
         ruta_js, ruta_in, ruta_out = (os.path.join(tmp, x) for x in ('v.js', 'in.json', 'out.json'))

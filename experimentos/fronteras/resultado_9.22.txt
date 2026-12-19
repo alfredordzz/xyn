@@ -1,0 +1,8 @@
+errores sembrados que cambian el resultado: 23; atrapados por las propiedades al azar: 16
+  se escapa: ('q7.xyn', 78, '<=', False)
+  se escapa: ('q7.xyn', 80, '<=', False)
+  se escapa: ('q7.xyn', 18, '(?<=[ (])7(?=\\b)', False)
+  se escapa: ('q8.xyn', 75, '<=', False)
+  se escapa: ('q8.xyn', 77, '<=', False)
+  se escapa: ('q8.xyn', 114, '>=', False)
+  se escapa: ('q8.xyn', 9, '(?<=[ (])7(?=\\b)', False)

@@ -22,7 +22,7 @@ CANON = ['tipo', 'fn', 'efectos', 'requiere', 'asegura', 'segun', 'si', 'sino',
          'Letrero', 'Linea', 'inicio', 'actualizar', 'dibujar', 'modelo', 'evento',
          'suma', 'techo', 'piso', 'redondear', 'aplanar', 'Etiqueta', 'Caja', 'Zona',
          'textos_en', 'zonas_en', 'todas', 'alguna', 'entre', 'primeros', 'incluye', 'empieza_con', 'termina_con', 'por', 'menor_de', 'mayor_de', 'entonces', 'es',
-         'mayusculas', 'palabras', 'juntar', 'cuando', 'buscar']
+         'mayusculas', 'palabras', 'juntar', 'cuando', 'buscar', 'casi_igual']
 ES = {w: w for w in CANON}
 DE = {'tipo': 'typ', 'fn': 'fn', 'efectos': 'effekte', 'requiere': 'erfordert',
       'asegura': 'sichert', 'segun': 'gemäß', 'si': 'wenn', 'sino': 'sonst',
@@ -43,7 +43,7 @@ DE = {'tipo': 'typ', 'fn': 'fn', 'efectos': 'effekte', 'requiere': 'erfordert',
       'todas': 'jede', 'alguna': 'irgendeine', 'entre': 'zwischen',
       'primeros': 'erste', 'incluye': 'enthält', 'empieza_con': 'beginnt_mit', 'termina_con': 'endet_mit',
       'por': 'nach', 'menor_de': 'kleinstes_von', 'mayor_de': 'größtes_von', 'entonces': 'dann', 'es': 'ist',
-      'mayusculas': 'großbuchstaben', 'palabras': 'wörter', 'juntar': 'verbinde', 'cuando': 'falls', 'buscar': 'suche'}
+      'mayusculas': 'großbuchstaben', 'palabras': 'wörter', 'juntar': 'verbinde', 'cuando': 'falls', 'buscar': 'suche', 'casi_igual': 'fast_gleich'}
 LOCALES = {'es': ES, 'de': DE}
 KEYWORDS = {'tipo', 'fn', 'efectos', 'requiere', 'asegura', 'segun', 'si', 'sino',
             'propiedad', 'para', 'todo', 'y', 'o', 'no', 'verdadero', 'falso',
@@ -1119,6 +1119,14 @@ class Verificador:
                     if t1 not in (None, COMODIN, self.NUM, DEC, FLO):
                         self.err(n, f'el valor para la lista vacía de «{nombre}» debe ser un número, no {nombre_tipo(t1)}')
                 return self.NUM, ef
+            if nombre == 'casi_igual' and nombre not in self.fns:
+                # dos números iguales salvo el error de redondeo de los flotantes (tolerancia relativa de 1e-9)
+                if len(args) != 2:
+                    self.err(n, '«casi_igual» recibe 2 números')
+                for t in tipos_args:
+                    if t not in (None, COMODIN) and not self.numerico(t):
+                        self.err(n, f'«casi_igual» compara números, no {nombre_tipo(t)}')
+                return BOOL, ef
             if nombre in ('mayusculas', 'palabras', 'juntar') and nombre not in self.fns:
                 # textos: mayusculas(t), palabras(t) y juntar(xs, separador)
                 if nombre == 'juntar':
@@ -1569,6 +1577,9 @@ class Interprete:
             return max(args[0]) if args[0] else args[1]
         if nombre == 'incluye' and nombre not in self.fns:
             return args[1] in args[0]
+        if nombre == 'casi_igual' and nombre not in self.fns:
+            a, b = float(args[0]), float(args[1])
+            return abs(a - b) <= 1e-9 * max(1.0, abs(a), abs(b))
         if nombre == 'mayusculas' and nombre not in self.fns:
             return args[0].upper()
         if nombre == 'palabras' and nombre not in self.fns:
@@ -1849,6 +1860,9 @@ class Generador:
         self.decl = decl
         self.it = None
         self.ultimo = []
+        # En un caso «pequeño» todos los números salen de 0 a 10: así dos cálculos distintos coinciden
+        # seguido y las propiedades llegan a las fronteras (posicion == reorden, a == b + 7 * c).
+        self.pequeno = False
         inicio = next((dict(d[1]).get('inicio') for d in decl if d[0] == 'anfitrion'), None)
         if inicio:
             try:
@@ -1870,8 +1884,14 @@ class Generador:
                 self.dominio = ()
 
     def num(self):
-        x = generar(self.rng, self.lits)
+        if self.pequeno:
+            x = Decimal(self.rng.randint(0, 10))
+        else:
+            x = generar(self.rng, self.lits)
         return float(x) if self.flotante else x
+
+    def nuevo_caso(self):
+        self.pequeno = self.rng.random() < 0.3
 
     def recorrido(self):
         """Clics al azar sobre las zonas que la herramienta dibuja en cada paso, como alguien que la explora."""
@@ -1925,7 +1945,7 @@ class Generador:
                 v = a + (b - a) * r.random()
             return float(v) if t[1][0] == 'Flotante' or (t[1][0] == 'N' and self.flotante) else Decimal(repr(round(v, 6)))
         if n in ('Decimal', 'Flotante', 'N'):
-            x = generar(self.rng, self.lits)
+            x = Decimal(r.randint(0, 10)) if self.pequeno else generar(self.rng, self.lits)
             return float(x) if n == 'Flotante' or (n == 'N' and self.flotante) else x
         if n == 'Texto':
             x = r.random()
@@ -2086,6 +2106,7 @@ def probar_propiedades(decl, casos=1000, semilla=2026):
         _, texto, vars_, e, n = d
         falla = None
         for i in range(casos if vars_ else 1):
+            gen.nuevo_caso()
             try:
                 env = {}
                 for v, t in vars_:

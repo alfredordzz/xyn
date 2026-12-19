@@ -225,11 +225,11 @@ fn surtible(m: Mundo, o: Orden) -> Lista[Renglon]
 =
     [r con { cantidad: disponible_con(m, o, r, primeros(o.renglones, k)) } para r, k en o.renglones]
 
-# Los mismos renglones, cada uno con lo que queda pendiente.
+# Los mismos renglones, cada uno con lo que queda pendiente: lo que pide menos lo que se surte.
 fn pendiente(m: Mundo, o: Orden) -> Lista[Renglon]
     efectos: ninguno
 =
-    [r con { cantidad: r.cantidad - disponible_con(m, o, r, primeros(o.renglones, k)) } para r, k en o.renglones]
+    [r con { cantidad: r.cantidad - s.cantidad } para r, s en o.renglones, surtible(m, o)]
 
 # Lo que le falta a la orden: lo que pide menos lo que se puede surtir. Nunca pasa de lo que pide.
 # (Un renglón con cantidad negativa no se puede crear desde la pantalla; aquí cuenta como cero.)

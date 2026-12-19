@@ -82,16 +82,20 @@ def leer_registro(fuente):
     return {'produktion': 'produccion', 'erkundung': 'exploracion'}.get(r, r)
 
 
+OPS_QUE_SIGUEN = {'++', '+', '-', '*', '/', '==', '!=', '<', '>', '<=', '>='}
+
+
 def tokenizar(fuente, locale='es'):
     inv = {v: k for k, v in LOCALES[locale].items()}
     toks, pila = [], [0]
     abiertos = []                      # paréntesis, corchetes y llaves sin cerrar: la línea sigue abajo
+    colgada = False                    # la línea anterior terminó en un operador
     for n, linea in enumerate(fuente.split('\n'), 1):
         sin_com = re.sub(r'#.*$', '', linea) if '"' not in linea else _quitar_comentario(linea)
         if not sin_com.strip():
             continue
         ind = len(sin_com) - len(sin_com.lstrip(' '))
-        if not abiertos:               # en una continuación la sangría no cuenta
+        if not abiertos and not colgada:   # en una continuación la sangría no cuenta
             if ind > pila[-1]:
                 pila.append(ind); toks.append(('INDENT', None, n))
             while ind < pila[-1]:
@@ -105,6 +109,8 @@ def tokenizar(fuente, locale='es'):
                 continue
             if k == 'bad':
                 raise ErrorCompilacion(f'línea {n}: carácter inesperado {v!r}')
+            if k == 'op' and v in ')]}' and toks and toks[-1][:2] == ('op', ','):
+                toks.pop()                 # coma final: [a, b,] es [a, b]
             if k == 'op' and v in '([{':
                 abiertos.append((v, n))
             elif k == 'op' and v in ')]}':
@@ -115,8 +121,12 @@ def tokenizar(fuente, locale='es'):
                 v = inv.get(v, v)          # a la forma canónica
                 k = 'kw' if v in KEYWORDS else 'name'
             toks.append((k, v, n, (ind + m.start(), ind + m.end())))
-        if not abiertos:
+        ultimo = toks[-1] if toks else None
+        colgada = ultimo is not None and ultimo[0] == 'op' and ultimo[1] in OPS_QUE_SIGUEN and ultimo[2] == n
+        if not abiertos and not colgada:   # termina en un operador: la expresión sigue abajo
             toks.append(('NL', None, n))
+    if colgada:
+        raise ErrorCompilacion(f'línea {ultimo[2]}: la línea termina en «{ultimo[1]}» y no sigue nada')
     if abiertos:
         v, n = abiertos[-1]
         raise ErrorCompilacion(f'línea {n}: «{v}» se abre y nunca se cierra')
@@ -659,6 +669,18 @@ COMODIN = ('?',)
 VALORES = {'Decimal', 'Flotante', 'Texto', 'N'}   # tipos que un «segun» separa por valores literales
 
 
+def linea_de(e):
+    # la línea de un nodo: el primer número de línea que aparezca en él
+    if isinstance(e, tuple):
+        if len(e) > 1 and isinstance(e[-1], int) and not isinstance(e[-1], bool):
+            return e[-1]
+        for x in e:
+            n = linea_de(x)
+            if n:
+                return n
+    return 0
+
+
 def caso_suelto(pat, ctores):
     # en «x es Caso», un caso sin paréntesis vale traiga o no datos
     if pat[0] == 'nombre' and pat[1] in ctores:
@@ -1106,8 +1128,11 @@ class Verificador:
             return NADA, ef
         if k == 'bloque':
             t, ef = NADA, set()
-            for s in e[1]:
+            for j, s in enumerate(e[1]):
                 t, es_ = self.expr(s, env, ret); ef |= es_
+                if j < len(e[1]) - 1 and s[0] != 'asigna' and not es_ and t != NADA:
+                    # un valor sin nombre que no es el último: nadie lo usa, y casi siempre falta un operador
+                    self.err(linea_de(s), 'esta línea calcula un valor que nadie usa; si debía seguir a la de arriba, falta un operador al final de esa línea (por ejemplo «++»)')
             return t, ef
         if k == 'si':
             tc, ef = self.expr(e[1], env, ret)

@@ -172,15 +172,6 @@ fn movil(d: Lista[Flotante], n: Flotante) -> Lista[Punto]
      para k en rango(TOTAL_MESES)
      si k >= n]
 
-# F(2) = D(1); F(t+1) = α·D(t) + (1 − α)·F(t). Recibe D(2) ... D(36) y F del mes actual; da los meses 2 ... 37.
-fn ses_desde(ds: Lista[Flotante], a: Flotante, f: Flotante, mes: Flotante) -> Lista[Punto]
-    efectos: ninguno
-=
-    segun ds
-        [] -> [Punto { mes: mes, valor: f }]
-        [x, ...resto] -> [Punto { mes: mes, valor: f }] ++
-                         ses_desde(resto, a, a * x + (1 - a) * f, mes + 1)
-
 # Repite el último punto en los meses siguientes hasta el 42.
 fn extender(pts: Lista[Punto]) -> Lista[Punto]
     efectos: ninguno
@@ -189,31 +180,30 @@ fn extender(pts: Lista[Punto]) -> Lista[Punto]
         [p] -> pts ++ [Punto { mes: p.mes + h, valor: p.valor } para h en rango(TOTAL_MESES - p.mes + 1) si h >= 1]
         otro -> pts
 
+# F(2) = D(1); F(t+1) = α·D(t) + (1 − α)·F(t). Da los meses 2 ... 37 y los repite hasta el 42.
 fn simple(d: Lista[Flotante], a: Flotante) -> Lista[Punto]
     efectos: ninguno
 =
     segun d
         [] -> []
-        [d1, ...resto] -> extender(ses_desde(resto, a, d1, 2))
+        [d1, ...resto] ->
+            fs = [f = d1, a * x + (1 - a) * f para x en resto]
+            extender([Punto { mes: k + 2, valor: f } para f, k en fs])
 
-# Estados de Holt de los meses 1 ... 36: L(1) = D(1), T(1) = D(2) − D(1), y para t >= 2
-# L(t) = α·D(t) + (1 − α)·(L(t−1) + T(t−1)); T(t) = β·(L(t) − L(t−1)) + (1 − β)·T(t−1).
-fn holt_desde(ds: Lista[Flotante], a: Flotante, b: Flotante, l: Flotante, t: Flotante, mes: Flotante) -> Lista[EstadoHolt]
+# Un mes de Holt: L(t) = α·D(t) + (1 − α)·(L(t−1) + T(t−1)); T(t) = β·(L(t) − L(t−1)) + (1 − β)·T(t−1).
+fn paso_holt(e: EstadoHolt, x: Flotante, a: Flotante, b: Flotante) -> EstadoHolt
     efectos: ninguno
 =
-    este = [EstadoHolt { mes: mes, nivel: l, tend: t }]
-    segun ds
-        [] -> este
-        [x, ...resto] ->
-            l2 = a * x + (1 - a) * (l + t)
-            t2 = b * (l2 - l) + (1 - b) * t
-            este ++ holt_desde(resto, a, b, l2, t2, mes + 1)
+    nivel = a * x + (1 - a) * (e.nivel + e.tend)
+    EstadoHolt { mes: e.mes + 1, nivel: nivel, tend: b * (nivel - e.nivel) + (1 - b) * e.tend }
 
+# Estados de Holt de los meses 1 ... 36: L(1) = D(1), T(1) = D(2) − D(1), y un paso por cada mes desde el 2.
 fn estados_holt(d: Lista[Flotante], a: Flotante, b: Flotante) -> Lista[EstadoHolt]
     efectos: ninguno
 =
     segun d
-        [d1, d2, ...resto] -> holt_desde([d2] ++ resto, a, b, d1, d2 - d1, 1)
+        [d1, d2, ...resto] ->
+            [e = EstadoHolt { mes: 1, nivel: d1, tend: d2 - d1 }, paso_holt(e, x, a, b) para x en [d2] ++ resto]
         otro -> []
 
 # A un paso: F(t+1) = L(t) + T(t). Con toda la historia: L(36) + h·T(36).
@@ -638,11 +628,8 @@ fn segmentos(pts: Lista[Punto], tp: Flotante, color: Texto, grosor: Flotante) ->
     efectos: ninguno
     requiere: tp > 0
 =
-    segun pts
-        [a, b, ...resto] ->
-            [Linea(px(a.mes), py(a.valor, tp), px(b.mes), py(b.valor, tp), grosor, color)] ++
-            segmentos([b] ++ resto, tp, color, grosor)
-        otro -> []
+    siguientes = ultimos(pts, largo(pts) - 1)
+    [Linea(px(a.mes), py(a.valor, tp), px(b.mes), py(b.valor, tp), grosor, color) para a, b en pts, siguientes]
 
 fn leyenda() -> Lista[Figura]
     efectos: ninguno
@@ -719,13 +706,7 @@ fn r_mov(d: Lista[Flotante], n: Flotante, t: Flotante) -> Lista[Flotante]
 fn r_ses_lista(d: Lista[Flotante], a: Flotante, t: Flotante) -> Lista[Flotante]
     efectos: ninguno
 =
-    si t <= 2
-        [r_D(d, 1)]
-    sino
-        antes = r_ses_lista(d, a, t - 1)
-        segun ultimos(antes, 1)
-            [f] -> antes ++ [a * r_D(d, t - 1) + (1 - a) * f]
-            otro -> antes
+    [f = r_D(d, 1), a * r_D(d, k + 2) + (1 - a) * f para k en rango(t - 2)]
 
 fn r_ses(d: Lista[Flotante], a: Flotante, t: Flotante) -> Lista[Flotante]
     efectos: ninguno
@@ -736,15 +717,14 @@ fn r_ses(d: Lista[Flotante], a: Flotante, t: Flotante) -> Lista[Flotante]
 fn r_lt_lista(d: Lista[Flotante], a: Flotante, b: Flotante, t: Flotante) -> Lista[RNivel]
     efectos: ninguno
 =
-    si t <= 1
-        [RNivel { l: r_D(d, 1), tr: r_D(d, 2) - r_D(d, 1) }]
-    sino
-        antes = r_lt_lista(d, a, b, t - 1)
-        segun ultimos(antes, 1)
-            [q] ->
-                l = a * r_D(d, t) + (1 - a) * (q.l + q.tr)
-                antes ++ [RNivel { l: l, tr: b * (l - q.l) + (1 - b) * q.tr }]
-            otro -> antes
+    [q = RNivel { l: r_D(d, 1), tr: r_D(d, 2) - r_D(d, 1) }, r_paso(q, r_D(d, k + 2), a, b) para k en rango(t - 1)]
+
+# Un mes de Holt a partir del anterior.
+fn r_paso(q: RNivel, x: Flotante, a: Flotante, b: Flotante) -> RNivel
+    efectos: ninguno
+=
+    l = a * x + (1 - a) * (q.l + q.tr)
+    RNivel { l: l, tr: b * (l - q.l) + (1 - b) * q.tr }
 
 fn r_holt(d: Lista[Flotante], a: Flotante, b: Flotante, t: Flotante) -> Lista[Flotante]
     efectos: ninguno
@@ -793,7 +773,7 @@ fn r_f_prueba(d: Lista[Flotante], metodo: Metodo, n: Flotante, a10: Flotante, b1
 fn r_medidas(d: Lista[Flotante], metodo: Metodo, n: Flotante, a10: Flotante, b10: Flotante) -> Medidas
     efectos: ninguno
 =
-    ps = [Par { mes: t, real: r_D(d, t), pron: f } para t, i en r_prueba() para f, j en r_f_prueba(d, metodo, n, a10, b10) si i == j]
+    ps = [Par { mes: t, real: r_D(d, t), pron: f } para t, f en r_prueba(), r_f_prueba(d, metodo, n, a10, b10)]
     k = largo(ps)
     si k == 0
         Medidas { mape: 0, mae: 0, sesgo: 0 }
@@ -813,7 +793,7 @@ fn cerca(a: Flotante, b: Flotante) -> Bool
 fn iguales(xs: Lista[Flotante], ys: Lista[Flotante]) -> Bool
     efectos: ninguno
 =
-    largo(xs) == largo(ys) y todas([cerca(x, yv) para x, i en xs para yv, j en ys si i == j])
+    largo(xs) == largo(ys) y todas([cerca(x, yv) para x, yv en xs, ys])
 
 fn valores_mes(pts: Lista[Punto], t: Flotante) -> Lista[Flotante]
     efectos: ninguno

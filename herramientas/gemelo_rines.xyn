@@ -401,7 +401,8 @@ fn avanzar(m: Mundo) -> Mundo
         m con { aviso: ["el turno ya terminó (hora 8 de 8): no se puede avanzar; reinicia el turno"] }
     sino
         con_fallas = [con_falla(m, x) para x en m.maquinas]
-        paradas = [x para x en m.maquinas si corriendo(x) y fallas_de(m, x) != []]
+        # Las que corrían y la falla de esta hora acaba de parar, ya con su motivo.
+        paradas = [nueva para x, nueva en m.maquinas, con_fallas si corriendo(x) y no corriendo(nueva)]
         despues = [producir(x) para x en con_fallas]
         buenos = terminados(despues) - terminados(m.maquinas)
         malos = suma([x.scrap para x en despues]) - suma([x.scrap para x en m.maquinas])
@@ -409,7 +410,7 @@ fn avanzar(m: Mundo) -> Mundo
                                numero: m.siguiente + k,
                                hora: m.hora,
                                clave: x.clave,
-                               detalle: "falla programada: " ++ estado_largo(con_falla(m, x).estado),
+                               detalle: "falla programada: " ++ estado_largo(x.estado),
                            }
                            para x, k en paradas]
         n = largo(paradas)

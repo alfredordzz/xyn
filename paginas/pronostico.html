@@ -69,7 +69,7 @@ footer{padding:36px 0 48px;color:var(--soft);font-size:14px}
 <section>
   <h2>Lo que revisó el verificador</h2>
   <div class="rejilla">
-    <div class="tarj"><b>557</b><span>líneas de Xyn sin comentarios en la herramienta, con 60 funciones, más 503 líneas de reglas escritas como propiedades. La escribió un agente que nunca había visto Xyn, solo con la guía</span></div>
+    <div class="tarj"><b>545</b><span>líneas de Xyn sin comentarios en la herramienta, con 59 funciones, más 503 líneas de reglas escritas como propiedades. La escribió un agente que nunca había visto Xyn, solo con la guía</span></div>
     <div class="tarj"><b>45</b><span>propiedades probadas sobre el JavaScript de la página; once comparan contra números calculados a mano. Todas pasan</span></div>
     <div class="tarj"><b>306 de 306</b><span>combinaciones de refacción, método y parámetros que dan lo mismo que una referencia escrita aparte en Python, mes por mes, con su MAPE, MAE y sesgo</span></div>
     <div class="tarj"><b>0</b><span>diferencias entre el intérprete y el navegador en 150 recorridos al azar, con 2,495 clics</span></div>
@@ -273,15 +273,6 @@ fn movil(d: Lista[Flotante], n: Flotante) -> Lista[Punto]
      para k en rango(TOTAL_MESES)
      si k >= n]
 
-# F(2) = D(1); F(t+1) = α·D(t) + (1 − α)·F(t). Recibe D(2) ... D(36) y F del mes actual; da los meses 2 ... 37.
-fn ses_desde(ds: Lista[Flotante], a: Flotante, f: Flotante, mes: Flotante) -> Lista[Punto]
-    efectos: ninguno
-=
-    segun ds
-        [] -> [Punto { mes: mes, valor: f }]
-        [x, ...resto] -> [Punto { mes: mes, valor: f }] ++
-                         ses_desde(resto, a, a * x + (1 - a) * f, mes + 1)
-
 # Repite el último punto en los meses siguientes hasta el 42.
 fn extender(pts: Lista[Punto]) -> Lista[Punto]
     efectos: ninguno
@@ -290,31 +281,30 @@ fn extender(pts: Lista[Punto]) -> Lista[Punto]
         [p] -> pts ++ [Punto { mes: p.mes + h, valor: p.valor } para h en rango(TOTAL_MESES - p.mes + 1) si h >= 1]
         otro -> pts
 
+# F(2) = D(1); F(t+1) = α·D(t) + (1 − α)·F(t). Da los meses 2 ... 37 y los repite hasta el 42.
 fn simple(d: Lista[Flotante], a: Flotante) -> Lista[Punto]
     efectos: ninguno
 =
     segun d
         [] -> []
-        [d1, ...resto] -> extender(ses_desde(resto, a, d1, 2))
+        [d1, ...resto] ->
+            fs = [f = d1, a * x + (1 - a) * f para x en resto]
+            extender([Punto { mes: k + 2, valor: f } para f, k en fs])
 
-# Estados de Holt de los meses 1 ... 36: L(1) = D(1), T(1) = D(2) − D(1), y para t >= 2
-# L(t) = α·D(t) + (1 − α)·(L(t−1) + T(t−1)); T(t) = β·(L(t) − L(t−1)) + (1 − β)·T(t−1).
-fn holt_desde(ds: Lista[Flotante], a: Flotante, b: Flotante, l: Flotante, t: Flotante, mes: Flotante) -> Lista[EstadoHolt]
+# Un mes de Holt: L(t) = α·D(t) + (1 − α)·(L(t−1) + T(t−1)); T(t) = β·(L(t) − L(t−1)) + (1 − β)·T(t−1).
+fn paso_holt(e: EstadoHolt, x: Flotante, a: Flotante, b: Flotante) -> EstadoHolt
     efectos: ninguno
 =
-    este = [EstadoHolt { mes: mes, nivel: l, tend: t }]
-    segun ds
-        [] -> este
-        [x, ...resto] ->
-            l2 = a * x + (1 - a) * (l + t)
-            t2 = b * (l2 - l) + (1 - b) * t
-            este ++ holt_desde(resto, a, b, l2, t2, mes + 1)
+    nivel = a * x + (1 - a) * (e.nivel + e.tend)
+    EstadoHolt { mes: e.mes + 1, nivel: nivel, tend: b * (nivel - e.nivel) + (1 - b) * e.tend }
 
+# Estados de Holt de los meses 1 ... 36: L(1) = D(1), T(1) = D(2) − D(1), y un paso por cada mes desde el 2.
 fn estados_holt(d: Lista[Flotante], a: Flotante, b: Flotante) -> Lista[EstadoHolt]
     efectos: ninguno
 =
     segun d
-        [d1, d2, ...resto] -> holt_desde([d2] ++ resto, a, b, d1, d2 - d1, 1)
+        [d1, d2, ...resto] ->
+            [e = EstadoHolt { mes: 1, nivel: d1, tend: d2 - d1 }, paso_holt(e, x, a, b) para x en [d2] ++ resto]
         otro -> []
 
 # A un paso: F(t+1) = L(t) + T(t). Con toda la historia: L(36) + h·T(36).
@@ -739,11 +729,8 @@ fn segmentos(pts: Lista[Punto], tp: Flotante, color: Texto, grosor: Flotante) ->
     efectos: ninguno
     requiere: tp > 0
 =
-    segun pts
-        [a, b, ...resto] ->
-            [Linea(px(a.mes), py(a.valor, tp), px(b.mes), py(b.valor, tp), grosor, color)] ++
-            segmentos([b] ++ resto, tp, color, grosor)
-        otro -> []
+    siguientes = ultimos(pts, largo(pts) - 1)
+    [Linea(px(a.mes), py(a.valor, tp), px(b.mes), py(b.valor, tp), grosor, color) para a, b en pts, siguientes]
 
 fn leyenda() -> Lista[Figura]
     efectos: ninguno
@@ -820,13 +807,7 @@ fn r_mov(d: Lista[Flotante], n: Flotante, t: Flotante) -> Lista[Flotante]
 fn r_ses_lista(d: Lista[Flotante], a: Flotante, t: Flotante) -> Lista[Flotante]
     efectos: ninguno
 =
-    si t <= 2
-        [r_D(d, 1)]
-    sino
-        antes = r_ses_lista(d, a, t - 1)
-        segun ultimos(antes, 1)
-            [f] -> antes ++ [a * r_D(d, t - 1) + (1 - a) * f]
-            otro -> antes
+    [f = r_D(d, 1), a * r_D(d, k + 2) + (1 - a) * f para k en rango(t - 2)]
 
 fn r_ses(d: Lista[Flotante], a: Flotante, t: Flotante) -> Lista[Flotante]
     efectos: ninguno
@@ -837,15 +818,14 @@ fn r_ses(d: Lista[Flotante], a: Flotante, t: Flotante) -> Lista[Flotante]
 fn r_lt_lista(d: Lista[Flotante], a: Flotante, b: Flotante, t: Flotante) -> Lista[RNivel]
     efectos: ninguno
 =
-    si t <= 1
-        [RNivel { l: r_D(d, 1), tr: r_D(d, 2) - r_D(d, 1) }]
-    sino
-        antes = r_lt_lista(d, a, b, t - 1)
-        segun ultimos(antes, 1)
-            [q] ->
-                l = a * r_D(d, t) + (1 - a) * (q.l + q.tr)
-                antes ++ [RNivel { l: l, tr: b * (l - q.l) + (1 - b) * q.tr }]
-            otro -> antes
+    [q = RNivel { l: r_D(d, 1), tr: r_D(d, 2) - r_D(d, 1) }, r_paso(q, r_D(d, k + 2), a, b) para k en rango(t - 1)]
+
+# Un mes de Holt a partir del anterior.
+fn r_paso(q: RNivel, x: Flotante, a: Flotante, b: Flotante) -> RNivel
+    efectos: ninguno
+=
+    l = a * x + (1 - a) * (q.l + q.tr)
+    RNivel { l: l, tr: b * (l - q.l) + (1 - b) * q.tr }
 
 fn r_holt(d: Lista[Flotante], a: Flotante, b: Flotante, t: Flotante) -> Lista[Flotante]
     efectos: ninguno
@@ -894,7 +874,7 @@ fn r_f_prueba(d: Lista[Flotante], metodo: Metodo, n: Flotante, a10: Flotante, b1
 fn r_medidas(d: Lista[Flotante], metodo: Metodo, n: Flotante, a10: Flotante, b10: Flotante) -> Medidas
     efectos: ninguno
 =
-    ps = [Par { mes: t, real: r_D(d, t), pron: f } para t, i en r_prueba() para f, j en r_f_prueba(d, metodo, n, a10, b10) si i == j]
+    ps = [Par { mes: t, real: r_D(d, t), pron: f } para t, f en r_prueba(), r_f_prueba(d, metodo, n, a10, b10)]
     k = largo(ps)
     si k == 0
         Medidas { mape: 0, mae: 0, sesgo: 0 }
@@ -914,7 +894,7 @@ fn cerca(a: Flotante, b: Flotante) -> Bool
 fn iguales(xs: Lista[Flotante], ys: Lista[Flotante]) -> Bool
     efectos: ninguno
 =
-    largo(xs) == largo(ys) y todas([cerca(x, yv) para x, i en xs para yv, j en ys si i == j])
+    largo(xs) == largo(ys) y todas([cerca(x, yv) para x, yv en xs, ys])
 
 fn valores_mes(pts: Lista[Punto], t: Flotante) -> Lista[Flotante]
     efectos: ninguno
@@ -1575,15 +1555,6 @@ fn movil(d: Liste[Gleitkomma], n: Gleitkomma) -> Liste[Punto]
      für k in bereich(TOTAL_MESES)
      wenn k >= n]
 
-# F(2) = D(1); F(t+1) = α·D(t) + (1 − α)·F(t). Recibe D(2) ... D(36) y F del mes actual; da los meses 2 ... 37.
-fn ses_desde(ds: Liste[Gleitkomma], a: Gleitkomma, f: Gleitkomma, mes: Gleitkomma) -> Liste[Punto]
-    effekte: keine
-=
-    gemäß ds
-        [] -> [Punto { mes: mes, valor: f }]
-        [x, ...resto] -> [Punto { mes: mes, valor: f }] ++
-                         ses_desde(resto, a, a * x + (1 - a) * f, mes + 1)
-
 # Repite el último punto en los meses siguientes hasta el 42.
 fn extender(pts: Liste[Punto]) -> Liste[Punto]
     effekte: keine
@@ -1592,31 +1563,30 @@ fn extender(pts: Liste[Punto]) -> Liste[Punto]
         [p] -> pts ++ [Punto { mes: p.mes + h, valor: p.valor } für h in bereich(TOTAL_MESES - p.mes + 1) wenn h >= 1]
         otro -> pts
 
+# F(2) = D(1); F(t+1) = α·D(t) + (1 − α)·F(t). Da los meses 2 ... 37 y los repite hasta el 42.
 fn simple(d: Liste[Gleitkomma], a: Gleitkomma) -> Liste[Punto]
     effekte: keine
 =
     gemäß d
         [] -> []
-        [d1, ...resto] -> extender(ses_desde(resto, a, d1, 2))
+        [d1, ...resto] ->
+            fs = [f = d1, a * x + (1 - a) * f für x in resto]
+            extender([Punto { mes: k + 2, valor: f } für f, k in fs])
 
-# Estados de Holt de los meses 1 ... 36: L(1) = D(1), T(1) = D(2) − D(1), y para t >= 2
-# L(t) = α·D(t) + (1 − α)·(L(t−1) + T(t−1)); T(t) = β·(L(t) − L(t−1)) + (1 − β)·T(t−1).
-fn holt_desde(ds: Liste[Gleitkomma], a: Gleitkomma, b: Gleitkomma, l: Gleitkomma, t: Gleitkomma, mes: Gleitkomma) -> Liste[EstadoHolt]
+# Un mes de Holt: L(t) = α·D(t) + (1 − α)·(L(t−1) + T(t−1)); T(t) = β·(L(t) − L(t−1)) + (1 − β)·T(t−1).
+fn paso_holt(e: EstadoHolt, x: Gleitkomma, a: Gleitkomma, b: Gleitkomma) -> EstadoHolt
     effekte: keine
 =
-    este = [EstadoHolt { mes: mes, nivel: l, tend: t }]
-    gemäß ds
-        [] -> este
-        [x, ...resto] ->
-            l2 = a * x + (1 - a) * (l + t)
-            t2 = b * (l2 - l) + (1 - b) * t
-            este ++ holt_desde(resto, a, b, l2, t2, mes + 1)
+    nivel = a * x + (1 - a) * (e.nivel + e.tend)
+    EstadoHolt { mes: e.mes + 1, nivel: nivel, tend: b * (nivel - e.nivel) + (1 - b) * e.tend }
 
+# Estados de Holt de los meses 1 ... 36: L(1) = D(1), T(1) = D(2) − D(1), y un paso por cada mes desde el 2.
 fn estados_holt(d: Liste[Gleitkomma], a: Gleitkomma, b: Gleitkomma) -> Liste[EstadoHolt]
     effekte: keine
 =
     gemäß d
-        [d1, d2, ...resto] -> holt_desde([d2] ++ resto, a, b, d1, d2 - d1, 1)
+        [d1, d2, ...resto] ->
+            [e = EstadoHolt { mes: 1, nivel: d1, tend: d2 - d1 }, paso_holt(e, x, a, b) für x in [d2] ++ resto]
         otro -> []
 
 # A un paso: F(t+1) = L(t) + T(t). Con toda la historia: L(36) + h·T(36).
@@ -2041,11 +2011,8 @@ fn segmentos(pts: Liste[Punto], tp: Gleitkomma, color: Text, grosor: Gleitkomma)
     effekte: keine
     erfordert: tp > 0
 =
-    gemäß pts
-        [a, b, ...resto] ->
-            [Linie(px(a.mes), py(a.valor, tp), px(b.mes), py(b.valor, tp), grosor, color)] ++
-            segmentos([b] ++ resto, tp, color, grosor)
-        otro -> []
+    siguientes = letzte(pts, länge(pts) - 1)
+    [Linie(px(a.mes), py(a.valor, tp), px(b.mes), py(b.valor, tp), grosor, color) für a, b in pts, siguientes]
 
 fn leyenda() -> Liste[Figur]
     effekte: keine
@@ -2122,13 +2089,7 @@ fn r_mov(d: Liste[Gleitkomma], n: Gleitkomma, t: Gleitkomma) -> Liste[Gleitkomma
 fn r_ses_lista(d: Liste[Gleitkomma], a: Gleitkomma, t: Gleitkomma) -> Liste[Gleitkomma]
     effekte: keine
 =
-    wenn t <= 2
-        [r_D(d, 1)]
-    sonst
-        antes = r_ses_lista(d, a, t - 1)
-        gemäß letzte(antes, 1)
-            [f] -> antes ++ [a * r_D(d, t - 1) + (1 - a) * f]
-            otro -> antes
+    [f = r_D(d, 1), a * r_D(d, k + 2) + (1 - a) * f für k in bereich(t - 2)]
 
 fn r_ses(d: Liste[Gleitkomma], a: Gleitkomma, t: Gleitkomma) -> Liste[Gleitkomma]
     effekte: keine
@@ -2139,15 +2100,14 @@ fn r_ses(d: Liste[Gleitkomma], a: Gleitkomma, t: Gleitkomma) -> Liste[Gleitkomma
 fn r_lt_lista(d: Liste[Gleitkomma], a: Gleitkomma, b: Gleitkomma, t: Gleitkomma) -> Liste[RNivel]
     effekte: keine
 =
-    wenn t <= 1
-        [RNivel { l: r_D(d, 1), tr: r_D(d, 2) - r_D(d, 1) }]
-    sonst
-        antes = r_lt_lista(d, a, b, t - 1)
-        gemäß letzte(antes, 1)
-            [q] ->
-                l = a * r_D(d, t) + (1 - a) * (q.l + q.tr)
-                antes ++ [RNivel { l: l, tr: b * (l - q.l) + (1 - b) * q.tr }]
-            otro -> antes
+    [q = RNivel { l: r_D(d, 1), tr: r_D(d, 2) - r_D(d, 1) }, r_paso(q, r_D(d, k + 2), a, b) für k in bereich(t - 1)]
+
+# Un mes de Holt a partir del anterior.
+fn r_paso(q: RNivel, x: Gleitkomma, a: Gleitkomma, b: Gleitkomma) -> RNivel
+    effekte: keine
+=
+    l = a * x + (1 - a) * (q.l + q.tr)
+    RNivel { l: l, tr: b * (l - q.l) + (1 - b) * q.tr }
 
 fn r_holt(d: Liste[Gleitkomma], a: Gleitkomma, b: Gleitkomma, t: Gleitkomma) -> Liste[Gleitkomma]
     effekte: keine
@@ -2196,7 +2156,7 @@ fn r_f_prueba(d: Liste[Gleitkomma], metodo: Metodo, n: Gleitkomma, a10: Gleitkom
 fn r_medidas(d: Liste[Gleitkomma], metodo: Metodo, n: Gleitkomma, a10: Gleitkomma, b10: Gleitkomma) -> Medidas
     effekte: keine
 =
-    ps = [Par { mes: t, real: r_D(d, t), pron: f } für t, i in r_prueba() für f, j in r_f_prueba(d, metodo, n, a10, b10) wenn i == j]
+    ps = [Par { mes: t, real: r_D(d, t), pron: f } für t, f in r_prueba(), r_f_prueba(d, metodo, n, a10, b10)]
     k = länge(ps)
     wenn k == 0
         Medidas { mape: 0, mae: 0, sesgo: 0 }
@@ -2216,7 +2176,7 @@ fn cerca(a: Gleitkomma, b: Gleitkomma) -> Wahrheit
 fn iguales(xs: Liste[Gleitkomma], ys: Liste[Gleitkomma]) -> Wahrheit
     effekte: keine
 =
-    länge(xs) == länge(ys) und jede([cerca(x, yv) für x, i in xs für yv, j in ys wenn i == j])
+    länge(xs) == länge(ys) und jede([cerca(x, yv) für x, yv in xs, ys])
 
 fn valores_mes(pts: Liste[Punto], t: Gleitkomma) -> Liste[Gleitkomma]
     effekte: keine
@@ -2782,29 +2742,24 @@ function f_movil(v_d, v_n) {
   try { __r = (Array.from({length: C_TOTAL_MESES}, (_, i) => i)).filter((v_k) => (v_k >= v_n)).map((v_k) => ({mes: (v_k + 1), valor: ((f_ventana(v_d, Math.min(v_k, C_MESES), v_n)).reduce((s, v) => s + v, 0) / v_n)})); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-function f_ses_desde(v_ds, v_a, v_f, v_mes) {
-  let __r;
-  try { __r = (() => { const __t2 = v_ds; if ((Array.isArray(__t2) && __t2.length === 0)) {  return [({mes: v_mes, valor: v_f})]; } if ((Array.isArray(__t2) && __t2.length >= 1 && true)) { const v_x = __t2[0]; const v_resto = __t2.slice(1); return __unir([({mes: v_mes, valor: v_f})], f_ses_desde(v_resto, v_a, ((v_a * v_x) + ((1 - v_a) * v_f)), (v_mes + 1))); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
-  return __r;
-}
 function f_extender(v_pts) {
   let __r;
-  try { __r = (() => { const __t3 = __ultimos(v_pts, 1); if ((Array.isArray(__t3) && __t3.length === 1 && true)) { const v_p = __t3[0]; return __unir(v_pts, (Array.from({length: ((C_TOTAL_MESES - v_p.mes) + 1)}, (_, i) => i)).filter((v_h) => (v_h >= 1)).map((v_h) => ({mes: (v_p.mes + v_h), valor: v_p.valor}))); } if (true) { const v_otro = __t3; return v_pts; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t2 = __ultimos(v_pts, 1); if ((Array.isArray(__t2) && __t2.length === 1 && true)) { const v_p = __t2[0]; return __unir(v_pts, (Array.from({length: ((C_TOTAL_MESES - v_p.mes) + 1)}, (_, i) => i)).filter((v_h) => (v_h >= 1)).map((v_h) => ({mes: (v_p.mes + v_h), valor: v_p.valor}))); } if (true) { const v_otro = __t2; return v_pts; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_simple(v_d, v_a) {
   let __r;
-  try { __r = (() => { const __t4 = v_d; if ((Array.isArray(__t4) && __t4.length === 0)) {  return []; } if ((Array.isArray(__t4) && __t4.length >= 1 && true)) { const v_d1 = __t4[0]; const v_resto = __t4.slice(1); return f_extender(f_ses_desde(v_resto, v_a, v_d1, 2)); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t3 = v_d; if ((Array.isArray(__t3) && __t3.length === 0)) {  return []; } if ((Array.isArray(__t3) && __t3.length >= 1 && true)) { const v_d1 = __t3[0]; const v_resto = __t3.slice(1); return (() => { let v_fs = (() => { let v_f = v_d1; const __t4 = [v_f]; for (const v_x of v_resto) { v_f = ((v_a * v_x) + ((1 - v_a) * v_f)); __t4.push(v_f); } return __t4; })(); return f_extender((v_fs).flatMap((v_f, v_k) => (true) ? [({mes: (v_k + 2), valor: v_f})] : [])); })(); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-function f_holt_desde(v_ds, v_a, v_b, v_l, v_t, v_mes) {
+function f_paso_holt(v_e, v_x, v_a, v_b) {
   let __r;
-  try { __r = (() => { let v_este = [({mes: v_mes, nivel: v_l, tend: v_t})]; return (() => { const __t5 = v_ds; if ((Array.isArray(__t5) && __t5.length === 0)) {  return v_este; } if ((Array.isArray(__t5) && __t5.length >= 1 && true)) { const v_x = __t5[0]; const v_resto = __t5.slice(1); return (() => { let v_l2 = ((v_a * v_x) + ((1 - v_a) * (v_l + v_t))); let v_t2 = ((v_b * (v_l2 - v_l)) + ((1 - v_b) * v_t)); return __unir(v_este, f_holt_desde(v_resto, v_a, v_b, v_l2, v_t2, (v_mes + 1))); })(); } throw new Error("segun sin caso"); })(); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_nivel = ((v_a * v_x) + ((1 - v_a) * (v_e.nivel + v_e.tend))); return ({mes: (v_e.mes + 1), nivel: v_nivel, tend: ((v_b * (v_nivel - v_e.nivel)) + ((1 - v_b) * v_e.tend))}); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_estados_holt(v_d, v_a, v_b) {
   let __r;
-  try { __r = (() => { const __t6 = v_d; if ((Array.isArray(__t6) && __t6.length >= 2 && true && true)) { const v_d1 = __t6[0]; const v_d2 = __t6[1]; const v_resto = __t6.slice(2); return f_holt_desde(__unir([v_d2], v_resto), v_a, v_b, v_d1, (v_d2 - v_d1), 1); } if (true) { const v_otro = __t6; return []; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t5 = v_d; if ((Array.isArray(__t5) && __t5.length >= 2 && true && true)) { const v_d1 = __t5[0]; const v_d2 = __t5[1]; const v_resto = __t5.slice(2); return (() => { let v_e = ({mes: 1, nivel: v_d1, tend: (v_d2 - v_d1)}); const __t6 = [v_e]; for (const v_x of __unir([v_d2], v_resto)) { v_e = f_paso_holt(v_e, v_x, v_a, v_b); __t6.push(v_e); } return __t6; })(); } if (true) { const v_otro = __t5; return []; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_holt(v_d, v_a, v_b) {
@@ -3041,7 +2996,7 @@ function f_marca_enero(v_t) {
 function f_segmentos(v_pts, v_tp, v_color, v_grosor) {
   if (!((v_tp > 0))) throw new ContratoRoto("contrato roto: «segmentos» requiere tp > 0");
   let __r;
-  try { __r = (() => { const __t22 = v_pts; if ((Array.isArray(__t22) && __t22.length >= 2 && true && true)) { const v_a = __t22[0]; const v_b = __t22[1]; const v_resto = __t22.slice(2); return __unir([({c: "Linea", a: [f_px(v_a.mes), f_py(v_a.valor, v_tp), f_px(v_b.mes), f_py(v_b.valor, v_tp), v_grosor, v_color]})], f_segmentos(__unir([v_b], v_resto), v_tp, v_color, v_grosor)); } if (true) { const v_otro = __t22; return []; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_siguientes = __ultimos(v_pts, ((v_pts).length - 1)); return (((__t22) => (v_pts).slice(0, __t22.length).flatMap((v_a, __i) => { const v_b = __t22[__i]; return (true) ? [({c: "Linea", a: [f_px(v_a.mes), f_py(v_a.valor, v_tp), f_px(v_b.mes), f_py(v_b.valor, v_tp), v_grosor, v_color]})] : []; }))(v_siguientes)); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_leyenda() {
@@ -3081,7 +3036,7 @@ function f_r_mov(v_d, v_n, v_t) {
 }
 function f_r_ses_lista(v_d, v_a, v_t) {
   let __r;
-  try { __r = ((v_t <= 2) ? [f_r_D(v_d, 1)] : (() => { let v_antes = f_r_ses_lista(v_d, v_a, (v_t - 1)); return (() => { const __t25 = __ultimos(v_antes, 1); if ((Array.isArray(__t25) && __t25.length === 1 && true)) { const v_f = __t25[0]; return __unir(v_antes, [((v_a * f_r_D(v_d, (v_t - 1))) + ((1 - v_a) * v_f))]); } if (true) { const v_otro = __t25; return v_antes; } throw new Error("segun sin caso"); })(); })()); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_f = f_r_D(v_d, 1); const __t25 = [v_f]; for (const v_k of Array.from({length: (v_t - 2)}, (_, i) => i)) { v_f = ((v_a * f_r_D(v_d, (v_k + 2))) + ((1 - v_a) * v_f)); __t25.push(v_f); } return __t25; })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_ses(v_d, v_a, v_t) {
@@ -3091,7 +3046,12 @@ function f_r_ses(v_d, v_a, v_t) {
 }
 function f_r_lt_lista(v_d, v_a, v_b, v_t) {
   let __r;
-  try { __r = ((v_t <= 1) ? [({l: f_r_D(v_d, 1), tr: (f_r_D(v_d, 2) - f_r_D(v_d, 1))})] : (() => { let v_antes = f_r_lt_lista(v_d, v_a, v_b, (v_t - 1)); return (() => { const __t26 = __ultimos(v_antes, 1); if ((Array.isArray(__t26) && __t26.length === 1 && true)) { const v_q = __t26[0]; return (() => { let v_l = ((v_a * f_r_D(v_d, v_t)) + ((1 - v_a) * (v_q.l + v_q.tr))); return __unir(v_antes, [({l: v_l, tr: ((v_b * (v_l - v_q.l)) + ((1 - v_b) * v_q.tr))})]); })(); } if (true) { const v_otro = __t26; return v_antes; } throw new Error("segun sin caso"); })(); })()); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_q = ({l: f_r_D(v_d, 1), tr: (f_r_D(v_d, 2) - f_r_D(v_d, 1))}); const __t26 = [v_q]; for (const v_k of Array.from({length: (v_t - 1)}, (_, i) => i)) { v_q = f_r_paso(v_q, f_r_D(v_d, (v_k + 2)), v_a, v_b); __t26.push(v_q); } return __t26; })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_r_paso(v_q, v_x, v_a, v_b) {
+  let __r;
+  try { __r = (() => { let v_l = ((v_a * v_x) + ((1 - v_a) * (v_q.l + v_q.tr))); return ({l: v_l, tr: ((v_b * (v_l - v_q.l)) + ((1 - v_b) * v_q.tr))}); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_holt(v_d, v_a, v_b, v_t) {
@@ -3126,7 +3086,7 @@ function f_r_f_prueba(v_d, v_metodo, v_n, v_a10, v_b10) {
 }
 function f_r_medidas(v_d, v_metodo, v_n, v_a10, v_b10) {
   let __r;
-  try { __r = (() => { let v_ps = ((f_r_prueba()).flatMap((v_t, v_i) => (true) ? [(f_r_f_prueba(v_d, v_metodo, v_n, v_a10, v_b10)).flatMap((v_f, v_j) => (__igual(v_i, v_j)) ? [({mes: v_t, real: f_r_D(v_d, v_t), pron: v_f})] : [])] : [])).flat(); let v_k = (v_ps).length; return (__igual(v_k, 0) ? ({mape: 0, mae: 0, sesgo: 0}) : ({mape: ((((v_ps).map((v_q) => (Math.abs((v_q.real - v_q.pron)) / v_q.real))).reduce((s, v) => s + v, 0) / v_k) * 100), mae: (((v_ps).map((v_q) => Math.abs((v_q.real - v_q.pron)))).reduce((s, v) => s + v, 0) / v_k), sesgo: (((v_ps).map((v_q) => (v_q.pron - v_q.real))).reduce((s, v) => s + v, 0) / v_k)})); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_ps = (((__t29) => (f_r_prueba()).slice(0, __t29.length).flatMap((v_t, __i) => { const v_f = __t29[__i]; return (true) ? [({mes: v_t, real: f_r_D(v_d, v_t), pron: v_f})] : []; }))(f_r_f_prueba(v_d, v_metodo, v_n, v_a10, v_b10))); let v_k = (v_ps).length; return (__igual(v_k, 0) ? ({mape: 0, mae: 0, sesgo: 0}) : ({mape: ((((v_ps).map((v_q) => (Math.abs((v_q.real - v_q.pron)) / v_q.real))).reduce((s, v) => s + v, 0) / v_k) * 100), mae: (((v_ps).map((v_q) => Math.abs((v_q.real - v_q.pron)))).reduce((s, v) => s + v, 0) / v_k), sesgo: (((v_ps).map((v_q) => (v_q.pron - v_q.real))).reduce((s, v) => s + v, 0) / v_k)})); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_med(v_m) {
@@ -3141,7 +3101,7 @@ function f_cerca(v_a, v_b) {
 }
 function f_iguales(v_xs, v_ys) {
   let __r;
-  try { __r = (__igual((v_xs).length, (v_ys).length) && (((v_xs).flatMap((v_x, v_i) => (true) ? [(v_ys).flatMap((v_yv, v_j) => (__igual(v_i, v_j)) ? [f_cerca(v_x, v_yv)] : [])] : [])).flat()).every((b) => b)); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (__igual((v_xs).length, (v_ys).length) && ((((__t30) => (v_xs).slice(0, __t30.length).flatMap((v_x, __i) => { const v_yv = __t30[__i]; return (true) ? [f_cerca(v_x, v_yv)] : []; }))(v_ys))).every((b) => b)); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_valores_mes(v_pts, v_t) {
@@ -3166,7 +3126,7 @@ function f_r_signo(v_x) {
 }
 function f_r_metodo_texto(v_m) {
   let __r;
-  try { __r = (() => { const __t29 = v_m.metodo; if (__t29 === "Movil") {  return __unir("Promedio móvil n ", String(v_m.n)); } if (__t29 === "Simple") {  return __unir("Suavizamiento simple α 0.", String(v_m.alfa10)); } if (__t29 === "Holt") {  return __unir(__unir(__unir("Holt α 0.", String(v_m.alfa10)), " β 0."), String(v_m.beta10)); } if (__t29 === "Estacional") {  return "Estacional ingenuo"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t31 = v_m.metodo; if (__t31 === "Movil") {  return __unir("Promedio móvil n ", String(v_m.n)); } if (__t31 === "Simple") {  return __unir("Suavizamiento simple α 0.", String(v_m.alfa10)); } if (__t31 === "Holt") {  return __unir(__unir(__unir("Holt α 0.", String(v_m.alfa10)), " β 0."), String(v_m.beta10)); } if (__t31 === "Estacional") {  return "Estacional ingenuo"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_junto(v_ts, v_a, v_b) {
@@ -3196,12 +3156,12 @@ function f_r_candidatos(v_m) {
 }
 function f_describe(v_c, v_m) {
   let __r;
-  try { __r = (() => { const __t30 = v_c.metodo; if (__t30 === "Movil") {  return (__igual(v_m.metodo, "Movil") && __igual(v_m.n, v_c.n)); } if (__t30 === "Simple") {  return (__igual(v_m.metodo, "Simple") && __igual(v_m.alfa10, v_c.alfa10)); } if (__t30 === "Holt") {  return ((__igual(v_m.metodo, "Holt") && __igual(v_m.alfa10, v_c.alfa10)) && __igual(v_m.beta10, v_c.beta10)); } if (__t30 === "Estacional") {  return __igual(v_m.metodo, "Estacional"); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t32 = v_c.metodo; if (__t32 === "Movil") {  return (__igual(v_m.metodo, "Movil") && __igual(v_m.n, v_c.n)); } if (__t32 === "Simple") {  return (__igual(v_m.metodo, "Simple") && __igual(v_m.alfa10, v_c.alfa10)); } if (__t32 === "Holt") {  return ((__igual(v_m.metodo, "Holt") && __igual(v_m.alfa10, v_c.alfa10)) && __igual(v_m.beta10, v_c.beta10)); } if (__t32 === "Estacional") {  return __igual(v_m.metodo, "Estacional"); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_seg_de(v_f, v_c) {
   let __r;
-  try { __r = (() => { const __t31 = v_f; if ((__t31 && __t31.c === "Linea" && true && true && true && true && true && true)) { const v_a = __t31.a[0]; const v_b = __t31.a[1]; const v_a2 = __t31.a[2]; const v_b2 = __t31.a[3]; const v_g = __t31.a[4]; const v_col = __t31.a[5]; return (__igual(v_col, v_c) ? [({x1: v_a, y1: v_b, x2: v_a2, y2: v_b2})] : []); } if ((__t31 && __t31.c === "Circulo" && true && true && true && true)) { const v_a = __t31.a[0]; const v_b = __t31.a[1]; const v_rad = __t31.a[2]; const v_col = __t31.a[3]; return (__igual(v_col, v_c) ? [({x1: v_a, y1: v_b, x2: v_a, y2: v_b})] : []); } if (((__t31 === "Rect" || (__t31 && __t31.c === "Rect")) || (__t31 === "Letrero" || (__t31 && __t31.c === "Letrero")) || (__t31 === "Etiqueta" || (__t31 && __t31.c === "Etiqueta")) || (__t31 === "Caja" || (__t31 && __t31.c === "Caja")) || (__t31 === "Zona" || (__t31 && __t31.c === "Zona")))) {  return []; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t33 = v_f; if ((__t33 && __t33.c === "Linea" && true && true && true && true && true && true)) { const v_a = __t33.a[0]; const v_b = __t33.a[1]; const v_a2 = __t33.a[2]; const v_b2 = __t33.a[3]; const v_g = __t33.a[4]; const v_col = __t33.a[5]; return (__igual(v_col, v_c) ? [({x1: v_a, y1: v_b, x2: v_a2, y2: v_b2})] : []); } if ((__t33 && __t33.c === "Circulo" && true && true && true && true)) { const v_a = __t33.a[0]; const v_b = __t33.a[1]; const v_rad = __t33.a[2]; const v_col = __t33.a[3]; return (__igual(v_col, v_c) ? [({x1: v_a, y1: v_b, x2: v_a, y2: v_b})] : []); } if (((__t33 === "Rect" || (__t33 && __t33.c === "Rect")) || (__t33 === "Letrero" || (__t33 && __t33.c === "Letrero")) || (__t33 === "Etiqueta" || (__t33 && __t33.c === "Etiqueta")) || (__t33 === "Caja" || (__t33 && __t33.c === "Caja")) || (__t33 === "Zona" || (__t33 && __t33.c === "Zona")))) {  return []; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_lineas(v_fs, v_c) {
@@ -3236,7 +3196,7 @@ function f_r_tope(v_m) {
 }
 function f_r_nombre_mes(v_t) {
   let __r;
-  try { __r = (() => { const __t32 = __ultimos((["jul 2026", "ago 2026", "sep 2026", "oct 2026", "nov 2026", "dic 2026", "ene 2027", "feb 2027", "mar 2027", "abr 2027", "may 2027", "jun 2027"]).slice(0, Math.max(0, Math.trunc((v_t - 30)))), 1); if ((Array.isArray(__t32) && __t32.length === 1 && true)) { const v_s = __t32[0]; return v_s; } if (true) { const v_otro = __t32; return "?"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t34 = __ultimos((["jul 2026", "ago 2026", "sep 2026", "oct 2026", "nov 2026", "dic 2026", "ene 2027", "feb 2027", "mar 2027", "abr 2027", "may 2027", "jun 2027"]).slice(0, Math.max(0, Math.trunc((v_t - 30)))), 1); if ((Array.isArray(__t34) && __t34.length === 1 && true)) { const v_s = __t34[0]; return v_s; } if (true) { const v_otro = __t34; return "?"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_textos_columna(v_m, v_t) {
@@ -3246,7 +3206,7 @@ function f_textos_columna(v_m, v_t) {
 }
 function f_franja_de(v_f) {
   let __r;
-  try { __r = (() => { const __t33 = v_f; if ((__t33 && __t33.c === "Rect" && true && true && true && true && true)) { const v_a = __t33.a[0]; const v_b = __t33.a[1]; const v_w = __t33.a[2]; const v_h = __t33.a[3]; const v_col = __t33.a[4]; return (((__igual(v_col, "#fbf0d9") || __igual(v_col, "#e2f3e8")) && f_cerca(v_w, ((6 * 806) / 42))) ? [v_a] : []); } if (((__t33 === "Linea" || (__t33 && __t33.c === "Linea")) || (__t33 === "Circulo" || (__t33 && __t33.c === "Circulo")) || (__t33 === "Letrero" || (__t33 && __t33.c === "Letrero")) || (__t33 === "Etiqueta" || (__t33 && __t33.c === "Etiqueta")) || (__t33 === "Caja" || (__t33 && __t33.c === "Caja")) || (__t33 === "Zona" || (__t33 && __t33.c === "Zona")))) {  return []; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t35 = v_f; if ((__t35 && __t35.c === "Rect" && true && true && true && true && true)) { const v_a = __t35.a[0]; const v_b = __t35.a[1]; const v_w = __t35.a[2]; const v_h = __t35.a[3]; const v_col = __t35.a[4]; return (((__igual(v_col, "#fbf0d9") || __igual(v_col, "#e2f3e8")) && f_cerca(v_w, ((6 * 806) / 42))) ? [v_a] : []); } if (((__t35 === "Linea" || (__t35 && __t35.c === "Linea")) || (__t35 === "Circulo" || (__t35 && __t35.c === "Circulo")) || (__t35 === "Letrero" || (__t35 && __t35.c === "Letrero")) || (__t35 === "Etiqueta" || (__t35 && __t35.c === "Etiqueta")) || (__t35 === "Caja" || (__t35 && __t35.c === "Caja")) || (__t35 === "Zona" || (__t35 && __t35.c === "Zona")))) {  return []; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_fila_esperada(v_m, v_d, v_t) {
@@ -3254,7 +3214,7 @@ function f_fila_esperada(v_m, v_d, v_t) {
   try { __r = (() => { let v_fs = f_r_pron(v_d, v_m.metodo, v_m.n, v_m.alfa10, v_m.beta10, v_t); let v_pron = (v_fs).map((v_f) => String(__redondear(v_f, 0))); return ((v_t <= 36) ? __unir(__unir([f_r_nombre_mes(v_t), String(f_r_D(v_d, v_t))], v_pron), (v_fs).map((v_f) => f_r_un_decimal(Math.abs((f_r_D(v_d, v_t) - v_f))))) : __unir([f_r_nombre_mes(v_t)], v_pron)); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { indicador: f_indicador, movil: f_movil, r_nombre_mes: f_r_nombre_mes, entero: f_entero, ajuste_de: f_ajuste_de, maximo: f_maximo, con_demanda: f_con_demanda, r_ses: f_r_ses, r_metodo_texto: f_r_metodo_texto, un_decimal: f_un_decimal, r_holt: f_r_holt, simple: f_simple, mover: f_mover, nombre_metodo: f_nombre_metodo, r_med: f_r_med, promedio: f_promedio, paso_x: f_paso_x, px: f_px, valores_mes: f_valores_mes, usa: f_usa, mejor: f_mejor, fila_esperada: f_fila_esperada, py: f_py, holt: f_holt, nombre_mes: f_nombre_mes, boton: f_boton, junto: f_junto, tope: f_tope, valores_dibujados: f_valores_dibujados, opcion: f_opcion, pronosticos: f_pronosticos, con_signo: f_con_signo, r_mov: f_r_mov, avisos: f_avisos, nombre_param: f_nombre_param, r_D: f_r_D, holt_desde: f_holt_desde, r_tope: f_r_tope, total_futuro: f_total_futuro, candidatos: f_candidatos, con_ref: f_con_ref, r_x: f_r_x, r_ses_lista: f_r_ses_lista, r_candidatos: f_r_candidatos, refaccion_de: f_refaccion_de, marca_enero: f_marca_enero, columna: f_columna, r_signo: f_r_signo, r_medidas: f_r_medidas, lineas: f_lineas, minimo: f_minimo, coincide: f_coincide, demanda_de: f_demanda_de, textos_columna: f_textos_columna, cerca: f_cerca, mundo_inicial: f_mundo_inicial, r_pron: f_r_pron, r_y: f_r_y, extender: f_extender, iguales: f_iguales, ventana: f_ventana, r_lt_lista: f_r_lt_lista, valor_param: f_valor_param, segmentos: f_segmentos, actualizar: f_actualizar, estados_holt: f_estados_holt, guia: f_guia, dibujar: f_dibujar, encabezado: f_encabezado, r_un_decimal: f_r_un_decimal, fila_param: f_fila_param, medidas: f_medidas, texto_param: f_texto_param, r_todos_metodos: f_r_todos_metodos, correr: f_correr, texto_metodo: f_texto_metodo, grafica: f_grafica, r_est: f_r_est, pron_de: f_pron_de, futuro_de: f_futuro_de, seg_de: f_seg_de, controles: f_controles, r_dibujados: f_r_dibujados, circulos: f_circulos, pares_prueba: f_pares_prueba, leyenda: f_leyenda, r_dem: f_r_dem, r_meses: f_r_meses, franja_de: f_franja_de, candidato: f_candidato, estacional: f_estacional, poner: f_poner, medidas_de: f_medidas_de, describe: f_describe, tabla: f_tabla, r_f_prueba: f_r_f_prueba, puntos_demanda: f_puntos_demanda, ses_desde: f_ses_desde, r_prueba: f_r_prueba, constantes: { ACENTO: C_ACENTO, GY0: C_GY0, ROJO_SUAVE: C_ROJO_SUAVE, GY1: C_GY1, BOTON: C_BOTON, OSCURO: C_OSCURO, ROJO: C_ROJO, COLOR_DEMANDA: C_COLOR_DEMANDA, COLOR_PRONOSTICO: C_COLOR_PRONOSTICO, N_MIN: C_N_MIN, HORIZONTE: C_HORIZONTE, TABLA_PASO: C_TABLA_PASO, GX0: C_GX0, TINTA: C_TINTA, FRANJA_PRUEBA: C_FRANJA_PRUEBA, GRIS_CLARO: C_GRIS_CLARO, BLANCO: C_BLANCO, GX1: C_GX1, PANEL_ANCHO: C_PANEL_ANCHO, FRANJA_PRONOSTICO: C_FRANJA_PRONOSTICO, GRAF_ANCHO: C_GRAF_ANCHO, ALTO: C_ALTO, PANEL_X: C_PANEL_X, GUIA: C_GUIA, TABLA_X0: C_TABLA_X0, COLOR_AJUSTE: C_COLOR_AJUSTE, PRUEBA_DESDE: C_PRUEBA_DESDE, PANEL_Y: C_PANEL_Y, MESES: C_MESES, GRIS: C_GRIS, ANCHO: C_ANCHO, TABLA_Y: C_TABLA_Y, GRAF_X: C_GRAF_X, D_MAX: C_D_MAX, FONDO: C_FONDO, N_MAX: C_N_MAX, D_MIN: C_D_MIN, TOTAL_MESES: C_TOTAL_MESES }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
+const Xyn = { medidas_de: f_medidas_de, valor_param: f_valor_param, fila_param: f_fila_param, r_prueba: f_r_prueba, nombre_metodo: f_nombre_metodo, seg_de: f_seg_de, ventana: f_ventana, mejor: f_mejor, estacional: f_estacional, r_nombre_mes: f_r_nombre_mes, correr: f_correr, puntos_demanda: f_puntos_demanda, lineas: f_lineas, encabezado: f_encabezado, r_est: f_r_est, junto: f_junto, r_un_decimal: f_r_un_decimal, futuro_de: f_futuro_de, un_decimal: f_un_decimal, r_tope: f_r_tope, r_medidas: f_r_medidas, r_signo: f_r_signo, estados_holt: f_estados_holt, fila_esperada: f_fila_esperada, r_dibujados: f_r_dibujados, r_ses: f_r_ses, poner: f_poner, px: f_px, demanda_de: f_demanda_de, total_futuro: f_total_futuro, r_candidatos: f_r_candidatos, describe: f_describe, pronosticos: f_pronosticos, ajuste_de: f_ajuste_de, movil: f_movil, indicador: f_indicador, extender: f_extender, leyenda: f_leyenda, texto_param: f_texto_param, pares_prueba: f_pares_prueba, grafica: f_grafica, medidas: f_medidas, r_holt: f_r_holt, mover: f_mover, nombre_param: f_nombre_param, valores_dibujados: f_valores_dibujados, avisos: f_avisos, cerca: f_cerca, r_metodo_texto: f_r_metodo_texto, r_mov: f_r_mov, paso_x: f_paso_x, r_paso: f_r_paso, pron_de: f_pron_de, r_med: f_r_med, controles: f_controles, r_x: f_r_x, texto_metodo: f_texto_metodo, r_D: f_r_D, con_signo: f_con_signo, candidatos: f_candidatos, opcion: f_opcion, mundo_inicial: f_mundo_inicial, r_lt_lista: f_r_lt_lista, r_pron: f_r_pron, coincide: f_coincide, maximo: f_maximo, minimo: f_minimo, marca_enero: f_marca_enero, valores_mes: f_valores_mes, guia: f_guia, simple: f_simple, refaccion_de: f_refaccion_de, promedio: f_promedio, nombre_mes: f_nombre_mes, r_dem: f_r_dem, r_ses_lista: f_r_ses_lista, iguales: f_iguales, circulos: f_circulos, candidato: f_candidato, holt: f_holt, py: f_py, r_todos_metodos: f_r_todos_metodos, franja_de: f_franja_de, r_f_prueba: f_r_f_prueba, paso_holt: f_paso_holt, boton: f_boton, r_y: f_r_y, r_meses: f_r_meses, dibujar: f_dibujar, usa: f_usa, tabla: f_tabla, segmentos: f_segmentos, textos_columna: f_textos_columna, entero: f_entero, tope: f_tope, columna: f_columna, con_demanda: f_con_demanda, actualizar: f_actualizar, con_ref: f_con_ref, constantes: { GY1: C_GY1, GRIS_CLARO: C_GRIS_CLARO, ACENTO: C_ACENTO, PANEL_ANCHO: C_PANEL_ANCHO, TOTAL_MESES: C_TOTAL_MESES, PRUEBA_DESDE: C_PRUEBA_DESDE, COLOR_PRONOSTICO: C_COLOR_PRONOSTICO, D_MAX: C_D_MAX, TABLA_PASO: C_TABLA_PASO, HORIZONTE: C_HORIZONTE, ALTO: C_ALTO, TABLA_X0: C_TABLA_X0, GRAF_ANCHO: C_GRAF_ANCHO, D_MIN: C_D_MIN, N_MIN: C_N_MIN, OSCURO: C_OSCURO, N_MAX: C_N_MAX, COLOR_DEMANDA: C_COLOR_DEMANDA, COLOR_AJUSTE: C_COLOR_AJUSTE, ANCHO: C_ANCHO, PANEL_X: C_PANEL_X, FONDO: C_FONDO, GRIS: C_GRIS, GUIA: C_GUIA, ROJO_SUAVE: C_ROJO_SUAVE, GX0: C_GX0, BOTON: C_BOTON, TABLA_Y: C_TABLA_Y, FRANJA_PRONOSTICO: C_FRANJA_PRONOSTICO, FRANJA_PRUEBA: C_FRANJA_PRUEBA, PANEL_Y: C_PANEL_Y, ROJO: C_ROJO, GX1: C_GX1, GRAF_X: C_GRAF_X, MESES: C_MESES, TINTA: C_TINTA, GY0: C_GY0, BLANCO: C_BLANCO }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
 <script id="fuenteHo" type="text/plain">// Anfitrión genérico para módulos de Xyn con interfaz. No sabe nada de embarques:
 // pinta las figuras que devuelve dibujar, entrega como evento el valor que lleva la Zona donde se hizo clic
 // y guarda el modelo en el navegador para que los cambios sobrevivan a una recarga.
@@ -3383,29 +3343,24 @@ function f_movil(v_d, v_n) {
   try { __r = (Array.from({length: C_TOTAL_MESES}, (_, i) => i)).filter((v_k) => (v_k >= v_n)).map((v_k) => ({mes: (v_k + 1), valor: ((f_ventana(v_d, Math.min(v_k, C_MESES), v_n)).reduce((s, v) => s + v, 0) / v_n)})); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-function f_ses_desde(v_ds, v_a, v_f, v_mes) {
-  let __r;
-  try { __r = (() => { const __t2 = v_ds; if ((Array.isArray(__t2) && __t2.length === 0)) {  return [({mes: v_mes, valor: v_f})]; } if ((Array.isArray(__t2) && __t2.length >= 1 && true)) { const v_x = __t2[0]; const v_resto = __t2.slice(1); return __unir([({mes: v_mes, valor: v_f})], f_ses_desde(v_resto, v_a, ((v_a * v_x) + ((1 - v_a) * v_f)), (v_mes + 1))); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
-  return __r;
-}
 function f_extender(v_pts) {
   let __r;
-  try { __r = (() => { const __t3 = __ultimos(v_pts, 1); if ((Array.isArray(__t3) && __t3.length === 1 && true)) { const v_p = __t3[0]; return __unir(v_pts, (Array.from({length: ((C_TOTAL_MESES - v_p.mes) + 1)}, (_, i) => i)).filter((v_h) => (v_h >= 1)).map((v_h) => ({mes: (v_p.mes + v_h), valor: v_p.valor}))); } if (true) { const v_otro = __t3; return v_pts; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t2 = __ultimos(v_pts, 1); if ((Array.isArray(__t2) && __t2.length === 1 && true)) { const v_p = __t2[0]; return __unir(v_pts, (Array.from({length: ((C_TOTAL_MESES - v_p.mes) + 1)}, (_, i) => i)).filter((v_h) => (v_h >= 1)).map((v_h) => ({mes: (v_p.mes + v_h), valor: v_p.valor}))); } if (true) { const v_otro = __t2; return v_pts; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_simple(v_d, v_a) {
   let __r;
-  try { __r = (() => { const __t4 = v_d; if ((Array.isArray(__t4) && __t4.length === 0)) {  return []; } if ((Array.isArray(__t4) && __t4.length >= 1 && true)) { const v_d1 = __t4[0]; const v_resto = __t4.slice(1); return f_extender(f_ses_desde(v_resto, v_a, v_d1, 2)); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t3 = v_d; if ((Array.isArray(__t3) && __t3.length === 0)) {  return []; } if ((Array.isArray(__t3) && __t3.length >= 1 && true)) { const v_d1 = __t3[0]; const v_resto = __t3.slice(1); return (() => { let v_fs = (() => { let v_f = v_d1; const __t4 = [v_f]; for (const v_x of v_resto) { v_f = ((v_a * v_x) + ((1 - v_a) * v_f)); __t4.push(v_f); } return __t4; })(); return f_extender((v_fs).flatMap((v_f, v_k) => (true) ? [({mes: (v_k + 2), valor: v_f})] : [])); })(); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-function f_holt_desde(v_ds, v_a, v_b, v_l, v_t, v_mes) {
+function f_paso_holt(v_e, v_x, v_a, v_b) {
   let __r;
-  try { __r = (() => { let v_este = [({mes: v_mes, nivel: v_l, tend: v_t})]; return (() => { const __t5 = v_ds; if ((Array.isArray(__t5) && __t5.length === 0)) {  return v_este; } if ((Array.isArray(__t5) && __t5.length >= 1 && true)) { const v_x = __t5[0]; const v_resto = __t5.slice(1); return (() => { let v_l2 = ((v_a * v_x) + ((1 - v_a) * (v_l + v_t))); let v_t2 = ((v_b * (v_l2 - v_l)) + ((1 - v_b) * v_t)); return __unir(v_este, f_holt_desde(v_resto, v_a, v_b, v_l2, v_t2, (v_mes + 1))); })(); } throw new Error("segun sin caso"); })(); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_nivel = ((v_a * v_x) + ((1 - v_a) * (v_e.nivel + v_e.tend))); return ({mes: (v_e.mes + 1), nivel: v_nivel, tend: ((v_b * (v_nivel - v_e.nivel)) + ((1 - v_b) * v_e.tend))}); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_estados_holt(v_d, v_a, v_b) {
   let __r;
-  try { __r = (() => { const __t6 = v_d; if ((Array.isArray(__t6) && __t6.length >= 2 && true && true)) { const v_d1 = __t6[0]; const v_d2 = __t6[1]; const v_resto = __t6.slice(2); return f_holt_desde(__unir([v_d2], v_resto), v_a, v_b, v_d1, (v_d2 - v_d1), 1); } if (true) { const v_otro = __t6; return []; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t5 = v_d; if ((Array.isArray(__t5) && __t5.length >= 2 && true && true)) { const v_d1 = __t5[0]; const v_d2 = __t5[1]; const v_resto = __t5.slice(2); return (() => { let v_e = ({mes: 1, nivel: v_d1, tend: (v_d2 - v_d1)}); const __t6 = [v_e]; for (const v_x of __unir([v_d2], v_resto)) { v_e = f_paso_holt(v_e, v_x, v_a, v_b); __t6.push(v_e); } return __t6; })(); } if (true) { const v_otro = __t5; return []; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_holt(v_d, v_a, v_b) {
@@ -3642,7 +3597,7 @@ function f_marca_enero(v_t) {
 function f_segmentos(v_pts, v_tp, v_color, v_grosor) {
   if (!((v_tp > 0))) throw new ContratoRoto("contrato roto: «segmentos» requiere tp > 0");
   let __r;
-  try { __r = (() => { const __t22 = v_pts; if ((Array.isArray(__t22) && __t22.length >= 2 && true && true)) { const v_a = __t22[0]; const v_b = __t22[1]; const v_resto = __t22.slice(2); return __unir([({c: "Linea", a: [f_px(v_a.mes), f_py(v_a.valor, v_tp), f_px(v_b.mes), f_py(v_b.valor, v_tp), v_grosor, v_color]})], f_segmentos(__unir([v_b], v_resto), v_tp, v_color, v_grosor)); } if (true) { const v_otro = __t22; return []; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_siguientes = __ultimos(v_pts, ((v_pts).length - 1)); return (((__t22) => (v_pts).slice(0, __t22.length).flatMap((v_a, __i) => { const v_b = __t22[__i]; return (true) ? [({c: "Linea", a: [f_px(v_a.mes), f_py(v_a.valor, v_tp), f_px(v_b.mes), f_py(v_b.valor, v_tp), v_grosor, v_color]})] : []; }))(v_siguientes)); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_leyenda() {
@@ -3682,7 +3637,7 @@ function f_r_mov(v_d, v_n, v_t) {
 }
 function f_r_ses_lista(v_d, v_a, v_t) {
   let __r;
-  try { __r = ((v_t <= 2) ? [f_r_D(v_d, 1)] : (() => { let v_antes = f_r_ses_lista(v_d, v_a, (v_t - 1)); return (() => { const __t25 = __ultimos(v_antes, 1); if ((Array.isArray(__t25) && __t25.length === 1 && true)) { const v_f = __t25[0]; return __unir(v_antes, [((v_a * f_r_D(v_d, (v_t - 1))) + ((1 - v_a) * v_f))]); } if (true) { const v_otro = __t25; return v_antes; } throw new Error("segun sin caso"); })(); })()); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_f = f_r_D(v_d, 1); const __t25 = [v_f]; for (const v_k of Array.from({length: (v_t - 2)}, (_, i) => i)) { v_f = ((v_a * f_r_D(v_d, (v_k + 2))) + ((1 - v_a) * v_f)); __t25.push(v_f); } return __t25; })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_ses(v_d, v_a, v_t) {
@@ -3692,7 +3647,12 @@ function f_r_ses(v_d, v_a, v_t) {
 }
 function f_r_lt_lista(v_d, v_a, v_b, v_t) {
   let __r;
-  try { __r = ((v_t <= 1) ? [({l: f_r_D(v_d, 1), tr: (f_r_D(v_d, 2) - f_r_D(v_d, 1))})] : (() => { let v_antes = f_r_lt_lista(v_d, v_a, v_b, (v_t - 1)); return (() => { const __t26 = __ultimos(v_antes, 1); if ((Array.isArray(__t26) && __t26.length === 1 && true)) { const v_q = __t26[0]; return (() => { let v_l = ((v_a * f_r_D(v_d, v_t)) + ((1 - v_a) * (v_q.l + v_q.tr))); return __unir(v_antes, [({l: v_l, tr: ((v_b * (v_l - v_q.l)) + ((1 - v_b) * v_q.tr))})]); })(); } if (true) { const v_otro = __t26; return v_antes; } throw new Error("segun sin caso"); })(); })()); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_q = ({l: f_r_D(v_d, 1), tr: (f_r_D(v_d, 2) - f_r_D(v_d, 1))}); const __t26 = [v_q]; for (const v_k of Array.from({length: (v_t - 1)}, (_, i) => i)) { v_q = f_r_paso(v_q, f_r_D(v_d, (v_k + 2)), v_a, v_b); __t26.push(v_q); } return __t26; })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_r_paso(v_q, v_x, v_a, v_b) {
+  let __r;
+  try { __r = (() => { let v_l = ((v_a * v_x) + ((1 - v_a) * (v_q.l + v_q.tr))); return ({l: v_l, tr: ((v_b * (v_l - v_q.l)) + ((1 - v_b) * v_q.tr))}); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_holt(v_d, v_a, v_b, v_t) {
@@ -3727,7 +3687,7 @@ function f_r_f_prueba(v_d, v_metodo, v_n, v_a10, v_b10) {
 }
 function f_r_medidas(v_d, v_metodo, v_n, v_a10, v_b10) {
   let __r;
-  try { __r = (() => { let v_ps = ((f_r_prueba()).flatMap((v_t, v_i) => (true) ? [(f_r_f_prueba(v_d, v_metodo, v_n, v_a10, v_b10)).flatMap((v_f, v_j) => (__igual(v_i, v_j)) ? [({mes: v_t, real: f_r_D(v_d, v_t), pron: v_f})] : [])] : [])).flat(); let v_k = (v_ps).length; return (__igual(v_k, 0) ? ({mape: 0, mae: 0, sesgo: 0}) : ({mape: ((((v_ps).map((v_q) => (Math.abs((v_q.real - v_q.pron)) / v_q.real))).reduce((s, v) => s + v, 0) / v_k) * 100), mae: (((v_ps).map((v_q) => Math.abs((v_q.real - v_q.pron)))).reduce((s, v) => s + v, 0) / v_k), sesgo: (((v_ps).map((v_q) => (v_q.pron - v_q.real))).reduce((s, v) => s + v, 0) / v_k)})); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_ps = (((__t29) => (f_r_prueba()).slice(0, __t29.length).flatMap((v_t, __i) => { const v_f = __t29[__i]; return (true) ? [({mes: v_t, real: f_r_D(v_d, v_t), pron: v_f})] : []; }))(f_r_f_prueba(v_d, v_metodo, v_n, v_a10, v_b10))); let v_k = (v_ps).length; return (__igual(v_k, 0) ? ({mape: 0, mae: 0, sesgo: 0}) : ({mape: ((((v_ps).map((v_q) => (Math.abs((v_q.real - v_q.pron)) / v_q.real))).reduce((s, v) => s + v, 0) / v_k) * 100), mae: (((v_ps).map((v_q) => Math.abs((v_q.real - v_q.pron)))).reduce((s, v) => s + v, 0) / v_k), sesgo: (((v_ps).map((v_q) => (v_q.pron - v_q.real))).reduce((s, v) => s + v, 0) / v_k)})); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_med(v_m) {
@@ -3742,7 +3702,7 @@ function f_cerca(v_a, v_b) {
 }
 function f_iguales(v_xs, v_ys) {
   let __r;
-  try { __r = (__igual((v_xs).length, (v_ys).length) && (((v_xs).flatMap((v_x, v_i) => (true) ? [(v_ys).flatMap((v_yv, v_j) => (__igual(v_i, v_j)) ? [f_cerca(v_x, v_yv)] : [])] : [])).flat()).every((b) => b)); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (__igual((v_xs).length, (v_ys).length) && ((((__t30) => (v_xs).slice(0, __t30.length).flatMap((v_x, __i) => { const v_yv = __t30[__i]; return (true) ? [f_cerca(v_x, v_yv)] : []; }))(v_ys))).every((b) => b)); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_valores_mes(v_pts, v_t) {
@@ -3767,7 +3727,7 @@ function f_r_signo(v_x) {
 }
 function f_r_metodo_texto(v_m) {
   let __r;
-  try { __r = (() => { const __t29 = v_m.metodo; if (__t29 === "Movil") {  return __unir("Promedio móvil n ", String(v_m.n)); } if (__t29 === "Simple") {  return __unir("Suavizamiento simple α 0.", String(v_m.alfa10)); } if (__t29 === "Holt") {  return __unir(__unir(__unir("Holt α 0.", String(v_m.alfa10)), " β 0."), String(v_m.beta10)); } if (__t29 === "Estacional") {  return "Estacional ingenuo"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t31 = v_m.metodo; if (__t31 === "Movil") {  return __unir("Promedio móvil n ", String(v_m.n)); } if (__t31 === "Simple") {  return __unir("Suavizamiento simple α 0.", String(v_m.alfa10)); } if (__t31 === "Holt") {  return __unir(__unir(__unir("Holt α 0.", String(v_m.alfa10)), " β 0."), String(v_m.beta10)); } if (__t31 === "Estacional") {  return "Estacional ingenuo"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_junto(v_ts, v_a, v_b) {
@@ -3797,12 +3757,12 @@ function f_r_candidatos(v_m) {
 }
 function f_describe(v_c, v_m) {
   let __r;
-  try { __r = (() => { const __t30 = v_c.metodo; if (__t30 === "Movil") {  return (__igual(v_m.metodo, "Movil") && __igual(v_m.n, v_c.n)); } if (__t30 === "Simple") {  return (__igual(v_m.metodo, "Simple") && __igual(v_m.alfa10, v_c.alfa10)); } if (__t30 === "Holt") {  return ((__igual(v_m.metodo, "Holt") && __igual(v_m.alfa10, v_c.alfa10)) && __igual(v_m.beta10, v_c.beta10)); } if (__t30 === "Estacional") {  return __igual(v_m.metodo, "Estacional"); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t32 = v_c.metodo; if (__t32 === "Movil") {  return (__igual(v_m.metodo, "Movil") && __igual(v_m.n, v_c.n)); } if (__t32 === "Simple") {  return (__igual(v_m.metodo, "Simple") && __igual(v_m.alfa10, v_c.alfa10)); } if (__t32 === "Holt") {  return ((__igual(v_m.metodo, "Holt") && __igual(v_m.alfa10, v_c.alfa10)) && __igual(v_m.beta10, v_c.beta10)); } if (__t32 === "Estacional") {  return __igual(v_m.metodo, "Estacional"); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_seg_de(v_f, v_c) {
   let __r;
-  try { __r = (() => { const __t31 = v_f; if ((__t31 && __t31.c === "Linea" && true && true && true && true && true && true)) { const v_a = __t31.a[0]; const v_b = __t31.a[1]; const v_a2 = __t31.a[2]; const v_b2 = __t31.a[3]; const v_g = __t31.a[4]; const v_col = __t31.a[5]; return (__igual(v_col, v_c) ? [({x1: v_a, y1: v_b, x2: v_a2, y2: v_b2})] : []); } if ((__t31 && __t31.c === "Circulo" && true && true && true && true)) { const v_a = __t31.a[0]; const v_b = __t31.a[1]; const v_rad = __t31.a[2]; const v_col = __t31.a[3]; return (__igual(v_col, v_c) ? [({x1: v_a, y1: v_b, x2: v_a, y2: v_b})] : []); } if (((__t31 === "Rect" || (__t31 && __t31.c === "Rect")) || (__t31 === "Letrero" || (__t31 && __t31.c === "Letrero")) || (__t31 === "Etiqueta" || (__t31 && __t31.c === "Etiqueta")) || (__t31 === "Caja" || (__t31 && __t31.c === "Caja")) || (__t31 === "Zona" || (__t31 && __t31.c === "Zona")))) {  return []; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t33 = v_f; if ((__t33 && __t33.c === "Linea" && true && true && true && true && true && true)) { const v_a = __t33.a[0]; const v_b = __t33.a[1]; const v_a2 = __t33.a[2]; const v_b2 = __t33.a[3]; const v_g = __t33.a[4]; const v_col = __t33.a[5]; return (__igual(v_col, v_c) ? [({x1: v_a, y1: v_b, x2: v_a2, y2: v_b2})] : []); } if ((__t33 && __t33.c === "Circulo" && true && true && true && true)) { const v_a = __t33.a[0]; const v_b = __t33.a[1]; const v_rad = __t33.a[2]; const v_col = __t33.a[3]; return (__igual(v_col, v_c) ? [({x1: v_a, y1: v_b, x2: v_a, y2: v_b})] : []); } if (((__t33 === "Rect" || (__t33 && __t33.c === "Rect")) || (__t33 === "Letrero" || (__t33 && __t33.c === "Letrero")) || (__t33 === "Etiqueta" || (__t33 && __t33.c === "Etiqueta")) || (__t33 === "Caja" || (__t33 && __t33.c === "Caja")) || (__t33 === "Zona" || (__t33 && __t33.c === "Zona")))) {  return []; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_lineas(v_fs, v_c) {
@@ -3837,7 +3797,7 @@ function f_r_tope(v_m) {
 }
 function f_r_nombre_mes(v_t) {
   let __r;
-  try { __r = (() => { const __t32 = __ultimos((["jul 2026", "ago 2026", "sep 2026", "oct 2026", "nov 2026", "dic 2026", "ene 2027", "feb 2027", "mar 2027", "abr 2027", "may 2027", "jun 2027"]).slice(0, Math.max(0, Math.trunc((v_t - 30)))), 1); if ((Array.isArray(__t32) && __t32.length === 1 && true)) { const v_s = __t32[0]; return v_s; } if (true) { const v_otro = __t32; return "?"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t34 = __ultimos((["jul 2026", "ago 2026", "sep 2026", "oct 2026", "nov 2026", "dic 2026", "ene 2027", "feb 2027", "mar 2027", "abr 2027", "may 2027", "jun 2027"]).slice(0, Math.max(0, Math.trunc((v_t - 30)))), 1); if ((Array.isArray(__t34) && __t34.length === 1 && true)) { const v_s = __t34[0]; return v_s; } if (true) { const v_otro = __t34; return "?"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_textos_columna(v_m, v_t) {
@@ -3847,7 +3807,7 @@ function f_textos_columna(v_m, v_t) {
 }
 function f_franja_de(v_f) {
   let __r;
-  try { __r = (() => { const __t33 = v_f; if ((__t33 && __t33.c === "Rect" && true && true && true && true && true)) { const v_a = __t33.a[0]; const v_b = __t33.a[1]; const v_w = __t33.a[2]; const v_h = __t33.a[3]; const v_col = __t33.a[4]; return (((__igual(v_col, "#fbf0d9") || __igual(v_col, "#e2f3e8")) && f_cerca(v_w, ((6 * 806) / 42))) ? [v_a] : []); } if (((__t33 === "Linea" || (__t33 && __t33.c === "Linea")) || (__t33 === "Circulo" || (__t33 && __t33.c === "Circulo")) || (__t33 === "Letrero" || (__t33 && __t33.c === "Letrero")) || (__t33 === "Etiqueta" || (__t33 && __t33.c === "Etiqueta")) || (__t33 === "Caja" || (__t33 && __t33.c === "Caja")) || (__t33 === "Zona" || (__t33 && __t33.c === "Zona")))) {  return []; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t35 = v_f; if ((__t35 && __t35.c === "Rect" && true && true && true && true && true)) { const v_a = __t35.a[0]; const v_b = __t35.a[1]; const v_w = __t35.a[2]; const v_h = __t35.a[3]; const v_col = __t35.a[4]; return (((__igual(v_col, "#fbf0d9") || __igual(v_col, "#e2f3e8")) && f_cerca(v_w, ((6 * 806) / 42))) ? [v_a] : []); } if (((__t35 === "Linea" || (__t35 && __t35.c === "Linea")) || (__t35 === "Circulo" || (__t35 && __t35.c === "Circulo")) || (__t35 === "Letrero" || (__t35 && __t35.c === "Letrero")) || (__t35 === "Etiqueta" || (__t35 && __t35.c === "Etiqueta")) || (__t35 === "Caja" || (__t35 && __t35.c === "Caja")) || (__t35 === "Zona" || (__t35 && __t35.c === "Zona")))) {  return []; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_fila_esperada(v_m, v_d, v_t) {
@@ -3855,7 +3815,7 @@ function f_fila_esperada(v_m, v_d, v_t) {
   try { __r = (() => { let v_fs = f_r_pron(v_d, v_m.metodo, v_m.n, v_m.alfa10, v_m.beta10, v_t); let v_pron = (v_fs).map((v_f) => String(__redondear(v_f, 0))); return ((v_t <= 36) ? __unir(__unir([f_r_nombre_mes(v_t), String(f_r_D(v_d, v_t))], v_pron), (v_fs).map((v_f) => f_r_un_decimal(Math.abs((f_r_D(v_d, v_t) - v_f))))) : __unir([f_r_nombre_mes(v_t)], v_pron)); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { indicador: f_indicador, movil: f_movil, r_nombre_mes: f_r_nombre_mes, entero: f_entero, ajuste_de: f_ajuste_de, maximo: f_maximo, con_demanda: f_con_demanda, r_ses: f_r_ses, r_metodo_texto: f_r_metodo_texto, un_decimal: f_un_decimal, r_holt: f_r_holt, simple: f_simple, mover: f_mover, nombre_metodo: f_nombre_metodo, r_med: f_r_med, promedio: f_promedio, paso_x: f_paso_x, px: f_px, valores_mes: f_valores_mes, usa: f_usa, mejor: f_mejor, fila_esperada: f_fila_esperada, py: f_py, holt: f_holt, nombre_mes: f_nombre_mes, boton: f_boton, junto: f_junto, tope: f_tope, valores_dibujados: f_valores_dibujados, opcion: f_opcion, pronosticos: f_pronosticos, con_signo: f_con_signo, r_mov: f_r_mov, avisos: f_avisos, nombre_param: f_nombre_param, r_D: f_r_D, holt_desde: f_holt_desde, r_tope: f_r_tope, total_futuro: f_total_futuro, candidatos: f_candidatos, con_ref: f_con_ref, r_x: f_r_x, r_ses_lista: f_r_ses_lista, r_candidatos: f_r_candidatos, refaccion_de: f_refaccion_de, marca_enero: f_marca_enero, columna: f_columna, r_signo: f_r_signo, r_medidas: f_r_medidas, lineas: f_lineas, minimo: f_minimo, coincide: f_coincide, demanda_de: f_demanda_de, textos_columna: f_textos_columna, cerca: f_cerca, mundo_inicial: f_mundo_inicial, r_pron: f_r_pron, r_y: f_r_y, extender: f_extender, iguales: f_iguales, ventana: f_ventana, r_lt_lista: f_r_lt_lista, valor_param: f_valor_param, segmentos: f_segmentos, actualizar: f_actualizar, estados_holt: f_estados_holt, guia: f_guia, dibujar: f_dibujar, encabezado: f_encabezado, r_un_decimal: f_r_un_decimal, fila_param: f_fila_param, medidas: f_medidas, texto_param: f_texto_param, r_todos_metodos: f_r_todos_metodos, correr: f_correr, texto_metodo: f_texto_metodo, grafica: f_grafica, r_est: f_r_est, pron_de: f_pron_de, futuro_de: f_futuro_de, seg_de: f_seg_de, controles: f_controles, r_dibujados: f_r_dibujados, circulos: f_circulos, pares_prueba: f_pares_prueba, leyenda: f_leyenda, r_dem: f_r_dem, r_meses: f_r_meses, franja_de: f_franja_de, candidato: f_candidato, estacional: f_estacional, poner: f_poner, medidas_de: f_medidas_de, describe: f_describe, tabla: f_tabla, r_f_prueba: f_r_f_prueba, puntos_demanda: f_puntos_demanda, ses_desde: f_ses_desde, r_prueba: f_r_prueba, constantes: { ACENTO: C_ACENTO, GY0: C_GY0, ROJO_SUAVE: C_ROJO_SUAVE, GY1: C_GY1, BOTON: C_BOTON, OSCURO: C_OSCURO, ROJO: C_ROJO, COLOR_DEMANDA: C_COLOR_DEMANDA, COLOR_PRONOSTICO: C_COLOR_PRONOSTICO, N_MIN: C_N_MIN, HORIZONTE: C_HORIZONTE, TABLA_PASO: C_TABLA_PASO, GX0: C_GX0, TINTA: C_TINTA, FRANJA_PRUEBA: C_FRANJA_PRUEBA, GRIS_CLARO: C_GRIS_CLARO, BLANCO: C_BLANCO, GX1: C_GX1, PANEL_ANCHO: C_PANEL_ANCHO, FRANJA_PRONOSTICO: C_FRANJA_PRONOSTICO, GRAF_ANCHO: C_GRAF_ANCHO, ALTO: C_ALTO, PANEL_X: C_PANEL_X, GUIA: C_GUIA, TABLA_X0: C_TABLA_X0, COLOR_AJUSTE: C_COLOR_AJUSTE, PRUEBA_DESDE: C_PRUEBA_DESDE, PANEL_Y: C_PANEL_Y, MESES: C_MESES, GRIS: C_GRIS, ANCHO: C_ANCHO, TABLA_Y: C_TABLA_Y, GRAF_X: C_GRAF_X, D_MAX: C_D_MAX, FONDO: C_FONDO, N_MAX: C_N_MAX, D_MIN: C_D_MIN, TOTAL_MESES: C_TOTAL_MESES }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
+const Xyn = { medidas_de: f_medidas_de, valor_param: f_valor_param, fila_param: f_fila_param, r_prueba: f_r_prueba, nombre_metodo: f_nombre_metodo, seg_de: f_seg_de, ventana: f_ventana, mejor: f_mejor, estacional: f_estacional, r_nombre_mes: f_r_nombre_mes, correr: f_correr, puntos_demanda: f_puntos_demanda, lineas: f_lineas, encabezado: f_encabezado, r_est: f_r_est, junto: f_junto, r_un_decimal: f_r_un_decimal, futuro_de: f_futuro_de, un_decimal: f_un_decimal, r_tope: f_r_tope, r_medidas: f_r_medidas, r_signo: f_r_signo, estados_holt: f_estados_holt, fila_esperada: f_fila_esperada, r_dibujados: f_r_dibujados, r_ses: f_r_ses, poner: f_poner, px: f_px, demanda_de: f_demanda_de, total_futuro: f_total_futuro, r_candidatos: f_r_candidatos, describe: f_describe, pronosticos: f_pronosticos, ajuste_de: f_ajuste_de, movil: f_movil, indicador: f_indicador, extender: f_extender, leyenda: f_leyenda, texto_param: f_texto_param, pares_prueba: f_pares_prueba, grafica: f_grafica, medidas: f_medidas, r_holt: f_r_holt, mover: f_mover, nombre_param: f_nombre_param, valores_dibujados: f_valores_dibujados, avisos: f_avisos, cerca: f_cerca, r_metodo_texto: f_r_metodo_texto, r_mov: f_r_mov, paso_x: f_paso_x, r_paso: f_r_paso, pron_de: f_pron_de, r_med: f_r_med, controles: f_controles, r_x: f_r_x, texto_metodo: f_texto_metodo, r_D: f_r_D, con_signo: f_con_signo, candidatos: f_candidatos, opcion: f_opcion, mundo_inicial: f_mundo_inicial, r_lt_lista: f_r_lt_lista, r_pron: f_r_pron, coincide: f_coincide, maximo: f_maximo, minimo: f_minimo, marca_enero: f_marca_enero, valores_mes: f_valores_mes, guia: f_guia, simple: f_simple, refaccion_de: f_refaccion_de, promedio: f_promedio, nombre_mes: f_nombre_mes, r_dem: f_r_dem, r_ses_lista: f_r_ses_lista, iguales: f_iguales, circulos: f_circulos, candidato: f_candidato, holt: f_holt, py: f_py, r_todos_metodos: f_r_todos_metodos, franja_de: f_franja_de, r_f_prueba: f_r_f_prueba, paso_holt: f_paso_holt, boton: f_boton, r_y: f_r_y, r_meses: f_r_meses, dibujar: f_dibujar, usa: f_usa, tabla: f_tabla, segmentos: f_segmentos, textos_columna: f_textos_columna, entero: f_entero, tope: f_tope, columna: f_columna, con_demanda: f_con_demanda, actualizar: f_actualizar, con_ref: f_con_ref, constantes: { GY1: C_GY1, GRIS_CLARO: C_GRIS_CLARO, ACENTO: C_ACENTO, PANEL_ANCHO: C_PANEL_ANCHO, TOTAL_MESES: C_TOTAL_MESES, PRUEBA_DESDE: C_PRUEBA_DESDE, COLOR_PRONOSTICO: C_COLOR_PRONOSTICO, D_MAX: C_D_MAX, TABLA_PASO: C_TABLA_PASO, HORIZONTE: C_HORIZONTE, ALTO: C_ALTO, TABLA_X0: C_TABLA_X0, GRAF_ANCHO: C_GRAF_ANCHO, D_MIN: C_D_MIN, N_MIN: C_N_MIN, OSCURO: C_OSCURO, N_MAX: C_N_MAX, COLOR_DEMANDA: C_COLOR_DEMANDA, COLOR_AJUSTE: C_COLOR_AJUSTE, ANCHO: C_ANCHO, PANEL_X: C_PANEL_X, FONDO: C_FONDO, GRIS: C_GRIS, GUIA: C_GUIA, ROJO_SUAVE: C_ROJO_SUAVE, GX0: C_GX0, BOTON: C_BOTON, TABLA_Y: C_TABLA_Y, FRANJA_PRONOSTICO: C_FRANJA_PRONOSTICO, FRANJA_PRUEBA: C_FRANJA_PRUEBA, PANEL_Y: C_PANEL_Y, ROJO: C_ROJO, GX1: C_GX1, GRAF_X: C_GRAF_X, MESES: C_MESES, TINTA: C_TINTA, GY0: C_GY0, BLANCO: C_BLANCO }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
 </script>
 <script>
 {

@@ -150,8 +150,8 @@ c.push(...tabla(['Lenguaje', 'Se conserva', 'Se rechaza'], [
   ['TypeScript', 'Tipado gradual y estructural; inferencia', 'Puertas traseras sin rastro'],
   ['Rust', 'Propiedad y préstamo; errores como valores', 'La complejidad expuesta a todos'],
 ], [1600, 4100, 3660], { primeraCol: true }));
-c.push(h1('Atlas II. Ocho lenguas humanas'));
-c.push(p('Ocho lenguas leídas como si fueran diseños: cuatro de la misma familia, la indoeuropea, y cuatro que rompen su molde. Una lengua humana no se diseñó: evolucionó, y hablar de sus «decisiones» es una metáfora para comparar, no una afirmación histórica.'));
+c.push(h1('Atlas II. Diecinueve lenguas humanas'));
+c.push(p('Diecinueve lenguas humanas. Las primeras ocho se leen como si fueran diseños: cuatro de la misma familia, la indoeuropea, y cuatro que rompen su molde. Las otras once, de cinco continentes, muestran lo que el diseño no explica: cómo el entorno y la historia de quienes hablan moldean una lengua. Una lengua humana no se diseñó: evolucionó, y hablar de sus «decisiones» es una metáfora para comparar, no una afirmación histórica.'));
 c.push(h2('Cuatro lenguas, cuatro diseños'));
 c.push(...tabla(['', 'Español', 'Inglés', 'Alemán', 'Francés'], [
   ['Orden', 'Flexible; la conjugación dice quién hace qué', 'Fijo: sujeto, verbo, objeto', 'Verbo en segundo lugar; al final en subordinadas', 'Bastante fijo'],
@@ -194,6 +194,7 @@ c.push(p('Su escritura normalmente omite las vocales breves, y el lector las ded
 c.push(h3('Náhuatl: componer dentro de la palabra'));
 c.push(p('El náhuatl es polisintético: une en una sola palabra lo que el español dice en una oración. *Nimitztlazohtla* significa «te amo»: *ni-* es yo, *-mitz-* es a ti y *tlazohtla* es amar. También puede incorporar el objeto dentro del verbo, como si «comer tortilla» fuera una sola palabra. Es composición de funciones hecha gramática.'));
 c.push(p('Fue la lengua franca de buena parte de Mesoamérica antes de la llegada de los españoles, y durante la Colonia los frailes la usaron para comunicarse en regiones donde se hablaban otras lenguas. Le prestó al español palabras como chocolate, tomate, aguacate y chile, que hoy se dicen en medio mundo. Y sigue viva: según el censo de 2020 del INEGI, es la lengua indígena más hablada de México, con 1,651,958 hablantes. Su historia recuerda que las lenguas francas cambian con el poder, y su presente plantea una pregunta para la interlingua aprendida: los modelos entienden mejor las lenguas que más aparecen en sus datos, y el náhuatl aparece poco.'));
+require('./lenguas_mundo.js')(H);
 c.push(h2('La pregunta de las palabras clave'));
 c.push(p('Casi todos los lenguajes de programación usan palabras en inglés: `if`, `while`, `return`. No fue inevitable: el primer lenguaje de alto nivel se diseñó en alemán, y Excel, donde más gente programa sin llamarlo así, traduce sus funciones a cada idioma: la misma fórmula se escribe `SUMA` en español, `SUMME` en alemán y `SOMME` en francés. Hedy, un lenguaje gradual creado por Felienne Hermans para enseñar a programar, va más lejos: sus palabras clave están disponibles en decenas de idiomas, y sus niveles agregan sintaxis poco a poco hasta llegar a Python. Sus autores mostraron en 2022 que los niveles y los idiomas pueden representarse juntos sin duplicar la gramática.'));
 c.push(p('Xyn toma esa idea con una regla, la que en el argumento lo vuelve una interlingua: **el programa se guarda en una forma canónica y se muestra en la lengua de quien lo lee**. El árbol del programa es uno solo; las palabras clave son una capa de presentación, como el idioma de los menús de Excel. Un ingeniero en Monterrey lo lee en español, uno en Stuttgart en alemán y uno en Lyon en francés, y los tres revisan el mismo programa.'));
@@ -223,7 +224,8 @@ c.push(...caja('cuidado', [
   'Los riesgos son reales. Los falsos amigos confunden: en la discusión pública de Hedy alguien notó que *gift* significa regalo en inglés y veneno en alemán. Buscar ayuda en internet se vuelve más difícil si cada quien ve palabras distintas. Y la comunidad se puede partir por idiomas. Por eso la forma canónica, la que se guarda, se busca y se comparte, es una sola, y la traducción es solo una vista.',
 ]));
 
-c.push(h1('Atlas III. Tres casas: Apple, Microsoft y Linux'));
+require('./matematicas.js')(H);
+c.push(h1('Atlas IV. Tres casas: Apple, Microsoft y Linux'));
 c.push(p('Un lenguaje de programación vive dentro de un sistema operativo, y el sistema operativo es la otra lengua común de la computación: la que hablan los programas con la máquina. Su vocabulario son las **llamadas al sistema**, y en 1988 el IEEE publicó POSIX para que los sistemas tipo Unix compartieran ese vocabulario, igual que una academia fija una norma.'));
 c.push(h2('Dos familias'));
 c.push(p('Casi todos los sistemas operativos que se usan hoy descienden de dos linajes. El primero empieza en 1969, cuando Ken Thompson y Dennis Ritchie crearon Unix en los Laboratorios Bell; en 1973 lo reescribieron en C, y por eso C y Unix crecieron juntos. De Unix vienen BSD, de la Universidad de California en Berkeley; NeXTSTEP, que Steve Jobs construyó sobre Mach y BSD después de salir de Apple; macOS e iOS, que nacieron cuando Apple compró NeXT; y Linux, que no desciende del código de Unix, pero reimplementa sus ideas. Android usa el kernel de Linux. El segundo linaje es Windows NT, que Dave Cutler diseñó para Microsoft a partir de 1988 con la experiencia de VMS, el sistema que había creado en Digital Equipment. Todas las versiones de Windows desde XP, de 2001, son NT por dentro.'));
@@ -260,7 +262,7 @@ c.push(p('**Lo que conserva Xyn.** El núcleo común con variantes encima, que e
 c.push(h2('Las cifras, con cuidado'));
 c.push(p('StatCounter, que mide visitas a sitios web y no computadoras instaladas, reportó para agosto de 2026 que en las computadoras de escritorio Windows tenía cerca de 63%, Apple cerca de 27% sumando sus dos nombres, macOS y OS X, y Linux cerca de 9%. Contando todos los dispositivos, Android, que corre sobre el kernel de Linux, es el sistema más usado del mundo, seguido de Windows y de iOS. Las cifras de un mes a otro varían mucho, y en algunos meses StatCounter reporta una proporción grande de sistemas «desconocidos», así que sirven para ver el orden de magnitud, no para afirmar decimales.'));
 
-c.push(h1('Atlas IV. Especificación de Xyn'));
+c.push(h1('Atlas V. Especificación de Xyn'));
 c.push(p('Los rasgos de la capa de en medio, la interlingua diseñada que se describe en el capítulo 4. Las palabras clave aparecen en español, pero son una capa de presentación: la forma canónica es una sola.'));
 c.push(h2('Diez principios'));
 c.push(...lista([
@@ -685,6 +687,22 @@ c.push(h3('Compatibilidad y lo que costó'));
 c.push(p('Cada edición se probó contra todos los programas escritos hasta ese momento. En la 9.12 son 425 programas que dan el mismo árbol y 1,755 propiedades de 366 programas con el mismo resultado. Las formas nuevas se traducen al alemán y a JavaScript, y en cada ensayo el intérprete y el navegador dieron el mismo dibujo en miles de clics. Desde antes de la edición 9.9, el tablero de liberación pasó de 512 líneas y 64 funciones a 452 y 55, y el planeador de 583 líneas y 74 funciones a 489 y 60, con las mismas propiedades y 0 diferencias en cada comparación de 300 recorridos.'));
 c.push(...caja('nota', ['La lección de la versión 13 es sobre el método. Un pedido repetido es una buena señal, pero sigue siendo una hipótesis: el ensayo 14 lo mostró al descartar `por`. Lo que predijo bien cuándo una forma se iba a usar fue otra cosa: que el código ya existente tuviera el hueco a la vista, como `si_marca` o las funciones que contaban renglones. Cada forma que entra cuesta una página más en la guía, y en un lenguaje que se aprende leyendo una guía, esa página la paga cada nuevo hablante.'], 'Lo que cambió de fondo'));
 c.push(p('Lo que los agentes piden ahora: un `segun` sobre números y textos, que pidieron los dos agentes del ensayo 15 y que reemplazaría la cadena de `nombre_dia` en las dos herramientas; un elemento opcional en una lista sin escribir `sino []`; unir casos en un `segun`; partir expresiones largas en varias líneas; y funciones locales.'));
+
+c.push(h2('Cambios de la versión 14: cuatro herramientas y lo que falta para series'));
+c.push(p('La versión 13 terminó con dos herramientas parecidas, las dos escritas por quien diseñó el lenguaje. La versión 14 agrega dos herramientas muy distintas, escritas por agentes que nunca habían visto Xyn, y cuatro ediciones más del prototipo, de la 9.14 a la 9.17. Todo el código está ahora en un repositorio, y cada cambio entra por una rama propia con su revisión.'));
+c.push(...tabla(['Ensayo', 'Edición', 'Lo que se hizo', 'Lo que pasó'], [
+  ['16', '9.13', '`segun` sobre números y textos, casos unidos con `|` y `_`', 'Usado en las dos herramientas; dos agentes encontraron el mismo error del traductor a JavaScript'],
+  ['17', '9.13', 'Tercera herramienta: un gemelo digital de una planta de rines, escrito por un agente solo con la guía', '0 diferencias con una simulación de referencia; tres defectos que ninguna propiedad veía'],
+  ['18', '9.14', '`x es Caso` y `Caso(..)`', '3 usos en el código; su lugar natural está en las pruebas'],
+  ['19', '9.14', 'Cuarta herramienta: un pronóstico de demanda con gráfica, escrito por otro agente nuevo', '306 de 306 combinaciones iguales a una referencia en Python; faltan formas para series de tiempo'],
+  ['20', '9.15', 'Expresiones en varias líneas dentro de paréntesis, corchetes y llaves', '110 expresiones partidas en las cuatro herramientas'],
+  ['21', '9.16', 'Línea que termina en un operador y coma final', 'Un `++` olvidado borraba parte del dibujo sin error; ahora el verificador lo rechaza'],
+  ['22', '9.17', 'Dos listas a la par y un recorrido que acumula un estado', 'El pronóstico deja sus funciones recursivas y su revisión baja de 91 a 70 segundos'],
+], [900, 900, 3800, 3760], { primeraCol: true }));
+c.push(p('Las dos herramientas nuevas respondieron la pregunta que «Lo que todavía no cierra» dejaba abierta: la guía sí alcanza para que alguien que no diseñó el lenguaje escriba un programa real. Y mostraron que cada tipo de programa lleva al lenguaje a un rincón distinto. El gemelo encontró que el intérprete redondeaba la mitad distinto que el navegador; el pronóstico, que dividir entre cero tiraba el verificador y que sin índices una serie de tiempo es cara de escribir. Para eso son las dos formas de la 9.17, que llevan un valor de un mes al siguiente sin abrir la puerta a los índices:'));
+c.push(...codigo(`errores = [abs(r - f) / r para r, f en reales, pronosticos si r > 0]
+pronostico = [f = d1, a * d + (1 - a) * f para d en demanda]`, 'Dos listas a la par y un recorrido que acumula'));
+c.push(...caja('nota', ['La edición 9.16 dejó una regla que vale más que la forma que la provocó. Un cuerpo de función en Xyn aceptaba en silencio un valor sin nombre en medio, que se calculaba y se tiraba. Antes casi nunca pasaba; con una línea que sigue después de un operador, bastaba con olvidar el operador. Ahora el verificador rechaza esa línea y dice qué falta. Cada forma nueva cambia qué errores son fáciles de cometer, y esa es una pregunta que hay que hacerse en cada edición.'], 'Lo que cambió de fondo'));
 
 c.push(h2('Lo que Xyn rechaza'));
 c.push(...tabla(['Rechaza', 'Por qué', 'En su lugar'], [

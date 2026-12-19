@@ -6,9 +6,9 @@ const { c, p, h1, h2, tabla, caja, link, fuente, nums, NEG, GRIS, AMARILLO, BRON
 // ---------- Portada ----------
 c.push(new Paragraph({ spacing: { before: 2400, after: 200 }, border: { left: { style: BorderStyle.SINGLE, size: 48, color: AMARILLO, space: 12 } }, children: [new TextRun({ text: 'LENGUAS, LENGUAJES Y SISTEMAS', bold: true, size: 28, color: BRONCE, characterSpacing: 60 })] }));
 c.push(new Paragraph({ spacing: { after: 300 }, border: { bottom: { style: BorderStyle.SINGLE, size: 36, color: AMARILLO, space: 10 } }, children: [new TextRun({ text: 'La lengua común', bold: true, size: 64, color: NEG })] }));
-c.push(new Paragraph({ spacing: { after: 200 }, children: [new TextRun({ text: 'De Babel a Pentecostés: lo que catorce lenguajes de programación, ocho lenguas humanas y tres sistemas operativos enseñan sobre cómo se entienden muchas lenguas sin volverse una, y por qué la lengua común de esta época es una traducción que se puede verificar, hasta donde la verificación es posible.', size: 28, color: GRIS })] }));
+c.push(new Paragraph({ spacing: { after: 200 }, children: [new TextRun({ text: 'De Babel a Pentecostés: lo que catorce lenguajes de programación, diecinueve lenguas humanas, la lengua de las matemáticas y tres sistemas operativos enseñan sobre cómo se entienden muchas lenguas sin volverse una, y por qué la lengua común de esta época es una traducción que se puede verificar, hasta donde la verificación es posible.', size: 28, color: GRIS })] }));
 c.push(new Paragraph({ spacing: { before: 700, after: 80 }, children: [new TextRun({ text: 'Alfredo Rodríguez Villarreal', size: 24, color: GRIS })] }));
-c.push(new Paragraph({ spacing: { after: 80 }, children: [new TextRun({ text: 'Monterrey, diciembre de 2026 · Versión 13', size: 22, color: GRIS })] }));
+c.push(new Paragraph({ spacing: { after: 80 }, children: [new TextRun({ text: 'Monterrey, diciembre de 2026 · Versión 14', size: 22, color: GRIS })] }));
 c.push(new Paragraph({ spacing: { before: 500 }, children: [new TextRun({ text: 'Este texto se redactó con ayuda de Claude, un modelo de Anthropic. Varios de los casos citados involucran a esa empresa, y conviene leerlo con esa salvedad. Todos los datos de los ejemplos son inventados.', italics: true, size: 20, color: GRIS })] }));
 
 c.push(new Paragraph({ pageBreakBefore: true, spacing: { after: 200 }, children: [new TextRun({ text: 'Contenido', bold: true, size: 36, color: NEG })] }));
@@ -17,7 +17,7 @@ c.push(new TableOfContents('Contenido', { hyperlink: true, headingStyleRange: '1
 require('./argumento.js')(H);
 c.push(new Paragraph({ pageBreakBefore: true, spacing: { after: 200 }, children: [new TextRun({ text: 'SEGUNDA PARTE', bold: true, size: 28, color: BRONCE, characterSpacing: 60 })] }));
 c.push(new Paragraph({ spacing: { after: 200 }, children: [new TextRun({ text: 'El atlas', bold: true, size: 56, color: NEG })] }));
-c.push(p('El material de consulta en que se apoya el argumento: los catorce lenguajes, las ocho lenguas, las tres casas y la especificación de Xyn. Cada ficha dice de dónde viene cada cosa, qué idea trajo, qué le costó y qué se conserva.'));
+c.push(p('El material de consulta en que se apoya el argumento: los catorce lenguajes, las diecinueve lenguas, la lengua de las matemáticas, las tres casas y la especificación de Xyn. Cada ficha dice de dónde viene cada cosa, qué idea trajo, qué le costó y qué se conserva.'));
 require('./atlas.js')(H);
 
 // ---------- Anexo ----------
@@ -91,16 +91,24 @@ c.push(...tabla(['Versión', 'Ensayo', 'Edición', 'Forma nueva y resultado'], [
   ['13', '13', '9.10', 'Recorrido con posición: 7 usos; desaparecen las funciones que contaban renglones'],
   ['13', '14', '9.11', '`menor_de` y `mayor_de`, 4 usos; `por`, pedido dos veces, 0 usos'],
   ['13', '15', '9.12', '«si» de una línea: 19 usos en las dos herramientas'],
+  ['14', '16', '9.13', '`segun` con valores literales, casos unidos y `_`; dos agentes encuentran el mismo error del traductor'],
+  ['14', '17', '9.13', 'Tercera herramienta, un gemelo digital de rines, escrita por un agente solo con la guía; 0 diferencias con una referencia'],
+  ['14', '18', '9.14', '`es` y `Caso(..)`: 3 usos en el código; su lugar natural está en las pruebas'],
+  ['14', '19', '9.14', 'Cuarta herramienta, un pronóstico de demanda: 306 de 306 combinaciones iguales a la referencia'],
+  ['14', '20', '9.15', 'Expresiones en varias líneas: 110 partidas en las cuatro herramientas'],
+  ['14', '21', '9.16', 'Operador al final y coma final; el verificador rechaza ahora un valor suelto en medio de una función'],
+  ['14', '22', '9.17', 'Dos listas a la par y recorrido que acumula: el pronóstico deja sus funciones recursivas'],
 ], [1000, 1000, 1000, 6360], { primeraCol: true }));
 c.push(h2('Lo que existe hoy'));
 c.push(...tabla(['Pieza', 'Estado'], [
-  ['Intérprete y verificador', 'Unas 1,860 líneas de Python: léxico, árbol, verificador de tipos, efectos, contratos y casos completos, intérprete y generador de casos para las propiedades'],
-  ['Traductor a JavaScript', 'Unas 260 líneas; traduce también las propiedades, que se revisan en segundos sobre el código de la página'],
+  ['Intérprete y verificador', 'Unas 2,070 líneas de Python: léxico, árbol, verificador de tipos, efectos, contratos y casos completos, intérprete y generador de casos para las propiedades'],
+  ['Traductor a JavaScript', 'Unas 280 líneas; traduce también las propiedades, que se revisan sobre el código de la página'],
   ['Dos idiomas', 'Español y alemán, con el mismo árbol en la ida y la vuelta'],
-  ['Programas escritos', '425, con 1,755 propiedades en 366 de ellos; ninguno ha cambiado de significado en las ediciones 9.6 a 9.12'],
-  ['Herramientas publicadas', 'Plan de embarques: 489 líneas, 60 funciones y 64 propiedades. Liberación a piso: 452 líneas, 55 funciones y 44 propiedades'],
-  ['Guía', 'Edición 9.12, unas 245 líneas: lo único que lee un agente antes de escribir Xyn'],
-  ['Siguiente paso', 'Un `segun` sobre números y textos, pedido por los dos agentes del ensayo 15'],
+  ['Programas escritos', '300 programas distintos en el corpus; en la edición 9.17, los 271 válidos dan el mismo árbol y sus 1,916 propiedades el mismo resultado'],
+  ['Herramientas publicadas', 'Plan de embarques: 665 líneas y 64 propiedades. Liberación a piso: 653 líneas y 44 propiedades. Gemelo digital de rines: 574 líneas y 45 propiedades. Pronóstico de demanda: 545 líneas y 45 propiedades'],
+  ['Guía', 'Edición 9.17, unas 310 líneas: lo único que lee un agente antes de escribir Xyn'],
+  ['Repositorio', 'alfredordzz/xyn, con cada cambio en una rama propia y su revisión'],
+  ['Siguiente paso', 'Una quinta herramienta distinta de las cuatro: cada herramienta nueva ha encontrado defectos que las otras no tocaban'],
 ], [2600, 6760], { primeraCol: true }));
 
 // ---------- Fuentes ----------
@@ -152,6 +160,25 @@ c.push(fuente(['Gödel, «Über formal unentscheidbare Sätze…» (1931); Turin
 c.push(fuente(['Klein y otros, ', link('seL4: Formal Verification of an OS Kernel', 'https://trustworthy.systems/publications/papers/Klein_EHACDEEKNSTW_09.pdf'), ' (2009) y ', link('estadísticas de la demostración', 'https://trustworthy.systems/projects/OLD/l4.verified/numbers'), '.']));
 F('Lenguas fuera de la familia indoeuropea');
 c.push(fuente(['INEGI, Censo de Población y Vivienda 2020, citado en ', link('Milenio, «¿Cuánta población indígena y afrodescendiente hay en México?»', 'https://amp.milenio.com/politica/comunidad/cuantos-indigenas-y-afrodescendientes-hay-en-mexico-inegi-2021'), '; León-Portilla, *La filosofía náhuatl* (1956); Ferguson, «Diglossia», *Word* 15 (1959).']));
+F('La lengua de las matemáticas');
+c.push(fuente(['Nesselmann, *Versuch einer kritischen Geschichte der Algebra* (1842); Heath, *A History of Greek Mathematics*, vol. 2 (1921); Høyrup, ', link('Embedding: Another case of stumbling progress', 'https://rucforsk.ruc.dk/ws/portalfiles/portal/56748960/Hoyrup_2015_Embedding_Another_case_of_stumbling_progress_Preprint_S.pdf'), ' (2015).']));
+c.push(fuente(['MacTutor, ', link('Brahmagupta', 'https://mathshistory.st-andrews.ac.uk/Biographies/Brahmagupta/'), ', ', link('Al-Khwarizmi', 'https://mathshistory.st-andrews.ac.uk/Biographies/Al-Khwarizmi/'), ', ', link('Fibonacci', 'https://mathshistory.st-andrews.ac.uk/Biographies/Fibonacci/'), ' y ', link('Earliest Uses of Symbols for Variables', 'https://mathshistory.st-andrews.ac.uk/Miller/mathsym/variables/'), '; Nature, ', link('Fibonacci’s real mathematical legacy', 'https://blogs.nature.com/aviewfromthebridge/2017/04/20/fibonaccis-mathematical-legacy/'), ' (2017).']));
+c.push(fuente(['Sobre el cero maya: ', link('arXiv 2005.10207', 'https://arxiv.org/abs/2005.10207'), ' (2020); MAA Convergence, ', link('Maya Cycles of Time', 'https://old.maa.org/press/periodicals/convergence/maya-cycles-of-time-maya-number-system'), '.']));
+c.push(fuente(['Recorde, *The Whetstone of Witte* (1557); Swetz y Katz, ', link('Mathematical Treasures: Robert Recorde’s Whetstone of Witte', 'https://old.maa.org/press/periodicals/convergence/mathematical-treasures-robert-recordes-whetstone-of-witte'), ', MAA Convergence (2011); Strick, ', link('Robert Recorde', 'https://mathshistory.st-andrews.ac.uk/Strick/recorde.pdf'), '.']));
+c.push(fuente(['Babbage, *Passages from the Life of a Philosopher* (1864), cap. 4.']));
+c.push(fuente(['Encyclopaedia Britannica, ', link('Leonhard Euler', 'https://www.britannica.com/biography/Leonhard-Euler'), '; MacTutor, ', link('Nicolas Bourbaki', 'https://mathshistory.st-andrews.ac.uk/DSB/Bourbaki.pdf'), '; CNRS, ', link('Bourbaki and the Foundations of Modern Mathematics', 'https://news.cnrs.fr/node/1166'), ' (2017).']));
+c.push(fuente(['Anthropic, ', link('Formalizing Fermat’s Last Theorem', 'https://www.anthropic.com/research/formalizing-fermats-last-theorem'), ' (4 de septiembre de 2026); ', link('Formalizing Fermat’s Last Theorem in Lean: a timeline', 'https://www-cdn.anthropic.com/9e431dff043da6538d99d6c2d231b670aa3da263.pdf'), '.']));
+F('Lenguas del mundo');
+c.push(fuente(['Haviland, ', link('Guugu Yimithirr Cardinal Directions', 'https://pages.ucsd.edu/~jhaviland/Publications/ETHOSw.Diags.pdf'), ', Ethos (1998); Levinson, ', link('Language and cognition: The cognitive consequences of spatial description in Guugu Yimithirr', 'https://forms.mpi.nl/node/45266'), ' (1997).']));
+c.push(fuente(['UNESCO, ', link('El silbo gomero, lenguaje silbado de la isla de La Gomera', 'https://ich.unesco.org/es/RL/el-silbo-gomero-lenguaje-silbado-de-la-isla-de-la-gomera-canarias-00172'), ' (2009).']));
+c.push(fuente(['The Canadian Encyclopedia, ', link('Inuktitut', 'https://thecanadianencyclopedia.ca/en/article/inuktitut'), ' e ', link('Inuktitut Words for Snow and Ice', 'https://thecanadianencyclopedia.ca/en/article/inuktitut-words-for-snow-and-ice'), '; Kaplan, ', link('Inuit Snow Terms', 'https://www.uaf.edu/anlc/research-and-resources/resources/archives/inuit_snow_terms.php'), '; CBC, ', link('A question of legacy: Cree writing and the origin of the syllabics', 'https://newsinteractives.cbc.ca/longform/a-question-of-legacy-cree-writing-and-the-origin-of-the-syllabics'), ' (2020).']));
+c.push(fuente(['Library of Congress, ', link('How Hawaiians Saved Their Language', 'https://blogs.loc.gov/folklife/2017/05/how-hawaiians-saved-their-language/'), ' (2017); Everett, ', link('Evidence for Direct Geographic Influences on Linguistic Sounds: The Case of Ejectives', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC3680446'), ', PLOS ONE (2013); Liberman, ', link('High-altitude ejectives', 'https://languagelog.ldc.upenn.edu/nll/?p=4685'), ', Language Log (2013).']));
+c.push(fuente(['Yoneda, ', link('Traces of Indian Ocean Trade in the Swahili Language', 'https://doi.org/10.18910/101089'), ' (2025); Contini-Morava, ', link('Noun Classification in Swahili', 'https://www2.iath.virginia.edu/swahili/oldversion/swahili.html'), '.']));
+c.push(fuente(['Ethnologue, ', link('Papua New Guinea', 'https://www.ethnologue.com/country/PG'), '; Ministry for Pacific Peoples, ', link('Papua New Guinea Tok Pisin Language Guide', 'https://www.mpp.govt.nz/assets/2026-pacific-language-week-assets/Papua-New-Guinea-Pidgin-Language-Week/2026-MPP-Pacific-Language-Guide-PNG-Tok-Pisin.pdf'), ' (2026).']));
+c.push(fuente(['Heggarty, ', link('An Overview of Quechua', 'https://lingweb.eva.mpg.de/quechua/Eng/Main/i_ABOUT.HTM'), '; Faller, ', link('Semantics and Pragmatics of Evidentials in Cuzco Quechua', 'https://personalpages.manchester.ac.uk/staff/Martina.T.Faller/documents/Thesis-A4.pdf'), ', tesis doctoral (2002).']));
+c.push(fuente(['Kiparsky, ', link('Pāṇini', 'https://web.stanford.edu/~kiparsky/Papers/panini_hist_of_phon_handbook.pdf'), '; Ingerman, «Panini-Backus form suggested», Communications of the ACM (1967); Kiparsky y Penn, ', link('On the Formal Properties of the Aṣṭādhyāyī', 'https://preview.aclanthology.org/retraction/C12-2092.pdf'), ' (2012).']));
+c.push(fuente(['Google Arts & Culture, ', link('Hangeul: Voices of Diversity', 'https://artsandculture.google.com/story/2wWhA_i3nE_2Jw'), '; National Geographic, ', link('Hebrew wasn’t spoken for 2,000 years. Here’s how it was revived', 'https://www.nationalgeographic.com/history/article/hebrew-wasnt-spoken-for-2000-years-heres-how-it-was-revived'), ' (2023).']));
+c.push(fuente(['Senghas y Coppola, «Children creating language», Psychological Science (2001); Coppola, ', link('Sociolinguistic sketch: Nicaraguan Sign Language and homesign systems in Nicaragua', 'https://languagecreationlab.uconn.edu/wp-content/uploads/sites/644/2021/02/Coppola_2020_Sociolinguistic_Sketch_NSL_Nicaraguan_Homesign.pdf'), ' (2020).']));
 F('La simulación');
 c.push(fuente(['Rodríguez Villarreal, *Simulación: una calculadora en Xyn*, complemento de este documento (diciembre de 2026), y la página «Pong en Xyn», con la primera y la segunda versión del juego (diciembre de 2026).']));
 c.push(fuente(['Czaplicki, ', link('Elm: Concurrent FRP for Functional GUIs', 'https://elm-lang.org/assets/papers/concurrent-frp.pdf'), ', tesis de licenciatura, Universidad de Harvard (2012).']));
@@ -190,4 +217,4 @@ const doc = new Document({
     children: c,
   }],
 });
-Packer.toBuffer(doc).then(buf => { fs.writeFileSync('La lengua comun - lenguajes de programacion (v13).docx', buf); console.log('ok'); });
+Packer.toBuffer(doc).then(buf => { fs.writeFileSync('La lengua comun - lenguajes de programacion (v14).docx', buf); console.log('ok'); });

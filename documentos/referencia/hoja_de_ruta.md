@@ -1,6 +1,6 @@
 # Hoja de ruta de Xyn después de la edición 9.17
 
-Esta carpeta reúne los tres documentos que orientan el desarrollo de Xyn:
+Estos tres documentos orientan el desarrollo de Xyn. «La lengua común» está en `documentos/` (la v14 llega con el PR #2); los otros dos, en esta carpeta.
 
 | Documento | Qué aporta a Xyn |
 |---|---|

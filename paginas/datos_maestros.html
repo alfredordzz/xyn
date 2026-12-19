@@ -69,8 +69,8 @@ footer{padding:36px 0 48px;color:var(--soft);font-size:14px}
 <section>
   <h2>Lo que revisó el verificador</h2>
   <div class="rejilla">
-    <div class="tarj"><b>800</b><span>líneas de Xyn sin comentarios en la herramienta, con 101 funciones (26 son un cálculo aparte que usan las propiedades), más 252 líneas de reglas escritas como propiedades. La escribió un agente que nunca había visto Xyn, solo con la guía</span></div>
-    <div class="tarj"><b>39</b><span>propiedades probadas sobre el JavaScript de la página. Todas pasan</span></div>
+    <div class="tarj"><b>771</b><span>líneas de Xyn sin comentarios en la herramienta, con 101 funciones (27 son un cálculo aparte que usan las propiedades), más 280 líneas de reglas escritas como propiedades. La escribió un agente que nunca había visto Xyn, solo con la guía</span></div>
+    <div class="tarj"><b>43</b><span>propiedades probadas sobre el JavaScript de la página. Todas pasan, y ahora prueban la normalización con textos escritos de otras formas</span></div>
     <div class="tarj"><b>19 de 19</b><span>hallazgos iguales a los de una referencia escrita aparte en Python, en el mismo orden, y el mismo índice de calidad: 25.0 %</span></div>
     <div class="tarj"><b>0</b><span>diferencias entre el intérprete y el navegador en 150 recorridos al azar, con 2,846 clics</span></div>
   </div>
@@ -78,11 +78,11 @@ footer{padding:36px 0 48px;color:var(--soft);font-size:14px}
 
 <section>
   <h2>Lo que se encontró al escribirla</h2>
-  <p>Con los datos de esta página la herramienta da lo mismo que la referencia. Pero dos reglas descansan en un rodeo: Xyn no tiene cómo pasar un texto a mayúsculas, quitarle espacios ni leer sus letras, así que el agente escribió a mano la forma normalizada de los 32 textos de las tablas.</p>
+  <p>La primera versión, escrita con la edición 9.17, daba lo mismo que la referencia con los datos de esta página, pero dos reglas descansaban en un rodeo: Xyn no tenía cómo pasar un texto a mayúsculas ni quitarle espacios, y el agente escribió a mano la forma normalizada de los 32 textos de las tablas.</p>
   <ul class="lista">
-    <li><b>Con otros textos, el rodeo falla.</b> En 200 variaciones de los datos, con mayúsculas o espacios cambiados en algunas descripciones y un nombre de proveedor, la herramienta coincidió con la referencia en 109.</li>
-    <li><b>Las propiedades no lo veían.</b> Las de las reglas 4 y 7 usan la misma tabla escrita a mano en los dos lados de la comparación, así que pasan aunque la regla no funcione con otros datos.</li>
-    <li><b>Otros huecos.</b> <code>&lt;</code> no compara textos, aunque <code>por</code> sí los ordena; no hay valor opcional; y un <code>segun</code> no cabe dentro de una expresión.</li>
+    <li><b>Con otros textos, el rodeo fallaba.</b> En 200 variaciones de los datos, con mayúsculas o espacios cambiados, coincidía con la referencia en 109.</li>
+    <li><b>La edición 9.18 lo resolvió.</b> Agrega <code>mayusculas</code>, <code>palabras</code> y <code>juntar</code>, y <code>&lt;</code> sobre textos. La normalización quedó en una línea, <code>juntar(palabras(mayusculas(t)), " ")</code>, y ahora coincide en las 200 variaciones.</li>
+    <li><b>Las propiedades ya lo ven.</b> Antes comparaban la tabla contra sí misma. Ahora el verificador prueba variantes de los textos con otras mayúsculas y espacios de más, y un agente sembró cinco errores en la normalización: las propiedades atraparon los cinco.</li>
   </ul>
 </section>
 
@@ -274,49 +274,12 @@ fn severidades() -> Lista[Texto]
     ["Alta", "Media", "Baja"]
 
 # ---- normalizar textos
-# APROXIMACIÓN (ver notas.md, punto 1): Xyn no tiene funciones para pasar a mayúsculas, quitar espacios de
-# las orillas ni juntar espacios repetidos, y no deja ver los caracteres de un texto. La normalización se
-# escribe como una tabla con cada descripción y cada nombre de la especificación, normalizados a mano.
-# Un texto que no está en la tabla se queda como está: con otros datos, la regla 4 y la 7 solo encuentran
-# textos idénticos.
+# Como dice la especificación: mayúsculas (con acento si lo tienen), sin espacios en las orillas y un solo
+# espacio donde había varios. Funciona con cualquier texto (guía 9.18: mayusculas, palabras y juntar).
 fn normalizar(t: Texto) -> Texto
     efectos: ninguno
 =
-    segun t
-        "Placa de acero A36 1/2 pulg" | "placa de acero a36 1/2 pulg" -> "PLACA DE ACERO A36 1/2 PULG"
-        "Tornillo hexagonal M12 x 40" -> "TORNILLO HEXAGONAL M12 X 40"
-        "Sello de flecha 45 mm" | "Sello de flecha 45  mm" -> "SELLO DE FLECHA 45 MM"
-        "Filtro de aceite FX-10" -> "FILTRO DE ACEITE FX-10"
-        "Rodamiento 6205 2RS" -> "RODAMIENTO 6205 2RS"
-        "Pintura epóxica gris" | "Pintura epóxica gris " -> "PINTURA EPÓXICA GRIS"
-        "Empaque de cartón 40 x 30" -> "EMPAQUE DE CARTÓN 40 X 30"
-        "Arandela plana 1/2 pulg" -> "ARANDELA PLANA 1/2 PULG"
-        "Cinta de empaque transparente" -> "CINTA DE EMPAQUE TRANSPARENTE"
-        "Solera de acero 2 x 1/4 pulg" -> "SOLERA DE ACERO 2 X 1/4 PULG"
-        "Grasa de litio EP2" -> "GRASA DE LITIO EP2"
-        "Filtro de aire FA-30" -> "FILTRO DE AIRE FA-30"
-        "Tuerca hexagonal M12" -> "TUERCA HEXAGONAL M12"
-        "Barra redonda 1045 de 2 pulg" -> "BARRA REDONDA 1045 DE 2 PULG"
-        "Banda de transmisión BD-22" -> "BANDA DE TRANSMISIÓN BD-22"
-        "Etiqueta de identificación" -> "ETIQUETA DE IDENTIFICACIÓN"
-        "Thinner estándar" -> "THINNER ESTÁNDAR"
-        "Tornillo allen M8 x 20" -> "TORNILLO ALLEN M8 X 20"
-        "Aceros del Norte" | "aceros del norte" -> "ACEROS DEL NORTE"
-        "Tornillería Industrial Garza" -> "TORNILLERÍA INDUSTRIAL GARZA"
-        "Hules y Sellos del Bajío" -> "HULES Y SELLOS DEL BAJÍO"
-        "Filtros Cumbres" -> "FILTROS CUMBRES"
-        "Rodamientos Sierra Madre" -> "RODAMIENTOS SIERRA MADRE"
-        "Pinturas Anáhuac" -> "PINTURAS ANÁHUAC"
-        "Empaques  Linares" -> "EMPAQUES LINARES"
-        otro -> otro
-
-# ---- comparar claves
-# RODEO (ver notas.md, punto 2): `<` solo acepta números, así que «la clave menor» se decide ordenando
-# las dos claves con `por` y viendo cuál queda primero.
-fn clave_menor(a: Texto, b: Texto) -> Bool
-    efectos: ninguno
-=
-    a != b y primeros([c para c en [a, b] por c], 1) == [a]
+    juntar(palabras(mayusculas(t)), " ")
 
 # ---- las siete reglas
 
@@ -372,7 +335,7 @@ fn regla3(ms: Lista[Material]) -> Lista[Hallazgo]
     [hallazgo(3, a.clave, "", b.clave, "Alta", dueno_de(a))
      para a en ms
      para b en ms
-     si clave_menor(a.clave, b.clave) y duplicado_seguro(a, b)]
+     si a.clave < b.clave y duplicado_seguro(a, b)]
 
 fn posible_duplicado(a: Material, b: Material) -> Bool
     efectos: ninguno
@@ -386,7 +349,7 @@ fn regla4(ms: Lista[Material]) -> Lista[Hallazgo]
     [hallazgo(4, a.clave, "", b.clave, "Media", dueno_de(a))
      para a en ms
      para b en ms
-     si clave_menor(a.clave, b.clave) y posible_duplicado(a, b)]
+     si a.clave < b.clave y posible_duplicado(a, b)]
 
 fn unidad_valida(u: Texto) -> Bool
     efectos: ninguno
@@ -418,7 +381,7 @@ fn regla7(ps: Lista[Proveedor]) -> Lista[Hallazgo]
     [hallazgo(7, a.codigo, "", b.codigo, "Media", "Compras")
      para a en ps
      para b en ps
-     si clave_menor(a.codigo, b.codigo) y normalizar(a.nombre) == normalizar(b.nombre)]
+     si a.codigo < b.codigo y normalizar(a.nombre) == normalizar(b.nombre)]
 
 fn rango_severidad(s: Texto) -> Flotante
     efectos: ninguno
@@ -842,6 +805,15 @@ fn panel_hallazgo(m: Mundo, h: Hallazgo, x: Flotante) -> Lista[Figura]
 # ================================================================ propiedades
 # Las funciones r_* son un cálculo propio, escrito aparte a partir de la especificación: revisan material
 # por material con decisiones sueltas en vez de recorrer tablas de revisión, y cuentan con sumas.
+#
+# CAMBIOS con la guía 9.18:
+# - r_pares (regla 4) y r_repetidos (regla 7) ya no usan normalizar de la herramienta (antes los dos lados
+#   usaban la misma tabla). Comparan las listas de palabras en mayúsculas (r_palabras), así que un error en
+#   normalizar ya no se repite en el cálculo propio. r_normalizado arma el texto normalizado con un
+#   recorrido que acumula, para comparar normalizar texto contra texto.
+# - r_menor (que buscaba la posición de cada clave en la lista ordenada con `por`) se quitó: el cálculo
+#   propio compara claves con `<` y `<=`. r_en_orden y r_ordenada ya no reciben la lista de claves.
+# - Propiedades: dos cambiadas (dependían de la tabla) y cuatro nuevas, cada una explicada donde está.
 
 fn correr(m: Mundo, pasos: Lista[Evento]) -> Mundo
     efectos: ninguno
@@ -889,14 +861,22 @@ fn r_esta(t: Texto, ts: Lista[Texto]) -> Bool
 =
     largo([x para x en ts si x == t]) > 0
 
-# La clave a es menor que b: a va antes en la lista ordenada de todas las claves distintas.
-fn r_menor(a: Texto, b: Texto, todas_claves: Lista[Texto]) -> Bool
+# Normalización propia, escrita de otra forma que normalizar: cada palabra a mayúsculas por separado, y
+# las palabras se comparan como lista, sin volver a juntarlas en un texto. Dos textos con las mismas
+# palabras (sin contar mayúsculas) tienen la misma forma normalizada, sin importar los espacios.
+fn r_palabras(t: Texto) -> Lista[Texto]
     efectos: ninguno
 =
-    orden = [c para c en todas_claves por c]
-    pa = menor_de([k para c, k en orden si c == a], -1)
-    pb = menor_de([k para c, k en orden si c == b], -1)
-    a != b y pa < pb
+    [mayusculas(p) para p en palabras(t)]
+
+# El texto normalizado, armado palabra por palabra con un recorrido que acumula (sin juntar).
+fn r_normalizado(t: Texto) -> Texto
+    efectos: ninguno
+=
+    pasos = [acc = "", (si acc == "" entonces p sino acc ++ " " ++ p) para p en r_palabras(t)]
+    segun ultimos(pasos, 1)
+        [u] -> u
+        otro -> ""
 
 fn r_seguro(a: Material, b: Material) -> Bool
     efectos: ninguno
@@ -907,12 +887,11 @@ fn r_seguro(a: Material, b: Material) -> Bool
 fn r_pares(ms: Lista[Material]) -> Lista[Hallazgo]
     efectos: ninguno
 =
-    claves = [mt.clave para mt en ms]
     aplanar([(si r_seguro(a, b)
                 entonces [r_h(3, a.clave, "", b.clave, "Alta", r_dueno(a))]
-                sino r_si(normalizar(a.descripcion) != "" y normalizar(a.descripcion) == normalizar(b.descripcion),
+                sino r_si(r_palabras(a.descripcion) != [] y r_palabras(a.descripcion) == r_palabras(b.descripcion),
                           r_h(4, a.clave, "", b.clave, "Media", r_dueno(a))))
-             para a en ms para b en ms si r_menor(a.clave, b.clave, claves)])
+             para a en ms para b en ms si a.clave < b.clave])
 
 fn r_otras(mt: Material, ps: Lista[Proveedor]) -> Lista[Hallazgo]
     efectos: ninguno
@@ -928,10 +907,9 @@ fn r_otras(mt: Material, ps: Lista[Proveedor]) -> Lista[Hallazgo]
 fn r_repetidos(ps: Lista[Proveedor]) -> Lista[Hallazgo]
     efectos: ninguno
 =
-    codigos = r_codigos(ps)
     [r_h(7, a.codigo, "", b.codigo, "Media", "Compras")
      para a en ps para b en ps
-     si r_menor(a.codigo, b.codigo, codigos) y normalizar(a.nombre) == normalizar(b.nombre)]
+     si a.codigo < b.codigo y r_palabras(a.nombre) == r_palabras(b.nombre)]
 
 # El mismo conjunto, sin ordenar.
 fn r_todos(ms: Lista[Material], ps: Lista[Proveedor]) -> Lista[Hallazgo]
@@ -966,7 +944,7 @@ fn r_campo(c: Texto) -> Flotante
     menor_de([k para x, k en ["descripción", "unidad", "proveedor", "parte del proveedor", "dueño", "precio", "tiempo de entrega"] si x == c], 9)
 
 # a puede ir antes que b (o junto): por severidad, clave, regla, campo y otro registro.
-fn r_en_orden(a: Hallazgo, b: Hallazgo, claves: Lista[Texto]) -> Bool
+fn r_en_orden(a: Hallazgo, b: Hallazgo) -> Bool
     efectos: ninguno
 =
     sa = r_sev(a.severidad)
@@ -976,19 +954,18 @@ fn r_en_orden(a: Hallazgo, b: Hallazgo, claves: Lista[Texto]) -> Bool
     si sa != sb
         sa < sb
     sino si a.clave != b.clave
-        r_menor(a.clave, b.clave, claves)
+        a.clave < b.clave
     sino si a.regla != b.regla
         a.regla < b.regla
     sino si ca != cb
         ca < cb
     sino
-        a.otro == b.otro o r_menor(a.otro, b.otro, claves)
+        a.otro <= b.otro
 
 fn r_ordenada(hs: Lista[Hallazgo]) -> Bool
     efectos: ninguno
 =
-    claves = [h.clave para h en hs] ++ [h.otro para h en hs]
-    todas([r_en_orden(a, b, claves) para a, b en hs, ultimos(hs, largo(hs) - 1)])
+    todas([r_en_orden(a, b) para a, b en hs, ultimos(hs, largo(hs) - 1)])
 
 fn r_tocado(mt: Material, hs: Lista[Hallazgo]) -> Bool
     efectos: ninguno
@@ -1127,21 +1104,73 @@ propiedad "a mano: la primera página tiene 14 renglones, la segunda 5, y dice �
          alguna([t == "página 1 de 2" para t en textos_en(dibujar(m))]) y
          alguna([t == "página 2 de 2" para t en textos_en(dibujar(m2))]))
 
-propiedad "a mano: la normalización de la tabla une las parejas de la especificación"
+# CAMBIO (guía 9.18): esta propiedad antes probaba la tabla escrita a mano. Ahora compara contra los
+# textos normalizados escritos a mano, no solo entre sí: así también falla si normalizar deja todo igual.
+# Se agregan las letras con acento (Ó, Í, Á) y un texto que no estaba en la tabla.
+propiedad "a mano: la normalización une las parejas de la especificación y pasa los acentos a mayúscula"
     para todo k: Flotante
-        (normalizar("Placa de acero A36 1/2 pulg") == normalizar("placa de acero a36 1/2 pulg") y
-         normalizar("Sello de flecha 45 mm") == normalizar("Sello de flecha 45  mm") y
-         normalizar("Pintura epóxica gris") == normalizar("Pintura epóxica gris ") y
+        (normalizar("Placa de acero A36 1/2 pulg") == "PLACA DE ACERO A36 1/2 PULG" y
+         normalizar("placa de acero a36 1/2 pulg") == "PLACA DE ACERO A36 1/2 PULG" y
+         normalizar("Sello de flecha 45 mm") == "SELLO DE FLECHA 45 MM" y
+         normalizar("Sello de flecha 45  mm") == "SELLO DE FLECHA 45 MM" y
+         normalizar("Pintura epóxica gris") == "PINTURA EPÓXICA GRIS" y
+         normalizar("Pintura epóxica gris ") == "PINTURA EPÓXICA GRIS" y
          normalizar("Aceros del Norte") == normalizar("aceros del norte") y
          normalizar("Tornillería Industrial Garza") == "TORNILLERÍA INDUSTRIAL GARZA" y
          normalizar("Empaques  Linares") == "EMPAQUES LINARES" y
+         normalizar("  tuerca   de  PRUEBA ") == "TUERCA DE PRUEBA" y
+         normalizar("   ") == "" y
          normalizar("Filtro de aire FA-30") != normalizar("Filtro de aceite FX-10"))
 
-propiedad "normalizar dos veces da lo mismo que una, y lo normalizado no tiene espacios en las orillas ni dobles"
+# CAMBIO (guía 9.18): antes decía «o el texto no cambia», porque la tabla dejaba igual cualquier texto que
+# no conocía. Ahora la afirmación vale para todo texto, sin esa salida, y además pide que no quede ninguna
+# letra que mayusculas cambiaría.
+propiedad "normalizar dos veces da lo mismo que una, y lo normalizado no tiene minúsculas ni espacios en las orillas ni dobles"
     para todo t: Texto
         n = normalizar(t)
-        cambia = n != t
-        normalizar(n) == n y (no cambia o (no empieza_con(n, " ") y no termina_con(n, " ") y no incluye(n, "  ")))
+        (normalizar(n) == n y mayusculas(n) == n y
+         no empieza_con(n, " ") y no termina_con(n, " ") y no incluye(n, "  "))
+
+# NUEVA: normalizar contra el cálculo propio r_normalizado, que arma el texto palabra por palabra sin
+# juntar. Los textos al azar incluyen variantes de los de la herramienta («mat-1001», « MAT-1001 ») y los
+# de la especificación con espacios dobles, así que una normalización que no pase a mayúsculas, que no
+# recorte las orillas, que no junte los espacios dobles o que quite todos los espacios falla aquí.
+propiedad "normalizar da lo mismo que el cálculo propio, con cualquier texto"
+    para todo t: Texto
+        normalizar(t) == r_normalizado(t)
+
+# NUEVA: la regla 4 con textos que no están en la especificación. La segunda descripción es la primera en
+# mayúsculas, con espacios en las orillas y dobles entre palabras; se arma aquí con mayusculas, palabras y
+# juntar, no con normalizar. Las partes son distintas, así que no es duplicado seguro. Si la descripción
+# no tiene palabras, la normalizada es vacía y no hay hallazgo. Los materiales van en orden inverso para
+# revisar también que el hallazgo queda en la clave menor.
+propiedad "regla 4: una descripción con otras mayúsculas y espacios de más es posible duplicado"
+    para todo t: Texto, orillas: Bool
+        v = " " ++ juntar(palabras(mayusculas(t)), "  ") ++ (si orillas entonces "   " sino "")
+        a = mat("MAT-0001", t, "PZA", "PRV-01", "AN-1", 5, 7, "Compras", "Activo")
+        b = mat("MAT-0002", v, "PZA", "PRV-01", "AN-2", 5, 7, "Calidad", "Activo")
+        esperado = si palabras(t) == [] entonces [] sino [r_h(4, "MAT-0001", "", "MAT-0002", "Media", "Compras")]
+        r_de_regla(hallazgos_de([b, a], proveedores_base()), 4) == esperado
+
+# NUEVA: lo mismo para la regla 7. Dos nombres sin palabras también son iguales normalizados (los dos
+# quedan vacíos), así que aquí siempre hay un hallazgo.
+propiedad "regla 7: un nombre con otras mayúsculas y espacios de más es proveedor repetido"
+    para todo t: Texto
+        p1 = Proveedor { codigo: "PRV-90", nombre: t, estado: "Activo" }
+        p2 = Proveedor { codigo: "PRV-91", nombre: "  " ++ juntar(palabras(mayusculas(t)), "   ") ++ " ", estado: "Activo" }
+        r_de_regla(hallazgos_de([], [p2, p1]), 7) == [r_h(7, "PRV-90", "", "PRV-91", "Media", "Compras")]
+
+# NUEVA: la regla 4 con los materiales de la especificación, cambiando al azar la forma de escribir sus
+# descripciones (mayúsculas y espacios). Las variantes no cambian ningún hallazgo de la regla 4, porque
+# las descripciones normalizadas son las mismas.
+propiedad "regla 4: escribir las descripciones de la especificación de otra forma no cambia sus posibles duplicados"
+    para todo xs: Lista[Bool]
+        ms = materiales_base()
+        cambiados = [(si alguna([x y k == j para x, j en xs])
+                        entonces mt con { descripcion: "  " ++ juntar(palabras(mayusculas(mt.descripcion)), "  ") ++ " " }
+                        sino mt)
+                     para mt, k en ms]
+        r_de_regla(hallazgos_de(cambiados, proveedores_base()), 4) == r_de_regla(hallazgos(), 4)
 
 propiedad "a mano: elegir el duplicado seguro MAT-1007 muestra los dos materiales completos y su estado"
     para todo k: Flotante
@@ -1537,49 +1566,12 @@ fn severidades() -> Liste[Text]
     ["Alta", "Media", "Baja"]
 
 # ---- normalizar textos
-# APROXIMACIÓN (ver notas.md, punto 1): Xyn no tiene funciones para pasar a mayúsculas, quitar espacios de
-# las orillas ni juntar espacios repetidos, y no deja ver los caracteres de un texto. La normalización se
-# escribe como una tabla con cada descripción y cada nombre de la especificación, normalizados a mano.
-# Un texto que no está en la tabla se queda como está: con otros datos, la regla 4 y la 7 solo encuentran
-# textos idénticos.
+# Como dice la especificación: mayúsculas (con acento si lo tienen), sin espacios en las orillas y un solo
+# espacio donde había varios. Funciona con cualquier texto (guía 9.18: mayusculas, palabras y juntar).
 fn normalizar(t: Text) -> Text
     effekte: keine
 =
-    gemäß t
-        "Placa de acero A36 1/2 pulg" | "placa de acero a36 1/2 pulg" -> "PLACA DE ACERO A36 1/2 PULG"
-        "Tornillo hexagonal M12 x 40" -> "TORNILLO HEXAGONAL M12 X 40"
-        "Sello de flecha 45 mm" | "Sello de flecha 45  mm" -> "SELLO DE FLECHA 45 MM"
-        "Filtro de aceite FX-10" -> "FILTRO DE ACEITE FX-10"
-        "Rodamiento 6205 2RS" -> "RODAMIENTO 6205 2RS"
-        "Pintura epóxica gris" | "Pintura epóxica gris " -> "PINTURA EPÓXICA GRIS"
-        "Empaque de cartón 40 x 30" -> "EMPAQUE DE CARTÓN 40 X 30"
-        "Arandela plana 1/2 pulg" -> "ARANDELA PLANA 1/2 PULG"
-        "Cinta de empaque transparente" -> "CINTA DE EMPAQUE TRANSPARENTE"
-        "Solera de acero 2 x 1/4 pulg" -> "SOLERA DE ACERO 2 X 1/4 PULG"
-        "Grasa de litio EP2" -> "GRASA DE LITIO EP2"
-        "Filtro de aire FA-30" -> "FILTRO DE AIRE FA-30"
-        "Tuerca hexagonal M12" -> "TUERCA HEXAGONAL M12"
-        "Barra redonda 1045 de 2 pulg" -> "BARRA REDONDA 1045 DE 2 PULG"
-        "Banda de transmisión BD-22" -> "BANDA DE TRANSMISIÓN BD-22"
-        "Etiqueta de identificación" -> "ETIQUETA DE IDENTIFICACIÓN"
-        "Thinner estándar" -> "THINNER ESTÁNDAR"
-        "Tornillo allen M8 x 20" -> "TORNILLO ALLEN M8 X 20"
-        "Aceros del Norte" | "aceros del norte" -> "ACEROS DEL NORTE"
-        "Tornillería Industrial Garza" -> "TORNILLERÍA INDUSTRIAL GARZA"
-        "Hules y Sellos del Bajío" -> "HULES Y SELLOS DEL BAJÍO"
-        "Filtros Cumbres" -> "FILTROS CUMBRES"
-        "Rodamientos Sierra Madre" -> "RODAMIENTOS SIERRA MADRE"
-        "Pinturas Anáhuac" -> "PINTURAS ANÁHUAC"
-        "Empaques  Linares" -> "EMPAQUES LINARES"
-        otro -> otro
-
-# ---- comparar claves
-# RODEO (ver notas.md, punto 2): `<` solo acepta números, así que «la clave menor» se decide ordenando
-# las dos claves con `por` y viendo cuál queda primero.
-fn clave_menor(a: Text, b: Text) -> Wahrheit
-    effekte: keine
-=
-    a != b und erste([c für c in [a, b] nach c], 1) == [a]
+    verbinde(wörter(großbuchstaben(t)), " ")
 
 # ---- las siete reglas
 
@@ -1635,7 +1627,7 @@ fn regla3(ms: Liste[Material]) -> Liste[Hallazgo]
     [hallazgo(3, a.clave, "", b.clave, "Alta", dueno_de(a))
      für a in ms
      für b in ms
-     wenn clave_menor(a.clave, b.clave) und duplicado_seguro(a, b)]
+     wenn a.clave < b.clave und duplicado_seguro(a, b)]
 
 fn posible_duplicado(a: Material, b: Material) -> Wahrheit
     effekte: keine
@@ -1649,7 +1641,7 @@ fn regla4(ms: Liste[Material]) -> Liste[Hallazgo]
     [hallazgo(4, a.clave, "", b.clave, "Media", dueno_de(a))
      für a in ms
      für b in ms
-     wenn clave_menor(a.clave, b.clave) und posible_duplicado(a, b)]
+     wenn a.clave < b.clave und posible_duplicado(a, b)]
 
 fn unidad_valida(u: Text) -> Wahrheit
     effekte: keine
@@ -1681,7 +1673,7 @@ fn regla7(ps: Liste[Proveedor]) -> Liste[Hallazgo]
     [hallazgo(7, a.codigo, "", b.codigo, "Media", "Compras")
      für a in ps
      für b in ps
-     wenn clave_menor(a.codigo, b.codigo) und normalizar(a.nombre) == normalizar(b.nombre)]
+     wenn a.codigo < b.codigo und normalizar(a.nombre) == normalizar(b.nombre)]
 
 fn rango_severidad(s: Text) -> Gleitkomma
     effekte: keine
@@ -2105,6 +2097,15 @@ fn panel_hallazgo(m: Mundo, h: Hallazgo, x: Gleitkomma) -> Liste[Figur]
 # ================================================================ propiedades
 # Las funciones r_* son un cálculo propio, escrito aparte a partir de la especificación: revisan material
 # por material con decisiones sueltas en vez de recorrer tablas de revisión, y cuentan con sumas.
+#
+# CAMBIOS con la guía 9.18:
+# - r_pares (regla 4) y r_repetidos (regla 7) ya no usan normalizar de la herramienta (antes los dos lados
+#   usaban la misma tabla). Comparan las listas de palabras en mayúsculas (r_palabras), así que un error en
+#   normalizar ya no se repite en el cálculo propio. r_normalizado arma el texto normalizado con un
+#   recorrido que acumula, para comparar normalizar texto contra texto.
+# - r_menor (que buscaba la posición de cada clave en la lista ordenada con `por`) se quitó: el cálculo
+#   propio compara claves con `<` y `<=`. r_en_orden y r_ordenada ya no reciben la lista de claves.
+# - Propiedades: dos cambiadas (dependían de la tabla) y cuatro nuevas, cada una explicada donde está.
 
 fn correr(m: Mundo, pasos: Liste[Evento]) -> Mundo
     effekte: keine
@@ -2152,14 +2153,22 @@ fn r_esta(t: Text, ts: Liste[Text]) -> Wahrheit
 =
     länge([x für x in ts wenn x == t]) > 0
 
-# La clave a es menor que b: a va antes en la lista ordenada de todas las claves distintas.
-fn r_menor(a: Text, b: Text, todas_claves: Liste[Text]) -> Wahrheit
+# Normalización propia, escrita de otra forma que normalizar: cada palabra a mayúsculas por separado, y
+# las palabras se comparan como lista, sin volver a juntarlas en un texto. Dos textos con las mismas
+# palabras (sin contar mayúsculas) tienen la misma forma normalizada, sin importar los espacios.
+fn r_palabras(t: Text) -> Liste[Text]
     effekte: keine
 =
-    orden = [c für c in todas_claves nach c]
-    pa = kleinstes_von([k für c, k in orden wenn c == a], -1)
-    pb = kleinstes_von([k für c, k in orden wenn c == b], -1)
-    a != b und pa < pb
+    [großbuchstaben(p) für p in wörter(t)]
+
+# El texto normalizado, armado palabra por palabra con un recorrido que acumula (sin juntar).
+fn r_normalizado(t: Text) -> Text
+    effekte: keine
+=
+    pasos = [acc = "", (wenn acc == "" dann p sonst acc ++ " " ++ p) für p in r_palabras(t)]
+    gemäß letzte(pasos, 1)
+        [u] -> u
+        otro -> ""
 
 fn r_seguro(a: Material, b: Material) -> Wahrheit
     effekte: keine
@@ -2170,12 +2179,11 @@ fn r_seguro(a: Material, b: Material) -> Wahrheit
 fn r_pares(ms: Liste[Material]) -> Liste[Hallazgo]
     effekte: keine
 =
-    claves = [mt.clave für mt in ms]
     abflachen([(wenn r_seguro(a, b)
                 dann [r_h(3, a.clave, "", b.clave, "Alta", r_dueno(a))]
-                sonst r_si(normalizar(a.descripcion) != "" und normalizar(a.descripcion) == normalizar(b.descripcion),
+                sonst r_si(r_palabras(a.descripcion) != [] und r_palabras(a.descripcion) == r_palabras(b.descripcion),
                           r_h(4, a.clave, "", b.clave, "Media", r_dueno(a))))
-             für a in ms für b in ms wenn r_menor(a.clave, b.clave, claves)])
+             für a in ms für b in ms wenn a.clave < b.clave])
 
 fn r_otras(mt: Material, ps: Liste[Proveedor]) -> Liste[Hallazgo]
     effekte: keine
@@ -2191,10 +2199,9 @@ fn r_otras(mt: Material, ps: Liste[Proveedor]) -> Liste[Hallazgo]
 fn r_repetidos(ps: Liste[Proveedor]) -> Liste[Hallazgo]
     effekte: keine
 =
-    codigos = r_codigos(ps)
     [r_h(7, a.codigo, "", b.codigo, "Media", "Compras")
      für a in ps für b in ps
-     wenn r_menor(a.codigo, b.codigo, codigos) und normalizar(a.nombre) == normalizar(b.nombre)]
+     wenn a.codigo < b.codigo und r_palabras(a.nombre) == r_palabras(b.nombre)]
 
 # El mismo conjunto, sin ordenar.
 fn r_todos(ms: Liste[Material], ps: Liste[Proveedor]) -> Liste[Hallazgo]
@@ -2229,7 +2236,7 @@ fn r_campo(c: Text) -> Gleitkomma
     kleinstes_von([k für x, k in ["descripción", "unidad", "proveedor", "parte del proveedor", "dueño", "precio", "tiempo de entrega"] wenn x == c], 9)
 
 # a puede ir antes que b (o junto): por severidad, clave, regla, campo y otro registro.
-fn r_en_orden(a: Hallazgo, b: Hallazgo, claves: Liste[Text]) -> Wahrheit
+fn r_en_orden(a: Hallazgo, b: Hallazgo) -> Wahrheit
     effekte: keine
 =
     sa = r_sev(a.severidad)
@@ -2239,19 +2246,18 @@ fn r_en_orden(a: Hallazgo, b: Hallazgo, claves: Liste[Text]) -> Wahrheit
     wenn sa != sb
         sa < sb
     sonst wenn a.clave != b.clave
-        r_menor(a.clave, b.clave, claves)
+        a.clave < b.clave
     sonst wenn a.regla != b.regla
         a.regla < b.regla
     sonst wenn ca != cb
         ca < cb
     sonst
-        a.otro == b.otro oder r_menor(a.otro, b.otro, claves)
+        a.otro <= b.otro
 
 fn r_ordenada(hs: Liste[Hallazgo]) -> Wahrheit
     effekte: keine
 =
-    claves = [h.clave für h in hs] ++ [h.otro für h in hs]
-    jede([r_en_orden(a, b, claves) für a, b in hs, letzte(hs, länge(hs) - 1)])
+    jede([r_en_orden(a, b) für a, b in hs, letzte(hs, länge(hs) - 1)])
 
 fn r_tocado(mt: Material, hs: Liste[Hallazgo]) -> Wahrheit
     effekte: keine
@@ -2390,21 +2396,73 @@ eigenschaft "a mano: la primera página tiene 14 renglones, la segunda 5, y dice
          irgendeine([t == "página 1 de 2" für t in texte_in(zeichnen(m))]) und
          irgendeine([t == "página 2 de 2" für t in texte_in(zeichnen(m2))]))
 
-eigenschaft "a mano: la normalización de la tabla une las parejas de la especificación"
+# CAMBIO (guía 9.18): esta propiedad antes probaba la tabla escrita a mano. Ahora compara contra los
+# textos normalizados escritos a mano, no solo entre sí: así también falla si normalizar deja todo igual.
+# Se agregan las letras con acento (Ó, Í, Á) y un texto que no estaba en la tabla.
+eigenschaft "a mano: la normalización une las parejas de la especificación y pasa los acentos a mayúscula"
     für alle k: Gleitkomma
-        (normalizar("Placa de acero A36 1/2 pulg") == normalizar("placa de acero a36 1/2 pulg") und
-         normalizar("Sello de flecha 45 mm") == normalizar("Sello de flecha 45  mm") und
-         normalizar("Pintura epóxica gris") == normalizar("Pintura epóxica gris ") und
+        (normalizar("Placa de acero A36 1/2 pulg") == "PLACA DE ACERO A36 1/2 PULG" und
+         normalizar("placa de acero a36 1/2 pulg") == "PLACA DE ACERO A36 1/2 PULG" und
+         normalizar("Sello de flecha 45 mm") == "SELLO DE FLECHA 45 MM" und
+         normalizar("Sello de flecha 45  mm") == "SELLO DE FLECHA 45 MM" und
+         normalizar("Pintura epóxica gris") == "PINTURA EPÓXICA GRIS" und
+         normalizar("Pintura epóxica gris ") == "PINTURA EPÓXICA GRIS" und
          normalizar("Aceros del Norte") == normalizar("aceros del norte") und
          normalizar("Tornillería Industrial Garza") == "TORNILLERÍA INDUSTRIAL GARZA" und
          normalizar("Empaques  Linares") == "EMPAQUES LINARES" und
+         normalizar("  tuerca   de  PRUEBA ") == "TUERCA DE PRUEBA" und
+         normalizar("   ") == "" und
          normalizar("Filtro de aire FA-30") != normalizar("Filtro de aceite FX-10"))
 
-eigenschaft "normalizar dos veces da lo mismo que una, y lo normalizado no tiene espacios en las orillas ni dobles"
+# CAMBIO (guía 9.18): antes decía «o el texto no cambia», porque la tabla dejaba igual cualquier texto que
+# no conocía. Ahora la afirmación vale para todo texto, sin esa salida, y además pide que no quede ninguna
+# letra que mayusculas cambiaría.
+eigenschaft "normalizar dos veces da lo mismo que una, y lo normalizado no tiene minúsculas ni espacios en las orillas ni dobles"
     für alle t: Text
         n = normalizar(t)
-        cambia = n != t
-        normalizar(n) == n und (nicht cambia oder (nicht beginnt_mit(n, " ") und nicht endet_mit(n, " ") und nicht enthält(n, "  ")))
+        (normalizar(n) == n und großbuchstaben(n) == n und
+         nicht beginnt_mit(n, " ") und nicht endet_mit(n, " ") und nicht enthält(n, "  "))
+
+# NUEVA: normalizar contra el cálculo propio r_normalizado, que arma el texto palabra por palabra sin
+# juntar. Los textos al azar incluyen variantes de los de la herramienta («mat-1001», « MAT-1001 ») y los
+# de la especificación con espacios dobles, así que una normalización que no pase a mayúsculas, que no
+# recorte las orillas, que no junte los espacios dobles o que quite todos los espacios falla aquí.
+eigenschaft "normalizar da lo mismo que el cálculo propio, con cualquier texto"
+    für alle t: Text
+        normalizar(t) == r_normalizado(t)
+
+# NUEVA: la regla 4 con textos que no están en la especificación. La segunda descripción es la primera en
+# mayúsculas, con espacios en las orillas y dobles entre palabras; se arma aquí con mayusculas, palabras y
+# juntar, no con normalizar. Las partes son distintas, así que no es duplicado seguro. Si la descripción
+# no tiene palabras, la normalizada es vacía y no hay hallazgo. Los materiales van en orden inverso para
+# revisar también que el hallazgo queda en la clave menor.
+eigenschaft "regla 4: una descripción con otras mayúsculas y espacios de más es posible duplicado"
+    für alle t: Text, orillas: Wahrheit
+        v = " " ++ verbinde(wörter(großbuchstaben(t)), "  ") ++ (wenn orillas dann "   " sonst "")
+        a = mat("MAT-0001", t, "PZA", "PRV-01", "AN-1", 5, 7, "Compras", "Activo")
+        b = mat("MAT-0002", v, "PZA", "PRV-01", "AN-2", 5, 7, "Calidad", "Activo")
+        esperado = wenn wörter(t) == [] dann [] sonst [r_h(4, "MAT-0001", "", "MAT-0002", "Media", "Compras")]
+        r_de_regla(hallazgos_de([b, a], proveedores_base()), 4) == esperado
+
+# NUEVA: lo mismo para la regla 7. Dos nombres sin palabras también son iguales normalizados (los dos
+# quedan vacíos), así que aquí siempre hay un hallazgo.
+eigenschaft "regla 7: un nombre con otras mayúsculas y espacios de más es proveedor repetido"
+    für alle t: Text
+        p1 = Proveedor { codigo: "PRV-90", nombre: t, estado: "Activo" }
+        p2 = Proveedor { codigo: "PRV-91", nombre: "  " ++ verbinde(wörter(großbuchstaben(t)), "   ") ++ " ", estado: "Activo" }
+        r_de_regla(hallazgos_de([], [p2, p1]), 7) == [r_h(7, "PRV-90", "", "PRV-91", "Media", "Compras")]
+
+# NUEVA: la regla 4 con los materiales de la especificación, cambiando al azar la forma de escribir sus
+# descripciones (mayúsculas y espacios). Las variantes no cambian ningún hallazgo de la regla 4, porque
+# las descripciones normalizadas son las mismas.
+eigenschaft "regla 4: escribir las descripciones de la especificación de otra forma no cambia sus posibles duplicados"
+    für alle xs: Liste[Wahrheit]
+        ms = materiales_base()
+        cambiados = [(wenn irgendeine([x und k == j für x, j in xs])
+                        dann mt mit { descripcion: "  " ++ verbinde(wörter(großbuchstaben(mt.descripcion)), "  ") ++ " " }
+                        sonst mt)
+                     für mt, k in ms]
+        r_de_regla(hallazgos_de(cambiados, proveedores_base()), 4) == r_de_regla(hallazgos(), 4)
 
 eigenschaft "a mano: elegir el duplicado seguro MAT-1007 muestra los dos materiales completos y su estado"
     für alle k: Gleitkomma
@@ -2694,12 +2752,7 @@ function f_severidades() {
 }
 function f_normalizar(v_t) {
   let __r;
-  try { __r = (() => { const __t1 = v_t; if (((__t1 === "Placa de acero A36 1/2 pulg") || (__t1 === "placa de acero a36 1/2 pulg"))) {  return "PLACA DE ACERO A36 1/2 PULG"; } if ((__t1 === "Tornillo hexagonal M12 x 40")) {  return "TORNILLO HEXAGONAL M12 X 40"; } if (((__t1 === "Sello de flecha 45 mm") || (__t1 === "Sello de flecha 45  mm"))) {  return "SELLO DE FLECHA 45 MM"; } if ((__t1 === "Filtro de aceite FX-10")) {  return "FILTRO DE ACEITE FX-10"; } if ((__t1 === "Rodamiento 6205 2RS")) {  return "RODAMIENTO 6205 2RS"; } if (((__t1 === "Pintura epóxica gris") || (__t1 === "Pintura epóxica gris "))) {  return "PINTURA EPÓXICA GRIS"; } if ((__t1 === "Empaque de cartón 40 x 30")) {  return "EMPAQUE DE CARTÓN 40 X 30"; } if ((__t1 === "Arandela plana 1/2 pulg")) {  return "ARANDELA PLANA 1/2 PULG"; } if ((__t1 === "Cinta de empaque transparente")) {  return "CINTA DE EMPAQUE TRANSPARENTE"; } if ((__t1 === "Solera de acero 2 x 1/4 pulg")) {  return "SOLERA DE ACERO 2 X 1/4 PULG"; } if ((__t1 === "Grasa de litio EP2")) {  return "GRASA DE LITIO EP2"; } if ((__t1 === "Filtro de aire FA-30")) {  return "FILTRO DE AIRE FA-30"; } if ((__t1 === "Tuerca hexagonal M12")) {  return "TUERCA HEXAGONAL M12"; } if ((__t1 === "Barra redonda 1045 de 2 pulg")) {  return "BARRA REDONDA 1045 DE 2 PULG"; } if ((__t1 === "Banda de transmisión BD-22")) {  return "BANDA DE TRANSMISIÓN BD-22"; } if ((__t1 === "Etiqueta de identificación")) {  return "ETIQUETA DE IDENTIFICACIÓN"; } if ((__t1 === "Thinner estándar")) {  return "THINNER ESTÁNDAR"; } if ((__t1 === "Tornillo allen M8 x 20")) {  return "TORNILLO ALLEN M8 X 20"; } if (((__t1 === "Aceros del Norte") || (__t1 === "aceros del norte"))) {  return "ACEROS DEL NORTE"; } if ((__t1 === "Tornillería Industrial Garza")) {  return "TORNILLERÍA INDUSTRIAL GARZA"; } if ((__t1 === "Hules y Sellos del Bajío")) {  return "HULES Y SELLOS DEL BAJÍO"; } if ((__t1 === "Filtros Cumbres")) {  return "FILTROS CUMBRES"; } if ((__t1 === "Rodamientos Sierra Madre")) {  return "RODAMIENTOS SIERRA MADRE"; } if ((__t1 === "Pinturas Anáhuac")) {  return "PINTURAS ANÁHUAC"; } if ((__t1 === "Empaques  Linares")) {  return "EMPAQUES LINARES"; } if (true) { const v_otro = __t1; return v_otro; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
-  return __r;
-}
-function f_clave_menor(v_a, v_b) {
-  let __r;
-  try { __r = ((!__igual(v_a, v_b)) && __igual((([v_a, v_b]).map((v_c, v___p) => [v_c, v___p]).filter(([v_c, v___p]) => true).map(([v_c, v___p]) => [v_c, v___p, [v_c]]).sort((a, b) => __cmpClaves(a[2], b[2])).map(([v_c, v___p]) => v_c)).slice(0, Math.max(0, Math.trunc(1))), [v_a])); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (((v_t).toUpperCase()).split(' ').filter((p) => p !== '')).join(" "); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_dueno_de(v_mt) {
@@ -2739,7 +2792,7 @@ function f_duplicado_seguro(v_a, v_b) {
 }
 function f_regla3(v_ms) {
   let __r;
-  try { __r = ((v_ms).map((v_a) => (v_ms).filter((v_b) => (f_clave_menor(v_a.clave, v_b.clave) && f_duplicado_seguro(v_a, v_b))).map((v_b) => f_hallazgo(3, v_a.clave, "", v_b.clave, "Alta", f_dueno_de(v_a))))).flat(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = ((v_ms).map((v_a) => (v_ms).filter((v_b) => ((v_a.clave < v_b.clave) && f_duplicado_seguro(v_a, v_b))).map((v_b) => f_hallazgo(3, v_a.clave, "", v_b.clave, "Alta", f_dueno_de(v_a))))).flat(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_posible_duplicado(v_a, v_b) {
@@ -2749,12 +2802,12 @@ function f_posible_duplicado(v_a, v_b) {
 }
 function f_regla4(v_ms) {
   let __r;
-  try { __r = ((v_ms).map((v_a) => (v_ms).filter((v_b) => (f_clave_menor(v_a.clave, v_b.clave) && f_posible_duplicado(v_a, v_b))).map((v_b) => f_hallazgo(4, v_a.clave, "", v_b.clave, "Media", f_dueno_de(v_a))))).flat(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = ((v_ms).map((v_a) => (v_ms).filter((v_b) => ((v_a.clave < v_b.clave) && f_posible_duplicado(v_a, v_b))).map((v_b) => f_hallazgo(4, v_a.clave, "", v_b.clave, "Media", f_dueno_de(v_a))))).flat(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_unidad_valida(v_u) {
   let __r;
-  try { __r = ((__t2) => ((__t2 === "PZA") || (__t2 === "KG") || (__t2 === "M") || (__t2 === "LT")))(v_u); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = ((__t1) => ((__t1 === "PZA") || (__t1 === "KG") || (__t1 === "M") || (__t1 === "LT")))(v_u); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_regla5(v_ms) {
@@ -2774,17 +2827,17 @@ function f_regla6(v_ms, v_ps) {
 }
 function f_regla7(v_ps) {
   let __r;
-  try { __r = ((v_ps).map((v_a) => (v_ps).filter((v_b) => (f_clave_menor(v_a.codigo, v_b.codigo) && __igual(f_normalizar(v_a.nombre), f_normalizar(v_b.nombre)))).map((v_b) => f_hallazgo(7, v_a.codigo, "", v_b.codigo, "Media", "Compras")))).flat(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = ((v_ps).map((v_a) => (v_ps).filter((v_b) => ((v_a.codigo < v_b.codigo) && __igual(f_normalizar(v_a.nombre), f_normalizar(v_b.nombre)))).map((v_b) => f_hallazgo(7, v_a.codigo, "", v_b.codigo, "Media", "Compras")))).flat(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_rango_severidad(v_s) {
   let __r;
-  try { __r = (() => { const __t3 = v_s; if ((__t3 === "Alta")) {  return 0; } if ((__t3 === "Media")) {  return 1; } if ((__t3 === "Baja")) {  return 2; } if (true) {  return 3; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t2 = v_s; if ((__t2 === "Alta")) {  return 0; } if ((__t2 === "Media")) {  return 1; } if ((__t2 === "Baja")) {  return 2; } if (true) {  return 3; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_rango_campo(v_c) {
   let __r;
-  try { __r = (() => { const __t4 = v_c; if ((__t4 === "descripción")) {  return 0; } if ((__t4 === "unidad")) {  return 1; } if ((__t4 === "proveedor")) {  return 2; } if ((__t4 === "parte del proveedor")) {  return 3; } if ((__t4 === "dueño")) {  return 4; } if ((__t4 === "precio")) {  return 5; } if ((__t4 === "tiempo de entrega")) {  return 6; } if (true) {  return 7; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t3 = v_c; if ((__t3 === "descripción")) {  return 0; } if ((__t3 === "unidad")) {  return 1; } if ((__t3 === "proveedor")) {  return 2; } if ((__t3 === "parte del proveedor")) {  return 3; } if ((__t3 === "dueño")) {  return 4; } if ((__t3 === "precio")) {  return 5; } if ((__t3 === "tiempo de entrega")) {  return 6; } if (true) {  return 7; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_hallazgos_de(v_ms, v_ps) {
@@ -2883,12 +2936,12 @@ function f_elegir(v_m, v_h) {
 }
 function f_cambiar_revisado(v_m) {
   let __r;
-  try { __r = (() => { const __t5 = v_m.elegido; if ((Array.isArray(__t5) && __t5.length === 1 && true)) { const v_h = __t5[0]; return (() => { let v_nuevos = (f_revisado(v_m, v_h) ? (v_m.revisados).filter((v_x) => (!__igual(v_x, v_h))).map((v_x) => v_x) : __unir(v_m.revisados, [v_h])); return f_ajustar(({...v_m, revisados: v_nuevos, aviso: []})); })(); } if (true) { const v_otro = __t5; return f_avisar(v_m, "Elige primero un hallazgo de la lista"); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t4 = v_m.elegido; if ((Array.isArray(__t4) && __t4.length === 1 && true)) { const v_h = __t4[0]; return (() => { let v_nuevos = (f_revisado(v_m, v_h) ? (v_m.revisados).filter((v_x) => (!__igual(v_x, v_h))).map((v_x) => v_x) : __unir(v_m.revisados, [v_h])); return f_ajustar(({...v_m, revisados: v_nuevos, aviso: []})); })(); } if (true) { const v_otro = __t4; return f_avisar(v_m, "Elige primero un hallazgo de la lista"); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_actualizar(v_m, v_e) {
   let __r;
-  try { __r = (() => { const __t6 = v_e; if ((__t6 && __t6.c === "FiltrarDueno" && true)) { const v_d = __t6.a[0]; return f_filtrar_dueno(v_m, v_d); } if ((__t6 && __t6.c === "FiltrarSeveridad" && true)) { const v_s = __t6.a[0]; return f_filtrar_sev(v_m, v_s); } if ((__t6 && __t6.c === "Elegir" && true)) { const v_h = __t6.a[0]; return f_elegir(v_m, v_h); } if (__t6 === "CambiarRevisado") {  return f_cambiar_revisado(v_m); } if (__t6 === "CambiarVerRevisados") {  return f_ajustar(({...v_m, ver_revisados: (!v_m.ver_revisados), aviso: []})); } if (__t6 === "PaginaAnterior") {  return ((v_m.pagina <= 1) ? f_avisar(v_m, "Ya estás en la primera página: el botón no hace nada") : ({...v_m, pagina: (v_m.pagina - 1), aviso: []})); } if (__t6 === "PaginaSiguiente") {  return ((v_m.pagina >= f_paginas(v_m)) ? f_avisar(v_m, "Ya estás en la última página: el botón no hace nada") : ({...v_m, pagina: (v_m.pagina + 1), aviso: []})); } if (__t6 === "CerrarAviso") {  return ({...v_m, aviso: []}); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t5 = v_e; if ((__t5 && __t5.c === "FiltrarDueno" && true)) { const v_d = __t5.a[0]; return f_filtrar_dueno(v_m, v_d); } if ((__t5 && __t5.c === "FiltrarSeveridad" && true)) { const v_s = __t5.a[0]; return f_filtrar_sev(v_m, v_s); } if ((__t5 && __t5.c === "Elegir" && true)) { const v_h = __t5.a[0]; return f_elegir(v_m, v_h); } if (__t5 === "CambiarRevisado") {  return f_cambiar_revisado(v_m); } if (__t5 === "CambiarVerRevisados") {  return f_ajustar(({...v_m, ver_revisados: (!v_m.ver_revisados), aviso: []})); } if (__t5 === "PaginaAnterior") {  return ((v_m.pagina <= 1) ? f_avisar(v_m, "Ya estás en la primera página: el botón no hace nada") : ({...v_m, pagina: (v_m.pagina - 1), aviso: []})); } if (__t5 === "PaginaSiguiente") {  return ((v_m.pagina >= f_paginas(v_m)) ? f_avisar(v_m, "Ya estás en la última página: el botón no hace nada") : ({...v_m, pagina: (v_m.pagina + 1), aviso: []})); } if (__t5 === "CerrarAviso") {  return ({...v_m, aviso: []}); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_un_decimal(v_x) {
@@ -2898,12 +2951,12 @@ function f_un_decimal(v_x) {
 }
 function f_color_sev(v_s) {
   let __r;
-  try { __r = (() => { const __t7 = v_s; if ((__t7 === "Alta")) {  return C_COLOR_ALTA; } if ((__t7 === "Media")) {  return C_COLOR_MEDIA; } if (true) {  return C_COLOR_BAJA; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t6 = v_s; if ((__t6 === "Alta")) {  return C_COLOR_ALTA; } if ((__t6 === "Media")) {  return C_COLOR_MEDIA; } if (true) {  return C_COLOR_BAJA; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_nombre_regla(v_r) {
   let __r;
-  try { __r = (() => { const __t8 = v_r; if ((__t8 === 1)) {  return "1 · campo vacío"; } if ((__t8 === 2)) {  return "2 · proveedor no existe"; } if ((__t8 === 3)) {  return "3 · duplicado seguro"; } if ((__t8 === 4)) {  return "4 · posible duplicado"; } if ((__t8 === 5)) {  return "5 · unidad no válida"; } if ((__t8 === 6)) {  return "6 · proveedor bloqueado"; } if ((__t8 === 7)) {  return "7 · proveedor repetido"; } if (true) { const v_otra = __t8; return String(v_otra); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t7 = v_r; if ((__t7 === 1)) {  return "1 · campo vacío"; } if ((__t7 === 2)) {  return "2 · proveedor no existe"; } if ((__t7 === 3)) {  return "3 · duplicado seguro"; } if ((__t7 === 4)) {  return "4 · posible duplicado"; } if ((__t7 === 5)) {  return "5 · unidad no válida"; } if ((__t7 === 6)) {  return "6 · proveedor bloqueado"; } if ((__t7 === 7)) {  return "7 · proveedor repetido"; } if (true) { const v_otra = __t7; return String(v_otra); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_detalle(v_h) {
@@ -3003,7 +3056,7 @@ function f_renglon(v_m, v_h, v_y0) {
 }
 function f_panel(v_m) {
   let __r;
-  try { __r = (() => { let v_x = (C_DETALLE_X + 14); let v_marco = [({c: "Caja", a: [C_DETALLE_X, C_PANEL_Y, C_DETALLE_ANCHO, 650, 10, C_BLANCO]}), ({c: "Etiqueta", a: [v_x, (C_PANEL_Y + 22), "HALLAZGO ELEGIDO", 11, 700, C_GRIS]})]; let v_cuerpo = (() => { const __t9 = v_m.elegido; if ((Array.isArray(__t9) && __t9.length === 1 && true)) { const v_h = __t9[0]; return f_panel_hallazgo(v_m, v_h, v_x); } if (true) { const v_otro = __t9; return [({c: "Etiqueta", a: [v_x, (C_PANEL_Y + 50), "Elige un hallazgo de la lista", 12, 400, C_GRIS]})]; } throw new Error("segun sin caso"); })(); return __unir(v_marco, v_cuerpo); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_x = (C_DETALLE_X + 14); let v_marco = [({c: "Caja", a: [C_DETALLE_X, C_PANEL_Y, C_DETALLE_ANCHO, 650, 10, C_BLANCO]}), ({c: "Etiqueta", a: [v_x, (C_PANEL_Y + 22), "HALLAZGO ELEGIDO", 11, 700, C_GRIS]})]; let v_cuerpo = (() => { const __t8 = v_m.elegido; if ((Array.isArray(__t8) && __t8.length === 1 && true)) { const v_h = __t8[0]; return f_panel_hallazgo(v_m, v_h, v_x); } if (true) { const v_otro = __t8; return [({c: "Etiqueta", a: [v_x, (C_PANEL_Y + 50), "Elige un hallazgo de la lista", 12, 400, C_GRIS]})]; } throw new Error("segun sin caso"); })(); return __unir(v_marco, v_cuerpo); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_panel_hallazgo(v_m, v_h, v_x) {
@@ -3013,7 +3066,7 @@ function f_panel_hallazgo(v_m, v_h, v_x) {
 }
 function f_correr(v_m, v_pasos) {
   let __r;
-  try { __r = (() => { const __t10 = v_pasos; if ((Array.isArray(__t10) && __t10.length === 0)) {  return v_m; } if ((Array.isArray(__t10) && __t10.length >= 1 && true)) { const v_paso = __t10[0]; const v_resto = __t10.slice(1); return f_correr(f_actualizar(v_m, v_paso), v_resto); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t9 = v_pasos; if ((Array.isArray(__t9) && __t9.length === 0)) {  return v_m; } if ((Array.isArray(__t9) && __t9.length >= 1 && true)) { const v_paso = __t9[0]; const v_resto = __t9.slice(1); return f_correr(f_actualizar(v_m, v_paso), v_resto); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_h(v_regla, v_clave, v_campo, v_otro, v_sev, v_dueno) {
@@ -3023,7 +3076,7 @@ function f_r_h(v_regla, v_clave, v_campo, v_otro, v_sev, v_dueno) {
 }
 function f_r_dueno(v_mt) {
   let __r;
-  try { __r = (() => { const __t11 = v_mt.dueno; if ((__t11 === "")) {  return "Sin dueño"; } if (true) { const v_d = __t11; return v_d; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t10 = v_mt.dueno; if ((__t10 === "")) {  return "Sin dueño"; } if (true) { const v_d = __t10; return v_d; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_si(v_c, v_h) {
@@ -3046,9 +3099,14 @@ function f_r_esta(v_t, v_ts) {
   try { __r = (((v_ts).filter((v_x) => __igual(v_x, v_t)).map((v_x) => v_x)).length > 0); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-function f_r_menor(v_a, v_b, v_todas_claves) {
+function f_r_palabras(v_t) {
   let __r;
-  try { __r = (() => { let v_orden = (v_todas_claves).map((v_c, v___p) => [v_c, v___p]).filter(([v_c, v___p]) => true).map(([v_c, v___p]) => [v_c, v___p, [v_c]]).sort((a, b) => __cmpClaves(a[2], b[2])).map(([v_c, v___p]) => v_c); let v_pa = ((l, d) => l.length ? Math.min(...l) : d)((v_orden).flatMap((v_c, v_k) => (__igual(v_c, v_a)) ? [v_k] : []), (-1)); let v_pb = ((l, d) => l.length ? Math.min(...l) : d)((v_orden).flatMap((v_c, v_k) => (__igual(v_c, v_b)) ? [v_k] : []), (-1)); return ((!__igual(v_a, v_b)) && (v_pa < v_pb)); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = ((v_t).split(' ').filter((p) => p !== '')).map((v_p) => (v_p).toUpperCase()); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_r_normalizado(v_t) {
+  let __r;
+  try { __r = (() => { let v_pasos = (() => { let v_acc = ""; const __t11 = [v_acc]; for (const v_p of f_r_palabras(v_t)) { v_acc = (__igual(v_acc, "") ? v_p : __unir(__unir(v_acc, " "), v_p)); __t11.push(v_acc); } return __t11; })(); return (() => { const __t12 = __ultimos(v_pasos, 1); if ((Array.isArray(__t12) && __t12.length === 1 && true)) { const v_u = __t12[0]; return v_u; } if (true) { const v_otro = __t12; return ""; } throw new Error("segun sin caso"); })(); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_seguro(v_a, v_b) {
@@ -3058,7 +3116,7 @@ function f_r_seguro(v_a, v_b) {
 }
 function f_r_pares(v_ms) {
   let __r;
-  try { __r = (() => { let v_claves = (v_ms).map((v_mt) => v_mt.clave); return (((v_ms).map((v_a) => (v_ms).filter((v_b) => f_r_menor(v_a.clave, v_b.clave, v_claves)).map((v_b) => (f_r_seguro(v_a, v_b) ? [f_r_h(3, v_a.clave, "", v_b.clave, "Alta", f_r_dueno(v_a))] : f_r_si(((!__igual(f_normalizar(v_a.descripcion), "")) && __igual(f_normalizar(v_a.descripcion), f_normalizar(v_b.descripcion))), f_r_h(4, v_a.clave, "", v_b.clave, "Media", f_r_dueno(v_a))))))).flat()).flat(); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (((v_ms).map((v_a) => (v_ms).filter((v_b) => (v_a.clave < v_b.clave)).map((v_b) => (f_r_seguro(v_a, v_b) ? [f_r_h(3, v_a.clave, "", v_b.clave, "Alta", f_r_dueno(v_a))] : f_r_si(((!__igual(f_r_palabras(v_a.descripcion), [])) && __igual(f_r_palabras(v_a.descripcion), f_r_palabras(v_b.descripcion))), f_r_h(4, v_a.clave, "", v_b.clave, "Media", f_r_dueno(v_a))))))).flat()).flat(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_otras(v_mt, v_ps) {
@@ -3068,7 +3126,7 @@ function f_r_otras(v_mt, v_ps) {
 }
 function f_r_repetidos(v_ps) {
   let __r;
-  try { __r = (() => { let v_codigos = f_r_codigos(v_ps); return ((v_ps).map((v_a) => (v_ps).filter((v_b) => (f_r_menor(v_a.codigo, v_b.codigo, v_codigos) && __igual(f_normalizar(v_a.nombre), f_normalizar(v_b.nombre)))).map((v_b) => f_r_h(7, v_a.codigo, "", v_b.codigo, "Media", "Compras")))).flat(); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = ((v_ps).map((v_a) => (v_ps).filter((v_b) => ((v_a.codigo < v_b.codigo) && __igual(f_r_palabras(v_a.nombre), f_r_palabras(v_b.nombre)))).map((v_b) => f_r_h(7, v_a.codigo, "", v_b.codigo, "Media", "Compras")))).flat(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_todos(v_ms, v_ps) {
@@ -3101,14 +3159,14 @@ function f_r_campo(v_c) {
   try { __r = ((l, d) => l.length ? Math.min(...l) : d)((["descripción", "unidad", "proveedor", "parte del proveedor", "dueño", "precio", "tiempo de entrega"]).flatMap((v_x, v_k) => (__igual(v_x, v_c)) ? [v_k] : []), 9); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-function f_r_en_orden(v_a, v_b, v_claves) {
+function f_r_en_orden(v_a, v_b) {
   let __r;
-  try { __r = (() => { let v_sa = f_r_sev(v_a.severidad); let v_sb = f_r_sev(v_b.severidad); let v_ca = f_r_campo(v_a.campo); let v_cb = f_r_campo(v_b.campo); return ((!__igual(v_sa, v_sb)) ? (v_sa < v_sb) : ((!__igual(v_a.clave, v_b.clave)) ? f_r_menor(v_a.clave, v_b.clave, v_claves) : ((!__igual(v_a.regla, v_b.regla)) ? (v_a.regla < v_b.regla) : ((!__igual(v_ca, v_cb)) ? (v_ca < v_cb) : (__igual(v_a.otro, v_b.otro) || f_r_menor(v_a.otro, v_b.otro, v_claves)))))); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_sa = f_r_sev(v_a.severidad); let v_sb = f_r_sev(v_b.severidad); let v_ca = f_r_campo(v_a.campo); let v_cb = f_r_campo(v_b.campo); return ((!__igual(v_sa, v_sb)) ? (v_sa < v_sb) : ((!__igual(v_a.clave, v_b.clave)) ? (v_a.clave < v_b.clave) : ((!__igual(v_a.regla, v_b.regla)) ? (v_a.regla < v_b.regla) : ((!__igual(v_ca, v_cb)) ? (v_ca < v_cb) : (v_a.otro <= v_b.otro))))); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_ordenada(v_hs) {
   let __r;
-  try { __r = (() => { let v_claves = __unir((v_hs).map((v_h) => v_h.clave), (v_hs).map((v_h) => v_h.otro)); return ((((__t12) => (v_hs).slice(0, __t12.length).flatMap((v_a, __i) => { const v_b = __t12[__i]; return (true) ? [f_r_en_orden(v_a, v_b, v_claves)] : []; }))(__ultimos(v_hs, ((v_hs).length - 1))))).every((b) => b); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = ((((__t13) => (v_hs).slice(0, __t13.length).flatMap((v_a, __i) => { const v_b = __t13[__i]; return (true) ? [f_r_en_orden(v_a, v_b)] : []; }))(__ultimos(v_hs, ((v_hs).length - 1))))).every((b) => b); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_tocado(v_mt, v_hs) {
@@ -3153,7 +3211,7 @@ function f_r_pasa(v_m, v_h) {
 }
 function f_hallazgo_de_zona(v_z) {
   let __r;
-  try { __r = (() => { const __t13 = v_z; if ((__t13 && __t13.c === "Elegir" && true)) { const v_h = __t13.a[0]; return [v_h]; } if (((__t13 && __t13.c === "FiltrarDueno" && true) || (__t13 && __t13.c === "FiltrarSeveridad" && true))) {  return []; } if ((__t13 === "CambiarRevisado" || __t13 === "CambiarVerRevisados" || __t13 === "PaginaAnterior" || __t13 === "PaginaSiguiente" || __t13 === "CerrarAviso")) {  return []; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t14 = v_z; if ((__t14 && __t14.c === "Elegir" && true)) { const v_h = __t14.a[0]; return [v_h]; } if (((__t14 && __t14.c === "FiltrarDueno" && true) || (__t14 && __t14.c === "FiltrarSeveridad" && true))) {  return []; } if ((__t14 === "CambiarRevisado" || __t14 === "CambiarVerRevisados" || __t14 === "PaginaAnterior" || __t14 === "PaginaSiguiente" || __t14 === "CerrarAviso")) {  return []; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_elegibles(v_m) {
@@ -3163,7 +3221,7 @@ function f_elegibles(v_m) {
 }
 function f_color_de_etiqueta(v_f) {
   let __r;
-  try { __r = (() => { const __t14 = v_f; if ((__t14 && __t14.c === "Caja" && true && true && true && true && true && true)) { const v_w = __t14.a[2]; const v_col = __t14.a[5]; return (__igual(v_w, 64) ? [v_col] : []); } if (((__t14 === "Rect" || (__t14 && __t14.c === "Rect")) || (__t14 === "Circulo" || (__t14 && __t14.c === "Circulo")) || (__t14 === "Linea" || (__t14 && __t14.c === "Linea")) || (__t14 === "Letrero" || (__t14 && __t14.c === "Letrero")) || (__t14 === "Etiqueta" || (__t14 && __t14.c === "Etiqueta")) || (__t14 === "Zona" || (__t14 && __t14.c === "Zona")))) {  return []; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t15 = v_f; if ((__t15 && __t15.c === "Caja" && true && true && true && true && true && true)) { const v_w = __t15.a[2]; const v_col = __t15.a[5]; return (__igual(v_w, 64) ? [v_col] : []); } if (((__t15 === "Rect" || (__t15 && __t15.c === "Rect")) || (__t15 === "Circulo" || (__t15 && __t15.c === "Circulo")) || (__t15 === "Linea" || (__t15 && __t15.c === "Linea")) || (__t15 === "Letrero" || (__t15 && __t15.c === "Letrero")) || (__t15 === "Etiqueta" || (__t15 && __t15.c === "Etiqueta")) || (__t15 === "Zona" || (__t15 && __t15.c === "Zona")))) {  return []; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_mundo(v_ms, v_ps) {
@@ -3171,7 +3229,7 @@ function f_r_mundo(v_ms, v_ps) {
   try { __r = ({...f_mundo_inicial(), materiales: v_ms, proveedores: v_ps}); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { texto_filtros: f_texto_filtros, normalizar: f_normalizar, lista: f_lista, r_tocado: f_r_tocado, filtros: f_filtros, existe: f_existe, r_dueno: f_r_dueno, contar: f_contar, r_ordenada: f_r_ordenada, panel_hallazgo: f_panel_hallazgo, r_cuantos: f_r_cuantos, nombre_regla: f_nombre_regla, duenos: f_duenos, r_pasa: f_r_pasa, regla3: f_regla3, correr: f_correr, ficha: f_ficha, unidad_valida: f_unidad_valida, regla5: f_regla5, pendientes: f_pendientes, revisado: f_revisado, hallazgos_de: f_hallazgos_de, ajustar: f_ajustar, r_veces: f_r_veces, revisiones: f_revisiones, r_todos: f_r_todos, r_menor: f_r_menor, proveedores_base: f_proveedores_base, indicador: f_indicador, regla6: f_regla6, filtrar_sev: f_filtrar_sev, r_sev: f_r_sev, hallazgos: f_hallazgos, posible_duplicado: f_posible_duplicado, avisar: f_avisar, numero_o_falta: f_numero_o_falta, materiales_base: f_materiales_base, renglones: f_renglones, avisos: f_avisos, regla4: f_regla4, r_mundo: f_r_mundo, hallazgo: f_hallazgo, encabezado: f_encabezado, color_sev: f_color_sev, hallazgo_de_zona: f_hallazgo_de_zona, indice: f_indice, filtrar_dueno: f_filtrar_dueno, cambiar_revisado: f_cambiar_revisado, dueno_de: f_dueno_de, duplicado_seguro: f_duplicado_seguro, r_indice: f_r_indice, opcion: f_opcion, elegibles: f_elegibles, bloqueado: f_bloqueado, cerca: f_cerca, r_repetidos: f_r_repetidos, pasa: f_pasa, severidades: f_severidades, r_en_orden: f_r_en_orden, r_pendientes: f_r_pendientes, r_otras: f_r_otras, renglon: f_renglon, visibles: f_visibles, r_campo: f_r_campo, junto: f_junto, r_esta: f_r_esta, fila_resumen: f_fila_resumen, r_si: f_r_si, mat: f_mat, r_h: f_r_h, clave_menor: f_clave_menor, panel: f_panel, regla1: f_regla1, r_vacios: f_r_vacios, r_seguro: f_r_seguro, rango_campo: f_rango_campo, rango_severidad: f_rango_severidad, un_decimal: f_un_decimal, actualizar: f_actualizar, con_hallazgo: f_con_hallazgo, color_de_etiqueta: f_color_de_etiqueta, r_pares: f_r_pares, elegir: f_elegir, regla7: f_regla7, paginas: f_paginas, mundo_inicial: f_mundo_inicial, citado: f_citado, boton: f_boton, r_mismos: f_r_mismos, indice_de: f_indice_de, regla2: f_regla2, dibujar: f_dibujar, hallazgos_m: f_hallazgos_m, texto_conteo: f_texto_conteo, r_codigos: f_r_codigos, resumen: f_resumen, ficha_proveedor: f_ficha_proveedor, r_de_regla: f_r_de_regla, detalle: f_detalle, r_un_decimal: f_r_un_decimal, ficha_material: f_ficha_material, constantes: { GRIS: C_GRIS, RENGLON_Y: C_RENGLON_Y, LISTA_ANCHO: C_LISTA_ANCHO, RENGLON_ALTO: C_RENGLON_ALTO, TINTA: C_TINTA, BLANCO: C_BLANCO, ROJO_SUAVE: C_ROJO_SUAVE, FONDO: C_FONDO, ANCHO: C_ANCHO, OSCURO: C_OSCURO, GRIS_CLARO: C_GRIS_CLARO, ACENTO: C_ACENTO, COLOR_MEDIA: C_COLOR_MEDIA, VERDE: C_VERDE, COLOR_ALTA: C_COLOR_ALTA, COLOR_BAJA: C_COLOR_BAJA, PANEL_Y: C_PANEL_Y, ELEGIDO: C_ELEGIDO, DETALLE_ANCHO: C_DETALLE_ANCHO, LISTA_X: C_LISTA_X, POR_PAGINA: C_POR_PAGINA, ALTO: C_ALTO, DETALLE_X: C_DETALLE_X, BOTON: C_BOTON, FILTROS_X: C_FILTROS_X, FILTROS_ANCHO: C_FILTROS_ANCHO }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
+const Xyn = { pasa: f_pasa, renglon: f_renglon, r_todos: f_r_todos, duenos: f_duenos, r_otras: f_r_otras, opcion: f_opcion, avisos: f_avisos, r_ordenada: f_r_ordenada, regla1: f_regla1, r_un_decimal: f_r_un_decimal, citado: f_citado, color_sev: f_color_sev, nombre_regla: f_nombre_regla, ficha: f_ficha, encabezado: f_encabezado, dibujar: f_dibujar, proveedores_base: f_proveedores_base, ficha_material: f_ficha_material, numero_o_falta: f_numero_o_falta, indicador: f_indicador, regla2: f_regla2, un_decimal: f_un_decimal, resumen: f_resumen, pendientes: f_pendientes, actualizar: f_actualizar, r_indice: f_r_indice, color_de_etiqueta: f_color_de_etiqueta, r_codigos: f_r_codigos, r_si: f_r_si, contar: f_contar, texto_filtros: f_texto_filtros, r_pasa: f_r_pasa, ajustar: f_ajustar, cambiar_revisado: f_cambiar_revisado, hallazgo_de_zona: f_hallazgo_de_zona, r_repetidos: f_r_repetidos, correr: f_correr, r_sev: f_r_sev, elegibles: f_elegibles, cerca: f_cerca, con_hallazgo: f_con_hallazgo, revisiones: f_revisiones, mat: f_mat, regla5: f_regla5, texto_conteo: f_texto_conteo, fila_resumen: f_fila_resumen, r_de_regla: f_r_de_regla, regla7: f_regla7, materiales_base: f_materiales_base, regla4: f_regla4, indice: f_indice, dueno_de: f_dueno_de, detalle: f_detalle, regla3: f_regla3, bloqueado: f_bloqueado, r_cuantos: f_r_cuantos, junto: f_junto, normalizar: f_normalizar, renglones: f_renglones, existe: f_existe, severidades: f_severidades, unidad_valida: f_unidad_valida, avisar: f_avisar, indice_de: f_indice_de, r_esta: f_r_esta, r_mismos: f_r_mismos, r_seguro: f_r_seguro, r_normalizado: f_r_normalizado, panel_hallazgo: f_panel_hallazgo, rango_severidad: f_rango_severidad, paginas: f_paginas, ficha_proveedor: f_ficha_proveedor, hallazgos: f_hallazgos, r_tocado: f_r_tocado, posible_duplicado: f_posible_duplicado, regla6: f_regla6, filtros: f_filtros, r_vacios: f_r_vacios, r_pendientes: f_r_pendientes, r_mundo: f_r_mundo, filtrar_dueno: f_filtrar_dueno, elegir: f_elegir, duplicado_seguro: f_duplicado_seguro, hallazgos_de: f_hallazgos_de, r_h: f_r_h, rango_campo: f_rango_campo, panel: f_panel, r_pares: f_r_pares, r_dueno: f_r_dueno, r_en_orden: f_r_en_orden, r_campo: f_r_campo, r_veces: f_r_veces, boton: f_boton, visibles: f_visibles, filtrar_sev: f_filtrar_sev, hallazgos_m: f_hallazgos_m, r_palabras: f_r_palabras, revisado: f_revisado, lista: f_lista, mundo_inicial: f_mundo_inicial, hallazgo: f_hallazgo, constantes: { COLOR_MEDIA: C_COLOR_MEDIA, BLANCO: C_BLANCO, ELEGIDO: C_ELEGIDO, LISTA_X: C_LISTA_X, BOTON: C_BOTON, TINTA: C_TINTA, GRIS: C_GRIS, FILTROS_ANCHO: C_FILTROS_ANCHO, DETALLE_X: C_DETALLE_X, OSCURO: C_OSCURO, DETALLE_ANCHO: C_DETALLE_ANCHO, ANCHO: C_ANCHO, FONDO: C_FONDO, RENGLON_ALTO: C_RENGLON_ALTO, COLOR_BAJA: C_COLOR_BAJA, ROJO_SUAVE: C_ROJO_SUAVE, PANEL_Y: C_PANEL_Y, ALTO: C_ALTO, VERDE: C_VERDE, RENGLON_Y: C_RENGLON_Y, GRIS_CLARO: C_GRIS_CLARO, FILTROS_X: C_FILTROS_X, POR_PAGINA: C_POR_PAGINA, COLOR_ALTA: C_COLOR_ALTA, ACENTO: C_ACENTO, LISTA_ANCHO: C_LISTA_ANCHO }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
 <script id="fuenteHo" type="text/plain">// Anfitrión genérico para módulos de Xyn con interfaz. No sabe nada de embarques:
 // pinta las figuras que devuelve dibujar, entrega como evento el valor que lleva la Zona donde se hizo clic
 // y guarda el modelo en el navegador para que los cambios sobrevivan a una recarga.
@@ -3289,12 +3347,7 @@ function f_severidades() {
 }
 function f_normalizar(v_t) {
   let __r;
-  try { __r = (() => { const __t1 = v_t; if (((__t1 === "Placa de acero A36 1/2 pulg") || (__t1 === "placa de acero a36 1/2 pulg"))) {  return "PLACA DE ACERO A36 1/2 PULG"; } if ((__t1 === "Tornillo hexagonal M12 x 40")) {  return "TORNILLO HEXAGONAL M12 X 40"; } if (((__t1 === "Sello de flecha 45 mm") || (__t1 === "Sello de flecha 45  mm"))) {  return "SELLO DE FLECHA 45 MM"; } if ((__t1 === "Filtro de aceite FX-10")) {  return "FILTRO DE ACEITE FX-10"; } if ((__t1 === "Rodamiento 6205 2RS")) {  return "RODAMIENTO 6205 2RS"; } if (((__t1 === "Pintura epóxica gris") || (__t1 === "Pintura epóxica gris "))) {  return "PINTURA EPÓXICA GRIS"; } if ((__t1 === "Empaque de cartón 40 x 30")) {  return "EMPAQUE DE CARTÓN 40 X 30"; } if ((__t1 === "Arandela plana 1/2 pulg")) {  return "ARANDELA PLANA 1/2 PULG"; } if ((__t1 === "Cinta de empaque transparente")) {  return "CINTA DE EMPAQUE TRANSPARENTE"; } if ((__t1 === "Solera de acero 2 x 1/4 pulg")) {  return "SOLERA DE ACERO 2 X 1/4 PULG"; } if ((__t1 === "Grasa de litio EP2")) {  return "GRASA DE LITIO EP2"; } if ((__t1 === "Filtro de aire FA-30")) {  return "FILTRO DE AIRE FA-30"; } if ((__t1 === "Tuerca hexagonal M12")) {  return "TUERCA HEXAGONAL M12"; } if ((__t1 === "Barra redonda 1045 de 2 pulg")) {  return "BARRA REDONDA 1045 DE 2 PULG"; } if ((__t1 === "Banda de transmisión BD-22")) {  return "BANDA DE TRANSMISIÓN BD-22"; } if ((__t1 === "Etiqueta de identificación")) {  return "ETIQUETA DE IDENTIFICACIÓN"; } if ((__t1 === "Thinner estándar")) {  return "THINNER ESTÁNDAR"; } if ((__t1 === "Tornillo allen M8 x 20")) {  return "TORNILLO ALLEN M8 X 20"; } if (((__t1 === "Aceros del Norte") || (__t1 === "aceros del norte"))) {  return "ACEROS DEL NORTE"; } if ((__t1 === "Tornillería Industrial Garza")) {  return "TORNILLERÍA INDUSTRIAL GARZA"; } if ((__t1 === "Hules y Sellos del Bajío")) {  return "HULES Y SELLOS DEL BAJÍO"; } if ((__t1 === "Filtros Cumbres")) {  return "FILTROS CUMBRES"; } if ((__t1 === "Rodamientos Sierra Madre")) {  return "RODAMIENTOS SIERRA MADRE"; } if ((__t1 === "Pinturas Anáhuac")) {  return "PINTURAS ANÁHUAC"; } if ((__t1 === "Empaques  Linares")) {  return "EMPAQUES LINARES"; } if (true) { const v_otro = __t1; return v_otro; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
-  return __r;
-}
-function f_clave_menor(v_a, v_b) {
-  let __r;
-  try { __r = ((!__igual(v_a, v_b)) && __igual((([v_a, v_b]).map((v_c, v___p) => [v_c, v___p]).filter(([v_c, v___p]) => true).map(([v_c, v___p]) => [v_c, v___p, [v_c]]).sort((a, b) => __cmpClaves(a[2], b[2])).map(([v_c, v___p]) => v_c)).slice(0, Math.max(0, Math.trunc(1))), [v_a])); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (((v_t).toUpperCase()).split(' ').filter((p) => p !== '')).join(" "); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_dueno_de(v_mt) {
@@ -3334,7 +3387,7 @@ function f_duplicado_seguro(v_a, v_b) {
 }
 function f_regla3(v_ms) {
   let __r;
-  try { __r = ((v_ms).map((v_a) => (v_ms).filter((v_b) => (f_clave_menor(v_a.clave, v_b.clave) && f_duplicado_seguro(v_a, v_b))).map((v_b) => f_hallazgo(3, v_a.clave, "", v_b.clave, "Alta", f_dueno_de(v_a))))).flat(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = ((v_ms).map((v_a) => (v_ms).filter((v_b) => ((v_a.clave < v_b.clave) && f_duplicado_seguro(v_a, v_b))).map((v_b) => f_hallazgo(3, v_a.clave, "", v_b.clave, "Alta", f_dueno_de(v_a))))).flat(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_posible_duplicado(v_a, v_b) {
@@ -3344,12 +3397,12 @@ function f_posible_duplicado(v_a, v_b) {
 }
 function f_regla4(v_ms) {
   let __r;
-  try { __r = ((v_ms).map((v_a) => (v_ms).filter((v_b) => (f_clave_menor(v_a.clave, v_b.clave) && f_posible_duplicado(v_a, v_b))).map((v_b) => f_hallazgo(4, v_a.clave, "", v_b.clave, "Media", f_dueno_de(v_a))))).flat(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = ((v_ms).map((v_a) => (v_ms).filter((v_b) => ((v_a.clave < v_b.clave) && f_posible_duplicado(v_a, v_b))).map((v_b) => f_hallazgo(4, v_a.clave, "", v_b.clave, "Media", f_dueno_de(v_a))))).flat(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_unidad_valida(v_u) {
   let __r;
-  try { __r = ((__t2) => ((__t2 === "PZA") || (__t2 === "KG") || (__t2 === "M") || (__t2 === "LT")))(v_u); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = ((__t1) => ((__t1 === "PZA") || (__t1 === "KG") || (__t1 === "M") || (__t1 === "LT")))(v_u); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_regla5(v_ms) {
@@ -3369,17 +3422,17 @@ function f_regla6(v_ms, v_ps) {
 }
 function f_regla7(v_ps) {
   let __r;
-  try { __r = ((v_ps).map((v_a) => (v_ps).filter((v_b) => (f_clave_menor(v_a.codigo, v_b.codigo) && __igual(f_normalizar(v_a.nombre), f_normalizar(v_b.nombre)))).map((v_b) => f_hallazgo(7, v_a.codigo, "", v_b.codigo, "Media", "Compras")))).flat(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = ((v_ps).map((v_a) => (v_ps).filter((v_b) => ((v_a.codigo < v_b.codigo) && __igual(f_normalizar(v_a.nombre), f_normalizar(v_b.nombre)))).map((v_b) => f_hallazgo(7, v_a.codigo, "", v_b.codigo, "Media", "Compras")))).flat(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_rango_severidad(v_s) {
   let __r;
-  try { __r = (() => { const __t3 = v_s; if ((__t3 === "Alta")) {  return 0; } if ((__t3 === "Media")) {  return 1; } if ((__t3 === "Baja")) {  return 2; } if (true) {  return 3; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t2 = v_s; if ((__t2 === "Alta")) {  return 0; } if ((__t2 === "Media")) {  return 1; } if ((__t2 === "Baja")) {  return 2; } if (true) {  return 3; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_rango_campo(v_c) {
   let __r;
-  try { __r = (() => { const __t4 = v_c; if ((__t4 === "descripción")) {  return 0; } if ((__t4 === "unidad")) {  return 1; } if ((__t4 === "proveedor")) {  return 2; } if ((__t4 === "parte del proveedor")) {  return 3; } if ((__t4 === "dueño")) {  return 4; } if ((__t4 === "precio")) {  return 5; } if ((__t4 === "tiempo de entrega")) {  return 6; } if (true) {  return 7; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t3 = v_c; if ((__t3 === "descripción")) {  return 0; } if ((__t3 === "unidad")) {  return 1; } if ((__t3 === "proveedor")) {  return 2; } if ((__t3 === "parte del proveedor")) {  return 3; } if ((__t3 === "dueño")) {  return 4; } if ((__t3 === "precio")) {  return 5; } if ((__t3 === "tiempo de entrega")) {  return 6; } if (true) {  return 7; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_hallazgos_de(v_ms, v_ps) {
@@ -3478,12 +3531,12 @@ function f_elegir(v_m, v_h) {
 }
 function f_cambiar_revisado(v_m) {
   let __r;
-  try { __r = (() => { const __t5 = v_m.elegido; if ((Array.isArray(__t5) && __t5.length === 1 && true)) { const v_h = __t5[0]; return (() => { let v_nuevos = (f_revisado(v_m, v_h) ? (v_m.revisados).filter((v_x) => (!__igual(v_x, v_h))).map((v_x) => v_x) : __unir(v_m.revisados, [v_h])); return f_ajustar(({...v_m, revisados: v_nuevos, aviso: []})); })(); } if (true) { const v_otro = __t5; return f_avisar(v_m, "Elige primero un hallazgo de la lista"); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t4 = v_m.elegido; if ((Array.isArray(__t4) && __t4.length === 1 && true)) { const v_h = __t4[0]; return (() => { let v_nuevos = (f_revisado(v_m, v_h) ? (v_m.revisados).filter((v_x) => (!__igual(v_x, v_h))).map((v_x) => v_x) : __unir(v_m.revisados, [v_h])); return f_ajustar(({...v_m, revisados: v_nuevos, aviso: []})); })(); } if (true) { const v_otro = __t4; return f_avisar(v_m, "Elige primero un hallazgo de la lista"); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_actualizar(v_m, v_e) {
   let __r;
-  try { __r = (() => { const __t6 = v_e; if ((__t6 && __t6.c === "FiltrarDueno" && true)) { const v_d = __t6.a[0]; return f_filtrar_dueno(v_m, v_d); } if ((__t6 && __t6.c === "FiltrarSeveridad" && true)) { const v_s = __t6.a[0]; return f_filtrar_sev(v_m, v_s); } if ((__t6 && __t6.c === "Elegir" && true)) { const v_h = __t6.a[0]; return f_elegir(v_m, v_h); } if (__t6 === "CambiarRevisado") {  return f_cambiar_revisado(v_m); } if (__t6 === "CambiarVerRevisados") {  return f_ajustar(({...v_m, ver_revisados: (!v_m.ver_revisados), aviso: []})); } if (__t6 === "PaginaAnterior") {  return ((v_m.pagina <= 1) ? f_avisar(v_m, "Ya estás en la primera página: el botón no hace nada") : ({...v_m, pagina: (v_m.pagina - 1), aviso: []})); } if (__t6 === "PaginaSiguiente") {  return ((v_m.pagina >= f_paginas(v_m)) ? f_avisar(v_m, "Ya estás en la última página: el botón no hace nada") : ({...v_m, pagina: (v_m.pagina + 1), aviso: []})); } if (__t6 === "CerrarAviso") {  return ({...v_m, aviso: []}); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t5 = v_e; if ((__t5 && __t5.c === "FiltrarDueno" && true)) { const v_d = __t5.a[0]; return f_filtrar_dueno(v_m, v_d); } if ((__t5 && __t5.c === "FiltrarSeveridad" && true)) { const v_s = __t5.a[0]; return f_filtrar_sev(v_m, v_s); } if ((__t5 && __t5.c === "Elegir" && true)) { const v_h = __t5.a[0]; return f_elegir(v_m, v_h); } if (__t5 === "CambiarRevisado") {  return f_cambiar_revisado(v_m); } if (__t5 === "CambiarVerRevisados") {  return f_ajustar(({...v_m, ver_revisados: (!v_m.ver_revisados), aviso: []})); } if (__t5 === "PaginaAnterior") {  return ((v_m.pagina <= 1) ? f_avisar(v_m, "Ya estás en la primera página: el botón no hace nada") : ({...v_m, pagina: (v_m.pagina - 1), aviso: []})); } if (__t5 === "PaginaSiguiente") {  return ((v_m.pagina >= f_paginas(v_m)) ? f_avisar(v_m, "Ya estás en la última página: el botón no hace nada") : ({...v_m, pagina: (v_m.pagina + 1), aviso: []})); } if (__t5 === "CerrarAviso") {  return ({...v_m, aviso: []}); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_un_decimal(v_x) {
@@ -3493,12 +3546,12 @@ function f_un_decimal(v_x) {
 }
 function f_color_sev(v_s) {
   let __r;
-  try { __r = (() => { const __t7 = v_s; if ((__t7 === "Alta")) {  return C_COLOR_ALTA; } if ((__t7 === "Media")) {  return C_COLOR_MEDIA; } if (true) {  return C_COLOR_BAJA; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t6 = v_s; if ((__t6 === "Alta")) {  return C_COLOR_ALTA; } if ((__t6 === "Media")) {  return C_COLOR_MEDIA; } if (true) {  return C_COLOR_BAJA; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_nombre_regla(v_r) {
   let __r;
-  try { __r = (() => { const __t8 = v_r; if ((__t8 === 1)) {  return "1 · campo vacío"; } if ((__t8 === 2)) {  return "2 · proveedor no existe"; } if ((__t8 === 3)) {  return "3 · duplicado seguro"; } if ((__t8 === 4)) {  return "4 · posible duplicado"; } if ((__t8 === 5)) {  return "5 · unidad no válida"; } if ((__t8 === 6)) {  return "6 · proveedor bloqueado"; } if ((__t8 === 7)) {  return "7 · proveedor repetido"; } if (true) { const v_otra = __t8; return String(v_otra); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t7 = v_r; if ((__t7 === 1)) {  return "1 · campo vacío"; } if ((__t7 === 2)) {  return "2 · proveedor no existe"; } if ((__t7 === 3)) {  return "3 · duplicado seguro"; } if ((__t7 === 4)) {  return "4 · posible duplicado"; } if ((__t7 === 5)) {  return "5 · unidad no válida"; } if ((__t7 === 6)) {  return "6 · proveedor bloqueado"; } if ((__t7 === 7)) {  return "7 · proveedor repetido"; } if (true) { const v_otra = __t7; return String(v_otra); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_detalle(v_h) {
@@ -3598,7 +3651,7 @@ function f_renglon(v_m, v_h, v_y0) {
 }
 function f_panel(v_m) {
   let __r;
-  try { __r = (() => { let v_x = (C_DETALLE_X + 14); let v_marco = [({c: "Caja", a: [C_DETALLE_X, C_PANEL_Y, C_DETALLE_ANCHO, 650, 10, C_BLANCO]}), ({c: "Etiqueta", a: [v_x, (C_PANEL_Y + 22), "HALLAZGO ELEGIDO", 11, 700, C_GRIS]})]; let v_cuerpo = (() => { const __t9 = v_m.elegido; if ((Array.isArray(__t9) && __t9.length === 1 && true)) { const v_h = __t9[0]; return f_panel_hallazgo(v_m, v_h, v_x); } if (true) { const v_otro = __t9; return [({c: "Etiqueta", a: [v_x, (C_PANEL_Y + 50), "Elige un hallazgo de la lista", 12, 400, C_GRIS]})]; } throw new Error("segun sin caso"); })(); return __unir(v_marco, v_cuerpo); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_x = (C_DETALLE_X + 14); let v_marco = [({c: "Caja", a: [C_DETALLE_X, C_PANEL_Y, C_DETALLE_ANCHO, 650, 10, C_BLANCO]}), ({c: "Etiqueta", a: [v_x, (C_PANEL_Y + 22), "HALLAZGO ELEGIDO", 11, 700, C_GRIS]})]; let v_cuerpo = (() => { const __t8 = v_m.elegido; if ((Array.isArray(__t8) && __t8.length === 1 && true)) { const v_h = __t8[0]; return f_panel_hallazgo(v_m, v_h, v_x); } if (true) { const v_otro = __t8; return [({c: "Etiqueta", a: [v_x, (C_PANEL_Y + 50), "Elige un hallazgo de la lista", 12, 400, C_GRIS]})]; } throw new Error("segun sin caso"); })(); return __unir(v_marco, v_cuerpo); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_panel_hallazgo(v_m, v_h, v_x) {
@@ -3608,7 +3661,7 @@ function f_panel_hallazgo(v_m, v_h, v_x) {
 }
 function f_correr(v_m, v_pasos) {
   let __r;
-  try { __r = (() => { const __t10 = v_pasos; if ((Array.isArray(__t10) && __t10.length === 0)) {  return v_m; } if ((Array.isArray(__t10) && __t10.length >= 1 && true)) { const v_paso = __t10[0]; const v_resto = __t10.slice(1); return f_correr(f_actualizar(v_m, v_paso), v_resto); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t9 = v_pasos; if ((Array.isArray(__t9) && __t9.length === 0)) {  return v_m; } if ((Array.isArray(__t9) && __t9.length >= 1 && true)) { const v_paso = __t9[0]; const v_resto = __t9.slice(1); return f_correr(f_actualizar(v_m, v_paso), v_resto); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_h(v_regla, v_clave, v_campo, v_otro, v_sev, v_dueno) {
@@ -3618,7 +3671,7 @@ function f_r_h(v_regla, v_clave, v_campo, v_otro, v_sev, v_dueno) {
 }
 function f_r_dueno(v_mt) {
   let __r;
-  try { __r = (() => { const __t11 = v_mt.dueno; if ((__t11 === "")) {  return "Sin dueño"; } if (true) { const v_d = __t11; return v_d; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t10 = v_mt.dueno; if ((__t10 === "")) {  return "Sin dueño"; } if (true) { const v_d = __t10; return v_d; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_si(v_c, v_h) {
@@ -3641,9 +3694,14 @@ function f_r_esta(v_t, v_ts) {
   try { __r = (((v_ts).filter((v_x) => __igual(v_x, v_t)).map((v_x) => v_x)).length > 0); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-function f_r_menor(v_a, v_b, v_todas_claves) {
+function f_r_palabras(v_t) {
   let __r;
-  try { __r = (() => { let v_orden = (v_todas_claves).map((v_c, v___p) => [v_c, v___p]).filter(([v_c, v___p]) => true).map(([v_c, v___p]) => [v_c, v___p, [v_c]]).sort((a, b) => __cmpClaves(a[2], b[2])).map(([v_c, v___p]) => v_c); let v_pa = ((l, d) => l.length ? Math.min(...l) : d)((v_orden).flatMap((v_c, v_k) => (__igual(v_c, v_a)) ? [v_k] : []), (-1)); let v_pb = ((l, d) => l.length ? Math.min(...l) : d)((v_orden).flatMap((v_c, v_k) => (__igual(v_c, v_b)) ? [v_k] : []), (-1)); return ((!__igual(v_a, v_b)) && (v_pa < v_pb)); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = ((v_t).split(' ').filter((p) => p !== '')).map((v_p) => (v_p).toUpperCase()); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_r_normalizado(v_t) {
+  let __r;
+  try { __r = (() => { let v_pasos = (() => { let v_acc = ""; const __t11 = [v_acc]; for (const v_p of f_r_palabras(v_t)) { v_acc = (__igual(v_acc, "") ? v_p : __unir(__unir(v_acc, " "), v_p)); __t11.push(v_acc); } return __t11; })(); return (() => { const __t12 = __ultimos(v_pasos, 1); if ((Array.isArray(__t12) && __t12.length === 1 && true)) { const v_u = __t12[0]; return v_u; } if (true) { const v_otro = __t12; return ""; } throw new Error("segun sin caso"); })(); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_seguro(v_a, v_b) {
@@ -3653,7 +3711,7 @@ function f_r_seguro(v_a, v_b) {
 }
 function f_r_pares(v_ms) {
   let __r;
-  try { __r = (() => { let v_claves = (v_ms).map((v_mt) => v_mt.clave); return (((v_ms).map((v_a) => (v_ms).filter((v_b) => f_r_menor(v_a.clave, v_b.clave, v_claves)).map((v_b) => (f_r_seguro(v_a, v_b) ? [f_r_h(3, v_a.clave, "", v_b.clave, "Alta", f_r_dueno(v_a))] : f_r_si(((!__igual(f_normalizar(v_a.descripcion), "")) && __igual(f_normalizar(v_a.descripcion), f_normalizar(v_b.descripcion))), f_r_h(4, v_a.clave, "", v_b.clave, "Media", f_r_dueno(v_a))))))).flat()).flat(); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (((v_ms).map((v_a) => (v_ms).filter((v_b) => (v_a.clave < v_b.clave)).map((v_b) => (f_r_seguro(v_a, v_b) ? [f_r_h(3, v_a.clave, "", v_b.clave, "Alta", f_r_dueno(v_a))] : f_r_si(((!__igual(f_r_palabras(v_a.descripcion), [])) && __igual(f_r_palabras(v_a.descripcion), f_r_palabras(v_b.descripcion))), f_r_h(4, v_a.clave, "", v_b.clave, "Media", f_r_dueno(v_a))))))).flat()).flat(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_otras(v_mt, v_ps) {
@@ -3663,7 +3721,7 @@ function f_r_otras(v_mt, v_ps) {
 }
 function f_r_repetidos(v_ps) {
   let __r;
-  try { __r = (() => { let v_codigos = f_r_codigos(v_ps); return ((v_ps).map((v_a) => (v_ps).filter((v_b) => (f_r_menor(v_a.codigo, v_b.codigo, v_codigos) && __igual(f_normalizar(v_a.nombre), f_normalizar(v_b.nombre)))).map((v_b) => f_r_h(7, v_a.codigo, "", v_b.codigo, "Media", "Compras")))).flat(); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = ((v_ps).map((v_a) => (v_ps).filter((v_b) => ((v_a.codigo < v_b.codigo) && __igual(f_r_palabras(v_a.nombre), f_r_palabras(v_b.nombre)))).map((v_b) => f_r_h(7, v_a.codigo, "", v_b.codigo, "Media", "Compras")))).flat(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_todos(v_ms, v_ps) {
@@ -3696,14 +3754,14 @@ function f_r_campo(v_c) {
   try { __r = ((l, d) => l.length ? Math.min(...l) : d)((["descripción", "unidad", "proveedor", "parte del proveedor", "dueño", "precio", "tiempo de entrega"]).flatMap((v_x, v_k) => (__igual(v_x, v_c)) ? [v_k] : []), 9); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-function f_r_en_orden(v_a, v_b, v_claves) {
+function f_r_en_orden(v_a, v_b) {
   let __r;
-  try { __r = (() => { let v_sa = f_r_sev(v_a.severidad); let v_sb = f_r_sev(v_b.severidad); let v_ca = f_r_campo(v_a.campo); let v_cb = f_r_campo(v_b.campo); return ((!__igual(v_sa, v_sb)) ? (v_sa < v_sb) : ((!__igual(v_a.clave, v_b.clave)) ? f_r_menor(v_a.clave, v_b.clave, v_claves) : ((!__igual(v_a.regla, v_b.regla)) ? (v_a.regla < v_b.regla) : ((!__igual(v_ca, v_cb)) ? (v_ca < v_cb) : (__igual(v_a.otro, v_b.otro) || f_r_menor(v_a.otro, v_b.otro, v_claves)))))); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_sa = f_r_sev(v_a.severidad); let v_sb = f_r_sev(v_b.severidad); let v_ca = f_r_campo(v_a.campo); let v_cb = f_r_campo(v_b.campo); return ((!__igual(v_sa, v_sb)) ? (v_sa < v_sb) : ((!__igual(v_a.clave, v_b.clave)) ? (v_a.clave < v_b.clave) : ((!__igual(v_a.regla, v_b.regla)) ? (v_a.regla < v_b.regla) : ((!__igual(v_ca, v_cb)) ? (v_ca < v_cb) : (v_a.otro <= v_b.otro))))); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_ordenada(v_hs) {
   let __r;
-  try { __r = (() => { let v_claves = __unir((v_hs).map((v_h) => v_h.clave), (v_hs).map((v_h) => v_h.otro)); return ((((__t12) => (v_hs).slice(0, __t12.length).flatMap((v_a, __i) => { const v_b = __t12[__i]; return (true) ? [f_r_en_orden(v_a, v_b, v_claves)] : []; }))(__ultimos(v_hs, ((v_hs).length - 1))))).every((b) => b); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = ((((__t13) => (v_hs).slice(0, __t13.length).flatMap((v_a, __i) => { const v_b = __t13[__i]; return (true) ? [f_r_en_orden(v_a, v_b)] : []; }))(__ultimos(v_hs, ((v_hs).length - 1))))).every((b) => b); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_tocado(v_mt, v_hs) {
@@ -3748,7 +3806,7 @@ function f_r_pasa(v_m, v_h) {
 }
 function f_hallazgo_de_zona(v_z) {
   let __r;
-  try { __r = (() => { const __t13 = v_z; if ((__t13 && __t13.c === "Elegir" && true)) { const v_h = __t13.a[0]; return [v_h]; } if (((__t13 && __t13.c === "FiltrarDueno" && true) || (__t13 && __t13.c === "FiltrarSeveridad" && true))) {  return []; } if ((__t13 === "CambiarRevisado" || __t13 === "CambiarVerRevisados" || __t13 === "PaginaAnterior" || __t13 === "PaginaSiguiente" || __t13 === "CerrarAviso")) {  return []; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t14 = v_z; if ((__t14 && __t14.c === "Elegir" && true)) { const v_h = __t14.a[0]; return [v_h]; } if (((__t14 && __t14.c === "FiltrarDueno" && true) || (__t14 && __t14.c === "FiltrarSeveridad" && true))) {  return []; } if ((__t14 === "CambiarRevisado" || __t14 === "CambiarVerRevisados" || __t14 === "PaginaAnterior" || __t14 === "PaginaSiguiente" || __t14 === "CerrarAviso")) {  return []; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_elegibles(v_m) {
@@ -3758,7 +3816,7 @@ function f_elegibles(v_m) {
 }
 function f_color_de_etiqueta(v_f) {
   let __r;
-  try { __r = (() => { const __t14 = v_f; if ((__t14 && __t14.c === "Caja" && true && true && true && true && true && true)) { const v_w = __t14.a[2]; const v_col = __t14.a[5]; return (__igual(v_w, 64) ? [v_col] : []); } if (((__t14 === "Rect" || (__t14 && __t14.c === "Rect")) || (__t14 === "Circulo" || (__t14 && __t14.c === "Circulo")) || (__t14 === "Linea" || (__t14 && __t14.c === "Linea")) || (__t14 === "Letrero" || (__t14 && __t14.c === "Letrero")) || (__t14 === "Etiqueta" || (__t14 && __t14.c === "Etiqueta")) || (__t14 === "Zona" || (__t14 && __t14.c === "Zona")))) {  return []; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t15 = v_f; if ((__t15 && __t15.c === "Caja" && true && true && true && true && true && true)) { const v_w = __t15.a[2]; const v_col = __t15.a[5]; return (__igual(v_w, 64) ? [v_col] : []); } if (((__t15 === "Rect" || (__t15 && __t15.c === "Rect")) || (__t15 === "Circulo" || (__t15 && __t15.c === "Circulo")) || (__t15 === "Linea" || (__t15 && __t15.c === "Linea")) || (__t15 === "Letrero" || (__t15 && __t15.c === "Letrero")) || (__t15 === "Etiqueta" || (__t15 && __t15.c === "Etiqueta")) || (__t15 === "Zona" || (__t15 && __t15.c === "Zona")))) {  return []; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_mundo(v_ms, v_ps) {
@@ -3766,7 +3824,7 @@ function f_r_mundo(v_ms, v_ps) {
   try { __r = ({...f_mundo_inicial(), materiales: v_ms, proveedores: v_ps}); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { texto_filtros: f_texto_filtros, normalizar: f_normalizar, lista: f_lista, r_tocado: f_r_tocado, filtros: f_filtros, existe: f_existe, r_dueno: f_r_dueno, contar: f_contar, r_ordenada: f_r_ordenada, panel_hallazgo: f_panel_hallazgo, r_cuantos: f_r_cuantos, nombre_regla: f_nombre_regla, duenos: f_duenos, r_pasa: f_r_pasa, regla3: f_regla3, correr: f_correr, ficha: f_ficha, unidad_valida: f_unidad_valida, regla5: f_regla5, pendientes: f_pendientes, revisado: f_revisado, hallazgos_de: f_hallazgos_de, ajustar: f_ajustar, r_veces: f_r_veces, revisiones: f_revisiones, r_todos: f_r_todos, r_menor: f_r_menor, proveedores_base: f_proveedores_base, indicador: f_indicador, regla6: f_regla6, filtrar_sev: f_filtrar_sev, r_sev: f_r_sev, hallazgos: f_hallazgos, posible_duplicado: f_posible_duplicado, avisar: f_avisar, numero_o_falta: f_numero_o_falta, materiales_base: f_materiales_base, renglones: f_renglones, avisos: f_avisos, regla4: f_regla4, r_mundo: f_r_mundo, hallazgo: f_hallazgo, encabezado: f_encabezado, color_sev: f_color_sev, hallazgo_de_zona: f_hallazgo_de_zona, indice: f_indice, filtrar_dueno: f_filtrar_dueno, cambiar_revisado: f_cambiar_revisado, dueno_de: f_dueno_de, duplicado_seguro: f_duplicado_seguro, r_indice: f_r_indice, opcion: f_opcion, elegibles: f_elegibles, bloqueado: f_bloqueado, cerca: f_cerca, r_repetidos: f_r_repetidos, pasa: f_pasa, severidades: f_severidades, r_en_orden: f_r_en_orden, r_pendientes: f_r_pendientes, r_otras: f_r_otras, renglon: f_renglon, visibles: f_visibles, r_campo: f_r_campo, junto: f_junto, r_esta: f_r_esta, fila_resumen: f_fila_resumen, r_si: f_r_si, mat: f_mat, r_h: f_r_h, clave_menor: f_clave_menor, panel: f_panel, regla1: f_regla1, r_vacios: f_r_vacios, r_seguro: f_r_seguro, rango_campo: f_rango_campo, rango_severidad: f_rango_severidad, un_decimal: f_un_decimal, actualizar: f_actualizar, con_hallazgo: f_con_hallazgo, color_de_etiqueta: f_color_de_etiqueta, r_pares: f_r_pares, elegir: f_elegir, regla7: f_regla7, paginas: f_paginas, mundo_inicial: f_mundo_inicial, citado: f_citado, boton: f_boton, r_mismos: f_r_mismos, indice_de: f_indice_de, regla2: f_regla2, dibujar: f_dibujar, hallazgos_m: f_hallazgos_m, texto_conteo: f_texto_conteo, r_codigos: f_r_codigos, resumen: f_resumen, ficha_proveedor: f_ficha_proveedor, r_de_regla: f_r_de_regla, detalle: f_detalle, r_un_decimal: f_r_un_decimal, ficha_material: f_ficha_material, constantes: { GRIS: C_GRIS, RENGLON_Y: C_RENGLON_Y, LISTA_ANCHO: C_LISTA_ANCHO, RENGLON_ALTO: C_RENGLON_ALTO, TINTA: C_TINTA, BLANCO: C_BLANCO, ROJO_SUAVE: C_ROJO_SUAVE, FONDO: C_FONDO, ANCHO: C_ANCHO, OSCURO: C_OSCURO, GRIS_CLARO: C_GRIS_CLARO, ACENTO: C_ACENTO, COLOR_MEDIA: C_COLOR_MEDIA, VERDE: C_VERDE, COLOR_ALTA: C_COLOR_ALTA, COLOR_BAJA: C_COLOR_BAJA, PANEL_Y: C_PANEL_Y, ELEGIDO: C_ELEGIDO, DETALLE_ANCHO: C_DETALLE_ANCHO, LISTA_X: C_LISTA_X, POR_PAGINA: C_POR_PAGINA, ALTO: C_ALTO, DETALLE_X: C_DETALLE_X, BOTON: C_BOTON, FILTROS_X: C_FILTROS_X, FILTROS_ANCHO: C_FILTROS_ANCHO }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
+const Xyn = { pasa: f_pasa, renglon: f_renglon, r_todos: f_r_todos, duenos: f_duenos, r_otras: f_r_otras, opcion: f_opcion, avisos: f_avisos, r_ordenada: f_r_ordenada, regla1: f_regla1, r_un_decimal: f_r_un_decimal, citado: f_citado, color_sev: f_color_sev, nombre_regla: f_nombre_regla, ficha: f_ficha, encabezado: f_encabezado, dibujar: f_dibujar, proveedores_base: f_proveedores_base, ficha_material: f_ficha_material, numero_o_falta: f_numero_o_falta, indicador: f_indicador, regla2: f_regla2, un_decimal: f_un_decimal, resumen: f_resumen, pendientes: f_pendientes, actualizar: f_actualizar, r_indice: f_r_indice, color_de_etiqueta: f_color_de_etiqueta, r_codigos: f_r_codigos, r_si: f_r_si, contar: f_contar, texto_filtros: f_texto_filtros, r_pasa: f_r_pasa, ajustar: f_ajustar, cambiar_revisado: f_cambiar_revisado, hallazgo_de_zona: f_hallazgo_de_zona, r_repetidos: f_r_repetidos, correr: f_correr, r_sev: f_r_sev, elegibles: f_elegibles, cerca: f_cerca, con_hallazgo: f_con_hallazgo, revisiones: f_revisiones, mat: f_mat, regla5: f_regla5, texto_conteo: f_texto_conteo, fila_resumen: f_fila_resumen, r_de_regla: f_r_de_regla, regla7: f_regla7, materiales_base: f_materiales_base, regla4: f_regla4, indice: f_indice, dueno_de: f_dueno_de, detalle: f_detalle, regla3: f_regla3, bloqueado: f_bloqueado, r_cuantos: f_r_cuantos, junto: f_junto, normalizar: f_normalizar, renglones: f_renglones, existe: f_existe, severidades: f_severidades, unidad_valida: f_unidad_valida, avisar: f_avisar, indice_de: f_indice_de, r_esta: f_r_esta, r_mismos: f_r_mismos, r_seguro: f_r_seguro, r_normalizado: f_r_normalizado, panel_hallazgo: f_panel_hallazgo, rango_severidad: f_rango_severidad, paginas: f_paginas, ficha_proveedor: f_ficha_proveedor, hallazgos: f_hallazgos, r_tocado: f_r_tocado, posible_duplicado: f_posible_duplicado, regla6: f_regla6, filtros: f_filtros, r_vacios: f_r_vacios, r_pendientes: f_r_pendientes, r_mundo: f_r_mundo, filtrar_dueno: f_filtrar_dueno, elegir: f_elegir, duplicado_seguro: f_duplicado_seguro, hallazgos_de: f_hallazgos_de, r_h: f_r_h, rango_campo: f_rango_campo, panel: f_panel, r_pares: f_r_pares, r_dueno: f_r_dueno, r_en_orden: f_r_en_orden, r_campo: f_r_campo, r_veces: f_r_veces, boton: f_boton, visibles: f_visibles, filtrar_sev: f_filtrar_sev, hallazgos_m: f_hallazgos_m, r_palabras: f_r_palabras, revisado: f_revisado, lista: f_lista, mundo_inicial: f_mundo_inicial, hallazgo: f_hallazgo, constantes: { COLOR_MEDIA: C_COLOR_MEDIA, BLANCO: C_BLANCO, ELEGIDO: C_ELEGIDO, LISTA_X: C_LISTA_X, BOTON: C_BOTON, TINTA: C_TINTA, GRIS: C_GRIS, FILTROS_ANCHO: C_FILTROS_ANCHO, DETALLE_X: C_DETALLE_X, OSCURO: C_OSCURO, DETALLE_ANCHO: C_DETALLE_ANCHO, ANCHO: C_ANCHO, FONDO: C_FONDO, RENGLON_ALTO: C_RENGLON_ALTO, COLOR_BAJA: C_COLOR_BAJA, ROJO_SUAVE: C_ROJO_SUAVE, PANEL_Y: C_PANEL_Y, ALTO: C_ALTO, VERDE: C_VERDE, RENGLON_Y: C_RENGLON_Y, GRIS_CLARO: C_GRIS_CLARO, FILTROS_X: C_FILTROS_X, POR_PAGINA: C_POR_PAGINA, COLOR_ALTA: C_COLOR_ALTA, ACENTO: C_ACENTO, LISTA_ANCHO: C_LISTA_ANCHO }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
 </script>
 <script>
 {

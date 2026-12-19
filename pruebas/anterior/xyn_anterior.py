@@ -609,11 +609,34 @@ class P:
             self.i += 1
             if self.es('op', ']'):
                 self.i += 1; return ('lista', (), n)
+            if self.es_nombre() and self.es('op', '=', 1):
+                # [s = inicio, siguiente para x en xs]: acumula un estado a lo largo de la lista
+                estado = self.nombre(); self.i += 1
+                inicio = self.expr(); self.tomar('op', ',')
+                cuerpo = self.expr(); self.tomar('kw', 'para')
+                var = self.nombre(); self.tomar('kw', 'en')
+                fuente = self.expr()
+                if var == estado:
+                    raise ErrorCompilacion(f'línea {n}: el estado y el elemento necesitan nombres distintos')
+                if not self.es('op', ']'):
+                    raise ErrorCompilacion(f'línea {n}: un recorrido que acumula termina después de su lista: no lleva «si», «por» ni otro «para»')
+                self.i += 1
+                return ('acum', estado, inicio, cuerpo, var, fuente, n)
             primero = self.expr()
             if self.es('kw', 'para'):
                 self.i += 1
                 var, pos = self.var_recorrido(); self.tomar('kw', 'en')
                 fuente = self.expr(); filtro = None
+                if pos is not None and self.es('op', ','):
+                    # [r - f para r, f en reales, pronosticos]: dos listas a la par
+                    self.i += 1
+                    fuente2 = self.expr()
+                    if self.es('kw', 'si'):
+                        self.i += 1; filtro = self.expr()
+                    if not self.es('op', ']'):
+                        raise ErrorCompilacion(f'línea {n}: un recorrido de dos listas a la par termina después de su filtro: no lleva «por» ni otro «para»')
+                    self.i += 1
+                    return ('par', primero, var, fuente, pos, fuente2, filtro, n)
                 if self.es('kw', 'para'):
                     # dos recorridos: [e para a en xs para b en ys si c] junta todos los pares
                     self.i += 1
@@ -667,6 +690,15 @@ DEC, TXT, BOOL, NADA = ('Decimal',), ('Texto',), ('Bool',), ('Nada',)
 FLO, NUM = ('Flotante',), ('N',)      # NUM: el tipo numérico que declara el módulo
 COMODIN = ('?',)
 VALORES = {'Decimal', 'Flotante', 'Texto', 'N'}   # tipos que un «segun» separa por valores literales
+
+
+def dividir(a, b):
+    # entre cero, un Flotante da lo mismo que en JavaScript (infinito o NaN), no un error del intérprete
+    if isinstance(a, float) and isinstance(b, float) and b == 0:
+        if a == 0 or a != a:
+            return float('nan')
+        return math.copysign(float('inf'), a) * math.copysign(1.0, b)
+    return a / b
 
 
 def linea_de(e):
@@ -1104,6 +1136,32 @@ class Verificador:
                     self.err(e[2], f'una lista mezcla {nombre_tipo(t)} con {nombre_tipo(tx)}')
                 t = unir(t, tx)
             return ('Lista', t), ef
+        if k == 'acum':
+            estado, inicio, cuerpo, var, fuente, n = e[1:7]
+            ti, ef = self.expr(inicio, env, ret)
+            tf, ef2 = self.expr(fuente, env, ret); ef |= ef2
+            if tf not in (None, COMODIN) and tf[0] != 'Lista':
+                self.err(n, f'«para ... en» recorre una Lista, no {nombre_tipo(tf)}')
+            env2 = dict(env); env2[estado] = ti
+            env2[var] = tf[1] if tf and tf[0] == 'Lista' and len(tf) > 1 else COMODIN
+            tc, ec = self.expr(cuerpo, env2, ret)
+            if not compatible(ti, tc):
+                self.err(n, f'el estado «{estado}» empieza como {nombre_tipo(ti)} y el paso siguiente da {nombre_tipo(tc)}; deben ser del mismo tipo')
+            return ('Lista', unir(ti, tc)), ef | ec
+        if k == 'par':
+            cuerpo, v1, f1, v2, f2, filtro, n = e[1:8]
+            env2 = dict(env); ef = set()
+            for v, f in ((v1, f1), (v2, f2)):
+                tf, ef2 = self.expr(f, env, ret); ef |= ef2
+                if tf not in (None, COMODIN) and tf[0] != 'Lista':
+                    self.err(n, f'«para ... en» recorre listas, y «{v}» va sobre {nombre_tipo(tf)}')
+                env2[v] = tf[1] if tf and tf[0] == 'Lista' and len(tf) > 1 else COMODIN
+            tc, ec = self.expr(cuerpo, env2, ret)
+            if filtro is not None:
+                tfi, efi = self.expr(filtro, env2, ret); ec |= efi
+                if tfi not in (None, COMODIN) and tfi != ('Bool',):
+                    self.err(n, f'el filtro de «para ... en ... si» debe ser Bool, no {nombre_tipo(tfi)}')
+            return ('Lista', tc), ef | ec
         if k == 'comp':
             cuerpo, var, fuente, n, filtro = e[1:6]
             tf, ef = self.expr(fuente, env, ret)
@@ -1476,11 +1534,23 @@ class Interprete:
             if op == 'o':
                 return self.ev(e[2], env) or self.ev(e[3], env)
             a, b = self.ev(e[2], env), self.ev(e[3], env)
-            return {'+': lambda: a + b, '-': lambda: a - b, '*': lambda: a * b, '/': lambda: a / b,
+            return {'+': lambda: a + b, '-': lambda: a - b, '*': lambda: a * b, '/': lambda: dividir(a, b),
                     '++': lambda: a + b, '==': lambda: a == b, '!=': lambda: a != b,
                     '<': lambda: a < b, '<=': lambda: a <= b, '>': lambda: a > b, '>=': lambda: a >= b}[op]()
         if k == 'lista':
             return [self.ev(x, env) for x in e[1]]
+        if k == 'acum':
+            s_ = self.ev(e[2], env); salida = [s_]
+            for x in self.ev(e[5], env):
+                s_ = self.ev(e[3], {**env, e[1]: s_, e[4]: x}); salida.append(s_)
+            return salida
+        if k == 'par':
+            salida = []
+            for a, b in zip(self.ev(e[3], env), self.ev(e[5], env)):   # hasta la lista más corta
+                env2 = {**env, e[2]: a, e[4]: b}
+                if e[6] is None or self.ev(e[6], env2):
+                    salida.append(self.ev(e[1], env2))
+            return salida
         if k == 'comp':
             if len(e) > 6:
                 num = float if self.flotante else Decimal

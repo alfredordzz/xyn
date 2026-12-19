@@ -1,4 +1,4 @@
-# Guía de Xyn · edición 9.17
+# Guía de Xyn · edición 9.18
 
 Xyn es un lenguaje experimental. Sus programas se revisan antes de correr: el verificador comprueba tipos, efectos, casos completos y contratos, y prueba las propiedades con miles de casos al azar. Esta guía describe todo lo que necesitas para escribir programas en Xyn.
 
@@ -14,14 +14,14 @@ Las líneas que empiezan con `#` son comentarios. La sangría es de 4 espacios y
 
 - `Decimal`: números decimales exactos. Literales como `12`, `0.95`, `-3.5`. Es el tipo de número por omisión.
 - `Flotante`: números de punto flotante, como los de JavaScript. Un módulo que los usa lo declara en su segunda línea con `# numeros: flotante`, y entonces todos sus números son `Flotante`. Sirve para programas con interfaz, que se traducen a JavaScript; para dinero y cantidades exactas, usa `Decimal`. Mezclar los dos tipos no compila sin una conversión escrita.
-- `Texto`: entre comillas dobles, `"Saltillo"`. Se unen con `++`. `texto(n)` convierte un número a texto. Para buscar dentro de un texto: `incluye(t, parte)`, `empieza_con(t, parte)` y `termina_con(t, parte)` dan un `Bool`.
+- `Texto`: entre comillas dobles, `"Saltillo"`. Se unen con `++`. `texto(n)` convierte un número a texto. Para buscar dentro de un texto: `incluye(t, parte)`, `empieza_con(t, parte)` y `termina_con(t, parte)` dan un `Bool`. Para comparar textos escritos de formas distintas: `mayusculas(t)` pasa todas las letras a mayúscula, con acento si lo tienen (`"epóxica"` da `"EPÓXICA"`); `palabras(t)` separa un texto por sus espacios y deja fuera los vacíos (`palabras("  Sello  de flecha ")` da `["Sello", "de", "flecha"]`); y `juntar(xs, separador)` une una lista de textos poniendo el separador entre ellos. Juntas normalizan un texto: `juntar(palabras(mayusculas(t)), " ")`.
 - `++` también une dos listas del mismo tipo: `[a, b] ++ [c]` da `[a, b, c]`.
 - `Bool`: `verdadero` y `falso`. Operadores `y`, `o`, `no`.
 - `Nada`: lo que devuelve una función que no devuelve nada.
 - `Lista[T]`: lista de valores del mismo tipo.
 - `Resultado[T, E]`: un valor de tipo T o un error de tipo E.
 
-Comparaciones: `==`, `!=`, `<`, `<=`, `>`, `>=`. Aritmética: `+`, `-`, `*`, `/`. `==` y `!=` comparan cualquier par de valores del mismo tipo: números, textos, `Bool`, casos, registros y listas.
+Comparaciones: `==`, `!=`, `<`, `<=`, `>`, `>=`. Aritmética: `+`, `-`, `*`, `/`. `==` y `!=` comparan cualquier par de valores del mismo tipo: números, textos, `Bool`, casos, registros y listas. `<`, `<=`, `>` y `>=` comparan dos números o dos textos. Los textos van en el orden de los códigos de sus caracteres, el mismo de `por`: los dígitos antes que las mayúsculas, las mayúsculas antes que las minúsculas, y las letras con acento después de la z. Así `"MAT-1001" < "MAT-1010"`, pero `"Z" < "a"`; para comparar sin contar mayúsculas, compara `mayusculas(a) < mayusculas(b)`.
 
 ## Funciones
 
@@ -212,7 +212,7 @@ Una propiedad es una afirmación que el verificador prueba con 1000 combinacione
 Las variables de `para todo` pueden ser de cualquier tipo del programa, y el verificador arma los valores solo:
 
 - **Números:** cero, uno, negativos y números grandes, enteros chicos, y cada número que aparece en el programa con sus vecinos, porque ahí suelen estar las fronteras.
-- **`Texto`:** sobre todo los textos del estado inicial de la herramienta (folios, claves, nombres), luego los demás textos del programa, y a veces uno inventado.
+- **`Texto`:** sobre todo los textos del estado inicial de la herramienta (folios, claves, nombres), luego los demás textos del programa, a veces uno de ellos con otras mayúsculas o espacios de más (`"MAT-1001"` como `"mat-1001"` o `" MAT-1001 "`), y a veces uno inventado. Las variantes sirven para probar reglas que comparan textos escritos de formas distintas.
 - **`Bool`**, **`Lista[T]`** (casi siempre corta, a veces de varias decenas), **registros** (cada campo al azar) y **tipos con casos** (un caso al azar, con sus datos al azar).
 
 En un módulo con anfitrión hay además un tipo especial, `Recorrido`: una lista de eventos que el verificador arma haciendo clic, en cada paso, en una de las zonas que la herramienta dibuja en ese momento, como alguien que la explora sin saber usarla. Prefiere los clics que llevan a un estado nuevo, así que un recorrido avanza: firma, aprueba, embarca, mueve órdenes. Es la forma de llegar a los estados profundos de la herramienta sin armarlos a mano. Un `Recorrido` se usa como una `Lista` del tipo de evento del anfitrión:

@@ -172,49 +172,12 @@ fn severidades() -> Lista[Texto]
     ["Alta", "Media", "Baja"]
 
 # ---- normalizar textos
-# APROXIMACIÓN (ver notas.md, punto 1): Xyn no tiene funciones para pasar a mayúsculas, quitar espacios de
-# las orillas ni juntar espacios repetidos, y no deja ver los caracteres de un texto. La normalización se
-# escribe como una tabla con cada descripción y cada nombre de la especificación, normalizados a mano.
-# Un texto que no está en la tabla se queda como está: con otros datos, la regla 4 y la 7 solo encuentran
-# textos idénticos.
+# Como dice la especificación: mayúsculas (con acento si lo tienen), sin espacios en las orillas y un solo
+# espacio donde había varios. Funciona con cualquier texto (guía 9.18: mayusculas, palabras y juntar).
 fn normalizar(t: Texto) -> Texto
     efectos: ninguno
 =
-    segun t
-        "Placa de acero A36 1/2 pulg" | "placa de acero a36 1/2 pulg" -> "PLACA DE ACERO A36 1/2 PULG"
-        "Tornillo hexagonal M12 x 40" -> "TORNILLO HEXAGONAL M12 X 40"
-        "Sello de flecha 45 mm" | "Sello de flecha 45  mm" -> "SELLO DE FLECHA 45 MM"
-        "Filtro de aceite FX-10" -> "FILTRO DE ACEITE FX-10"
-        "Rodamiento 6205 2RS" -> "RODAMIENTO 6205 2RS"
-        "Pintura epóxica gris" | "Pintura epóxica gris " -> "PINTURA EPÓXICA GRIS"
-        "Empaque de cartón 40 x 30" -> "EMPAQUE DE CARTÓN 40 X 30"
-        "Arandela plana 1/2 pulg" -> "ARANDELA PLANA 1/2 PULG"
-        "Cinta de empaque transparente" -> "CINTA DE EMPAQUE TRANSPARENTE"
-        "Solera de acero 2 x 1/4 pulg" -> "SOLERA DE ACERO 2 X 1/4 PULG"
-        "Grasa de litio EP2" -> "GRASA DE LITIO EP2"
-        "Filtro de aire FA-30" -> "FILTRO DE AIRE FA-30"
-        "Tuerca hexagonal M12" -> "TUERCA HEXAGONAL M12"
-        "Barra redonda 1045 de 2 pulg" -> "BARRA REDONDA 1045 DE 2 PULG"
-        "Banda de transmisión BD-22" -> "BANDA DE TRANSMISIÓN BD-22"
-        "Etiqueta de identificación" -> "ETIQUETA DE IDENTIFICACIÓN"
-        "Thinner estándar" -> "THINNER ESTÁNDAR"
-        "Tornillo allen M8 x 20" -> "TORNILLO ALLEN M8 X 20"
-        "Aceros del Norte" | "aceros del norte" -> "ACEROS DEL NORTE"
-        "Tornillería Industrial Garza" -> "TORNILLERÍA INDUSTRIAL GARZA"
-        "Hules y Sellos del Bajío" -> "HULES Y SELLOS DEL BAJÍO"
-        "Filtros Cumbres" -> "FILTROS CUMBRES"
-        "Rodamientos Sierra Madre" -> "RODAMIENTOS SIERRA MADRE"
-        "Pinturas Anáhuac" -> "PINTURAS ANÁHUAC"
-        "Empaques  Linares" -> "EMPAQUES LINARES"
-        otro -> otro
-
-# ---- comparar claves
-# RODEO (ver notas.md, punto 2): `<` solo acepta números, así que «la clave menor» se decide ordenando
-# las dos claves con `por` y viendo cuál queda primero.
-fn clave_menor(a: Texto, b: Texto) -> Bool
-    efectos: ninguno
-=
-    a != b y primeros([c para c en [a, b] por c], 1) == [a]
+    juntar(palabras(mayusculas(t)), " ")
 
 # ---- las siete reglas
 
@@ -270,7 +233,7 @@ fn regla3(ms: Lista[Material]) -> Lista[Hallazgo]
     [hallazgo(3, a.clave, "", b.clave, "Alta", dueno_de(a))
      para a en ms
      para b en ms
-     si clave_menor(a.clave, b.clave) y duplicado_seguro(a, b)]
+     si a.clave < b.clave y duplicado_seguro(a, b)]
 
 fn posible_duplicado(a: Material, b: Material) -> Bool
     efectos: ninguno
@@ -284,7 +247,7 @@ fn regla4(ms: Lista[Material]) -> Lista[Hallazgo]
     [hallazgo(4, a.clave, "", b.clave, "Media", dueno_de(a))
      para a en ms
      para b en ms
-     si clave_menor(a.clave, b.clave) y posible_duplicado(a, b)]
+     si a.clave < b.clave y posible_duplicado(a, b)]
 
 fn unidad_valida(u: Texto) -> Bool
     efectos: ninguno
@@ -316,7 +279,7 @@ fn regla7(ps: Lista[Proveedor]) -> Lista[Hallazgo]
     [hallazgo(7, a.codigo, "", b.codigo, "Media", "Compras")
      para a en ps
      para b en ps
-     si clave_menor(a.codigo, b.codigo) y normalizar(a.nombre) == normalizar(b.nombre)]
+     si a.codigo < b.codigo y normalizar(a.nombre) == normalizar(b.nombre)]
 
 fn rango_severidad(s: Texto) -> Flotante
     efectos: ninguno
@@ -740,6 +703,15 @@ fn panel_hallazgo(m: Mundo, h: Hallazgo, x: Flotante) -> Lista[Figura]
 # ================================================================ propiedades
 # Las funciones r_* son un cálculo propio, escrito aparte a partir de la especificación: revisan material
 # por material con decisiones sueltas en vez de recorrer tablas de revisión, y cuentan con sumas.
+#
+# CAMBIOS con la guía 9.18:
+# - r_pares (regla 4) y r_repetidos (regla 7) ya no usan normalizar de la herramienta (antes los dos lados
+#   usaban la misma tabla). Comparan las listas de palabras en mayúsculas (r_palabras), así que un error en
+#   normalizar ya no se repite en el cálculo propio. r_normalizado arma el texto normalizado con un
+#   recorrido que acumula, para comparar normalizar texto contra texto.
+# - r_menor (que buscaba la posición de cada clave en la lista ordenada con `por`) se quitó: el cálculo
+#   propio compara claves con `<` y `<=`. r_en_orden y r_ordenada ya no reciben la lista de claves.
+# - Propiedades: dos cambiadas (dependían de la tabla) y cuatro nuevas, cada una explicada donde está.
 
 fn correr(m: Mundo, pasos: Lista[Evento]) -> Mundo
     efectos: ninguno
@@ -787,14 +759,22 @@ fn r_esta(t: Texto, ts: Lista[Texto]) -> Bool
 =
     largo([x para x en ts si x == t]) > 0
 
-# La clave a es menor que b: a va antes en la lista ordenada de todas las claves distintas.
-fn r_menor(a: Texto, b: Texto, todas_claves: Lista[Texto]) -> Bool
+# Normalización propia, escrita de otra forma que normalizar: cada palabra a mayúsculas por separado, y
+# las palabras se comparan como lista, sin volver a juntarlas en un texto. Dos textos con las mismas
+# palabras (sin contar mayúsculas) tienen la misma forma normalizada, sin importar los espacios.
+fn r_palabras(t: Texto) -> Lista[Texto]
     efectos: ninguno
 =
-    orden = [c para c en todas_claves por c]
-    pa = menor_de([k para c, k en orden si c == a], -1)
-    pb = menor_de([k para c, k en orden si c == b], -1)
-    a != b y pa < pb
+    [mayusculas(p) para p en palabras(t)]
+
+# El texto normalizado, armado palabra por palabra con un recorrido que acumula (sin juntar).
+fn r_normalizado(t: Texto) -> Texto
+    efectos: ninguno
+=
+    pasos = [acc = "", (si acc == "" entonces p sino acc ++ " " ++ p) para p en r_palabras(t)]
+    segun ultimos(pasos, 1)
+        [u] -> u
+        otro -> ""
 
 fn r_seguro(a: Material, b: Material) -> Bool
     efectos: ninguno
@@ -805,12 +785,11 @@ fn r_seguro(a: Material, b: Material) -> Bool
 fn r_pares(ms: Lista[Material]) -> Lista[Hallazgo]
     efectos: ninguno
 =
-    claves = [mt.clave para mt en ms]
     aplanar([(si r_seguro(a, b)
                 entonces [r_h(3, a.clave, "", b.clave, "Alta", r_dueno(a))]
-                sino r_si(normalizar(a.descripcion) != "" y normalizar(a.descripcion) == normalizar(b.descripcion),
+                sino r_si(r_palabras(a.descripcion) != [] y r_palabras(a.descripcion) == r_palabras(b.descripcion),
                           r_h(4, a.clave, "", b.clave, "Media", r_dueno(a))))
-             para a en ms para b en ms si r_menor(a.clave, b.clave, claves)])
+             para a en ms para b en ms si a.clave < b.clave])
 
 fn r_otras(mt: Material, ps: Lista[Proveedor]) -> Lista[Hallazgo]
     efectos: ninguno
@@ -826,10 +805,9 @@ fn r_otras(mt: Material, ps: Lista[Proveedor]) -> Lista[Hallazgo]
 fn r_repetidos(ps: Lista[Proveedor]) -> Lista[Hallazgo]
     efectos: ninguno
 =
-    codigos = r_codigos(ps)
     [r_h(7, a.codigo, "", b.codigo, "Media", "Compras")
      para a en ps para b en ps
-     si r_menor(a.codigo, b.codigo, codigos) y normalizar(a.nombre) == normalizar(b.nombre)]
+     si a.codigo < b.codigo y r_palabras(a.nombre) == r_palabras(b.nombre)]
 
 # El mismo conjunto, sin ordenar.
 fn r_todos(ms: Lista[Material], ps: Lista[Proveedor]) -> Lista[Hallazgo]
@@ -864,7 +842,7 @@ fn r_campo(c: Texto) -> Flotante
     menor_de([k para x, k en ["descripción", "unidad", "proveedor", "parte del proveedor", "dueño", "precio", "tiempo de entrega"] si x == c], 9)
 
 # a puede ir antes que b (o junto): por severidad, clave, regla, campo y otro registro.
-fn r_en_orden(a: Hallazgo, b: Hallazgo, claves: Lista[Texto]) -> Bool
+fn r_en_orden(a: Hallazgo, b: Hallazgo) -> Bool
     efectos: ninguno
 =
     sa = r_sev(a.severidad)
@@ -874,19 +852,18 @@ fn r_en_orden(a: Hallazgo, b: Hallazgo, claves: Lista[Texto]) -> Bool
     si sa != sb
         sa < sb
     sino si a.clave != b.clave
-        r_menor(a.clave, b.clave, claves)
+        a.clave < b.clave
     sino si a.regla != b.regla
         a.regla < b.regla
     sino si ca != cb
         ca < cb
     sino
-        a.otro == b.otro o r_menor(a.otro, b.otro, claves)
+        a.otro <= b.otro
 
 fn r_ordenada(hs: Lista[Hallazgo]) -> Bool
     efectos: ninguno
 =
-    claves = [h.clave para h en hs] ++ [h.otro para h en hs]
-    todas([r_en_orden(a, b, claves) para a, b en hs, ultimos(hs, largo(hs) - 1)])
+    todas([r_en_orden(a, b) para a, b en hs, ultimos(hs, largo(hs) - 1)])
 
 fn r_tocado(mt: Material, hs: Lista[Hallazgo]) -> Bool
     efectos: ninguno
@@ -1025,21 +1002,73 @@ propiedad "a mano: la primera página tiene 14 renglones, la segunda 5, y dice �
          alguna([t == "página 1 de 2" para t en textos_en(dibujar(m))]) y
          alguna([t == "página 2 de 2" para t en textos_en(dibujar(m2))]))
 
-propiedad "a mano: la normalización de la tabla une las parejas de la especificación"
+# CAMBIO (guía 9.18): esta propiedad antes probaba la tabla escrita a mano. Ahora compara contra los
+# textos normalizados escritos a mano, no solo entre sí: así también falla si normalizar deja todo igual.
+# Se agregan las letras con acento (Ó, Í, Á) y un texto que no estaba en la tabla.
+propiedad "a mano: la normalización une las parejas de la especificación y pasa los acentos a mayúscula"
     para todo k: Flotante
-        (normalizar("Placa de acero A36 1/2 pulg") == normalizar("placa de acero a36 1/2 pulg") y
-         normalizar("Sello de flecha 45 mm") == normalizar("Sello de flecha 45  mm") y
-         normalizar("Pintura epóxica gris") == normalizar("Pintura epóxica gris ") y
+        (normalizar("Placa de acero A36 1/2 pulg") == "PLACA DE ACERO A36 1/2 PULG" y
+         normalizar("placa de acero a36 1/2 pulg") == "PLACA DE ACERO A36 1/2 PULG" y
+         normalizar("Sello de flecha 45 mm") == "SELLO DE FLECHA 45 MM" y
+         normalizar("Sello de flecha 45  mm") == "SELLO DE FLECHA 45 MM" y
+         normalizar("Pintura epóxica gris") == "PINTURA EPÓXICA GRIS" y
+         normalizar("Pintura epóxica gris ") == "PINTURA EPÓXICA GRIS" y
          normalizar("Aceros del Norte") == normalizar("aceros del norte") y
          normalizar("Tornillería Industrial Garza") == "TORNILLERÍA INDUSTRIAL GARZA" y
          normalizar("Empaques  Linares") == "EMPAQUES LINARES" y
+         normalizar("  tuerca   de  PRUEBA ") == "TUERCA DE PRUEBA" y
+         normalizar("   ") == "" y
          normalizar("Filtro de aire FA-30") != normalizar("Filtro de aceite FX-10"))
 
-propiedad "normalizar dos veces da lo mismo que una, y lo normalizado no tiene espacios en las orillas ni dobles"
+# CAMBIO (guía 9.18): antes decía «o el texto no cambia», porque la tabla dejaba igual cualquier texto que
+# no conocía. Ahora la afirmación vale para todo texto, sin esa salida, y además pide que no quede ninguna
+# letra que mayusculas cambiaría.
+propiedad "normalizar dos veces da lo mismo que una, y lo normalizado no tiene minúsculas ni espacios en las orillas ni dobles"
     para todo t: Texto
         n = normalizar(t)
-        cambia = n != t
-        normalizar(n) == n y (no cambia o (no empieza_con(n, " ") y no termina_con(n, " ") y no incluye(n, "  ")))
+        (normalizar(n) == n y mayusculas(n) == n y
+         no empieza_con(n, " ") y no termina_con(n, " ") y no incluye(n, "  "))
+
+# NUEVA: normalizar contra el cálculo propio r_normalizado, que arma el texto palabra por palabra sin
+# juntar. Los textos al azar incluyen variantes de los de la herramienta («mat-1001», « MAT-1001 ») y los
+# de la especificación con espacios dobles, así que una normalización que no pase a mayúsculas, que no
+# recorte las orillas, que no junte los espacios dobles o que quite todos los espacios falla aquí.
+propiedad "normalizar da lo mismo que el cálculo propio, con cualquier texto"
+    para todo t: Texto
+        normalizar(t) == r_normalizado(t)
+
+# NUEVA: la regla 4 con textos que no están en la especificación. La segunda descripción es la primera en
+# mayúsculas, con espacios en las orillas y dobles entre palabras; se arma aquí con mayusculas, palabras y
+# juntar, no con normalizar. Las partes son distintas, así que no es duplicado seguro. Si la descripción
+# no tiene palabras, la normalizada es vacía y no hay hallazgo. Los materiales van en orden inverso para
+# revisar también que el hallazgo queda en la clave menor.
+propiedad "regla 4: una descripción con otras mayúsculas y espacios de más es posible duplicado"
+    para todo t: Texto, orillas: Bool
+        v = " " ++ juntar(palabras(mayusculas(t)), "  ") ++ (si orillas entonces "   " sino "")
+        a = mat("MAT-0001", t, "PZA", "PRV-01", "AN-1", 5, 7, "Compras", "Activo")
+        b = mat("MAT-0002", v, "PZA", "PRV-01", "AN-2", 5, 7, "Calidad", "Activo")
+        esperado = si palabras(t) == [] entonces [] sino [r_h(4, "MAT-0001", "", "MAT-0002", "Media", "Compras")]
+        r_de_regla(hallazgos_de([b, a], proveedores_base()), 4) == esperado
+
+# NUEVA: lo mismo para la regla 7. Dos nombres sin palabras también son iguales normalizados (los dos
+# quedan vacíos), así que aquí siempre hay un hallazgo.
+propiedad "regla 7: un nombre con otras mayúsculas y espacios de más es proveedor repetido"
+    para todo t: Texto
+        p1 = Proveedor { codigo: "PRV-90", nombre: t, estado: "Activo" }
+        p2 = Proveedor { codigo: "PRV-91", nombre: "  " ++ juntar(palabras(mayusculas(t)), "   ") ++ " ", estado: "Activo" }
+        r_de_regla(hallazgos_de([], [p2, p1]), 7) == [r_h(7, "PRV-90", "", "PRV-91", "Media", "Compras")]
+
+# NUEVA: la regla 4 con los materiales de la especificación, cambiando al azar la forma de escribir sus
+# descripciones (mayúsculas y espacios). Las variantes no cambian ningún hallazgo de la regla 4, porque
+# las descripciones normalizadas son las mismas.
+propiedad "regla 4: escribir las descripciones de la especificación de otra forma no cambia sus posibles duplicados"
+    para todo xs: Lista[Bool]
+        ms = materiales_base()
+        cambiados = [(si alguna([x y k == j para x, j en xs])
+                        entonces mt con { descripcion: "  " ++ juntar(palabras(mayusculas(mt.descripcion)), "  ") ++ " " }
+                        sino mt)
+                     para mt, k en ms]
+        r_de_regla(hallazgos_de(cambiados, proveedores_base()), 4) == r_de_regla(hallazgos(), 4)
 
 propiedad "a mano: elegir el duplicado seguro MAT-1007 muestra los dos materiales completos y su estado"
     para todo k: Flotante

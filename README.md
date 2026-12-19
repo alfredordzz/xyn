@@ -4,21 +4,21 @@ Xyn es un lenguaje de programación experimental, diseñado como una interlingua
 
 ## Carpeta de trabajo
 
-Estado al 18 de diciembre de 2026: edición 9.17 del prototipo, cuatro herramientas, ensayos 2 a 22 y «La lengua común» v13. Todos los datos de las herramientas son inventados.
+Estado al 18 de diciembre de 2026: edición 9.18 del prototipo, cinco herramientas, ensayos 2 a 24 y «La lengua común» v14. Todos los datos de las herramientas son inventados.
 
 ## Qué hay
 
 | Carpeta | Contenido |
 |---|---|
-| `prototipo/` | `xyn.py` (léxico, verificador e intérprete), `xyn_js.py` (traductor a JavaScript), `verificar_js.py` (propiedades sobre el JavaScript) y `guia_xyn.md` (guía 9.17, lo único que lee un agente) |
-| `herramientas/` | Las cuatro herramientas vigentes: `liberacion.xyn` (44 propiedades), `planeador.xyn` (64), `gemelo_rines.xyn` (45) y `pronostico_demanda.xyn` (45) |
+| `prototipo/` | `xyn.py` (léxico, verificador e intérprete), `xyn_js.py` (traductor a JavaScript), `verificar_js.py` (propiedades sobre el JavaScript) y `guia_xyn.md` (guía 9.18, lo único que lee un agente) |
+| `herramientas/` | Las cinco herramientas vigentes: `liberacion.xyn` (44 propiedades), `planeador.xyn` (64), `gemelo_rines.xyn` (45), `pronostico_demanda.xyn` (45) y `datos_maestros.xyn` (43) |
 | `herramientas/especificaciones/` | Las especificaciones con que dos agentes nuevos escribieron el gemelo y el pronóstico |
 | `herramientas/referencias/` | Simulaciones de referencia en Python, escritas aparte, para comparar el gemelo y el pronóstico |
-| `paginas/` | Las cuatro páginas publicadas como artefactos, con su código en español, alemán y JavaScript |
+| `paginas/` | Las cinco páginas, una por herramienta, como artefactos, con su código en español, alemán y JavaScript |
 | `corpus/` | 300 programas distintos escritos desde la edición 2 (los duplicados se quitaron); son la base de la regresión |
 | `pruebas/` | `regresion.py` y la versión anterior del intérprete en `anterior/` |
 | `scripts/` | `actualizar_pagina.py`, `verificar_cli.py`, `comparar.py`, `toc.py` y la plantilla de los ensayos en `ensayo/` |
-| `documentos/` | «La lengua común» v13 en PDF y sus fuentes en `lengua_comun/`; los ensayos 2 a 22 en `ensayos/` |
+| `documentos/` | «La lengua común» en PDF y sus fuentes en `lengua_comun/`; los ensayos 2 a 24 en `ensayos/` |
 
 ## Páginas (artefactos)
 
@@ -28,6 +28,7 @@ Estado al 18 de diciembre de 2026: edición 9.17 del prototipo, cuatro herramien
 | Liberación a piso en Xyn | 7a0f8ce0-31b7-4c9d-b8a6-4b530a2302a1 |
 | Gemelo digital de rines en Xyn | 9c26f9da-3572-4fea-bdc8-8df8992b5607 |
 | Pronóstico de demanda en Xyn | a77e9edc-05e3-42af-b28d-3e49c94ebce9 |
+| Revisión de datos maestros en Xyn | f715ffad-a91f-497a-bd6e-63ccbfb33fb3 |
 
 ## Requisitos
 
@@ -45,7 +46,7 @@ Python 3.11 o más nuevo y Node.js 18 o más nuevo. Las páginas y los ensayos u
 
 ## Siguiente paso
 
-La edición 9.17 dio a Xyn lo que le faltaba para series de tiempo (recorrer dos listas a la par y acumular un estado). Lo que piden ahora los agentes es menor: nombrar valores intermedios en el paso de un acumulado y recorrer pares consecutivos. El ensayo 22 propone probar una quinta herramienta distinta, porque cada herramienta nueva ha encontrado defectos del intérprete que las otras no tocaban.
+La edición 9.18 agregó funciones de texto (`mayusculas`, `palabras`, `juntar`), `<` sobre textos y variantes de textos en los casos al azar del verificador. La herramienta de datos maestros dejó su tabla escrita a mano y coincide con la referencia en 200 de 200 variaciones. Lo que más piden ahora los agentes: sacar los datos de un caso dentro de un recorrido (`[h para Elegir(h) en zonas]`). Después sigue el paso 2 de `documentos/referencia/hoja_de_ruta.md` (en el PR #3): pruebas ocultas escritas por otro agente.
 
 ## Historial
 

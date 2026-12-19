@@ -570,7 +570,7 @@ fn deshacer(m: Mundo) -> Mundo
     segun m.fotos
         [] -> m con { aviso: ["no hay cambios que deshacer"] }
         [f, ...anteriores] -> m con {
-            hoy: f.hoy,
+            hoy: f.hoy como regreso,
             ordenes: f.ordenes,
             existencias: f.existencias,
             fotos: anteriores,

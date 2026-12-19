@@ -1,4 +1,4 @@
-# Guía de Xyn · edición 9.28
+# Guía de Xyn · edición 9.29
 
 Xyn es un lenguaje experimental. Sus programas se revisan antes de correr: el verificador comprueba tipos, efectos, casos completos y contratos, y prueba las propiedades con miles de casos al azar. Esta guía describe todo lo que necesitas para escribir programas en Xyn.
 
@@ -283,7 +283,7 @@ En una herramienta con interfaz, el día suele estar en el modelo y avanza con u
         Vigente(q) -> q
         Vencido(_, _) -> 0
 
-Un reloj solo avanza: `con` lo mueve con `m con { hoy: m.hoy + 1 }` (lo que se suma es un número o una constante que no sea negativo; también vale un nombre intermedio, `nuevo = m.hoy + 1` y luego `hoy: nuevo`), y un registro nuevo lo pone con una constante o un número (`Mundo { hoy: 1, ... }`). Cualquier otra cosa, como `m con { hoy: c.contado }`, no compila. Para deshacer, un reloj se puede copiar de otro reloj (`hoy: foto.hoy`) si el campo de la foto también se declara `reloj`. `al` lee el reloj de una variable o parámetro (`al m.hoy`), no de una llamada como `mundo_inicial().hoy`.
+Un reloj solo avanza: `con` lo mueve con `m con { hoy: m.hoy + 1 }` (lo que se suma es un número o una constante que no sea negativo; también vale un nombre intermedio, `nuevo = m.hoy + 1` y luego `hoy: nuevo`), y un registro nuevo lo pone con una constante o un número (`Mundo { hoy: 1, ... }`). Cualquier otra cosa, como `m con { hoy: c.contado }`, no compila. Guardar el día en una foto es copiar un reloj a otro (`Foto { hoy: m.hoy, ... }`, con el campo de la foto también declarado `reloj`). Regresar a ese día es lo único que mueve el reloj hacia atrás, y se escribe a la vista: `m con { hoy: f.hoy como regreso, ... }`. Sin `como regreso`, copiar a un reloj que abre conteos el reloj de otro tipo no compila; `como regreso` solo se puede escribir en un reloj y sobre el reloj guardado de una foto, no sobre una cuenta. Si escribes `como regreso` fuera de Deshacer, el compilador no lo ve: escribe una propiedad que diga qué eventos pueden cambiar el día. `al` lee el reloj de una variable o parámetro (`al m.hoy`), no de una llamada como `mundo_inicial().hoy`.
 
 Si de verdad hace falta el valor aunque esté vencido (por ejemplo, para mostrarlo con una marca), se escribe a la vista: `m.demanda aunque vencido`. Y `m con { calculada: HOY }` sin cambiar también `demanda` se rechaza: una fecha nueva necesita el dato que se calculó en ella. Esa demanda nueva tampoco puede salir de la vieja (ver la sección siguiente).
 

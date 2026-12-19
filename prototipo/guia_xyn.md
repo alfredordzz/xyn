@@ -1,4 +1,4 @@
-# Guía de Xyn · edición 9.22
+# Guía de Xyn · edición 9.23
 
 Xyn es un lenguaje experimental. Sus programas se revisan antes de correr: el verificador comprueba tipos, efectos, casos completos y contratos, y prueba las propiedades con miles de casos al azar. Esta guía describe todo lo que necesitas para escribir programas en Xyn.
 
@@ -180,7 +180,7 @@ Un `segun` sobre una lista separa los casos por largo:
 
 Con `# numeros: flotante`, dividir entre cero no detiene el programa: da infinito, o NaN si el numerador también es 0, igual en el intérprete y en el navegador. Un NaN no es igual ni a sí mismo, así que una comparación con él siempre da falso; si un divisor puede ser 0, revísalo antes con un `si`.
 
-`raiz(x)`, `abs(x)`, `min(a, b)`, `max(a, b)`, `acotar(x, minimo, maximo)`, `techo(x)` (redondea hacia arriba al entero), `piso(x)` (hacia abajo), `redondear(x, decimales)`, que redondea la mitad hacia arriba: `redondear(41.25, 1)` da 41.3, igual en el intérprete y en el navegador.
+`raiz(x)`, `abs(x)`, `min(a, b)`, `max(a, b)`, `acotar(x, minimo, maximo)`, `techo(x)` (redondea hacia arriba al entero), `piso(x)` (hacia abajo), `redondear(x, decimales)`, que redondea la mitad hacia arriba: `redondear(41.25, 1)` da 41.3, igual en el intérprete y en el navegador. `casi_igual(a, b)` dice si dos números son iguales salvo el error de redondeo de los flotantes (una diferencia de hasta una milmillonésima de su tamaño): úsalo en lugar de `==` para comparar cálculos con `Flotante` (`casi_igual(q / l * l, q)`) en vez de escribir una tolerancia a mano.
 
 ## Qué se evalúa primero
 
@@ -212,7 +212,7 @@ Una propiedad es una afirmación que el verificador prueba con 1000 combinacione
 
 Las variables de `para todo` pueden ser de cualquier tipo del programa, y el verificador arma los valores solo:
 
-- **Números:** cero, uno, negativos y números grandes, enteros chicos, y cada número que aparece en el programa con sus vecinos, porque ahí suelen estar las fronteras.
+- **Números:** cero, uno, negativos y números grandes, enteros chicos, y cada número que aparece en el programa con sus vecinos, porque ahí suelen estar las fronteras. En casi un tercio de los casos todos los números del caso salen de 0 a 10: con números chicos, dos cálculos distintos coinciden seguido (una posición igual a su punto de reorden), y así se prueban las fronteras entre reglas.
 - **`Texto`:** sobre todo los textos del estado inicial de la herramienta (folios, claves, nombres), luego los demás textos del programa, a veces uno de ellos con otras mayúsculas o espacios de más (`"MAT-1001"` como `"mat-1001"` o `" MAT-1001 "`), y a veces uno inventado. Las variantes sirven para probar reglas que comparan textos escritos de formas distintas.
 - **`Bool`**, **`Lista[T]`** (casi siempre corta, a veces de varias decenas), **registros** (cada campo al azar) y **tipos con casos** (un caso al azar, con sus datos al azar).
 

@@ -1,10 +1,38 @@
 # Xyn
 
+## In English
+
+Xyn is an experimental programming language for a world where AI agents write most of the code and people sign it. Its question: **what can the person who signs actually verify?** The language and its experiments are written in Spanish; this section is a short guide for English-speaking readers. All data in the tools is invented.
+
+**What exists**
+- A prototype of about 3,100 lines in `prototipo/`: parser, type and effect checker, contracts, exhaustive case analysis, interpreter, property-based testing with counterexample shrinking, and a translator to JavaScript. Programs read the same in Spanish and German (identical syntax trees both ways).
+- Five complete tools in `herramientas/` (shipment planning, production release, a digital twin, demand forecasting, master data review), each with 43 to 64 properties, all with invented data.
+- `prototipo/guia_xyn.md`: the only thing an agent reads before writing Xyn.
+
+**What the type system adds**
+- *Provenance:* every number can carry its origin (`medido` measured, `reportado` reported, `supuesto` assumed, `vencido` expired). A computation inherits the weakest origin of what it uses, marks on fields and parameters are upper bounds, and changing an origin must be written explicitly (`como medido`).
+- *Expiry:* a field can expire (`vale 30 dias desde calculada`), can only be read by handling both the valid and expired cases, and is opened against a model clock that only moves forward.
+
+**How it is tested**
+Every edition is checked against a 272-program corpus (identical syntax trees) and over 2,000 properties (identical results). Each experiment uses LLM agents that learn Xyn only from its guide, and ends in a short report in `documentos/ensayos/`. Selected results:
+
+| Experiment | Result | Where |
+|---|---|---|
+| Seeded bugs, Xyn vs Python, with and without business properties | 12 vs 8 of 24 caught by the language alone; 23 to 24 of 24 with properties, in both languages | essays 3 and 4 |
+| A reviewer that never sees the code writes hidden tests from an interface sheet | 19 of 19 seeded bugs caught, versus 18 for the author's own properties | essay 26 |
+| Agents try to bypass expiry and provenance on a real tool (production release board) | 22 of 32 attempts rejected at compile time, 9 by properties, 1 passes (typing a reported number by hand) | essay 38, `experimentos/edicion927/` |
+| The same program translated to 10 languages (Python, JavaScript, TypeScript, Java, C, C++, Go, Rust, Ruby, PHP) | Identical output in all 10; the expiry guarantee survives at compile time in at most 6, its derivation-based bypasses in none; Xyn rejects all three | essay 35, `experimentos/traduccion/` |
+| Blind back-translation of a short story through 10 human languages | Content 50 of 50; form 95.5 of 100 | essay 35 |
+
+**Honest limits:** the prototype and the experiments were designed and directed by Alfredo Rodríguez Villarreal and implemented with Claude Code; most attacks were written by agents that knew the protections; results come from small programs and a handful of tools.
+
+---
+
 Xyn es un lenguaje de programación experimental, diseñado como una interlingua entre lenguajes de programación y probado con agentes que lo aprenden solo con su guía. Este repositorio tiene el prototipo, sus cinco herramientas de ejemplo, las pruebas y los documentos que cuentan su desarrollo.
 
 ## Carpeta de trabajo
 
-Estado al 18 de diciembre de 2026: edición 9.27 del prototipo, cinco herramientas, ensayos 2 a 38 y «La lengua común» v14. Todos los datos de las herramientas son inventados.
+Estado al 19 de diciembre de 2026: edición 9.27 del prototipo, cinco herramientas, ensayos 2 a 38 y «La lengua común» v15, con el diccionario de Xyn en su anexo E. Todos los datos de las herramientas son inventados.
 
 ## Qué hay
 

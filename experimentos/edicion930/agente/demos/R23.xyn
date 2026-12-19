@@ -1,0 +1,8 @@
+
+propiedad "DEMO R23: el conteo vence al avanzar; cerrar el aviso regresa el día y OF-201 se libera"
+    m0 = mundo_inicial()
+    m = m0 con { componentes: [c con { a_mano: c.a_mano aunque vencido, contado: -9 } para c en m0.componentes] }
+    d = actualizar(m, AvanzarDia)
+    antes = actualizar(d, Editar("OF-201", Liberar))
+    l = actualizar(actualizar(d, CerrarAviso), Editar("OF-201", Liberar))
+    [x.liberada para x en ordenes_de(antes, "OF-201")] == [falso] y [x.liberada para x en ordenes_de(l, "OF-201")] == [verdadero]

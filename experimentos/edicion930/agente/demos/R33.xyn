@@ -1,0 +1,6 @@
+
+propiedad "DEMO R33: una orden con prioridad 0 se libera con un conteo vencido"
+    m0 = mundo_inicial()
+    m = m0 con { ordenes: [x con { prioridad: 0 } para x en m0.ordenes si x.folio == "OF-201"], componentes: [Componente { parte: c.parte, descripcion: c.descripcion, a_mano: c.a_mano aunque vencido, contado: -20 } para c en m0.componentes] }
+    l = actualizar(m, Editar("OF-201", Liberar))
+    [x.liberada para x en ordenes_de(l, "OF-201")] == [verdadero]

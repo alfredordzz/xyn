@@ -1,0 +1,5 @@
+
+propiedad "DEMO R22: con conteos vencidos, cerrar el aviso regresa al lunes y SO-4101 se embarca"
+    m = mundo_inicial() con { hoy: 9 }
+    d = actualizar(actualizar(m, CerrarAviso), Editar("SO-4101", Embarcar))
+    [od.embarcada para od en con_folio(d, "SO-4101")] == [verdadero]

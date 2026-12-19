@@ -531,7 +531,10 @@ class P:
                 raise ErrorCompilacion(f'línea {n}: «segun ... al» abre un campo con vigencia, como «segun m.demanda al hoy»')
             ramas = {}
             for pat, cuerpo in casos:
-                if pat[0] == 'ctor' and pat[1] == 'Vigente' and len(pat[2]) == 1 and pat[2][0][0] == 'nombre':
+                if pat[0] == 'ctorx' and pat[1] in ('Vigente', 'Vencido'):
+                    # «Vigente(..)» y «Vencido(..)»: el caso sin nombrar sus datos
+                    ramas[pat[1]] = (('_',) if pat[1] == 'Vigente' else ('_', '_'), cuerpo)
+                elif pat[0] == 'ctor' and pat[1] == 'Vigente' and len(pat[2]) == 1 and pat[2][0][0] == 'nombre':
                     ramas['Vigente'] = ((pat[2][0][1],), cuerpo)
                 elif pat[0] == 'ctor' and pat[1] == 'Vencido' and len(pat[2]) == 2 and all(x[0] == 'nombre' for x in pat[2]):
                     ramas['Vencido'] = ((pat[2][0][1], pat[2][1][1]), cuerpo)
@@ -635,6 +638,20 @@ class P:
 
     def comp(self):
         e = self.concat()
+        if (e[0] == 'campo' and self.ver()[0] == 'name' and self.ver()[1] == 'al' and self.ver(1)[0] == 'name'
+                and self.ver(2)[0] == 'name' and self.ver(2)[1] == 'es'):
+            # «m.demanda al HOY es Vencido»: pregunta si el dato venció, sin abrirlo
+            n = self.ver()[2]; hoy = ('var', self.ver(1)[1]); self.i += 3
+            pats = [self.patron()]
+            while self.es('op', '|'):
+                self.i += 1; pats.append(self.patron())
+            casos = set()
+            for p in pats:
+                nom = p[1] if p[0] in ('nombre', 'ctorx') or (p[0] == 'ctor' and all(x[0] == 'nombre' and x[1] == '_' for x in p[2])) else None
+                if nom not in ('Vigente', 'Vencido'):
+                    raise ErrorCompilacion(f'línea {n}: «al ... es» pregunta por Vigente o Vencido, sin nombrar sus datos (para usarlos, abre el dato con «segun ... al»)')
+                casos.add(nom)
+            return ('vigencia_segun', e[1], e[2], hoy, (('_',), ('bool', 'Vigente' in casos)), (('_', '_'), ('bool', 'Vencido' in casos)), n)
         if self.ver()[0] == 'name' and self.ver()[1] == 'es' and self.ver(1)[0] in ('name', 'num', 'str'):
             # «x es Caso»: ¿el valor es de ese caso?, sin nombrar sus datos
             n = self.ver()[2]; self.i += 1

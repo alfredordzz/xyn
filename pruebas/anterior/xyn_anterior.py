@@ -23,7 +23,8 @@ CANON = ['tipo', 'fn', 'efectos', 'requiere', 'asegura', 'segun', 'si', 'sino',
          'suma', 'techo', 'piso', 'redondear', 'aplanar', 'Etiqueta', 'Caja', 'Zona',
          'textos_en', 'zonas_en', 'todas', 'alguna', 'entre', 'primeros', 'incluye', 'empieza_con', 'termina_con', 'por', 'menor_de', 'mayor_de', 'entonces', 'es',
          'mayusculas', 'palabras', 'juntar', 'cuando', 'buscar', 'casi_igual',
-         'vale', 'dias', 'desde', 'al', 'aunque', 'vencido', 'Vigente', 'Vencido']
+         'vale', 'dias', 'desde', 'al', 'aunque', 'vencido', 'Vigente', 'Vencido',
+         'medido', 'reportado', 'supuesto']
 ES = {w: w for w in CANON}
 DE = {'tipo': 'typ', 'fn': 'fn', 'efectos': 'effekte', 'requiere': 'erfordert',
       'asegura': 'sichert', 'segun': 'gemäß', 'si': 'wenn', 'sino': 'sonst',
@@ -45,7 +46,8 @@ DE = {'tipo': 'typ', 'fn': 'fn', 'efectos': 'effekte', 'requiere': 'erfordert',
       'primeros': 'erste', 'incluye': 'enthält', 'empieza_con': 'beginnt_mit', 'termina_con': 'endet_mit',
       'por': 'nach', 'menor_de': 'kleinstes_von', 'mayor_de': 'größtes_von', 'entonces': 'dann', 'es': 'ist',
       'mayusculas': 'großbuchstaben', 'palabras': 'wörter', 'juntar': 'verbinde', 'cuando': 'falls', 'buscar': 'suche', 'casi_igual': 'fast_gleich',
-      'vale': 'gilt', 'dias': 'tage', 'desde': 'ab', 'al': 'am', 'aunque': 'obwohl', 'vencido': 'abgelaufen', 'Vigente': 'Gueltig', 'Vencido': 'Abgelaufen'}
+      'vale': 'gilt', 'dias': 'tage', 'desde': 'ab', 'al': 'am', 'aunque': 'obwohl', 'vencido': 'abgelaufen', 'Vigente': 'Gueltig', 'Vencido': 'Abgelaufen',
+      'medido': 'gemessen', 'reportado': 'gemeldet', 'supuesto': 'angenommen'}
 LOCALES = {'es': ES, 'de': DE}
 KEYWORDS = {'tipo', 'fn', 'efectos', 'requiere', 'asegura', 'segun', 'si', 'sino',
             'propiedad', 'para', 'todo', 'y', 'o', 'no', 'verdadero', 'falso',
@@ -213,11 +215,17 @@ class P:
         while not self.es('EOF'):
             if self.es('kw', 'tipo'):
                 self.vigencias_pend = []
+                self.origenes_pend = []
                 decl.append(self.tipo())
                 if self.vigencias_pend:
                     decl.append(('vigencia', decl[-1][1], tuple(self.vigencias_pend), decl[-1][-1]))
+                if self.origenes_pend:
+                    decl.append(('origen_campos', decl[-2 if self.vigencias_pend else -1][1], tuple(self.origenes_pend), decl[-1][-1]))
             elif self.es('kw', 'fn'):
+                self.origenes_fn = ({}, None)
                 decl.append(self.fn())
+                if self.origenes_fn[0] or self.origenes_fn[1] is not None:
+                    decl.append(('origen_fn', decl[-1][1], tuple(self.origenes_fn[0].items()), self.origenes_fn[1], decl[-1][-1]))
             elif self.es('kw', 'propiedad'):
                 decl.append(self.propiedad())
             elif self.ver()[0] == 'name' and self.ver()[1] == 'buscar' and self.ver(1)[0] == 'str':
@@ -276,12 +284,23 @@ class P:
             return tk[1]
         return self.tomar('name')[1]
 
+    def origen_opcional(self):
+        # «Flotante medido», «Flotante reportado», «Flotante supuesto»: de dónde viene un número
+        tk = self.ver()
+        if tk[0] == 'name' and tk[1] in ORIGENES:
+            self.i += 1
+            return tk[1]
+        return None
+
     def campos_tipo(self):
         self.tomar('op', '{')
         campos = []
         while not self.es('op', '}'):
             cn = self.nombre_campo(); self.tomar('op', ':')
             campos.append((cn, self.tipo_expr()))
+            o = self.origen_opcional()
+            if o is not None and hasattr(self, 'origenes_pend'):
+                self.origenes_pend.append((cn, o))
             # «demanda: Flotante vale 30 dias desde calculada»: el dato vence a los 30 días de su fecha
             if self.ver()[0] == 'name' and self.ver()[1] == 'vale':
                 n = self.ver()[2]; self.i += 1
@@ -334,6 +353,9 @@ class P:
             pt = None
             if self.es('op', ':'):
                 self.i += 1; pt = self.tipo_expr()
+                o = self.origen_opcional()
+                if o is not None and hasattr(self, 'origenes_fn'):
+                    self.origenes_fn[0][pn] = o
             params.append((pn, pt))
             if self.es('op', ','):
                 self.i += 1
@@ -341,6 +363,9 @@ class P:
         ret = None
         if self.es('op', '->'):
             self.i += 1; ret = self.tipo_expr()
+            o = self.origen_opcional()
+            if o is not None and hasattr(self, 'origenes_fn'):
+                self.origenes_fn = (self.origenes_fn[0], o)
         self.tomar('NL')
         efectos, req, aseg = None, None, None
         if self.es('INDENT'):
@@ -913,6 +938,8 @@ class Verificador:
         self.ef_inferidos = {}
         self.dinamicos = []
         self.revisar_hoy(decl)
+        for n, msg in analizar_origenes(decl, self.vig):
+            self.err(n, msg)
 
     def revisar_hoy(self, decl):
         # «segun x.dato al HOY»: HOY tiene que ser una constante del programa, no un nombre local que la tape:
@@ -2358,6 +2385,189 @@ def unir_pruebas(herramienta, pruebas, locale='es'):
     for d in dp:
         revisar(d, d[-1] if isinstance(d[-1], int) else 0)
     return sin_propiedades(herramienta) + '\n\n# ===== pruebas escritas aparte =====\n' + pruebas
+
+
+ORIGENES = ('medido', 'reportado', 'supuesto', 'vencido')
+NIVEL = {o: i for i, o in enumerate(ORIGENES)}
+
+
+def nombres_patron(p):
+    if not isinstance(p, tuple) or not p:
+        return []
+    if p[0] == 'nombre':
+        return [p[1]]
+    out = []
+    for x in p[1:]:
+        if isinstance(x, tuple):
+            if x and isinstance(x[0], str) and x[0] in ('nombre', 'ctor', 'ctorx', 'plista', 'alt', 'lit'):
+                out += nombres_patron(x)
+            else:
+                for y in x:
+                    out += nombres_patron(y)
+        elif isinstance(x, str) and p[0] == 'plista':
+            out.append(x)
+    return out
+
+
+def analizar_origenes(decl, vig):
+    """El origen de cada número: medido < reportado < supuesto < vencido. Un cálculo toma el más débil de lo que usa.
+    Un campo marcado dice el origen de lo que se lee y es el máximo de lo que se escribe; un parámetro o un resultado
+    marcados son el máximo que aceptan. Lo que se lee con «aunque vencido» o en la rama Vencido es vencido.
+    Da la lista de errores (línea, mensaje)."""
+    campos = {}
+    for d in decl:
+        if d[0] == 'origen_campos':
+            for c, o in d[2]:
+                campos[c] = max(campos.get(c, 0), NIVEL[o])
+    fns = {d[1]: d for d in decl if d[0] == 'fn'}
+    marcas = {d[1]: (dict(d[2]), d[3]) for d in decl if d[0] == 'origen_fn'}
+    registros = {d[1] for d in decl if d[0] == 'registro'}
+    def fluye(t):
+        # un registro no lleva origen propio (sus campos sí); un número, un texto o una lista de ellos, sí
+        return not (t and (t[0] in registros or (t[0] == 'Lista' and len(t) > 1 and t[1] and t[1][0] in registros)))
+    # resumen de cada función: (nivel propio, parámetros cuyo origen pasa al resultado)
+    resumen = {n: (0, frozenset()) for n in fns}
+    errores = []
+    def unir(*os):
+        return (max([o[0] for o in os] + [0]), frozenset().union(*[o[1] for o in os]))
+    def origen(e, env, revisar):
+        if not isinstance(e, tuple) or not e:
+            return (0, frozenset())
+        k = e[0]
+        if not isinstance(k, str):
+            return unir(*[origen(x, env, revisar) for x in e if isinstance(x, tuple)])
+        if k in ('num', 'str', 'bool'):
+            return (0, frozenset())
+        if k == 'var':
+            return env.get(e[1], (0, frozenset()))
+        if k == 'campo':
+            base = 0
+            if len(e) > 4 and e[4] == 'libre' and e[2] in vig:
+                return (NIVEL['vencido'], frozenset(['@' + e[2]]))
+            else:
+                base = campos.get(e[2], 0)
+            return (base, frozenset())
+        if k == 'vigencia_segun':
+            _, obj, campo, hoy, (nv, cv), (nd, cd), n = e
+            marca = frozenset(['@' + campo])
+            env1 = dict(env); env1[nv[0]] = (campos.get(campo, 0), marca)
+            env2 = dict(env); env2[nd[0]] = (NIVEL['vencido'], marca); env2[nd[1]] = (NIVEL['vencido'], marca)
+            return unir(origen(cv, env1, revisar), origen(cd, env2, revisar))
+        if k == 'bloque':
+            env2 = dict(env); o = (0, frozenset())
+            for st in e[1]:
+                if st and st[0] == 'asigna':
+                    env2[st[1]] = origen(st[2], env2, revisar)
+                else:
+                    o = origen(st, env2, revisar)
+            return o
+        if k in ('rec', 'con'):
+            pares = e[2]
+            if k == 'con':
+                origen(e[1], env, revisar)
+                nombres = {cn for cn, _ in pares}
+                for cn, ce in pares:
+                    if revisar and cn in vig and vig[cn][2] in nombres and '@' + cn in origen(ce, env, False)[1]:
+                        errores.append((e[-1] if isinstance(e[-1], int) else 0,
+                                        f'«con» pone fecha nueva a «{cn}» con un valor sacado del mismo «{cn}»: eso le alarga la vida sin volver a calcularlo'))
+            for cn, ce in pares:
+                oc = origen(ce, env, revisar)
+                tope = campos.get(cn)
+                if revisar and tope is None and oc[0] == NIVEL['vencido']:
+                    errores.append((e[-1] if isinstance(e[-1], int) else 0,
+                                    f'el campo «{cn}» no tiene marca y recibe un dato vencido: al leerlo se perdería la marca; '
+                                    f'si de verdad guarda un dato vencido, escríbelo en el tipo («{cn}: Flotante vencido»)'))
+                elif revisar and tope is not None and oc[0] > tope:
+                    errores.append((e[-1] if isinstance(e[-1], int) else 0,
+                                    f'el campo «{cn}» acepta datos hasta {ORIGENES[tope]}, y recibe uno {ORIGENES[oc[0]]}: '
+                                    + ('sale de un dato vencido' if oc[0] == NIVEL['vencido'] else 'marca a mano su origen si de verdad lo es')))
+            return (0, frozenset())
+        if k == 'llamada':
+            nombre, args = e[1], e[2]
+            oargs = [origen(a, env, revisar) for a in args]
+            if nombre in fns:
+                f = fns[nombre]
+                topes = marcas.get(nombre, ({}, None))[0]
+                for (pn, pt), oa in zip(f[2], oargs):
+                    if revisar and pn in topes and oa[0] > NIVEL[topes[pn]]:
+                        errores.append((e[-1] if isinstance(e[-1], int) else 0,
+                                        f'«{nombre}» acepta en «{pn}» datos hasta {topes[pn]}, y recibe uno {ORIGENES[oa[0]]}'))
+                nivel, pasan = resumen[nombre]
+                usados = [oa for (pn, _), oa in zip(f[2], oargs) if pn in pasan]
+                return unir((nivel, frozenset(x for x in pasan if x.startswith('@'))), *usados)
+            return unir(*oargs)
+        def ligar(env2, nombres, o):
+            for x in nombres:
+                if isinstance(x, str) and x != '_':
+                    env2[x] = o
+        if k == 'comp':
+            cuerpo, var, fuente, filtro = e[1], e[2], e[3], e[5]
+            of = origen(fuente, env, revisar)
+            env2 = dict(env); ligar(env2, [var], of)
+            if len(e) > 6 and isinstance(e[6], str):
+                ligar(env2, [e[6]], (0, frozenset()))
+            return unir(origen(cuerpo, env2, revisar), origen(filtro, env2, revisar) if filtro else (0, frozenset()))
+        if k == 'acum':
+            estado, inicio, cuerpo, var, fuente = e[1:6]
+            of = origen(fuente, env, revisar); oi = origen(inicio, env, revisar)
+            env2 = dict(env); ligar(env2, [var], of); ligar(env2, [estado], oi)
+            o = origen(cuerpo, env2, False)
+            ligar(env2, [estado], unir(oi, o))
+            return unir(oi, origen(cuerpo, env2, revisar))
+        if k == 'pcomp':
+            primero, pat, fuente, filtro = e[1:5]
+            of = origen(fuente, env, revisar)
+            env2 = dict(env); ligar(env2, nombres_patron(pat), of)
+            return unir(origen(primero, env2, revisar), origen(filtro, env2, revisar) if filtro else (0, frozenset()))
+        if k == 'par':
+            primero, var, fuente, pos, fuente2, filtro = e[1:7]
+            of = unir(origen(fuente, env, revisar), origen(fuente2, env, revisar) if isinstance(fuente2, tuple) else (0, frozenset()))
+            env2 = dict(env); ligar(env2, [var, pos] if isinstance(pos, str) else [var], of)
+            return unir(origen(primero, env2, revisar), origen(filtro, env2, revisar) if filtro else (0, frozenset()))
+        if k == 'segun':
+            oe = origen(e[1], env, revisar); os_ = [oe]
+            for caso in e[2]:
+                env2 = dict(env); ligar(env2, nombres_patron(caso[0]), oe)
+                os_ += [origen(x, env2, revisar) for x in caso[1:] if isinstance(x, tuple)]
+            return unir(*os_)
+        return unir(*[origen(x, env, revisar) for x in e[1:] if isinstance(x, tuple)])
+    # punto fijo de los resúmenes
+    for _ in range(len(fns) + 2):
+        cambio = False
+        for n, f in fns.items():
+            env = {pn: ((0, frozenset([pn])) if fluye(pt) else (0, frozenset())) for pn, pt in f[2]}
+            o = origen(f[7], env, False)
+            if o != resumen[n]:
+                resumen[n] = o; cambio = True
+        if not cambio:
+            break
+    # revisión: cada parámetro marcado vale su marca; uno sin marca, medido
+    for n, f in fns.items():
+        topes, tope_ret = marcas.get(n, ({}, None))
+        env = {pn: (NIVEL[topes[pn]] if pn in topes else 0, frozenset()) for pn, _ in f[2]}
+        o = origen(f[7], env, True)
+        if tope_ret is not None and o[0] > NIVEL[tope_ret]:
+            errores.append((f[-1], f'«{n}» promete datos hasta {tope_ret}, y su resultado es {ORIGENES[o[0]]}'))
+    for d in decl:
+        if d[0] in ('propiedad', 'busqueda'):
+            env = {v: (0, frozenset()) for v, _ in d[2]}
+            origen(d[3], env, True)
+    fechas = {}
+    def juntar_fechas(e):
+        if isinstance(e, tuple):
+            if e and e[0] == 'vigencia_segun' and isinstance(e[3], tuple) and e[3][:1] == ('var',):
+                fechas.setdefault(e[3][1], e[-1])
+            for x in e:
+                juntar_fechas(x)
+    juntar_fechas(tuple(decl))
+    if len(fechas) > 1:
+        (a, _), (b, nb) = sorted(fechas.items(), key=lambda kv: kv[1])[:2]
+        errores.append((nb, f'«segun ... al» abre datos con «{a}» y con «{b}»: todas las aperturas usan la misma fecha de hoy, o un dato vencido pasaría por vigente con la otra'))
+    vistos, out = set(), []
+    for x in errores:
+        if x not in vistos:
+            vistos.add(x); out.append(x)
+    return out
 
 
 def vigencias_de(decl):

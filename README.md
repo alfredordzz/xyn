@@ -4,13 +4,13 @@ Xyn es un lenguaje de programación experimental, diseñado como una interlingua
 
 ## Carpeta de trabajo
 
-Estado al 19 de diciembre de 2026: edición 9.25 del prototipo, cinco herramientas, ensayos 2 a 35 y «La lengua común» v15, con el diccionario de Xyn en su anexo E. Todos los datos de las herramientas son inventados.
+Estado al 19 de diciembre de 2026: edición 9.26 del prototipo, cinco herramientas, ensayos 2 a 36 y «La lengua común» v15, con el diccionario de Xyn en su anexo E. Todos los datos de las herramientas son inventados.
 
 ## Qué hay
 
 | Carpeta | Contenido |
 |---|---|
-| `prototipo/` | `xyn.py` (léxico, verificador e intérprete), `xyn_js.py` (traductor a JavaScript), `verificar_js.py` (propiedades sobre el JavaScript) y `guia_xyn.md` (guía 9.25, lo único que lee un agente) |
+| `prototipo/` | `xyn.py` (léxico, verificador e intérprete), `xyn_js.py` (traductor a JavaScript), `verificar_js.py` (propiedades sobre el JavaScript) y `guia_xyn.md` (guía 9.26, lo único que lee un agente) |
 | `herramientas/` | Las cinco herramientas vigentes: `liberacion.xyn` (44 propiedades), `planeador.xyn` (64), `gemelo_rines.xyn` (45), `pronostico_demanda.xyn` (45) y `datos_maestros.xyn` (43) |
 | `herramientas/especificaciones/` | Las especificaciones con que dos agentes nuevos escribieron el gemelo y el pronóstico |
 | `herramientas/referencias/` | Simulaciones de referencia en Python, escritas aparte, para comparar el gemelo y el pronóstico |

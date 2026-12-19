@@ -1,0 +1,20 @@
+# registro: produccion
+# numeros: flotante
+constante HOY: Flotante = 355
+constante VIGENCIA: Flotante = 30
+tipo M = { demanda: Flotante supuesto vale VIGENCIA dias desde calculada, calculada: Flotante }
+
+fn v(m: M) -> Bool
+    efectos: ninguno
+=
+    segun m.demanda al HOY
+        Vigente(..) -> falso
+        Vencido(..) -> verdadero
+
+fn w(m: M) -> Bool
+    efectos: ninguno
+=
+    m.demanda al HOY es Vencido
+
+propiedad "a"
+    v(M { demanda: 1, calculada: 300 }) y no v(M { demanda: 1, calculada: 330 })

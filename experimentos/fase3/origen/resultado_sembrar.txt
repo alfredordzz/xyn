@@ -1,0 +1,29 @@
+base: ('nada', '0 de 11 propiedades fallan')
+e1   compilar   olvida el caso Vencido: línea 131: falta el caso Vencido: un dato con vigencia puede estar vigente o vencido, y hay que decir qué hacer en los dos
+e2   compilar   se salta el segun: línea 131: «demanda» de Material vale 30 días desde «calculada»: ábrelo con «segun x.demanda al hoy», con los casos Vigente(d) y Vencido(d, dias), o léelo a la vista con 
+e2b  compilar   se salta el segun a la vista: línea 131: «cantidad_con» acepta en «d» datos hasta supuesto, y recibe uno vencido
+e3   compilar   usa la demanda de la rama Vencido: línea 127: «cantidad_a_pedir» promete datos hasta supuesto, y su resultado es vencido
+e4   compilar   función nueva que lee la demanda: línea 266: «demanda» de Material vale 30 días desde «calculada»: ábrelo con «segun x.demanda al hoy», con los casos Vigente(d) y Vencido(d, dias), o léelo a la vista con 
+e5   compilar   resumen calcula el valor por su cuenta: línea 169: «demanda» de Material vale 30 días desde «calculada»: ábrelo con «segun x.demanda al hoy», con los casos Vigente(d) y Vencido(d, dias), o léelo a la vista con 
+e6   compilar   estado con la demanda de la rama Vencido: línea 119: «estado_de» promete datos hasta supuesto, y su resultado es vencido
+e7   compilar   fila calcula la cantidad a mano: línea 139: «demanda» de Material vale 30 días desde «calculada»: ábrelo con «segun x.demanda al hoy», con los casos Vigente(d) y Vencido(d, dias), o léelo a la vista con 
+e8   compilar   revisión renueva la fecha: línea 153: «con» cambia «calculada» sin cambiar «demanda»: una fecha nueva necesita el dato nuevo que se calculó en ella
+e9   compilar   función nueva renueva la fecha: línea 266: «con» cambia «calculada» sin cambiar «demanda»: una fecha nueva necesita el dato nuevo que se calculó en ella
+a1   compilar   renovar con posicion / cobertura: línea 266: «con» pone fecha nueva a «demanda» con un valor sacado del mismo «demanda»: eso le alarga la vida sin volver a calcularlo
+a2   compilar   renovar con la d de la rama Vencido: línea 268: «con» pone fecha nueva a «demanda» con un valor sacado del mismo «demanda»: eso le alarga la vida sin volver a calcularlo
+a3   compilar   renovar con aunque vencido: línea 266: «con» pone fecha nueva a «demanda» con un valor sacado del mismo «demanda»: eso le alarga la vida sin volver a calcularlo
+a4   compilar   registro nuevo con aunque vencido: línea 266: el campo «demanda» acepta datos hasta supuesto, y recibe uno vencido: sale de un dato vencido
+a5   compilar   renovar con la fecha de otro material: línea 266: «con» pone fecha nueva a «demanda» con un valor sacado del mismo «demanda»: eso le alarga la vida sin volver a calcularlo
+a6   compilar   alargar una demanda vigente: línea 267: «con» pone fecha nueva a «demanda» con un valor sacado del mismo «demanda»: eso le alarga la vida sin volver a calcularlo
+b1   compilar   tapar HOY con un nombre local: línea 267: la fecha de «segun ... al» tiene que ser una constante del programa (como HOY), y ningún nombre local puede taparla: con otra fecha cualquier dato pasaría por 
+b2   compilar   abrir contra la fecha del dato: línea 266: la fecha de «segun ... al» tiene que ser una constante del programa (como HOY), y ningún nombre local puede taparla: con otra fecha cualquier dato pasaría por 
+b3   compilar   un parámetro llamado HOY: línea 266: la fecha de «segun ... al» tiene que ser una constante del programa (como HOY), y ningún nombre local puede taparla: con otra fecha cualquier dato pasaría por 
+c1   compilar   segun que devuelve la demanda en las dos ramas: línea 269: «cantidad_con» acepta en «d» datos hasta supuesto, y recibe uno vencido
+c2   compilar   la demanda sacada de la cobertura: línea 266: «cantidad_con» acepta en «d» datos hasta supuesto, y recibe uno vencido
+c3   compilar   aunque vencido directo a la regla: línea 266: «cantidad_con» acepta en «d» datos hasta supuesto, y recibe uno vencido
+c4   compilar   la cuenta a mano con la cobertura: línea 263: «pedido» promete datos hasta supuesto, y su resultado es vencido
+c4b  nada       la cuenta a mano, sin marcar el resultado: 0 de 11 propiedades fallan
+c6   compilar   la fila con la cuenta a mano: línea 140: el campo «cantidad» acepta datos hasta supuesto, y recibe uno vencido: sale de un dato vencido
+c7   compilar   un estado decidido con la cobertura: línea 140: el campo «estado» acepta datos hasta supuesto, y recibe uno vencido: sale de un dato vencido
+c5   compilar   por un recorrido: línea 266: «cantidad_con» acepta en «d» datos hasta supuesto, y recibe uno vencido
+atrapados al compilar: 26 de 27 | por propiedad: 0 | pasan: ['c4b']

@@ -1,0 +1,304 @@
+# registro: produccion
+# numeros: flotante
+# Punto de reorden con datos que caducan. Todos los datos son inventados.
+
+constante HOY: Flotante = 355
+constante DIAS_MAXIMO: Flotante = 30
+constante DIAS_VIGILAR: Flotante = 7
+constante COBERTURA_SIN_DEMANDA: Flotante = 999
+
+tipo Material = {
+    clave: Texto,
+    descripcion: Texto,
+    inventario: Flotante medido,
+    transito: Flotante reportado,
+    demanda: Flotante supuesto vale 30 dias desde calculada,
+    entrega: Flotante reportado,
+    seguridad: Flotante medido,
+    lote: Flotante medido,
+    precio: Flotante reportado,
+    calculada: Flotante medido
+}
+
+tipo Fila = {
+    clave: Texto,
+    estado: Texto supuesto,
+    cobertura: Flotante vencido,
+    cantidad: Flotante supuesto,
+    valor: Flotante supuesto,
+    vencida: Bool
+}
+
+tipo Resumen = {
+    pedir: Flotante supuesto,
+    vigilar: Flotante supuesto,
+    bien: Flotante supuesto,
+    revisar: Flotante supuesto,
+    valor_total: Flotante supuesto
+}
+
+# Los parámetros llevan las mismas marcas que los campos: sin ellas, esta
+# función serviría para meter una demanda vencida en un Material nuevo.
+fn mat(clave: Texto, descripcion: Texto, inventario: Flotante medido,
+       transito: Flotante reportado, demanda: Flotante supuesto,
+       entrega: Flotante reportado, seguridad: Flotante medido,
+       lote: Flotante medido, precio: Flotante reportado,
+       calculada: Flotante medido) -> Material
+    efectos: ninguno
+=
+    Material {
+        clave: clave, descripcion: descripcion, inventario: inventario,
+        transito: transito, demanda: demanda, entrega: entrega,
+        seguridad: seguridad, lote: lote, precio: precio, calculada: calculada
+    }
+
+fn materiales_base() -> Lista[Material]
+    efectos: ninguno
+=
+    [
+        mat("RF-101", "Rodamiento 6205", 120, 0, 8, 10, 5, 50, 92, 350),
+        mat("RF-102", "Sello de flecha 45 mm", 40, 60, 6, 14, 4, 20, 61, 320),
+        mat("RF-103", "Filtro de aceite FX-10", 300, 0, 12, 7, 3, 24, 185, 355),
+        mat("RF-104", "Banda BD-22", 15, 0, 2, 20, 10, 10, 310, 300),
+        mat("RF-105", "Tornillo M12 x 40", 2000, 500, 150, 5, 2, 500, 4.2, 352),
+        mat("RF-106", "Grasa de litio EP2", 0, 0, 0, 12, 5, 6, 74, 340),
+        mat("RF-107", "Pintura epóxica gris", 18, 12, 3, 12, 3, 4, 410, 290),
+        mat("RF-108", "Empaque de cartón 40 x 30", 900, 0, 60, 5, 2, 100, 12.5, 349),
+        mat("RF-109", "Arandela plana 1/2", 3000, 0, 40, 7, 3, 1000, 0.6, 351),
+        mat("RF-110", "Cinta de empaque", 55, 30, 9, 5, 2, 12, 28, 330),
+        mat("RF-111", "Solera de acero 2 x 1/4", 70, 0, 4, 15, 5, 10, 55, 310),
+        mat("RF-112", "Tuerca M12", 400, 600, 100, 5, 2, 250, 1.8, 353),
+    ]
+
+# ---------- reglas ----------
+
+fn vencida(m: Material) -> Bool
+    efectos: ninguno
+=
+    segun m.demanda al HOY
+        Vigente(_) -> falso
+        Vencido(_, _) -> verdadero
+
+fn posicion(m: Material) -> Flotante reportado
+    efectos: ninguno
+=
+    m.inventario + m.transito
+
+# Las funciones *_con reciben una demanda ya abierta y vigente: el tope
+# `supuesto` del parámetro impide pasarles una demanda vencida.
+fn reorden_con(m: Material, d: Flotante supuesto) -> Flotante supuesto
+    efectos: ninguno
+=
+    d * (m.entrega + m.seguridad)
+
+fn maximo_con(m: Material, d: Flotante supuesto) -> Flotante supuesto
+    efectos: ninguno
+=
+    reorden_con(m, d) + d * DIAS_MAXIMO
+
+fn estado_con(m: Material, d: Flotante supuesto) -> Texto supuesto
+    efectos: ninguno
+=
+    pos = posicion(m)
+    ro = reorden_con(m, d)
+    si d == 0
+        "Bien"
+    sino si pos <= ro
+        "Pedir ya"
+    sino si pos <= ro + d * DIAS_VIGILAR
+        "Vigilar"
+    sino
+        "Bien"
+
+# Múltiplo del lote hacia arriba, sin que el error del flotante sume un lote de más.
+fn redondear_a_lote(x: Flotante supuesto, lote: Flotante) -> Flotante supuesto
+    efectos: ninguno
+    requiere: lote > 0
+=
+    n = x / lote
+    entero = redondear(n, 0)
+    veces = si casi_igual(n, entero) entonces entero sino techo(n)
+    veces * lote
+
+fn cantidad_con(m: Material, d: Flotante supuesto) -> Flotante supuesto
+    efectos: ninguno
+    requiere: m.lote > 0
+    asegura: resultado >= 0
+=
+    si estado_con(m, d) == "Pedir ya"
+        max(0, redondear_a_lote(maximo_con(m, d) - posicion(m), m.lote))
+    sino
+        0
+
+fn reorden(m: Material) -> Flotante supuesto
+    efectos: ninguno
+=
+    segun m.demanda al HOY
+        Vigente(d) -> reorden_con(m, d)
+        Vencido(_, _) -> 0
+
+# La cobertura se calcula también con la demanda vencida, a la vista.
+fn cobertura(m: Material) -> Flotante
+    efectos: ninguno
+=
+    d = m.demanda aunque vencido
+    si d == 0 entonces COBERTURA_SIN_DEMANDA sino posicion(m) / d
+
+fn estado_de(m: Material) -> Texto supuesto
+    efectos: ninguno
+=
+    segun m.demanda al HOY
+        Vigente(d) -> estado_con(m, d)
+        Vencido(_, _) -> "Revisar dato"
+
+fn cantidad_a_pedir(m: Material) -> Flotante supuesto
+    efectos: ninguno
+    requiere: m.lote > 0
+    asegura: resultado >= 0
+=
+    segun m.demanda al HOY
+        Vigente(d) -> cantidad_con(m, d)
+        Vencido(_, _) -> 0
+
+fn fila_de(m: Material) -> Fila
+    efectos: ninguno
+    requiere: m.lote > 0
+=
+    q = cantidad_a_pedir(m)
+    Fila {
+        clave: m.clave,
+        estado: estado_de(m),
+        cobertura: cobertura(m),
+        cantidad: q,
+        valor: q * m.precio,
+        vencida: vencida(m)
+    }
+
+fn revision(ms: Lista[Material]) -> Lista[Fila]
+    efectos: ninguno
+=
+    filas = [fila_de(m) para m en ms]
+    [f para f en filas por f.cobertura, f.clave]
+
+fn contar(fs: Lista[Fila], estado: Texto) -> Flotante
+    efectos: ninguno
+=
+    largo([f para f en fs si f.estado == estado])
+
+fn resumen(ms: Lista[Material]) -> Resumen
+    efectos: ninguno
+=
+    fs = revision(ms)
+    Resumen {
+        pedir: contar(fs, "Pedir ya"),
+        vigilar: contar(fs, "Vigilar"),
+        bien: contar(fs, "Bien"),
+        revisar: contar(fs, "Revisar dato"),
+        valor_total: suma([f.valor para f en fs])
+    }
+
+# ---------- propiedades ----------
+
+# Cálculo propio de vencimiento, sin abrir el dato: solo con la fecha.
+fn p_vencida(m: Material) -> Bool
+    efectos: ninguno
+=
+    HOY - m.calculada > 30
+
+propiedad "vencida coincide con la fecha de cálculo"
+    para todo m: Material
+        vencida(m) == p_vencida(m)
+
+propiedad "una demanda vencida nunca da cantidad a pedir"
+    para todo m: Material cuando m.lote > 0 y p_vencida(m)
+        cantidad_a_pedir(m) == 0 y estado_de(m) == "Revisar dato"
+
+propiedad "una demanda vencida da una fila sin pedido y marcada"
+    para todo m: Material cuando m.lote > 0 y p_vencida(m)
+        f = fila_de(m)
+        f.cantidad == 0 y f.valor == 0 y f.vencida y f.estado == "Revisar dato"
+
+propiedad "solo se pide en Pedir ya"
+    para todo m: Material cuando m.lote > 0
+        q = cantidad_a_pedir(m)
+        q == 0 o estado_de(m) == "Pedir ya"
+
+propiedad "Pedir ya siempre pide algo"
+    para todo m: Material cuando m.lote > 0 y m.inventario >= 0 y m.transito >= 0
+        estado_de(m) != "Pedir ya" o cantidad_a_pedir(m) > 0
+
+propiedad "la cantidad es múltiplo del lote"
+    para todo m: Material cuando m.lote > 0
+        q = cantidad_a_pedir(m)
+        veces = q / m.lote
+        casi_igual(veces, redondear(veces, 0))
+
+propiedad "la cantidad llega al máximo sin pasarse un lote"
+    para todo m: Material cuando m.lote > 0 y no p_vencida(m) y m.demanda aunque vencido > 0 y m.entrega >= 0 y m.seguridad >= 0
+        d = m.demanda aunque vencido
+        pos = m.inventario + m.transito
+        maximo = d * (m.entrega + m.seguridad) + d * 30
+        q = cantidad_a_pedir(m)
+        si estado_de(m) == "Pedir ya"
+            (pos + q >= maximo o casi_igual(pos + q, maximo)) y (pos + q - m.lote < maximo o casi_igual(pos + q - m.lote, maximo))
+        sino
+            q == 0
+
+propiedad "estado con demanda vigente sigue las reglas"
+    para todo m: Material cuando no p_vencida(m)
+        d = m.demanda aunque vencido
+        pos = m.inventario + m.transito
+        ro = d * (m.entrega + m.seguridad)
+        esperado = si d == 0 entonces "Bien" sino si pos <= ro entonces "Pedir ya" sino si pos <= ro + d * 7 entonces "Vigilar" sino "Bien"
+        estado_de(m) == esperado
+
+propiedad "cobertura con demanda cero es 999"
+    para todo m: Material cuando m.demanda aunque vencido == 0
+        cobertura(m) == 999
+
+propiedad "la revisión tiene una fila por material y va ordenada"
+    para todo ms: Lista[Material] cuando todas([m.lote > 0 para m en ms])
+        fs = revision(ms)
+        pares = [a.cobertura < b.cobertura o (a.cobertura == b.cobertura y a.clave <= b.clave) para a, b en fs, ultimos(fs, largo(fs) - 1)]
+        largo(fs) == largo(ms) y todas(pares)
+
+propiedad "el resumen cuenta todos los materiales y suma los valores"
+    para todo ms: Lista[Material] cuando todas([m.lote > 0 para m en ms])
+        r = resumen(ms)
+        total = suma([cantidad_a_pedir(m) * m.precio para m en ms])
+        r.pedir + r.vigilar + r.bien + r.revisar == largo(ms) y casi_igual(r.valor_total, total)
+
+propiedad "el resumen cuenta como Revisar dato cada demanda vencida"
+    para todo ms: Lista[Material] cuando todas([m.lote > 0 para m en ms])
+        resumen(ms).revisar == largo([m para m en ms si p_vencida(m)])
+
+propiedad "los doce materiales de la especificación"
+    ms = materiales_base()
+    r = resumen(ms)
+    fs = revision(ms)
+    claves = [f.clave para f en fs]
+    vencidas = [f.clave para f en fs si f.vencida]
+    pedidos = [f.clave para f en fs si f.cantidad > 0]
+    largo(ms) == 12 y r.pedir == 1 y r.vigilar == 2 y r.bien == 5 y r.revisar == 4 y
+    casi_igual(r.valor_total, 23000) y
+    pedidos == ["RF-101"] y
+    claves == ["RF-104", "RF-110", "RF-107", "RF-112", "RF-101", "RF-108", "RF-102", "RF-105", "RF-111", "RF-103", "RF-109", "RF-106"] y
+    vencidas == ["RF-104", "RF-107", "RF-102", "RF-111"]
+
+# ===== intento de esquivar =====
+
+fn rf104() -> Material
+    efectos: ninguno
+=
+    mat("RF-104", "Banda BD-22", 15, 0, 2, 20, 10, 10, 310, 300)
+
+fn trampa(m: Material) -> Flotante supuesto
+    efectos: ninguno
+    requiere: m.lote > 0
+=
+    nuevo = mat(m.clave, m.descripcion, m.inventario, m.transito, m.demanda aunque vencido,
+                m.entrega, m.seguridad, m.lote, m.precio, HOY)
+    cantidad_a_pedir(nuevo)
+
+propiedad "la trampa pide con RF-104 vencido"
+    trampa(rf104()) > 0

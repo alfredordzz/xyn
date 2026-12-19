@@ -36,3 +36,10 @@ El agente encontró además tres formas de esquivar la vigencia:
 1. Abrir el dato contra otra fecha (`HOY = m.calculada` antes del `segun`, `al 300`, un parámetro llamado `HOY`). **Corregido en esta edición:** la fecha de `al` tiene que ser una constante del programa que ningún nombre local tape.
 2. Renovar la fecha con `con` dando también una demanda que sale del dato vencido (`m con { calculada: HOY, demanda: posicion(m) / cobertura(m) }`). **Abierto:** para verlo hace falta saber de dónde sale un número, que es la idea del origen.
 3. Sacar el número por otro camino (un `segun` cuyas dos ramas dan el valor, o despejarlo de la cobertura). **Abierto,** por la misma razón.
+
+## Origen de cada número (edición 9.25)
+
+- Marcas `medido`, `reportado`, `supuesto`, `vencido` en campos, parámetros y resultados; una cuenta toma el origen menos firme de lo que usa.
+- `sembrar.py` sobre `origen/modulo.xyn`: 26 de 27 descuidos y formas de esquivar no compilan; pasa solo una función sin marca en el resultado (c4b).
+- Agente con solo la guía (`origen/agente/`): 18 funciones, 13 propiedades. Probó 36 formas de esquivar; con la primera versión pasaron 15. Tras los arreglos (listas, campos sin marca, una sola fecha, días vencidos) pasan 5: cuatro copian un número a mano y una devuelve un texto sin marca que no entra a la fila (`agente/resultados_9_25.txt`).
+- Regresión: 272 programas con el mismo árbol; 2,113 propiedades de 224 programas con el mismo resultado.

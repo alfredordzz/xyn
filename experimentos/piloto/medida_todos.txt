@@ -1,0 +1,26 @@
+q1: 185 líneas, 12 funciones, 13 propiedades, diferencias con la referencia: 0 · usa segun: False · recorridos: True · si: True
+q2: 190 líneas, 11 funciones, 11 propiedades, diferencias con la referencia: 0 · usa segun: False · recorridos: True · si: True
+q3: 237 líneas, 19 funciones, 17 propiedades, diferencias con la referencia: 0 · usa segun: True · recorridos: True · si: True
+q4: 213 líneas, 12 funciones, 17 propiedades, diferencias con la referencia: 0 · usa segun: False · recorridos: True · si: True
+q5: 166 líneas, 13 funciones, 12 propiedades, diferencias con la referencia: 0 · usa segun: False · recorridos: True · si: True
+q6: 206 líneas, 15 funciones, 13 propiedades, diferencias con la referencia: 0 · usa segun: True · recorridos: True · si: True
+r1: 155 líneas, 13 funciones, 16 propiedades, diferencias con la referencia: 0 · usa segun: False · recorridos: True · si: True
+r2: 289 líneas, 29 funciones, 13 propiedades, diferencias con la referencia: 0 · usa segun: True · recorridos: False · si: True
+r3: 161 líneas, 12 funciones, 12 propiedades, diferencias con la referencia: 0 · usa segun: True · recorridos: True · si: False
+
+Formas completas (con contratos y nombres intermedios)
+  posicion: 1 · q1,q2,q3,q4,q5,q6,r1,r2,r3
+  reorden: 1 · q1,q2,q3,q4,q5,q6,r1,r2,r3
+  cobertura: 4 · q1,q2,q4,q5,r1,r2 | q3 | q6 | r3
+  estado_de: 7 · q1,q5 | q2,q4 | q3 | q6 | r1 | r2 | r3
+  cantidad_a_pedir: 9 · q1 | q2 | q3 | q4 | q5 | q6 | r1 | r2 | r3
+  revision: 7 · q5,q6,r1 | q1 | q2 | q3 | q4 | r2 | r3
+  resumen: 8 · q2,q4 | q1 | q3 | q5 | q6 | r1 | r2 | r3
+Formas del núcleo (solo el cálculo)
+  posicion: 1 · q1,q2,q3,q4,q5,q6,r1,r2,r3
+  reorden: 1 · q1,q2,q3,q4,q5,q6,r1,r2,r3
+  cobertura: 4 · q1,q2,q4,q5,r1,r2 | q3 | q6 | r3
+  estado_de: 5 · q1,q2,q4,q5 | r1,r2 | q3 | q6 | r3
+  cantidad_a_pedir: 8 · q1,q3 | q2 | q4 | q5 | q6 | r1 | r2 | r3
+  revision: 4 · q4,q5,q6,r1 | q1,q2,q3 | r2 | r3
+  resumen: 7 · q1,q2,q4 | q3 | q5 | q6 | r1 | r2 | r3

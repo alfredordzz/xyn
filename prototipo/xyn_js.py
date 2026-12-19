@@ -6,6 +6,7 @@ comprueban al ejecutar cada llamada.
 """
 import json
 from xyn import caso_suelto
+import xyn
 
 BUILT = {
     'texto': lambda a: f'String({a[0]})',
@@ -45,6 +46,7 @@ class JS:
         self.con_propiedades = False
         self.fns_propias = {d[1] for d in decl if d[0] == 'fn'}
         self.ctores = {c for d in decl if d[0] == 'tipo' for c in d[2]}
+        self.vig = xyn.vigencias_de(decl)
         self.ctor_args = {c: a for d in decl if d[0] == 'tipo' for c, a in zip(d[2], d[4])}
         self.anfitrion = next((dict(d[1]) for d in decl if d[0] == 'anfitrion'), None)
         self.consts = {d[1] for d in decl if d[0] == 'const'}
@@ -150,6 +152,8 @@ class JS:
             return f'({self.e(x[1], env)} ? {self.e(x[2], set(env))} : {sino})'
         if k == 'segun':
             return self.segun(x, env)
+        if k == 'vigencia_segun':
+            return self.e(xyn.desarmar_vigencia(x, self.vig), env)
         if k == 'es':
             t = self.tmp()
             pat = caso_suelto(x[2], self.ctores)

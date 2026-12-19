@@ -1,4 +1,4 @@
-# Guía de Xyn · edición 9.23
+# Guía de Xyn · edición 9.24
 
 Xyn es un lenguaje experimental. Sus programas se revisan antes de correr: el verificador comprueba tipos, efectos, casos completos y contratos, y prueba las propiedades con miles de casos al azar. Esta guía describe todo lo que necesitas para escribir programas en Xyn.
 
@@ -255,7 +255,23 @@ Si la propiedad falla, el contraejemplo es la lista más corta de clics que toda
 - Lo que la herramienta muestra en un número también es una regla: un indicador como «órdenes con faltante» o «tarimas por salir» decide lo que hace quien la usa. Escribe una propiedad para cada indicador, igual que para el reparto o las existencias.
 - Compara contra un cálculo propio, no contra la función que pruebas: si la propiedad usa la misma función, un error en ella rompe los dos lados por igual y la propiedad sigue pasando.
 
-## Búsquedas (forma en prueba)
+## Datos que vencen
+
+Un dato puede valer solo un tiempo: una demanda calculada hace dos meses ya no sirve para pedir. Se dice en el campo del registro, con la fecha de la que depende:
+
+    tipo Material = { clave: Texto, demanda: Flotante vale 30 dias desde calculada, calculada: Flotante, ... }
+
+Desde ese momento `m.demanda` no se puede leer suelto. Para usarlo hay que abrirlo con la fecha de hoy y decir qué hacer en los dos casos:
+
+    segun m.demanda al HOY
+        Vigente(d) -> d * (m.entrega + m.seguridad)
+        Vencido(d, dias) -> 0
+
+`Vigente(d)` da el valor; `Vencido(d, dias)` da el valor y cuántos días tiene desde su fecha. Vence cuando `HOY - m.calculada` pasa de 30. Faltar uno de los dos casos es un error.
+
+Si de verdad hace falta el valor aunque esté vencido (por ejemplo, para mostrarlo con una marca), se escribe a la vista: `m.demanda aunque vencido`. Y `m con { calculada: HOY }` sin cambiar también `demanda` se rechaza: una fecha nueva necesita el dato que se calculó en ella. Crear un registro completo (`Material { ... }`) siempre se puede.
+
+
 
 Una propiedad pide que algo valga siempre; una búsqueda pide valores con los que algo se cumple. Se escribe como una propiedad, con `buscar` y `con` en lugar de `propiedad` y `para todo`:
 

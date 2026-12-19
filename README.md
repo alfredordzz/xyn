@@ -4,7 +4,7 @@ Xyn es un lenguaje de programación experimental, diseñado como una interlingua
 
 ## Carpeta de trabajo
 
-Estado al 18 de diciembre de 2026: edición 9.20 del prototipo, cinco herramientas, ensayos 2 a 27 y «La lengua común» v14. Todos los datos de las herramientas son inventados.
+Estado al 18 de diciembre de 2026: edición 9.20 del prototipo, cinco herramientas, ensayos 2 a 28 y «La lengua común» v14. Todos los datos de las herramientas son inventados.
 
 ## Qué hay
 
@@ -45,6 +45,8 @@ Python 3.11 o más nuevo y Node.js 18 o más nuevo. Las páginas y los ensayos u
 7. Un ensayo corto en PDF con `scripts/ensayo/` (`node build.js`, luego `python3 scripts/toc.py <docx> <pdf>`).
 
 ## Siguiente paso
+
+`experimentos/plan.md` ordena nueve ideas para empujar los límites del lenguaje, en tres fases. La fase 1 ya tiene resultados en `experimentos/piloto/` (Queneau y Perec). Lo siguiente del plan es la idea 3: pedirle al verificador una solución en vez de un contraejemplo.
 
 La edición 9.20 agregó propiedades fijas (sin «para todo») y la interfaz de pruebas: una herramienta declara `# pruebas: f, g` en su cabecera, `scripts/interfaz_pruebas.py` escribe la hoja para quien revisa y `scripts/verificar_pruebas.py` revisa pruebas escritas aparte sin dejarlas usar nada más. Datos maestros y pronóstico tienen pruebas ocultas en `herramientas/pruebas_ocultas/`; `scripts/medir_pruebas.py <herramienta>` mide qué errores sembrados atrapan. Lo que piden ahora los revisores: ver un valor mientras escriben pruebas, rangos para los elementos de una lista en `para todo` y enteros en `entre`. Pendiente de antes: varios casos en un mismo recorrido.
 

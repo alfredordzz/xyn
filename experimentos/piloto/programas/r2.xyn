@@ -1,0 +1,355 @@
+# registro: produccion
+# numeros: flotante
+# Punto de reorden. Datos inventados.
+# Restricción: sin recorridos de listas entre corchetes; todo recorrido es recursión con patrones de lista.
+
+tipo Material = {
+    clave: Texto,
+    descripcion: Texto,
+    inventario: Flotante,
+    transito: Flotante,
+    demanda: Flotante,
+    entrega: Flotante,
+    seguridad: Flotante,
+    lote: Flotante,
+    precio: Flotante,
+}
+
+tipo Fila = { clave: Texto, estado: Texto, cobertura: Flotante, cantidad: Flotante, valor: Flotante }
+
+tipo Resumen = { pedir: Flotante, vigilar: Flotante, bien: Flotante, valor_total: Flotante }
+
+constante COBERTURA_SIN_DEMANDA: Flotante = 999
+constante DIAS_MAXIMO: Flotante = 30
+constante DIAS_VIGILAR: Flotante = 7
+
+fn mat(clave: Texto, descripcion: Texto, inventario: Flotante, transito: Flotante, demanda: Flotante, entrega: Flotante, seguridad: Flotante, lote: Flotante, precio: Flotante) -> Material
+    efectos: ninguno
+=
+    Material {
+        clave: clave,
+        descripcion: descripcion,
+        inventario: inventario,
+        transito: transito,
+        demanda: demanda,
+        entrega: entrega,
+        seguridad: seguridad,
+        lote: lote,
+        precio: precio,
+    }
+
+fn materiales_base() -> Lista[Material]
+    efectos: ninguno
+=
+    [
+        mat("RF-101", "Rodamiento 6205", 120, 0, 8, 10, 5, 50, 92),
+        mat("RF-102", "Sello de flecha 45 mm", 40, 60, 6, 14, 4, 20, 61),
+        mat("RF-103", "Filtro de aceite FX-10", 300, 0, 12, 7, 3, 24, 185),
+        mat("RF-104", "Banda BD-22", 15, 0, 2, 20, 10, 10, 310),
+        mat("RF-105", "Tornillo M12 x 40", 2000, 500, 150, 5, 2, 500, 4.2),
+        mat("RF-106", "Grasa de litio EP2", 0, 0, 0, 12, 5, 6, 74),
+        mat("RF-107", "Pintura epóxica gris", 18, 12, 3, 12, 3, 4, 410),
+        mat("RF-108", "Empaque de cartón 40 x 30", 900, 0, 60, 5, 2, 100, 12.5),
+        mat("RF-109", "Arandela plana 1/2", 3000, 0, 40, 7, 3, 1000, 0.6),
+        mat("RF-110", "Cinta de empaque", 55, 30, 9, 5, 2, 12, 28),
+        mat("RF-111", "Solera de acero 2 x 1/4", 70, 0, 4, 15, 5, 10, 55),
+        mat("RF-112", "Tuerca M12", 400, 600, 100, 5, 2, 250, 1.8),
+    ]
+
+# ---------- Reglas por material ----------
+
+fn posicion(m: Material) -> Flotante
+    efectos: ninguno
+=
+    m.inventario + m.transito
+
+fn reorden(m: Material) -> Flotante
+    efectos: ninguno
+=
+    m.demanda * (m.entrega + m.seguridad)
+
+fn maximo(m: Material) -> Flotante
+    efectos: ninguno
+=
+    reorden(m) + m.demanda * DIAS_MAXIMO
+
+fn cobertura(m: Material) -> Flotante
+    efectos: ninguno
+=
+    si m.demanda == 0 entonces COBERTURA_SIN_DEMANDA sino posicion(m) / m.demanda
+
+fn estado_de(m: Material) -> Texto
+    efectos: ninguno
+=
+    si m.demanda == 0
+        "Bien"
+    sino si posicion(m) <= reorden(m)
+        "Pedir ya"
+    sino si posicion(m) <= reorden(m) + m.demanda * DIAS_VIGILAR
+        "Vigilar"
+    sino
+        "Bien"
+
+fn cantidad_a_pedir(m: Material) -> Flotante
+    efectos: ninguno
+    requiere: m.lote > 0
+    asegura: resultado >= 0
+=
+    si estado_de(m) == "Pedir ya"
+        # «lo que falta» nunca es negativo (solo pasa con demanda negativa, que no tiene sentido)
+        techo(max(0, maximo(m) - posicion(m)) / m.lote) * m.lote
+    sino
+        0
+
+fn fila_de(m: Material) -> Fila
+    efectos: ninguno
+    requiere: m.lote > 0
+=
+    q = cantidad_a_pedir(m)
+    Fila { clave: m.clave, estado: estado_de(m), cobertura: cobertura(m), cantidad: q, valor: q * m.precio }
+
+# ---------- Recorridos a mano (recursión) ----------
+
+fn lotes_validos(ms: Lista[Material]) -> Bool
+    efectos: ninguno
+=
+    segun ms
+        [] -> verdadero
+        [m, ...resto] -> m.lote > 0 y lotes_validos(resto)
+
+fn filas_de(ms: Lista[Material]) -> Lista[Fila]
+    efectos: ninguno
+    requiere: lotes_validos(ms)
+=
+    segun ms
+        [] -> []
+        [m, ...resto] -> [fila_de(m)] ++ filas_de(resto)
+
+fn va_antes(a: Fila, b: Fila) -> Bool
+    efectos: ninguno
+=
+    a.cobertura < b.cobertura o (a.cobertura == b.cobertura y a.clave <= b.clave)
+
+fn insertar(f: Fila, fs: Lista[Fila]) -> Lista[Fila]
+    efectos: ninguno
+=
+    segun fs
+        [] -> [f]
+        [g, ...resto] ->
+            si va_antes(f, g)
+                [f, g] ++ resto
+            sino
+                [g] ++ insertar(f, resto)
+
+fn ordenar(fs: Lista[Fila]) -> Lista[Fila]
+    efectos: ninguno
+=
+    segun fs
+        [] -> []
+        [f, ...resto] -> insertar(f, ordenar(resto))
+
+fn revision(ms: Lista[Material]) -> Lista[Fila]
+    efectos: ninguno
+    requiere: lotes_validos(ms)
+=
+    ordenar(filas_de(ms))
+
+fn sumar_fila(r: Resumen, f: Fila) -> Resumen
+    efectos: ninguno
+=
+    segun f.estado
+        "Pedir ya" -> r con { pedir: r.pedir + 1, valor_total: r.valor_total + f.valor }
+        "Vigilar" -> r con { vigilar: r.vigilar + 1, valor_total: r.valor_total + f.valor }
+        _ -> r con { bien: r.bien + 1, valor_total: r.valor_total + f.valor }
+
+fn acumular(r: Resumen, fs: Lista[Fila]) -> Resumen
+    efectos: ninguno
+=
+    segun fs
+        [] -> r
+        [f, ...resto] -> acumular(sumar_fila(r, f), resto)
+
+fn resumen(ms: Lista[Material]) -> Resumen
+    efectos: ninguno
+    requiere: lotes_validos(ms)
+=
+    acumular(Resumen { pedir: 0, vigilar: 0, bien: 0, valor_total: 0 }, filas_de(ms))
+
+# ---------- Auxiliares de las propiedades (también recursivos) ----------
+
+fn p_ordenada(fs: Lista[Fila]) -> Bool
+    efectos: ninguno
+=
+    segun fs
+        [a, b, ...resto] -> va_antes(a, b) y p_ordenada([b] ++ resto)
+        _ -> verdadero
+
+fn p_cuenta_clave(c: Texto, fs: Lista[Fila]) -> Flotante
+    efectos: ninguno
+=
+    segun fs
+        [] -> 0
+        [f, ...resto] -> (si f.clave == c entonces 1 sino 0) + p_cuenta_clave(c, resto)
+
+fn p_cuenta_mat(c: Texto, ms: Lista[Material]) -> Flotante
+    efectos: ninguno
+=
+    segun ms
+        [] -> 0
+        [m, ...resto] -> (si m.clave == c entonces 1 sino 0) + p_cuenta_mat(c, resto)
+
+# cada clave aparece en la revisión tantas veces como en los materiales
+# pendientes es la cola que falta revisar; todos, la lista completa
+fn p_mismas_claves(pendientes: Lista[Material], todos: Lista[Material], fs: Lista[Fila]) -> Bool
+    efectos: ninguno
+=
+    segun pendientes
+        [] -> verdadero
+        [m, ...resto] -> p_cuenta_clave(m.clave, fs) == p_cuenta_mat(m.clave, todos) y p_mismas_claves(resto, todos, fs)
+
+fn p_cuenta_estado(e: Texto, ms: Lista[Material]) -> Flotante
+    efectos: ninguno
+=
+    segun ms
+        [] -> 0
+        [m, ...resto] -> (si estado_de(m) == e entonces 1 sino 0) + p_cuenta_estado(e, resto)
+
+# valor total calculado de otra forma: sin pasar por filas
+fn p_valor(ms: Lista[Material]) -> Flotante
+    efectos: ninguno
+    requiere: lotes_validos(ms)
+=
+    segun ms
+        [] -> 0
+        [m, ...resto] -> cantidad_a_pedir(m) * m.precio + p_valor(resto)
+
+fn p_claves(fs: Lista[Fila]) -> Texto
+    efectos: ninguno
+=
+    segun fs
+        [] -> ""
+        [f, ...resto] -> f.clave ++ " " ++ p_claves(resto)
+
+fn p_buscar(c: Texto, fs: Lista[Fila]) -> Lista[Fila]
+    efectos: ninguno
+=
+    segun fs
+        [] -> []
+        [f, ...resto] -> si f.clave == c entonces [f] sino p_buscar(c, resto)
+
+fn p_fila_es(c: Texto, estado: Texto, cantidad: Flotante, valor: Flotante, fs: Lista[Fila]) -> Bool
+    efectos: ninguno
+=
+    segun p_buscar(c, fs)
+        [f] -> f.estado == estado y f.cantidad == cantidad y abs(f.valor - valor) < 0.001
+        _ -> falso
+
+fn p_sensato(m: Material) -> Bool
+    efectos: ninguno
+=
+    (m.inventario >= 0 y m.transito >= 0 y m.demanda >= 0 y m.entrega >= 0 y
+     m.seguridad >= 0 y m.lote > 0 y m.precio >= 0)
+
+fn p_sensatos(ms: Lista[Material]) -> Bool
+    efectos: ninguno
+=
+    segun ms
+        [] -> verdadero
+        [m, ...resto] -> p_sensato(m) y p_sensatos(resto)
+
+# ---------- Propiedades: reglas por material ----------
+
+propiedad "la posición es inventario más tránsito"
+    para todo m: Material
+        posicion(m) == m.inventario + m.transito
+
+propiedad "sin demanda la cobertura es 999 y el estado es Bien, sin pedido"
+    para todo m: Material
+        si m.demanda != 0 o m.lote <= 0
+            verdadero
+        sino
+            cobertura(m) == 999 y estado_de(m) == "Bien" y cantidad_a_pedir(m) == 0
+
+propiedad "el estado es uno de los tres"
+    para todo m: Material
+        e = estado_de(m)
+        e == "Pedir ya" o e == "Vigilar" o e == "Bien"
+
+propiedad "Pedir ya exactamente cuando hay demanda y la posición no pasa del punto de reorden"
+    para todo m: Material
+        (estado_de(m) == "Pedir ya") == (m.demanda != 0 y m.inventario + m.transito <= m.demanda * (m.entrega + m.seguridad))
+
+propiedad "Vigilar exactamente en la franja de siete días arriba del punto de reorden"
+    para todo m: Material
+        pos = m.inventario + m.transito
+        rp = m.demanda * (m.entrega + m.seguridad)
+        (estado_de(m) == "Vigilar") == (m.demanda != 0 y pos > rp y pos <= rp + m.demanda * 7)
+
+propiedad "solo se pide en Pedir ya"
+    para todo m: Material
+        si m.lote <= 0 o estado_de(m) == "Pedir ya"
+            verdadero
+        sino
+            cantidad_a_pedir(m) == 0
+
+propiedad "el pedido es múltiplo del lote, alcanza el máximo y no lo pasa por un lote entero"
+    para todo m: Material
+        si no p_sensato(m) o m.demanda > 100000 o m.lote > 100000 o estado_de(m) != "Pedir ya"
+            verdadero
+        sino
+            q = cantidad_a_pedir(m)
+            pos = m.inventario + m.transito
+            tope = m.demanda * (m.entrega + m.seguridad) + m.demanda * 30
+            veces = q / m.lote
+            (abs(veces - redondear(veces, 0)) < 0.000001 y pos + q >= tope - 0.000001 y
+             pos + q - m.lote < tope)
+
+# ---------- Propiedades: revisión y resumen ----------
+
+propiedad "la revisión tiene una fila por material, con las mismas claves"
+    para todo ms: Lista[Material]
+        si no lotes_validos(ms)
+            verdadero
+        sino
+            fs = revision(ms)
+            largo(fs) == largo(ms) y p_mismas_claves(ms, ms, fs)
+
+propiedad "la revisión va por cobertura y, empatada, por clave"
+    para todo ms: Lista[Material]
+        si no lotes_validos(ms)
+            verdadero
+        sino
+            p_ordenada(revision(ms))
+
+propiedad "el resumen cuenta cada estado y suma los pedidos"
+    para todo ms: Lista[Material]
+        si no p_sensatos(ms)
+            verdadero
+        sino
+            r = resumen(ms)
+            esperado = p_valor(ms)
+            (r.pedir == p_cuenta_estado("Pedir ya", ms) y
+             r.vigilar == p_cuenta_estado("Vigilar", ms) y
+             r.bien == p_cuenta_estado("Bien", ms) y
+             r.pedir + r.vigilar + r.bien == largo(ms) y
+             abs(r.valor_total - esperado) <= 0.000001 * (1 + abs(esperado)))
+
+# ---------- Casos fijos con los doce materiales ----------
+
+propiedad "el orden de la revisión de los doce materiales"
+    p_claves(revision(materiales_base())) == "RF-104 RF-110 RF-107 RF-112 RF-101 RF-108 RF-102 RF-105 RF-111 RF-103 RF-109 RF-106 "
+
+propiedad "los cinco pedidos de los doce materiales"
+    fs = revision(materiales_base())
+    (p_fila_es("RF-104", "Pedir ya", 110, 34100, fs) y
+     p_fila_es("RF-107", "Pedir ya", 108, 44280, fs) y
+     p_fila_es("RF-101", "Pedir ya", 250, 23000, fs) y
+     p_fila_es("RF-102", "Pedir ya", 200, 12200, fs) y
+     p_fila_es("RF-111", "Pedir ya", 130, 7150, fs) y
+     p_fila_es("RF-110", "Vigilar", 0, 0, fs) y
+     p_fila_es("RF-112", "Vigilar", 0, 0, fs) y
+     p_fila_es("RF-106", "Bien", 0, 0, fs))
+
+propiedad "el resumen de los doce materiales"
+    r = resumen(materiales_base())
+    r.pedir == 5 y r.vigilar == 2 y r.bien == 5 y abs(r.valor_total - 120730) < 0.001

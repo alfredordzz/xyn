@@ -4,13 +4,13 @@ Xyn es un lenguaje de programación experimental, diseñado como una interlingua
 
 ## Carpeta de trabajo
 
-Estado al 18 de diciembre de 2026: edición 9.21 del prototipo, cinco herramientas, ensayos 2 a 29 y «La lengua común» v14. Todos los datos de las herramientas son inventados.
+Estado al 18 de diciembre de 2026: edición 9.22 del prototipo, cinco herramientas, ensayos 2 a 30 y «La lengua común» v14. Todos los datos de las herramientas son inventados.
 
 ## Qué hay
 
 | Carpeta | Contenido |
 |---|---|
-| `prototipo/` | `xyn.py` (léxico, verificador e intérprete), `xyn_js.py` (traductor a JavaScript), `verificar_js.py` (propiedades sobre el JavaScript) y `guia_xyn.md` (guía 9.21, lo único que lee un agente) |
+| `prototipo/` | `xyn.py` (léxico, verificador e intérprete), `xyn_js.py` (traductor a JavaScript), `verificar_js.py` (propiedades sobre el JavaScript) y `guia_xyn.md` (guía 9.22, lo único que lee un agente) |
 | `herramientas/` | Las cinco herramientas vigentes: `liberacion.xyn` (44 propiedades), `planeador.xyn` (64), `gemelo_rines.xyn` (45), `pronostico_demanda.xyn` (45) y `datos_maestros.xyn` (43) |
 | `herramientas/especificaciones/` | Las especificaciones con que dos agentes nuevos escribieron el gemelo y el pronóstico |
 | `herramientas/referencias/` | Simulaciones de referencia en Python, escritas aparte, para comparar el gemelo y el pronóstico |
@@ -46,7 +46,7 @@ Python 3.11 o más nuevo y Node.js 18 o más nuevo. Las páginas y los ensayos u
 
 ## Siguiente paso
 
-`experimentos/plan.md` ordena nueve ideas para empujar los límites del lenguaje, en tres fases. La fase 1 tiene resultados en `experimentos/piloto/` (Queneau y Perec) y la fase 2 en `experimentos/fase2/` (buscar, Funes, Rayuela y Hofstadter); la edición 9.21 agrega `buscar` y `scripts/buscar.py`. Lo siguiente: que `y` y `o` continúen la línea con la regla refinada que ya se probó, y la fase 3 (registros, origen de cada número, escenarios y vigencia de los datos).
+`experimentos/plan.md` ordena nueve ideas para empujar los límites del lenguaje, en tres fases. La fase 1 tiene resultados en `experimentos/piloto/` (Queneau y Perec) y la fase 2 en `experimentos/fase2/` (buscar, Funes, Rayuela y Hofstadter); la edición 9.21 agrega `buscar` y `scripts/buscar.py`. La 9.22 deja que `y`, `o` y la coma continúen la línea y agrega `cuando` a las propiedades; un piloto nuevo (`experimentos/piloto/programas_922/`) ya no tropieza con eso. Lo siguiente: comparar flotantes sin tolerancia escrita a mano, generadores que lleguen a las fronteras, y la fase 3 (registros, origen de cada número, escenarios y vigencia de los datos).
 
 La edición 9.20 agregó propiedades fijas (sin «para todo») y la interfaz de pruebas: una herramienta declara `# pruebas: f, g` en su cabecera, `scripts/interfaz_pruebas.py` escribe la hoja para quien revisa y `scripts/verificar_pruebas.py` revisa pruebas escritas aparte sin dejarlas usar nada más. Datos maestros y pronóstico tienen pruebas ocultas en `herramientas/pruebas_ocultas/`; `scripts/medir_pruebas.py <herramienta>` mide qué errores sembrados atrapan. Lo que piden ahora los revisores: ver un valor mientras escriben pruebas, rangos para los elementos de una lista en `para todo` y enteros en `entre`. Pendiente de antes: varios casos en un mismo recorrido.
 

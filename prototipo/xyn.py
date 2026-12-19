@@ -22,7 +22,7 @@ CANON = ['tipo', 'fn', 'efectos', 'requiere', 'asegura', 'segun', 'si', 'sino',
          'Letrero', 'Linea', 'inicio', 'actualizar', 'dibujar', 'modelo', 'evento',
          'suma', 'techo', 'piso', 'redondear', 'aplanar', 'Etiqueta', 'Caja', 'Zona',
          'textos_en', 'zonas_en', 'todas', 'alguna', 'entre', 'primeros', 'incluye', 'empieza_con', 'termina_con', 'por', 'menor_de', 'mayor_de', 'entonces', 'es',
-         'mayusculas', 'palabras', 'juntar']
+         'mayusculas', 'palabras', 'juntar', 'cuando', 'buscar']
 ES = {w: w for w in CANON}
 DE = {'tipo': 'typ', 'fn': 'fn', 'efectos': 'effekte', 'requiere': 'erfordert',
       'asegura': 'sichert', 'segun': 'gemäß', 'si': 'wenn', 'sino': 'sonst',
@@ -43,7 +43,7 @@ DE = {'tipo': 'typ', 'fn': 'fn', 'efectos': 'effekte', 'requiere': 'erfordert',
       'todas': 'jede', 'alguna': 'irgendeine', 'entre': 'zwischen',
       'primeros': 'erste', 'incluye': 'enthält', 'empieza_con': 'beginnt_mit', 'termina_con': 'endet_mit',
       'por': 'nach', 'menor_de': 'kleinstes_von', 'mayor_de': 'größtes_von', 'entonces': 'dann', 'es': 'ist',
-      'mayusculas': 'großbuchstaben', 'palabras': 'wörter', 'juntar': 'verbinde'}
+      'mayusculas': 'großbuchstaben', 'palabras': 'wörter', 'juntar': 'verbinde', 'cuando': 'falls', 'buscar': 'suche'}
 LOCALES = {'es': ES, 'de': DE}
 KEYWORDS = {'tipo', 'fn', 'efectos', 'requiere', 'asegura', 'segun', 'si', 'sino',
             'propiedad', 'para', 'todo', 'y', 'o', 'no', 'verdadero', 'falso',
@@ -124,7 +124,13 @@ def tokenizar(fuente, locale='es'):
                 k = 'kw' if v in KEYWORDS else 'name'
             toks.append((k, v, n, (ind + m.start(), ind + m.end())))
         ultimo = toks[-1] if toks else None
-        colgada = ultimo is not None and ultimo[0] == 'op' and ultimo[1] in OPS_QUE_SIGUEN and ultimo[2] == n
+        colgada = ultimo is not None and ultimo[0] == 'op' and (ultimo[1] in OPS_QUE_SIGUEN or ultimo[1] == ',') and ultimo[2] == n
+        # «y» y «o» al final también siguen, si hacen de operador: hay algo antes en la línea y no es «.», «->» ni «=»
+        # (así «j.pelota.y», «-> o» o una línea con solo «o» no siguen). Regla probada en experimentos/fase2/hofstadter.
+        if ultimo is not None and ultimo[2] == n and ultimo[0] == 'kw' and ultimo[1] in ('y', 'o') and len(toks) > 1:
+            previo = toks[-2]
+            if previo[2] == n and previo[0] not in ('NL', 'INDENT', 'DEDENT') and previo[1] not in ('.', '->', '='):
+                colgada = True
         if not abiertos and not colgada:   # termina en un operador: la expresión sigue abajo
             toks.append(('NL', None, n))
     if colgada:
@@ -398,12 +404,19 @@ class P:
             if not self.es('op', ','):
                 break
             self.i += 1
+        # «para todo m: Material cuando m.lote > 0»: los casos que no cumplen se descartan antes del cuerpo
+        cuando = None
+        if self.ver()[0] == 'name' and self.ver()[1] == 'cuando':
+            self.i += 1
+            cuando = self.expr()
         self.tomar('NL')
         # el cuerpo es un bloque: puede nombrar valores intermedios, y la última línea es la afirmación
         e = self.bloque()
         if len(e[1]) == 1:
             e = e[1][0]
         self.tomar('DEDENT')
+        if cuando is not None:
+            e = ('si', cuando, e, ('bool', True), n)
         return ('propiedad', texto, tuple(vars_), e, n)
 
     def bloque(self):

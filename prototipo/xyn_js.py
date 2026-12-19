@@ -266,7 +266,7 @@ class JS:
             a = self.anfitrion
             fr = f', anfitrion: {{ inicio: f_{a["inicio"]}, actualizar: f_{a["actualizar"]}, dibujar: f_{a["dibujar"]} }}'
         extra = ', propiedades: __propiedades' if self.con_propiedades else ''
-        out.append(f'const Xyn = {{ {exporta}, constantes: {{ {consts} }}, __host{fr}{extra} }};')
+        out.append(f'const Xyn = {{ {exporta + ", " if exporta else ""}constantes: {{ {consts} }}, __host{fr}{extra} }};')
         return '\n'.join(out)
 
     def texto(self, x):

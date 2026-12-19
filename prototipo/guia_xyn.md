@@ -1,4 +1,4 @@
-# Guía de Xyn · edición 9.21
+# Guía de Xyn · edición 9.22
 
 Xyn es un lenguaje experimental. Sus programas se revisan antes de correr: el verificador comprueba tipos, efectos, casos completos y contratos, y prueba las propiedades con miles de casos al azar. Esta guía describe todo lo que necesitas para escribir programas en Xyn.
 
@@ -156,7 +156,7 @@ Una función que puede fallar devuelve `Resultado[T, E]`, donde E es un tipo con
 - Dos recorridos juntan todos los pares, y el filtro ve los dos nombres: `[a.folio para a en ordenes para b en ordenes si a.dia == b.dia y a.folio != b.folio]`.
 - `largo(xs)`: cuántos elementos tiene, como número.
 - `suma(xs)`: suma de una lista de números (0 si está vacía).
-- `ultimos(xs, n)`: los últimos n elementos.
+- `ultimos(xs, n)`: los últimos n elementos. Con n de 0 o menos da `[]`; con n mayor que el largo, toda la lista. `primeros` hace lo mismo.
 - `menor_de(xs, si_vacia)` y `mayor_de(xs, si_vacia)`: el menor y el mayor número de una lista. El segundo argumento es lo que dan si la lista está vacía, porque Xyn no inventa un valor por ti: `mayor_de([c.carga para c en dias], 0)`.
 - `primeros(xs, n)`: los primeros n elementos. Xyn no tiene índices, porque un índice fuera de la lista falla; el elemento número k se toma con `ultimos(primeros(xs, k), 1)`, que da una lista con ese elemento, o vacía si no existe, y se atiende con `segun`. Para saber en qué posición va cada elemento, usa un recorrido con posición (ver «Listas»).
 - `rango(n)`: la lista 0, 1, ..., n-1.
@@ -244,7 +244,14 @@ Si la propiedad falla, el contraejemplo es la lista más corta de clics que toda
   No le pongas una variable que no usas (`para todo z: Bool`) para poder escribirla: así se revisaría 300 veces lo mismo.
 - El cuerpo de una propiedad es un bloque, como el de una función: puede nombrar valores intermedios con `nombre = expresión`, y la última línea es la afirmación, que debe ser `Bool`.
 - Un número puede llevar su rango: `para todo d: Flotante entre 1 y 5`. El verificador solo arma valores dentro del rango, casi siempre los extremos y los enteros, y al simplificar un contraejemplo no se sale de él. Los límites pueden ser números o constantes.
-- Un registro o un número armado al azar puede no tener sentido para la herramienta (una cantidad negativa, un material que no existe). Si la regla solo vale para valores con sentido, usa un rango, o descarta los demás con `o`, como en el primer ejemplo (`k > 0 o ...`). Si la afirmación llama una función con `requiere`, también hay que descartar los valores que no lo cumplen: un contrato roto cuenta como falla.
+- Un registro o un número armado al azar puede no tener sentido para la herramienta (una cantidad negativa, un material que no existe). Si la regla solo vale para valores con sentido, usa un rango, o escribe la condición con `cuando` al final de `para todo`: los casos que no la cumplen se descartan antes de calcular nada del cuerpo.
+
+      propiedad "la cantidad cubre lo que falta"
+          para todo m: Material cuando m.lote > 0
+              q = cantidad_a_pedir(m)
+              q >= faltante(m)
+
+  Úsalo siempre que el cuerpo nombre valores intermedios o llame una función con `requiere`: con `k > 0 o ...` en la última línea, los nombres de arriba ya se calcularon, y un contrato roto cuenta como falla. Para una condición corta sin nombres intermedios, `o` sigue sirviendo (`k > 0 o ...`).
 - Lo que la herramienta muestra en un número también es una regla: un indicador como «órdenes con faltante» o «tarimas por salir» decide lo que hace quien la usa. Escribe una propiedad para cada indicador, igual que para el reparto o las existencias.
 - Compara contra un cálculo propio, no contra la función que pruebas: si la propiedad usa la misma función, un error en ella rompe los dos lados por igual y la propiedad sigue pasando.
 
@@ -299,7 +306,15 @@ Una línea que termina en un operador (`++`, `+`, `-`, `*`, `/`, `==`, `!=`, `<`
     rotulo = m.clave ++ " · ciclo " ++
              texto(m.ciclo) ++ " s"
 
-El operador va al final de la línea que sigue, no al principio de la siguiente: una línea que empieza con `-` es otra sentencia. `y` y `o` no cuentan, porque también pueden ser nombres; para partir una condición larga, enciérrala entre paréntesis.
+El operador va al final de la línea que sigue, no al principio de la siguiente: una línea que empieza con `-` es otra sentencia. `y` y `o` al final también siguen cuando hacen de operador:
+
+    listo = posicion(m) <= reorden(m) y
+            m.demanda > 0
+
+No siguen cuando son un nombre: `j.pelota.y`, `-> o` o una línea que solo tiene `o` terminan ahí. Una coma al final también sigue, así una lista de variables larga de `para todo` se puede partir:
+
+    para todo m: Material,
+              k: Flotante entre 1 y 30 cuando m.lote > 0
 
 Una lista, una llamada o un registro partidos pueden llevar una coma después del último elemento, así cada elemento ocupa una línea igual y agregar uno al final no toca la línea de arriba:
 

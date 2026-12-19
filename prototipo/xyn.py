@@ -209,6 +209,8 @@ class P:
                 decl.append(self.fn())
             elif self.es('kw', 'propiedad'):
                 decl.append(self.propiedad())
+            elif self.ver()[0] == 'name' and self.ver()[1] == 'buscar' and self.ver(1)[0] == 'str':
+                decl.append(self.busqueda())
             elif self.es('kw', 'anfitrion'):
                 n = self.tomar('kw', 'anfitrion')[2]; self.tomar('NL'); self.tomar('INDENT')
                 campos = {}
@@ -342,6 +344,33 @@ class P:
         self.tomar('op', '='); self.tomar('NL')
         cuerpo = self.bloque()
         return ('fn', nombre, tuple(params), ret, efectos, req, aseg, cuerpo, n)
+
+    def busqueda(self):
+        # buscar "texto" / con a: T entre x y z, ... / condición: el verificador busca valores que la cumplan
+        n = self.ver()[2]; self.i += 1
+        texto = self.tomar('str')[1][1:-1]
+        self.tomar('NL'); self.tomar('INDENT')
+        if not self.es('kw', 'con'):
+            raise ErrorCompilacion(f'línea {n}: una búsqueda dice qué valores prueba con «con»: con a: Flotante entre 1 y 9')
+        self.i += 1
+        vars_ = []
+        while True:
+            vn = self.nombre(); self.tomar('op', ':')
+            tv = self.tipo_expr()
+            if self.ver()[0] == 'name' and self.ver()[1] == 'entre':
+                self.i += 1
+                desde = self.suma(); self.tomar('kw', 'y'); hasta = self.suma()
+                tv = ('Rango', tv, desde, hasta)
+            vars_.append((vn, tv))
+            if not self.es('op', ','):
+                break
+            self.i += 1
+        self.tomar('NL')
+        e = self.bloque()
+        if len(e[1]) == 1:
+            e = e[1][0]
+        self.tomar('DEDENT')
+        return ('busqueda', texto, tuple(vars_), e, n)
 
     def propiedad(self):
         n = self.tomar('kw', 'propiedad')[2]
@@ -866,7 +895,7 @@ class Verificador:
                     self.err(d[4], f'la constante «{d[1]}» declara {nombre_tipo(d[2])} y vale {nombre_tipo(t)}')
             elif d[0] == 'anfitrion':
                 self.anfitrion(dict(d[1]), d[2])
-            elif d[0] == 'propiedad':
+            elif d[0] in ('propiedad', 'busqueda'):
                 env = dict(self.consts)
                 for v, tv in d[2]:
                     if tv[0] == 'Rango':
@@ -1984,6 +2013,49 @@ def fmt_tipado(v, t, gen):
         a = dict(zip(*gen.tipos[n]))[v.nombre]
         return v.nombre + (('(' + ', '.join(fmt_tipado(x, at, gen) for x, at in zip(v.args, a)) + ')') if v.args else '')
     return fmt(v)
+
+
+def buscar(decl, limite=20000, casos=2000, semilla=2026):
+    """Corre las búsquedas: si todas sus variables son rangos con límites enteros y caben en `limite`
+    combinaciones, las prueba todas en orden (de menor a mayor); si no, prueba `casos` valores al azar.
+    Da, por búsqueda: texto, cuántas combinaciones cumplen, cuántas se probaron, la primera que cumple
+    y si la búsqueda fue completa."""
+    rng = random.Random(semilla)
+    gen = Generador(decl, rng)
+    it = Interprete(decl, [])
+    gen.it = it
+    out = []
+    for d in decl:
+        if d[0] != 'busqueda':
+            continue
+        _, texto, vars_, e, n = d
+        rejilla = []
+        for v, t in vars_:
+            if t[0] != 'Rango':
+                rejilla = None; break
+            a, b = it.ev(t[2], {}), it.ev(t[3], {})
+            if a != int(a) or b != int(b):
+                rejilla = None; break
+            rejilla.append([float(k) if gen.flotante else k for k in range(int(a), int(b) + 1)])
+        total = 1
+        for r in rejilla or []:
+            total *= len(r)
+        completa = rejilla is not None and total <= limite
+        if completa:
+            import itertools
+            combos = (dict(zip([v for v, _ in vars_], c)) for c in itertools.product(*rejilla))
+        else:
+            combos = ({v: gen.valor(t[1] if t[0] == 'Rango' else t) for v, t in vars_} for _ in range(casos))
+        cumplen, probadas, primera = 0, 0, None
+        for env in combos:
+            probadas += 1
+            if pasa(it, e, env):
+                cumplen += 1
+                if primera is None:
+                    primera = env
+        fmtv = (lambda env: {v: fmt_tipado(env[v], t, gen) if t[0] not in ('Rango', 'Decimal', 'Flotante', 'N') else env[v] for v, t in vars_}) if True else None
+        out.append((texto, cumplen, probadas, fmtv(primera) if primera else None, completa))
+    return out
 
 
 def probar_propiedades(decl, casos=1000, semilla=2026):

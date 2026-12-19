@@ -1,6 +1,6 @@
 # Xyn
 
-Xyn es un lenguaje de programación experimental, diseñado como una interlingua entre lenguajes de programación y probado con agentes que lo aprenden solo con su guía. Este repositorio tiene el prototipo, sus cuatro herramientas de ejemplo, las pruebas y los documentos que cuentan su desarrollo.
+Xyn es un lenguaje de programación experimental, diseñado como una interlingua entre lenguajes de programación y probado con agentes que lo aprenden solo con su guía. Este repositorio tiene el prototipo, sus cinco herramientas de ejemplo, las pruebas y los documentos que cuentan su desarrollo.
 
 ## Carpeta de trabajo
 

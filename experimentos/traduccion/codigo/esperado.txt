@@ -1,0 +1,13 @@
+RF-104|Revisar dato|7.50|0.00|0.00|si
+RF-110|Vigilar|9.44|0.00|0.00|no
+RF-107|Revisar dato|10.00|0.00|0.00|si
+RF-112|Vigilar|10.00|0.00|0.00|no
+RF-101|Pedir ya|15.00|250.00|23000.00|no
+RF-108|Bien|15.00|0.00|0.00|no
+RF-102|Revisar dato|16.67|0.00|0.00|si
+RF-105|Bien|16.67|0.00|0.00|no
+RF-111|Revisar dato|17.50|0.00|0.00|si
+RF-103|Bien|25.00|0.00|0.00|no
+RF-109|Bien|75.00|0.00|0.00|no
+RF-106|Bien|999.00|0.00|0.00|no
+pedir=1 vigilar=2 bien=5 revisar=4 valor_total=23000.00

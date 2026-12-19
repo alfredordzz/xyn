@@ -1,0 +1,10 @@
+a1 igual {'vale': True, 'aunque': True, 'origen': True, 'tipo_caso': False}
+a2 igual {'vale': True, 'aunque': True, 'origen': True, 'tipo_caso': False}
+a3 igual {'vale': True, 'aunque': True, 'origen': True, 'tipo_caso': False}
+a4 igual {'vale': True, 'aunque': True, 'origen': True, 'tipo_caso': False}
+a5 igual {'vale': True, 'aunque': True, 'origen': True, 'tipo_caso': False}
+a6 igual {'vale': True, 'aunque': True, 'origen': True, 'tipo_caso': False}
+a7 igual {'vale': True, 'aunque': True, 'origen': True, 'tipo_caso': False}
+a8 igual {'vale': True, 'aunque': True, 'origen': True, 'tipo_caso': False}
+a9 igual {'vale': True, 'aunque': True, 'origen': True, 'tipo_caso': False}
+a10 igual {'vale': True, 'aunque': True, 'origen': True, 'tipo_caso': False}

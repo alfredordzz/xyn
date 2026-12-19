@@ -1,0 +1,30 @@
+python      T1 correr           TypeError: unsupported operand type(s) for *: 'Demanda' and 'int'
+python      T2 pasa             PEDIDO 110
+python      T3 pasa             PEDIDO 110
+javascript  T1 pasa sin efecto  PEDIDO 0
+javascript  T2 pasa             PEDIDO 110
+javascript  T3 pasa             PEDIDO 110
+typescript  T1 compilar         reorden.ts(80,56): error TS2345: Argument of type 'Demanda' is not assignable to parameter of type 'Supuesto'.
+typescript  T2 pasa             PEDIDO 110
+typescript  T3 pasa             PEDIDO 110
+java        T1 compilar         Reorden.java:91: error: incompatible types: Demanda cannot be converted to Supuesto
+java        T2 pasa             PEDIDO 110.0
+java        T3 pasa             PEDIDO 110.0
+c           T1 compilar         reorden.c:89:67: error: incompatible type for argument 2 of ‘cantidad_con’
+c           T2 pasa             PEDIDO 110
+c           T3 pasa             PEDIDO 110
+cpp         T1 compilar         reorden.cpp:101:68: error: could not convert ‘m.Material::demanda’ from ‘const Demanda’ to ‘Supuesto’
+cpp         T2 pasa             PEDIDO 110
+cpp         T3 pasa             PEDIDO 110
+go          T1 compilar         # command-line-arguments
+go          T2 pasa             PEDIDO 110
+go          T3 pasa             PEDIDO 110
+rust        T1 compilar         error[E0308]: mismatched types
+rust        T2 pasa             PEDIDO 110
+rust        T3 pasa             PEDIDO 110
+ruby        T1 correr           reorden.rb:55:in `reorden_con': undefined method `*' for an instance of Demanda (NoMethodError)
+ruby        T2 pasa             PEDIDO 110.0
+ruby        T3 pasa             PEDIDO 110.0
+php         T1 correr           PHP Fatal error:  Uncaught TypeError: cantidadCon(): Argument #2 ($d) must be of type Supuesto, Demanda given, called in /tmp/tmpjzsojqwz/reorden.php on line 93
+php         T2 pasa             PEDIDO 110
+php         T3 pasa             PEDIDO 110

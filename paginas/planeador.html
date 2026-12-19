@@ -69,7 +69,7 @@ footer{padding:36px 0 48px;color:var(--soft);font-size:14px}
 <section>
   <h2>Lo que revisó el verificador</h2>
   <div class="rejilla">
-    <div class="tarj"><b>665</b><span>líneas de Xyn sin comentarios en la herramienta, con 60 funciones, más 644 líneas de reglas escritas como propiedades. El código se simplificó con las ediciones 9.9 a 9.17 sin cambiar un solo dibujo</span></div>
+    <div class="tarj"><b>661</b><span>líneas de Xyn sin comentarios en la herramienta, con 59 funciones, más 633 líneas de reglas escritas como propiedades. El código se simplificó con las ediciones 9.9 a 9.17 sin cambiar un solo dibujo</span></div>
     <div class="tarj"><b>64</b><span>propiedades probadas con 300 casos cada una; 46 recorren la herramienta con clics al azar sobre lo que se ve. Todas pasan</span></div>
     <div class="tarj"><b>19 de 19</b><span>pasos de un escenario en los que el intérprete y el navegador dibujan exactamente las mismas 177 figuras</span></div>
     <div class="tarj"><b>47</b><span>líneas de JavaScript escrito a mano: el anfitrión, que no sabe qué es un embarque</span></div>
@@ -629,11 +629,6 @@ fn avisar(m: Mundo, o: Orden, motivo: Texto) -> Mundo
 =
     m con { aviso: [o.folio ++ ": " ++ motivo] }
 
-fn en_lugar_de(x: Orden, folio: Texto, nuevas: Lista[Orden]) -> Lista[Orden]
-    efectos: ninguno
-=
-    si x.folio == folio entonces nuevas sino [x]
-
 # Las existencias después de que sale la orden.
 fn descontar(m: Mundo, sale: Orden) -> Lista[Existencia]
     efectos: ninguno
@@ -645,7 +640,7 @@ fn descontar(m: Mundo, sale: Orden) -> Lista[Existencia]
 fn anotar(m: Mundo, folio: Texto, nuevas: Lista[Orden], existencias: Lista[Existencia], detalle: Texto) -> Mundo
     efectos: ninguno
 =
-    ordenes = aplanar([en_lugar_de(x, folio, nuevas) para x en m.ordenes])
+    ordenes = aplanar([(si x.folio == folio entonces nuevas sino [x]) para x en m.ordenes])
     cambio = Cambio { numero: m.siguiente, folio: folio, detalle: detalle }
     antes = Foto { ordenes: m.ordenes, existencias: m.existencias }
     m con {
@@ -1159,22 +1154,10 @@ fn esperadas_tarimas(m: Mundo, od: Orden) -> Flotante
 =
     suma([techo(max(0, rg.cantidad) / piezas_por_tarima(m, rg.sku)) para rg en od.renglones])
 
-fn evento_de(f: Figura) -> Lista[Evento]
-    efectos: ninguno
-=
-    segun f
-        Zona(a, b, c, d, ev) -> [ev]
-        Rect(a, b, c, d, e) -> []
-        Circulo(a, b, c, d) -> []
-        Linea(a, b, c, d, e, g) -> []
-        Letrero(a, b, c, d, e) -> []
-        Etiqueta(a, b, c, d, e, g) -> []
-        Caja(a, b, c, d, e, g) -> []
-
 fn zonas_de(fs: Lista[Figura], ev: Evento) -> Flotante
     efectos: ninguno
 =
-    largo([x para x en aplanar([evento_de(f) para f en fs]) si x == ev])
+    largo([x para x en [e para Zona(_, _, _, _, e) en fs] si x == ev])
 
 fn texto_de(f: Figura) -> Lista[Texto]
     efectos: ninguno
@@ -2205,11 +2188,6 @@ fn avisar(m: Mundo, o: Orden, motivo: Text) -> Mundo
 =
     m mit { aviso: [o.folio ++ ": " ++ motivo] }
 
-fn en_lugar_de(x: Orden, folio: Text, nuevas: Liste[Orden]) -> Liste[Orden]
-    effekte: keine
-=
-    wenn x.folio == folio dann nuevas sonst [x]
-
 # Las existencias después de que sale la orden.
 fn descontar(m: Mundo, sale: Orden) -> Liste[Existencia]
     effekte: keine
@@ -2221,7 +2199,7 @@ fn descontar(m: Mundo, sale: Orden) -> Liste[Existencia]
 fn anotar(m: Mundo, folio: Text, nuevas: Liste[Orden], existencias: Liste[Existencia], detalle: Text) -> Mundo
     effekte: keine
 =
-    ordenes = abflachen([en_lugar_de(x, folio, nuevas) für x in m.ordenes])
+    ordenes = abflachen([(wenn x.folio == folio dann nuevas sonst [x]) für x in m.ordenes])
     cambio = Cambio { numero: m.siguiente, folio: folio, detalle: detalle }
     antes = Foto { ordenes: m.ordenes, existencias: m.existencias }
     m mit {
@@ -2735,22 +2713,10 @@ fn esperadas_tarimas(m: Mundo, od: Orden) -> Gleitkomma
 =
     summe([aufrunden(max(0, rg.cantidad) / piezas_por_tarima(m, rg.sku)) für rg in od.renglones])
 
-fn evento_de(f: Figur) -> Liste[Evento]
-    effekte: keine
-=
-    gemäß f
-        Zone(a, b, c, d, ev) -> [ev]
-        Rechteck(a, b, c, d, e) -> []
-        Kreis(a, b, c, d) -> []
-        Linie(a, b, c, d, e, g) -> []
-        Schild(a, b, c, d, e) -> []
-        Beschriftung(a, b, c, d, e, g) -> []
-        Kasten(a, b, c, d, e, g) -> []
-
 fn zonas_de(fs: Liste[Figur], ev: Evento) -> Gleitkomma
     effekte: keine
 =
-    länge([x für x in abflachen([evento_de(f) für f in fs]) wenn x == ev])
+    länge([x für x in [e für Zone(_, _, _, _, e) in fs] wenn x == ev])
 
 fn texto_de(f: Figur) -> Liste[Text]
     effekte: keine
@@ -3557,11 +3523,6 @@ function f_avisar(v_m, v_o, v_motivo) {
   try { __r = ({...v_m, aviso: [__unir(__unir(v_o.folio, ": "), v_motivo)]}); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-function f_en_lugar_de(v_x, v_folio, v_nuevas) {
-  let __r;
-  try { __r = (__igual(v_x.folio, v_folio) ? v_nuevas : [v_x]); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
-  return __r;
-}
 function f_descontar(v_m, v_sale) {
   let __r;
   try { __r = (v_m.existencias).map((v_e) => ({...v_e, a_mano: (v_e.a_mano - f_pide(v_sale, v_e.sku))})); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
@@ -3569,7 +3530,7 @@ function f_descontar(v_m, v_sale) {
 }
 function f_anotar(v_m, v_folio, v_nuevas, v_existencias, v_detalle) {
   let __r;
-  try { __r = (() => { let v_ordenes = ((v_m.ordenes).map((v_x) => f_en_lugar_de(v_x, v_folio, v_nuevas))).flat(); let v_cambio = ({numero: v_m.siguiente, folio: v_folio, detalle: v_detalle}); let v_antes = ({ordenes: v_m.ordenes, existencias: v_m.existencias}); return ({...v_m, ordenes: v_ordenes, existencias: v_existencias, cambios: __unir(v_m.cambios, [v_cambio]), fotos: __unir([v_antes], v_m.fotos), aviso: [], siguiente: (v_m.siguiente + 1)}); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_ordenes = ((v_m.ordenes).map((v_x) => (__igual(v_x.folio, v_folio) ? v_nuevas : [v_x]))).flat(); let v_cambio = ({numero: v_m.siguiente, folio: v_folio, detalle: v_detalle}); let v_antes = ({ordenes: v_m.ordenes, existencias: v_m.existencias}); return ({...v_m, ordenes: v_ordenes, existencias: v_existencias, cambios: __unir(v_m.cambios, [v_cambio]), fotos: __unir([v_antes], v_m.fotos), aviso: [], siguiente: (v_m.siguiente + 1)}); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_editar(v_m, v_folio, v_accion) {
@@ -3836,14 +3797,9 @@ function f_esperadas_tarimas(v_m, v_od) {
   try { __r = ((v_od.renglones).map((v_rg) => Math.ceil((Math.max(0, v_rg.cantidad) / f_piezas_por_tarima(v_m, v_rg.sku))))).reduce((s, v) => s + v, 0); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-function f_evento_de(v_f) {
-  let __r;
-  try { __r = (() => { const __t29 = v_f; if ((__t29 && __t29.c === "Zona" && true && true && true && true && true)) { const v_a = __t29.a[0]; const v_b = __t29.a[1]; const v_c = __t29.a[2]; const v_d = __t29.a[3]; const v_ev = __t29.a[4]; return [v_ev]; } if ((__t29 && __t29.c === "Rect" && true && true && true && true && true)) { const v_a = __t29.a[0]; const v_b = __t29.a[1]; const v_c = __t29.a[2]; const v_d = __t29.a[3]; const v_e = __t29.a[4]; return []; } if ((__t29 && __t29.c === "Circulo" && true && true && true && true)) { const v_a = __t29.a[0]; const v_b = __t29.a[1]; const v_c = __t29.a[2]; const v_d = __t29.a[3]; return []; } if ((__t29 && __t29.c === "Linea" && true && true && true && true && true && true)) { const v_a = __t29.a[0]; const v_b = __t29.a[1]; const v_c = __t29.a[2]; const v_d = __t29.a[3]; const v_e = __t29.a[4]; const v_g = __t29.a[5]; return []; } if ((__t29 && __t29.c === "Letrero" && true && true && true && true && true)) { const v_a = __t29.a[0]; const v_b = __t29.a[1]; const v_c = __t29.a[2]; const v_d = __t29.a[3]; const v_e = __t29.a[4]; return []; } if ((__t29 && __t29.c === "Etiqueta" && true && true && true && true && true && true)) { const v_a = __t29.a[0]; const v_b = __t29.a[1]; const v_c = __t29.a[2]; const v_d = __t29.a[3]; const v_e = __t29.a[4]; const v_g = __t29.a[5]; return []; } if ((__t29 && __t29.c === "Caja" && true && true && true && true && true && true)) { const v_a = __t29.a[0]; const v_b = __t29.a[1]; const v_c = __t29.a[2]; const v_d = __t29.a[3]; const v_e = __t29.a[4]; const v_g = __t29.a[5]; return []; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
-  return __r;
-}
 function f_zonas_de(v_fs, v_ev) {
   let __r;
-  try { __r = ((((v_fs).map((v_f) => f_evento_de(v_f))).flat()).filter((v_x) => __igual(v_x, v_ev)).map((v_x) => v_x)).length; } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (((v_fs).flatMap((__t29) => { if (!(__t29 && __t29.c === "Zona" && true && true && true && true && true)) return []; const v_e = __t29.a[4]; return (true) ? [v_e] : []; })).filter((v_x) => __igual(v_x, v_ev)).map((v_x) => v_x)).length; } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_texto_de(v_f) {
@@ -4001,7 +3957,7 @@ function f_chequeo_no_roba(v_m, v_od, v_accion) {
   try { __r = (() => { let v_despues = f_actualizar(v_m, ({c: "Editar", a: [v_od.folio, v_accion]})); let v_otras = (v_m.ordenes).filter((v_x) => (((!__igual(v_x.folio, v_od.folio)) && (!v_x.embarcada)) && (!f_empata(v_x, v_od)))).map((v_x) => v_x); return ((!f_unica(v_m, v_od)) || f_todos((v_otras).map((v_x) => __igual(f_esperado_faltante(v_despues, v_x), f_esperado_faltante(v_m, v_x))))); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { modo_corto: f_modo_corto, columna: f_columna, primera_cantidad: f_primera_cantidad, alguno: f_alguno, zonas_de: f_zonas_de, bitacora: f_bitacora, chequeo_otras_intactas: f_chequeo_otras_intactas, materiales_unicos: f_materiales_unicos, firmas_completas: f_firmas_completas, faltante: f_faltante, si_no: f_si_no, aviso_parcial: f_aviso_parcial, texto_error: f_texto_error, estado: f_estado, indicador: f_indicador, cantidad_tras_ajuste: f_cantidad_tras_ajuste, nombre_modo: f_nombre_modo, puede_salir: f_puede_salir, pfa_faltantes: f_pfa_faltantes, con_folio: f_con_folio, posicion: f_posicion, tarimas_del_dia: f_tarimas_del_dia, todos: f_todos, faltan_en_orden: f_faltan_en_orden, firmas_que_faltan: f_firmas_que_faltan, chequeo_parcial_conserva: f_chequeo_parcial_conserva, es_alternar: f_es_alternar, comprometido_antes: f_comprometido_antes, aprobaciones_completas: f_aprobaciones_completas, renglon: f_renglon, secuencia_resto: f_secuencia_resto, salen_en_orden: f_salen_en_orden, piezas: f_piezas, chequeo_parcial_deja_pendiente: f_chequeo_parcial_deja_pendiente, pendiente: f_pendiente, cuenta_falso: f_cuenta_falso, unica: f_unica, aparece: f_aparece, chequeo_aviso_parcial: f_chequeo_aviso_parcial, corto: f_corto, chequeo_deshacer: f_chequeo_deshacer, quedan_esperados: f_quedan_esperados, encabezado: f_encabezado, chequeo_mover: f_chequeo_mover, chequeo_modo: f_chequeo_modo, falta_de_material: f_falta_de_material, mundo_inicial: f_mundo_inicial, enviados_esperados: f_enviados_esperados, actualizar: f_actualizar, esperado_alternar: f_esperado_alternar, dibujar: f_dibujar, surtible: f_surtible, descontado: f_descontado, en_lugar_de: f_en_lugar_de, registrado: f_registrado, esperado_faltante: f_esperado_faltante, por_tarima: f_por_tarima, chequeo_parcial_bitacora: f_chequeo_parcial_bitacora, antes_que: f_antes_que, color_estado: f_color_estado, correr: f_correr, chequeo_parcial_existencias: f_chequeo_parcial_existencias, pide: f_pide, orden_libre: f_orden_libre, chequeo_bitacora: f_chequeo_bitacora, tarjeta: f_tarjeta, deshacer_todo: f_deshacer_todo, chequeo_embarcada_fija: f_chequeo_embarcada_fija, pfa_botones: f_pfa_botones, esperadas_tarimas: f_esperadas_tarimas, siguiente_modo: f_siguiente_modo, chequeo_alternar: f_chequeo_alternar, chequeo_cantidad: f_chequeo_cantidad, modo_que_sigue: f_modo_que_sigue, textos: f_textos, sin_pfa: f_sin_pfa, tarimas: f_tarimas, casilla: f_casilla, parcial_procede: f_parcial_procede, fondo_estado: f_fondo_estado, materiales: f_materiales, avisos: f_avisos, razon: f_razon, cantidad_total: f_cantidad_total, chequeo_parcial_sale: f_chequeo_parcial_sale, hay: f_hay, chequeo_embarcar: f_chequeo_embarcar, ficha: f_ficha, aplicar_y_anotar: f_aplicar_y_anotar, empata: f_empata, describir: f_describir, evento_de: f_evento_de, chequeo_parcial_rechazado: f_chequeo_parcial_rechazado, deshacer: f_deshacer, detalle: f_detalle, tomado_antes: f_tomado_antes, texto_de: f_texto_de, solo_aviso: f_solo_aviso, anotar: f_anotar, descontar: f_descontar, texto_material: f_texto_material, disponible_con: f_disponible_con, nombre_dia: f_nombre_dia, fila: f_fila, ficha_proxima: f_ficha_proxima, ajustar_cantidad: f_ajustar_cantidad, avisar: f_avisar, segun_primero: f_segun_primero, mover: f_mover, piezas_de: f_piezas_de, aprobada: f_aprobada, piezas_por_tarima: f_piezas_por_tarima, va_primero: f_va_primero, proxima_semana: f_proxima_semana, orden: f_orden, editar: f_editar, chequeo_no_roba: f_chequeo_no_roba, aplicar: f_aplicar, embarcar_parcial: f_embarcar_parcial, a_mano: f_a_mano, chequeo_parcial_queda: f_chequeo_parcial_queda, boton: f_boton, constantes: { AMBAR_SUAVE: C_AMBAR_SUAVE, TABLERO_Y: C_TABLERO_Y, VERDE: C_VERDE, AZUL: C_AZUL, TARJETA_PASO: C_TARJETA_PASO, FONDO: C_FONDO, AMBAR: C_AMBAR, PANEL_ANCHO: C_PANEL_ANCHO, COL_X: C_COL_X, LINEA: C_LINEA, ACENTO: C_ACENTO, CAPACIDAD_TARIMAS: C_CAPACIDAD_TARIMAS, PANEL_X: C_PANEL_X, TINTA: C_TINTA, ROJO_SUAVE: C_ROJO_SUAVE, COL_ANCHO: C_COL_ANCHO, BLANCO: C_BLANCO, COL_PASO: C_COL_PASO, PASO_CANTIDAD: C_PASO_CANTIDAD, VERDE_SUAVE: C_VERDE_SUAVE, OSCURO: C_OSCURO, ANCHO: C_ANCHO, GRIS: C_GRIS, TARJETA_ALTO: C_TARJETA_ALTO, ALTO: C_ALTO, ROJO: C_ROJO, AZUL_SUAVE: C_AZUL_SUAVE }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
+const Xyn = { describir: f_describir, deshacer: f_deshacer, pfa_faltantes: f_pfa_faltantes, chequeo_parcial_existencias: f_chequeo_parcial_existencias, color_estado: f_color_estado, chequeo_parcial_queda: f_chequeo_parcial_queda, aprobaciones_completas: f_aprobaciones_completas, secuencia_resto: f_secuencia_resto, avisos: f_avisos, aplicar_y_anotar: f_aplicar_y_anotar, chequeo_modo: f_chequeo_modo, unica: f_unica, a_mano: f_a_mano, ficha: f_ficha, proxima_semana: f_proxima_semana, texto_material: f_texto_material, aparece: f_aparece, salen_en_orden: f_salen_en_orden, esperado_faltante: f_esperado_faltante, detalle: f_detalle, aprobada: f_aprobada, avisar: f_avisar, esperado_alternar: f_esperado_alternar, tomado_antes: f_tomado_antes, chequeo_parcial_deja_pendiente: f_chequeo_parcial_deja_pendiente, faltan_en_orden: f_faltan_en_orden, chequeo_no_roba: f_chequeo_no_roba, actualizar: f_actualizar, cuenta_falso: f_cuenta_falso, firmas_que_faltan: f_firmas_que_faltan, va_primero: f_va_primero, surtible: f_surtible, columna: f_columna, chequeo_parcial_rechazado: f_chequeo_parcial_rechazado, piezas_por_tarima: f_piezas_por_tarima, enviados_esperados: f_enviados_esperados, alguno: f_alguno, comprometido_antes: f_comprometido_antes, segun_primero: f_segun_primero, chequeo_alternar: f_chequeo_alternar, parcial_procede: f_parcial_procede, ficha_proxima: f_ficha_proxima, fondo_estado: f_fondo_estado, chequeo_otras_intactas: f_chequeo_otras_intactas, pide: f_pide, renglon: f_renglon, pendiente: f_pendiente, chequeo_parcial_sale: f_chequeo_parcial_sale, materiales_unicos: f_materiales_unicos, nombre_dia: f_nombre_dia, descontado: f_descontado, chequeo_embarcar: f_chequeo_embarcar, correr: f_correr, chequeo_aviso_parcial: f_chequeo_aviso_parcial, materiales: f_materiales, aplicar: f_aplicar, orden_libre: f_orden_libre, anotar: f_anotar, hay: f_hay, sin_pfa: f_sin_pfa, cantidad_total: f_cantidad_total, pfa_botones: f_pfa_botones, todos: f_todos, antes_que: f_antes_que, primera_cantidad: f_primera_cantidad, piezas: f_piezas, tarimas_del_dia: f_tarimas_del_dia, por_tarima: f_por_tarima, siguiente_modo: f_siguiente_modo, dibujar: f_dibujar, faltante: f_faltante, tarimas: f_tarimas, corto: f_corto, deshacer_todo: f_deshacer_todo, si_no: f_si_no, texto_de: f_texto_de, chequeo_cantidad: f_chequeo_cantidad, chequeo_deshacer: f_chequeo_deshacer, texto_error: f_texto_error, fila: f_fila, modo_que_sigue: f_modo_que_sigue, chequeo_bitacora: f_chequeo_bitacora, zonas_de: f_zonas_de, solo_aviso: f_solo_aviso, bitacora: f_bitacora, cantidad_tras_ajuste: f_cantidad_tras_ajuste, editar: f_editar, mover: f_mover, descontar: f_descontar, indicador: f_indicador, textos: f_textos, modo_corto: f_modo_corto, puede_salir: f_puede_salir, aviso_parcial: f_aviso_parcial, encabezado: f_encabezado, posicion: f_posicion, disponible_con: f_disponible_con, con_folio: f_con_folio, piezas_de: f_piezas_de, tarjeta: f_tarjeta, chequeo_parcial_conserva: f_chequeo_parcial_conserva, empata: f_empata, quedan_esperados: f_quedan_esperados, embarcar_parcial: f_embarcar_parcial, razon: f_razon, orden: f_orden, mundo_inicial: f_mundo_inicial, nombre_modo: f_nombre_modo, falta_de_material: f_falta_de_material, firmas_completas: f_firmas_completas, chequeo_mover: f_chequeo_mover, registrado: f_registrado, ajustar_cantidad: f_ajustar_cantidad, casilla: f_casilla, es_alternar: f_es_alternar, boton: f_boton, chequeo_embarcada_fija: f_chequeo_embarcada_fija, esperadas_tarimas: f_esperadas_tarimas, estado: f_estado, chequeo_parcial_bitacora: f_chequeo_parcial_bitacora, constantes: { ALTO: C_ALTO, LINEA: C_LINEA, ROJO_SUAVE: C_ROJO_SUAVE, ROJO: C_ROJO, GRIS: C_GRIS, TINTA: C_TINTA, AMBAR: C_AMBAR, TARJETA_ALTO: C_TARJETA_ALTO, ANCHO: C_ANCHO, CAPACIDAD_TARIMAS: C_CAPACIDAD_TARIMAS, FONDO: C_FONDO, COL_PASO: C_COL_PASO, OSCURO: C_OSCURO, BLANCO: C_BLANCO, VERDE_SUAVE: C_VERDE_SUAVE, TABLERO_Y: C_TABLERO_Y, AZUL: C_AZUL, PANEL_ANCHO: C_PANEL_ANCHO, COL_ANCHO: C_COL_ANCHO, TARJETA_PASO: C_TARJETA_PASO, VERDE: C_VERDE, AZUL_SUAVE: C_AZUL_SUAVE, AMBAR_SUAVE: C_AMBAR_SUAVE, PASO_CANTIDAD: C_PASO_CANTIDAD, PANEL_X: C_PANEL_X, COL_X: C_COL_X, ACENTO: C_ACENTO }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
 <script id="fuenteHo" type="text/plain">// Anfitrión genérico para módulos de Xyn con interfaz. No sabe nada de embarques:
 // pinta las figuras que devuelve dibujar, entrega como evento el valor que lleva la Zona donde se hizo clic
 // y guarda el modelo en el navegador para que los cambios sobrevivan a una recarga.
@@ -4277,11 +4233,6 @@ function f_avisar(v_m, v_o, v_motivo) {
   try { __r = ({...v_m, aviso: [__unir(__unir(v_o.folio, ": "), v_motivo)]}); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-function f_en_lugar_de(v_x, v_folio, v_nuevas) {
-  let __r;
-  try { __r = (__igual(v_x.folio, v_folio) ? v_nuevas : [v_x]); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
-  return __r;
-}
 function f_descontar(v_m, v_sale) {
   let __r;
   try { __r = (v_m.existencias).map((v_e) => ({...v_e, a_mano: (v_e.a_mano - f_pide(v_sale, v_e.sku))})); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
@@ -4289,7 +4240,7 @@ function f_descontar(v_m, v_sale) {
 }
 function f_anotar(v_m, v_folio, v_nuevas, v_existencias, v_detalle) {
   let __r;
-  try { __r = (() => { let v_ordenes = ((v_m.ordenes).map((v_x) => f_en_lugar_de(v_x, v_folio, v_nuevas))).flat(); let v_cambio = ({numero: v_m.siguiente, folio: v_folio, detalle: v_detalle}); let v_antes = ({ordenes: v_m.ordenes, existencias: v_m.existencias}); return ({...v_m, ordenes: v_ordenes, existencias: v_existencias, cambios: __unir(v_m.cambios, [v_cambio]), fotos: __unir([v_antes], v_m.fotos), aviso: [], siguiente: (v_m.siguiente + 1)}); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_ordenes = ((v_m.ordenes).map((v_x) => (__igual(v_x.folio, v_folio) ? v_nuevas : [v_x]))).flat(); let v_cambio = ({numero: v_m.siguiente, folio: v_folio, detalle: v_detalle}); let v_antes = ({ordenes: v_m.ordenes, existencias: v_m.existencias}); return ({...v_m, ordenes: v_ordenes, existencias: v_existencias, cambios: __unir(v_m.cambios, [v_cambio]), fotos: __unir([v_antes], v_m.fotos), aviso: [], siguiente: (v_m.siguiente + 1)}); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_editar(v_m, v_folio, v_accion) {
@@ -4556,14 +4507,9 @@ function f_esperadas_tarimas(v_m, v_od) {
   try { __r = ((v_od.renglones).map((v_rg) => Math.ceil((Math.max(0, v_rg.cantidad) / f_piezas_por_tarima(v_m, v_rg.sku))))).reduce((s, v) => s + v, 0); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-function f_evento_de(v_f) {
-  let __r;
-  try { __r = (() => { const __t29 = v_f; if ((__t29 && __t29.c === "Zona" && true && true && true && true && true)) { const v_a = __t29.a[0]; const v_b = __t29.a[1]; const v_c = __t29.a[2]; const v_d = __t29.a[3]; const v_ev = __t29.a[4]; return [v_ev]; } if ((__t29 && __t29.c === "Rect" && true && true && true && true && true)) { const v_a = __t29.a[0]; const v_b = __t29.a[1]; const v_c = __t29.a[2]; const v_d = __t29.a[3]; const v_e = __t29.a[4]; return []; } if ((__t29 && __t29.c === "Circulo" && true && true && true && true)) { const v_a = __t29.a[0]; const v_b = __t29.a[1]; const v_c = __t29.a[2]; const v_d = __t29.a[3]; return []; } if ((__t29 && __t29.c === "Linea" && true && true && true && true && true && true)) { const v_a = __t29.a[0]; const v_b = __t29.a[1]; const v_c = __t29.a[2]; const v_d = __t29.a[3]; const v_e = __t29.a[4]; const v_g = __t29.a[5]; return []; } if ((__t29 && __t29.c === "Letrero" && true && true && true && true && true)) { const v_a = __t29.a[0]; const v_b = __t29.a[1]; const v_c = __t29.a[2]; const v_d = __t29.a[3]; const v_e = __t29.a[4]; return []; } if ((__t29 && __t29.c === "Etiqueta" && true && true && true && true && true && true)) { const v_a = __t29.a[0]; const v_b = __t29.a[1]; const v_c = __t29.a[2]; const v_d = __t29.a[3]; const v_e = __t29.a[4]; const v_g = __t29.a[5]; return []; } if ((__t29 && __t29.c === "Caja" && true && true && true && true && true && true)) { const v_a = __t29.a[0]; const v_b = __t29.a[1]; const v_c = __t29.a[2]; const v_d = __t29.a[3]; const v_e = __t29.a[4]; const v_g = __t29.a[5]; return []; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
-  return __r;
-}
 function f_zonas_de(v_fs, v_ev) {
   let __r;
-  try { __r = ((((v_fs).map((v_f) => f_evento_de(v_f))).flat()).filter((v_x) => __igual(v_x, v_ev)).map((v_x) => v_x)).length; } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (((v_fs).flatMap((__t29) => { if (!(__t29 && __t29.c === "Zona" && true && true && true && true && true)) return []; const v_e = __t29.a[4]; return (true) ? [v_e] : []; })).filter((v_x) => __igual(v_x, v_ev)).map((v_x) => v_x)).length; } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_texto_de(v_f) {
@@ -4721,7 +4667,7 @@ function f_chequeo_no_roba(v_m, v_od, v_accion) {
   try { __r = (() => { let v_despues = f_actualizar(v_m, ({c: "Editar", a: [v_od.folio, v_accion]})); let v_otras = (v_m.ordenes).filter((v_x) => (((!__igual(v_x.folio, v_od.folio)) && (!v_x.embarcada)) && (!f_empata(v_x, v_od)))).map((v_x) => v_x); return ((!f_unica(v_m, v_od)) || f_todos((v_otras).map((v_x) => __igual(f_esperado_faltante(v_despues, v_x), f_esperado_faltante(v_m, v_x))))); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { modo_corto: f_modo_corto, columna: f_columna, primera_cantidad: f_primera_cantidad, alguno: f_alguno, zonas_de: f_zonas_de, bitacora: f_bitacora, chequeo_otras_intactas: f_chequeo_otras_intactas, materiales_unicos: f_materiales_unicos, firmas_completas: f_firmas_completas, faltante: f_faltante, si_no: f_si_no, aviso_parcial: f_aviso_parcial, texto_error: f_texto_error, estado: f_estado, indicador: f_indicador, cantidad_tras_ajuste: f_cantidad_tras_ajuste, nombre_modo: f_nombre_modo, puede_salir: f_puede_salir, pfa_faltantes: f_pfa_faltantes, con_folio: f_con_folio, posicion: f_posicion, tarimas_del_dia: f_tarimas_del_dia, todos: f_todos, faltan_en_orden: f_faltan_en_orden, firmas_que_faltan: f_firmas_que_faltan, chequeo_parcial_conserva: f_chequeo_parcial_conserva, es_alternar: f_es_alternar, comprometido_antes: f_comprometido_antes, aprobaciones_completas: f_aprobaciones_completas, renglon: f_renglon, secuencia_resto: f_secuencia_resto, salen_en_orden: f_salen_en_orden, piezas: f_piezas, chequeo_parcial_deja_pendiente: f_chequeo_parcial_deja_pendiente, pendiente: f_pendiente, cuenta_falso: f_cuenta_falso, unica: f_unica, aparece: f_aparece, chequeo_aviso_parcial: f_chequeo_aviso_parcial, corto: f_corto, chequeo_deshacer: f_chequeo_deshacer, quedan_esperados: f_quedan_esperados, encabezado: f_encabezado, chequeo_mover: f_chequeo_mover, chequeo_modo: f_chequeo_modo, falta_de_material: f_falta_de_material, mundo_inicial: f_mundo_inicial, enviados_esperados: f_enviados_esperados, actualizar: f_actualizar, esperado_alternar: f_esperado_alternar, dibujar: f_dibujar, surtible: f_surtible, descontado: f_descontado, en_lugar_de: f_en_lugar_de, registrado: f_registrado, esperado_faltante: f_esperado_faltante, por_tarima: f_por_tarima, chequeo_parcial_bitacora: f_chequeo_parcial_bitacora, antes_que: f_antes_que, color_estado: f_color_estado, correr: f_correr, chequeo_parcial_existencias: f_chequeo_parcial_existencias, pide: f_pide, orden_libre: f_orden_libre, chequeo_bitacora: f_chequeo_bitacora, tarjeta: f_tarjeta, deshacer_todo: f_deshacer_todo, chequeo_embarcada_fija: f_chequeo_embarcada_fija, pfa_botones: f_pfa_botones, esperadas_tarimas: f_esperadas_tarimas, siguiente_modo: f_siguiente_modo, chequeo_alternar: f_chequeo_alternar, chequeo_cantidad: f_chequeo_cantidad, modo_que_sigue: f_modo_que_sigue, textos: f_textos, sin_pfa: f_sin_pfa, tarimas: f_tarimas, casilla: f_casilla, parcial_procede: f_parcial_procede, fondo_estado: f_fondo_estado, materiales: f_materiales, avisos: f_avisos, razon: f_razon, cantidad_total: f_cantidad_total, chequeo_parcial_sale: f_chequeo_parcial_sale, hay: f_hay, chequeo_embarcar: f_chequeo_embarcar, ficha: f_ficha, aplicar_y_anotar: f_aplicar_y_anotar, empata: f_empata, describir: f_describir, evento_de: f_evento_de, chequeo_parcial_rechazado: f_chequeo_parcial_rechazado, deshacer: f_deshacer, detalle: f_detalle, tomado_antes: f_tomado_antes, texto_de: f_texto_de, solo_aviso: f_solo_aviso, anotar: f_anotar, descontar: f_descontar, texto_material: f_texto_material, disponible_con: f_disponible_con, nombre_dia: f_nombre_dia, fila: f_fila, ficha_proxima: f_ficha_proxima, ajustar_cantidad: f_ajustar_cantidad, avisar: f_avisar, segun_primero: f_segun_primero, mover: f_mover, piezas_de: f_piezas_de, aprobada: f_aprobada, piezas_por_tarima: f_piezas_por_tarima, va_primero: f_va_primero, proxima_semana: f_proxima_semana, orden: f_orden, editar: f_editar, chequeo_no_roba: f_chequeo_no_roba, aplicar: f_aplicar, embarcar_parcial: f_embarcar_parcial, a_mano: f_a_mano, chequeo_parcial_queda: f_chequeo_parcial_queda, boton: f_boton, constantes: { AMBAR_SUAVE: C_AMBAR_SUAVE, TABLERO_Y: C_TABLERO_Y, VERDE: C_VERDE, AZUL: C_AZUL, TARJETA_PASO: C_TARJETA_PASO, FONDO: C_FONDO, AMBAR: C_AMBAR, PANEL_ANCHO: C_PANEL_ANCHO, COL_X: C_COL_X, LINEA: C_LINEA, ACENTO: C_ACENTO, CAPACIDAD_TARIMAS: C_CAPACIDAD_TARIMAS, PANEL_X: C_PANEL_X, TINTA: C_TINTA, ROJO_SUAVE: C_ROJO_SUAVE, COL_ANCHO: C_COL_ANCHO, BLANCO: C_BLANCO, COL_PASO: C_COL_PASO, PASO_CANTIDAD: C_PASO_CANTIDAD, VERDE_SUAVE: C_VERDE_SUAVE, OSCURO: C_OSCURO, ANCHO: C_ANCHO, GRIS: C_GRIS, TARJETA_ALTO: C_TARJETA_ALTO, ALTO: C_ALTO, ROJO: C_ROJO, AZUL_SUAVE: C_AZUL_SUAVE }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
+const Xyn = { describir: f_describir, deshacer: f_deshacer, pfa_faltantes: f_pfa_faltantes, chequeo_parcial_existencias: f_chequeo_parcial_existencias, color_estado: f_color_estado, chequeo_parcial_queda: f_chequeo_parcial_queda, aprobaciones_completas: f_aprobaciones_completas, secuencia_resto: f_secuencia_resto, avisos: f_avisos, aplicar_y_anotar: f_aplicar_y_anotar, chequeo_modo: f_chequeo_modo, unica: f_unica, a_mano: f_a_mano, ficha: f_ficha, proxima_semana: f_proxima_semana, texto_material: f_texto_material, aparece: f_aparece, salen_en_orden: f_salen_en_orden, esperado_faltante: f_esperado_faltante, detalle: f_detalle, aprobada: f_aprobada, avisar: f_avisar, esperado_alternar: f_esperado_alternar, tomado_antes: f_tomado_antes, chequeo_parcial_deja_pendiente: f_chequeo_parcial_deja_pendiente, faltan_en_orden: f_faltan_en_orden, chequeo_no_roba: f_chequeo_no_roba, actualizar: f_actualizar, cuenta_falso: f_cuenta_falso, firmas_que_faltan: f_firmas_que_faltan, va_primero: f_va_primero, surtible: f_surtible, columna: f_columna, chequeo_parcial_rechazado: f_chequeo_parcial_rechazado, piezas_por_tarima: f_piezas_por_tarima, enviados_esperados: f_enviados_esperados, alguno: f_alguno, comprometido_antes: f_comprometido_antes, segun_primero: f_segun_primero, chequeo_alternar: f_chequeo_alternar, parcial_procede: f_parcial_procede, ficha_proxima: f_ficha_proxima, fondo_estado: f_fondo_estado, chequeo_otras_intactas: f_chequeo_otras_intactas, pide: f_pide, renglon: f_renglon, pendiente: f_pendiente, chequeo_parcial_sale: f_chequeo_parcial_sale, materiales_unicos: f_materiales_unicos, nombre_dia: f_nombre_dia, descontado: f_descontado, chequeo_embarcar: f_chequeo_embarcar, correr: f_correr, chequeo_aviso_parcial: f_chequeo_aviso_parcial, materiales: f_materiales, aplicar: f_aplicar, orden_libre: f_orden_libre, anotar: f_anotar, hay: f_hay, sin_pfa: f_sin_pfa, cantidad_total: f_cantidad_total, pfa_botones: f_pfa_botones, todos: f_todos, antes_que: f_antes_que, primera_cantidad: f_primera_cantidad, piezas: f_piezas, tarimas_del_dia: f_tarimas_del_dia, por_tarima: f_por_tarima, siguiente_modo: f_siguiente_modo, dibujar: f_dibujar, faltante: f_faltante, tarimas: f_tarimas, corto: f_corto, deshacer_todo: f_deshacer_todo, si_no: f_si_no, texto_de: f_texto_de, chequeo_cantidad: f_chequeo_cantidad, chequeo_deshacer: f_chequeo_deshacer, texto_error: f_texto_error, fila: f_fila, modo_que_sigue: f_modo_que_sigue, chequeo_bitacora: f_chequeo_bitacora, zonas_de: f_zonas_de, solo_aviso: f_solo_aviso, bitacora: f_bitacora, cantidad_tras_ajuste: f_cantidad_tras_ajuste, editar: f_editar, mover: f_mover, descontar: f_descontar, indicador: f_indicador, textos: f_textos, modo_corto: f_modo_corto, puede_salir: f_puede_salir, aviso_parcial: f_aviso_parcial, encabezado: f_encabezado, posicion: f_posicion, disponible_con: f_disponible_con, con_folio: f_con_folio, piezas_de: f_piezas_de, tarjeta: f_tarjeta, chequeo_parcial_conserva: f_chequeo_parcial_conserva, empata: f_empata, quedan_esperados: f_quedan_esperados, embarcar_parcial: f_embarcar_parcial, razon: f_razon, orden: f_orden, mundo_inicial: f_mundo_inicial, nombre_modo: f_nombre_modo, falta_de_material: f_falta_de_material, firmas_completas: f_firmas_completas, chequeo_mover: f_chequeo_mover, registrado: f_registrado, ajustar_cantidad: f_ajustar_cantidad, casilla: f_casilla, es_alternar: f_es_alternar, boton: f_boton, chequeo_embarcada_fija: f_chequeo_embarcada_fija, esperadas_tarimas: f_esperadas_tarimas, estado: f_estado, chequeo_parcial_bitacora: f_chequeo_parcial_bitacora, constantes: { ALTO: C_ALTO, LINEA: C_LINEA, ROJO_SUAVE: C_ROJO_SUAVE, ROJO: C_ROJO, GRIS: C_GRIS, TINTA: C_TINTA, AMBAR: C_AMBAR, TARJETA_ALTO: C_TARJETA_ALTO, ANCHO: C_ANCHO, CAPACIDAD_TARIMAS: C_CAPACIDAD_TARIMAS, FONDO: C_FONDO, COL_PASO: C_COL_PASO, OSCURO: C_OSCURO, BLANCO: C_BLANCO, VERDE_SUAVE: C_VERDE_SUAVE, TABLERO_Y: C_TABLERO_Y, AZUL: C_AZUL, PANEL_ANCHO: C_PANEL_ANCHO, COL_ANCHO: C_COL_ANCHO, TARJETA_PASO: C_TARJETA_PASO, VERDE: C_VERDE, AZUL_SUAVE: C_AZUL_SUAVE, AMBAR_SUAVE: C_AMBAR_SUAVE, PASO_CANTIDAD: C_PASO_CANTIDAD, PANEL_X: C_PANEL_X, COL_X: C_COL_X, ACENTO: C_ACENTO }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
 </script>
 <script>
 {

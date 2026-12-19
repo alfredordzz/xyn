@@ -68,7 +68,7 @@ footer{padding:36px 0 48px;color:var(--soft);font-size:14px}
 <section>
   <h2>Lo que revisó el verificador</h2>
   <div class="rejilla">
-    <div class="tarj"><b>574</b><span>líneas de Xyn sin comentarios en la herramienta, con 52 funciones, más 331 líneas de reglas escritas como propiedades. La escribió un agente que nunca había visto Xyn, solo con la guía</span></div>
+    <div class="tarj"><b>570</b><span>líneas de Xyn sin comentarios en la herramienta, con 51 funciones, más 320 líneas de reglas escritas como propiedades. La escribió un agente que nunca había visto Xyn, solo con la guía</span></div>
     <div class="tarj"><b>45</b><span>propiedades probadas con 300 casos cada una sobre el JavaScript de la página, con una por cada número que muestra la herramienta. Todas pasan</span></div>
     <div class="tarj"><b>0</b><span>diferencias con una simulación de referencia escrita aparte desde la especificación, en 400 recorridos al azar con 7,975 clics</span></div>
     <div class="tarj"><b>0</b><span>diferencias entre el intérprete y el navegador en 150 recorridos al azar, con 3,168 clics</span></div>
@@ -252,11 +252,6 @@ fn mundo_inicial() -> Mundo
 
 # ---- reglas: estado, producción y OEE
 
-fn corriendo(x: Maquina) -> Bool
-    efectos: ninguno
-=
-    x.estado == Corriendo
-
 # Mantenimiento vencido: horas de husillo mayores que su límite.
 fn vencida(x: Maquina) -> Bool
     efectos: ninguno
@@ -286,7 +281,7 @@ fn producir(x: Maquina) -> Maquina
     efectos: ninguno
     asegura: resultado.min_corriendo + resultado.min_detenida == x.min_corriendo + x.min_detenida + 60
 =
-    si corriendo(x)
+    si x.estado es Corriendo
         hechos = rines_por_hora(x)
         malos = scrap_de_hora(x, hechos)
         x con {
@@ -309,7 +304,7 @@ fn con_falla(m: Mundo, x: Maquina) -> Maquina
 =
     segun fallas_de(m, x)
         [] -> x
-        [f, ..._] -> si corriendo(x) entonces x con { estado: Parada(f.motivo) } sino x
+        [f, ..._] -> si x.estado es Corriendo entonces x con { estado: Parada(f.motivo) } sino x
 
 fn minutos_turno(m: Mundo) -> Flotante
     efectos: ninguno
@@ -503,7 +498,7 @@ fn avanzar(m: Mundo) -> Mundo
     sino
         con_fallas = [con_falla(m, x) para x en m.maquinas]
         # Las que corrían y la falla de esta hora acaba de parar, ya con su motivo.
-        paradas = [nueva para x, nueva en m.maquinas, con_fallas si corriendo(x) y no corriendo(nueva)]
+        paradas = [nueva para x, nueva en m.maquinas, con_fallas si x.estado es Corriendo y no (nueva.estado es Corriendo)]
         despues = [producir(x) para x en con_fallas]
         buenos = terminados(despues) - terminados(m.maquinas)
         malos = suma([x.scrap para x en despues]) - suma([x.scrap para x en m.maquinas])
@@ -868,19 +863,7 @@ fn tarjeta_de(m: Mundo, maq: Maquina) -> Lista[Figura]
 fn colores_caja(fs: Lista[Figura]) -> Lista[Texto]
     efectos: ninguno
 =
-    aplanar([color_de_caja(f) para f en fs])
-
-fn color_de_caja(f: Figura) -> Lista[Texto]
-    efectos: ninguno
-=
-    segun f
-        Rect(a, b, w, h, c) -> []
-        Circulo(a, b, r, c) -> []
-        Letrero(a, b, t, s, c) -> []
-        Linea(a, b, a2, b2, g, c) -> []
-        Etiqueta(a, b, t, s, p, c) -> []
-        Caja(a, b, w, h, r, c) -> [c]
-        Zona(a, b, w, h, ev) -> []
+    [c para Caja(_, _, _, _, _, c) en fs]
 
 fn sin_cambio(a: Mundo, b: Mundo) -> Bool
     efectos: ninguno
@@ -1335,11 +1318,6 @@ fn mundo_inicial() -> Mundo
 
 # ---- reglas: estado, producción y OEE
 
-fn corriendo(x: Maquina) -> Wahrheit
-    effekte: keine
-=
-    x.estado == Corriendo
-
 # Mantenimiento vencido: horas de husillo mayores que su límite.
 fn vencida(x: Maquina) -> Wahrheit
     effekte: keine
@@ -1369,7 +1347,7 @@ fn producir(x: Maquina) -> Maquina
     effekte: keine
     sichert: ergebnis.min_corriendo + ergebnis.min_detenida == x.min_corriendo + x.min_detenida + 60
 =
-    wenn corriendo(x)
+    wenn x.estado ist Corriendo
         hechos = rines_por_hora(x)
         malos = scrap_de_hora(x, hechos)
         x mit {
@@ -1392,7 +1370,7 @@ fn con_falla(m: Mundo, x: Maquina) -> Maquina
 =
     gemäß fallas_de(m, x)
         [] -> x
-        [f, ..._] -> wenn corriendo(x) dann x mit { estado: Parada(f.motivo) } sonst x
+        [f, ..._] -> wenn x.estado ist Corriendo dann x mit { estado: Parada(f.motivo) } sonst x
 
 fn minutos_turno(m: Mundo) -> Gleitkomma
     effekte: keine
@@ -1586,7 +1564,7 @@ fn avanzar(m: Mundo) -> Mundo
     sonst
         con_fallas = [con_falla(m, x) für x in m.maquinas]
         # Las que corrían y la falla de esta hora acaba de parar, ya con su motivo.
-        paradas = [nueva für x, nueva in m.maquinas, con_fallas wenn corriendo(x) und nicht corriendo(nueva)]
+        paradas = [nueva für x, nueva in m.maquinas, con_fallas wenn x.estado ist Corriendo und nicht (nueva.estado ist Corriendo)]
         despues = [producir(x) für x in con_fallas]
         buenos = terminados(despues) - terminados(m.maquinas)
         malos = summe([x.scrap für x in despues]) - summe([x.scrap für x in m.maquinas])
@@ -1951,19 +1929,7 @@ fn tarjeta_de(m: Mundo, maq: Maquina) -> Liste[Figur]
 fn colores_caja(fs: Liste[Figur]) -> Liste[Text]
     effekte: keine
 =
-    abflachen([color_de_caja(f) für f in fs])
-
-fn color_de_caja(f: Figur) -> Liste[Text]
-    effekte: keine
-=
-    gemäß f
-        Rechteck(a, b, w, h, c) -> []
-        Kreis(a, b, r, c) -> []
-        Schild(a, b, t, s, c) -> []
-        Linie(a, b, a2, b2, g, c) -> []
-        Beschriftung(a, b, t, s, p, c) -> []
-        Kasten(a, b, w, h, r, c) -> [c]
-        Zone(a, b, w, h, ev) -> []
+    [c für Kasten(_, _, _, _, _, c) in fs]
 
 fn sin_cambio(a: Mundo, b: Mundo) -> Wahrheit
     effekte: keine
@@ -2317,11 +2283,6 @@ function f_mundo_inicial() {
   try { __r = (() => { let v_linea_a = [f_maquina("A-OP10", "A", "OP10", "Torno CNC: cara exterior", 95, 102, 15, 120, 250), f_maquina("A-OP20", "A", "OP20", "Torno CNC: cara interior", 110, 118, 20, 245, 240), f_maquina("A-OP30", "A", "OP30", "Centro de maquinado: barrenos de birlos y de válvula", 140, 150, 12, 300, 400), f_maquina("A-OP40", "A", "OP40", "Prueba de fugas", 60, 64, 25, 90, 160), f_maquina("A-OP50", "A", "OP50", "Balanceo y medición final", 75, 80, 30, 150, 300)]; let v_linea_b = [f_maquina("B-OP10", "B", "OP10", "Torno CNC: cara exterior", 92, 100, 18, 200, 260), ({...f_maquina("B-OP20", "B", "OP20", "Torno CNC: cara interior", 105, 112, 16, 80, 240), estado: ({c: "Parada", a: ["CambioHerramienta"]})}), f_maquina("B-OP30", "B", "OP30", "Centro de maquinado: barrenos de birlos y de válvula", 135, 146, 10, 352, 360), f_maquina("B-OP40", "B", "OP40", "Prueba de fugas", 62, 66, 22, 158, 160), f_maquina("B-OP50", "B", "OP50", "Balanceo y medición final", 78, 85, 28, 40, 320)]; let v_maquinas = __unir(v_linea_a, v_linea_b); let v_fallas = [({hora: 2, clave: "B-OP10", motivo: "CambioHerramienta"}), ({hora: 3, clave: "B-OP30", motivo: "FallaMecanica"}), ({hora: 5, clave: "A-OP40", motivo: "ProblemaCalidad"}), ({hora: 6, clave: "A-OP10", motivo: "FaltaMaterial"})]; return ({maquinas: v_maquinas, fallas: v_fallas, hora: 0, seleccion: "A-OP10", bitacora: [], aviso: [], siguiente: 1}); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-function f_corriendo(v_x) {
-  let __r;
-  try { __r = __igual(v_x.estado, "Corriendo"); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
-  return __r;
-}
 function f_vencida(v_x) {
   let __r;
   try { __r = (v_x.husillo > v_x.limite); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
@@ -2346,7 +2307,7 @@ function f_scrap_de_hora(v_x, v_hechos) {
 }
 function f_producir(v_x) {
   let __r;
-  try { __r = (f_corriendo(v_x) ? (() => { let v_hechos = f_rines_por_hora(v_x); let v_malos = f_scrap_de_hora(v_x, v_hechos); return ({...v_x, buenos: ((v_x.buenos + v_hechos) - v_malos), scrap: (v_x.scrap + v_malos), husillo: (v_x.husillo + 1), min_corriendo: (v_x.min_corriendo + 60)}); })() : ({...v_x, min_detenida: (v_x.min_detenida + 60)})); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (((__t1) => (__t1 === "Corriendo" || (__t1 && __t1.c === "Corriendo")))(v_x.estado) ? (() => { let v_hechos = f_rines_por_hora(v_x); let v_malos = f_scrap_de_hora(v_x, v_hechos); return ({...v_x, buenos: ((v_x.buenos + v_hechos) - v_malos), scrap: (v_x.scrap + v_malos), husillo: (v_x.husillo + 1), min_corriendo: (v_x.min_corriendo + 60)}); })() : ({...v_x, min_detenida: (v_x.min_detenida + 60)})); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   { const v_resultado = (__r && typeof __r === "object" && "ok" in __r) ? __r.v : __r;
     if (!(__r && __r.ok === false) && !(__igual((v_resultado.min_corriendo + v_resultado.min_detenida), ((v_x.min_corriendo + v_x.min_detenida) + 60)))) throw new ContratoRoto("contrato roto: «producir» asegura resultado.min_corriendo + resultado.min_detenida == x.min_corriendo + x.min_detenida + 60"); }
   return __r;
@@ -2358,7 +2319,7 @@ function f_fallas_de(v_m, v_x) {
 }
 function f_con_falla(v_m, v_x) {
   let __r;
-  try { __r = (() => { const __t1 = f_fallas_de(v_m, v_x); if ((Array.isArray(__t1) && __t1.length === 0)) {  return v_x; } if ((Array.isArray(__t1) && __t1.length >= 1 && true)) { const v_f = __t1[0]; const v__ = __t1.slice(1); return (f_corriendo(v_x) ? ({...v_x, estado: ({c: "Parada", a: [v_f.motivo]})}) : v_x); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t2 = f_fallas_de(v_m, v_x); if ((Array.isArray(__t2) && __t2.length === 0)) {  return v_x; } if ((Array.isArray(__t2) && __t2.length >= 1 && true)) { const v_f = __t2[0]; const v__ = __t2.slice(1); return (((__t3) => (__t3 === "Corriendo" || (__t3 && __t3.c === "Corriendo")))(v_x.estado) ? ({...v_x, estado: ({c: "Parada", a: [v_f.motivo]})}) : v_x); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_minutos_turno(v_m) {
@@ -2399,37 +2360,37 @@ function f_oee_planta(v_m) {
 }
 function f_nombre_motivo(v_mo) {
   let __r;
-  try { __r = (() => { const __t2 = v_mo; if (__t2 === "FaltaMaterial") {  return "falta de material"; } if (__t2 === "CambioHerramienta") {  return "cambio de herramienta"; } if (__t2 === "FallaMecanica") {  return "falla mecánica"; } if (__t2 === "ProblemaCalidad") {  return "problema de calidad"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t4 = v_mo; if (__t4 === "FaltaMaterial") {  return "falta de material"; } if (__t4 === "CambioHerramienta") {  return "cambio de herramienta"; } if (__t4 === "FallaMecanica") {  return "falla mecánica"; } if (__t4 === "ProblemaCalidad") {  return "problema de calidad"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_nombre_mantto(v_t) {
   let __r;
-  try { __r = (() => { const __t3 = v_t; if (__t3 === "Preventivo") {  return "preventivo"; } if (__t3 === "Correctivo") {  return "correctivo"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t5 = v_t; if (__t5 === "Preventivo") {  return "preventivo"; } if (__t5 === "Correctivo") {  return "correctivo"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_estado_largo(v_e) {
   let __r;
-  try { __r = (() => { const __t4 = v_e; if (__t4 === "Corriendo") {  return "Corriendo"; } if ((__t4 && __t4.c === "Parada" && true)) { const v_mo = __t4.a[0]; return __unir("Parada: ", f_nombre_motivo(v_mo)); } if ((__t4 && __t4.c === "Mantenimiento" && true)) { const v_t = __t4.a[0]; return __unir("En mantenimiento ", f_nombre_mantto(v_t)); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t6 = v_e; if (__t6 === "Corriendo") {  return "Corriendo"; } if ((__t6 && __t6.c === "Parada" && true)) { const v_mo = __t6.a[0]; return __unir("Parada: ", f_nombre_motivo(v_mo)); } if ((__t6 && __t6.c === "Mantenimiento" && true)) { const v_t = __t6.a[0]; return __unir("En mantenimiento ", f_nombre_mantto(v_t)); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_estado_corto(v_e) {
   let __r;
-  try { __r = (() => { const __t5 = v_e; if (__t5 === "Corriendo") {  return "CORRIENDO"; } if ((__t5 && __t5.c === "Parada" && true)) {  return "PARADA"; } if ((__t5 && __t5.c === "Mantenimiento" && true)) {  return "MANTENIMIENTO"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t7 = v_e; if (__t7 === "Corriendo") {  return "CORRIENDO"; } if ((__t7 && __t7.c === "Parada" && true)) {  return "PARADA"; } if ((__t7 && __t7.c === "Mantenimiento" && true)) {  return "MANTENIMIENTO"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_detalle_estado(v_e) {
   let __r;
-  try { __r = (() => { const __t6 = v_e; if (__t6 === "Corriendo") {  return []; } if ((__t6 && __t6.c === "Parada" && true)) { const v_mo = __t6.a[0]; return [f_nombre_motivo(v_mo)]; } if ((__t6 && __t6.c === "Mantenimiento" && true)) { const v_t = __t6.a[0]; return [f_nombre_mantto(v_t)]; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t8 = v_e; if (__t8 === "Corriendo") {  return []; } if ((__t8 && __t8.c === "Parada" && true)) { const v_mo = __t8.a[0]; return [f_nombre_motivo(v_mo)]; } if ((__t8 && __t8.c === "Mantenimiento" && true)) { const v_t = __t8.a[0]; return [f_nombre_mantto(v_t)]; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_color_estado(v_e) {
   let __r;
-  try { __r = (() => { const __t7 = v_e; if (__t7 === "Corriendo") {  return C_VERDE; } if ((__t7 && __t7.c === "Parada" && true)) {  return C_ROJO; } if ((__t7 && __t7.c === "Mantenimiento" && true)) {  return C_AZUL; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t9 = v_e; if (__t9 === "Corriendo") {  return C_VERDE; } if ((__t9 && __t9.c === "Parada" && true)) {  return C_ROJO; } if ((__t9 && __t9.c === "Mantenimiento" && true)) {  return C_AZUL; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_fondo_estado(v_e) {
   let __r;
-  try { __r = (() => { const __t8 = v_e; if (__t8 === "Corriendo") {  return C_VERDE_SUAVE; } if ((__t8 && __t8.c === "Parada" && true)) {  return C_ROJO_SUAVE; } if ((__t8 && __t8.c === "Mantenimiento" && true)) {  return C_AZUL_SUAVE; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t10 = v_e; if (__t10 === "Corriendo") {  return C_VERDE_SUAVE; } if ((__t10 && __t10.c === "Parada" && true)) {  return C_ROJO_SUAVE; } if ((__t10 && __t10.c === "Mantenimiento" && true)) {  return C_AZUL_SUAVE; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_pct(v_x) {
@@ -2444,7 +2405,7 @@ function f_pct_turno(v_m, v_x) {
 }
 function f_texto_rechazo(v_r) {
   let __r;
-  try { __r = (() => { const __t9 = v_r; if (__t9 === "ArrancarEnMantenimiento") {  return "está en mantenimiento; termina el mantenimiento para arrancarla"; } if (__t9 === "YaEnMantenimiento") {  return "ya está en mantenimiento"; } if (__t9 === "SinMantenimiento") {  return "no está en mantenimiento; no hay mantenimiento que terminar"; } if (__t9 === "PararEnMantenimiento") {  return "está en mantenimiento; ya está detenida"; } if (__t9 === "MismoMotivo") {  return "ya está parada por ese motivo"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t11 = v_r; if (__t11 === "ArrancarEnMantenimiento") {  return "está en mantenimiento; termina el mantenimiento para arrancarla"; } if (__t11 === "YaEnMantenimiento") {  return "ya está en mantenimiento"; } if (__t11 === "SinMantenimiento") {  return "no está en mantenimiento; no hay mantenimiento que terminar"; } if (__t11 === "PararEnMantenimiento") {  return "está en mantenimiento; ya está detenida"; } if (__t11 === "MismoMotivo") {  return "ya está parada por ese motivo"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_maquinas_con(v_m, v_clave) {
@@ -2454,12 +2415,12 @@ function f_maquinas_con(v_m, v_clave) {
 }
 function f_hacer(v_m, v_clave, v_mando) {
   let __r;
-  try { __r = (() => { const __t10 = f_maquinas_con(v_m, v_clave); if ((Array.isArray(__t10) && __t10.length === 1 && true)) { const v_x = __t10[0]; return f_mandar(v_m, v_x, v_mando); } if (true) {  return v_m; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t12 = f_maquinas_con(v_m, v_clave); if ((Array.isArray(__t12) && __t12.length === 1 && true)) { const v_x = __t12[0]; return f_mandar(v_m, v_x, v_mando); } if (true) {  return v_m; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_mandar(v_m, v_x, v_mando) {
   let __r;
-  try { __r = (() => { const __t11 = v_mando; if (__t11 === "Arrancar") {  return (() => { const __t12 = v_x.estado; if (__t12 === "Corriendo") {  return v_m; } if ((__t12 && __t12.c === "Parada" && true)) {  return f_registrar(v_m, ({...v_x, estado: "Corriendo"}), "arranca"); } if ((__t12 && __t12.c === "Mantenimiento" && true)) {  return f_rechazar(v_m, v_x, "ArrancarEnMantenimiento"); } throw new Error("segun sin caso"); })(); } if ((__t11 && __t11.c === "Parar" && true)) { const v_mo = __t11.a[0]; return (() => { const __t13 = v_x.estado; if (__t13 === "Corriendo") {  return f_registrar(v_m, ({...v_x, estado: ({c: "Parada", a: [v_mo]})}), __unir("se para por ", f_nombre_motivo(v_mo))); } if ((__t13 && __t13.c === "Parada" && true)) { const v_actual = __t13.a[0]; return (__igual(v_actual, v_mo) ? f_rechazar(v_m, v_x, "MismoMotivo") : f_registrar(v_m, ({...v_x, estado: ({c: "Parada", a: [v_mo]})}), __unir("cambia el motivo de paro a ", f_nombre_motivo(v_mo)))); } if ((__t13 && __t13.c === "Mantenimiento" && true)) {  return f_rechazar(v_m, v_x, "PararEnMantenimiento"); } throw new Error("segun sin caso"); })(); } if ((__t11 && __t11.c === "Mandar" && true)) { const v_t = __t11.a[0]; return (() => { const __t14 = v_x.estado; if ((__t14 && __t14.c === "Mantenimiento" && true)) {  return f_rechazar(v_m, v_x, "YaEnMantenimiento"); } if ((__t14 === "Corriendo" || (__t14 && __t14.c === "Parada" && true))) {  return f_registrar(v_m, ({...v_x, estado: ({c: "Mantenimiento", a: [v_t]})}), __unir("entra a mantenimiento ", f_nombre_mantto(v_t))); } throw new Error("segun sin caso"); })(); } if (__t11 === "Terminar") {  return (() => { const __t15 = v_x.estado; if ((__t15 && __t15.c === "Mantenimiento" && true)) { const v_t = __t15.a[0]; return f_registrar(v_m, ({...v_x, estado: "Corriendo", husillo: 0}), __unir(__unir("termina mantenimiento ", f_nombre_mantto(v_t)), "; husillo en 0 h")); } if ((__t15 === "Corriendo" || (__t15 && __t15.c === "Parada" && true))) {  return f_rechazar(v_m, v_x, "SinMantenimiento"); } throw new Error("segun sin caso"); })(); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t13 = v_mando; if (__t13 === "Arrancar") {  return (() => { const __t14 = v_x.estado; if (__t14 === "Corriendo") {  return v_m; } if ((__t14 && __t14.c === "Parada" && true)) {  return f_registrar(v_m, ({...v_x, estado: "Corriendo"}), "arranca"); } if ((__t14 && __t14.c === "Mantenimiento" && true)) {  return f_rechazar(v_m, v_x, "ArrancarEnMantenimiento"); } throw new Error("segun sin caso"); })(); } if ((__t13 && __t13.c === "Parar" && true)) { const v_mo = __t13.a[0]; return (() => { const __t15 = v_x.estado; if (__t15 === "Corriendo") {  return f_registrar(v_m, ({...v_x, estado: ({c: "Parada", a: [v_mo]})}), __unir("se para por ", f_nombre_motivo(v_mo))); } if ((__t15 && __t15.c === "Parada" && true)) { const v_actual = __t15.a[0]; return (__igual(v_actual, v_mo) ? f_rechazar(v_m, v_x, "MismoMotivo") : f_registrar(v_m, ({...v_x, estado: ({c: "Parada", a: [v_mo]})}), __unir("cambia el motivo de paro a ", f_nombre_motivo(v_mo)))); } if ((__t15 && __t15.c === "Mantenimiento" && true)) {  return f_rechazar(v_m, v_x, "PararEnMantenimiento"); } throw new Error("segun sin caso"); })(); } if ((__t13 && __t13.c === "Mandar" && true)) { const v_t = __t13.a[0]; return (() => { const __t16 = v_x.estado; if ((__t16 && __t16.c === "Mantenimiento" && true)) {  return f_rechazar(v_m, v_x, "YaEnMantenimiento"); } if ((__t16 === "Corriendo" || (__t16 && __t16.c === "Parada" && true))) {  return f_registrar(v_m, ({...v_x, estado: ({c: "Mantenimiento", a: [v_t]})}), __unir("entra a mantenimiento ", f_nombre_mantto(v_t))); } throw new Error("segun sin caso"); })(); } if (__t13 === "Terminar") {  return (() => { const __t17 = v_x.estado; if ((__t17 && __t17.c === "Mantenimiento" && true)) { const v_t = __t17.a[0]; return f_registrar(v_m, ({...v_x, estado: "Corriendo", husillo: 0}), __unir(__unir("termina mantenimiento ", f_nombre_mantto(v_t)), "; husillo en 0 h")); } if ((__t17 === "Corriendo" || (__t17 && __t17.c === "Parada" && true))) {  return f_rechazar(v_m, v_x, "SinMantenimiento"); } throw new Error("segun sin caso"); })(); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_rechazar(v_m, v_x, v_r) {
@@ -2484,12 +2445,12 @@ function f_terminados(v_xs) {
 }
 function f_avanzar(v_m) {
   let __r;
-  try { __r = ((v_m.hora >= C_HORAS_TURNO) ? ({...v_m, aviso: ["el turno ya terminó (hora 8 de 8): no se puede avanzar; reinicia el turno"]}) : (() => { let v_con_fallas = (v_m.maquinas).map((v_x) => f_con_falla(v_m, v_x)); let v_paradas = (((__t16) => (v_m.maquinas).slice(0, __t16.length).flatMap((v_x, __i) => { const v_nueva = __t16[__i]; return ((f_corriendo(v_x) && (!f_corriendo(v_nueva)))) ? [v_nueva] : []; }))(v_con_fallas)); let v_despues = (v_con_fallas).map((v_x) => f_producir(v_x)); let v_buenos = (f_terminados(v_despues) - f_terminados(v_m.maquinas)); let v_malos = (((v_despues).map((v_x) => v_x.scrap)).reduce((s, v) => s + v, 0) - ((v_m.maquinas).map((v_x) => v_x.scrap)).reduce((s, v) => s + v, 0)); let v_renglones_falla = (v_paradas).flatMap((v_x, v_k) => (true) ? [({numero: (v_m.siguiente + v_k), hora: v_m.hora, clave: v_x.clave, detalle: __unir("falla programada: ", f_estado_largo(v_x.estado))})] : []); let v_n = (v_paradas).length; let v_renglon_hora = ({numero: (v_m.siguiente + v_n), hora: v_m.hora, clave: "turno", detalle: __unir(__unir(__unir(__unir(__unir(__unir(__unir(__unir("hora ", String(v_m.hora)), " → "), String((v_m.hora + 1))), ": +"), String(v_buenos)), " rines terminados, +"), String(v_malos)), " scrap")}); let v_nuevos = (__unir([v_renglon_hora], v_renglones_falla)).map((v_r, v___p) => [v_r, v___p]).filter(([v_r, v___p]) => true).map(([v_r, v___p]) => [v_r, v___p, [(-v_r.numero)]]).sort((a, b) => __cmpClaves(a[2], b[2])).map(([v_r, v___p]) => v_r); return ({...v_m, maquinas: v_despues, hora: (v_m.hora + 1), bitacora: __unir(v_nuevos, v_m.bitacora), aviso: [], siguiente: ((v_m.siguiente + v_n) + 1)}); })()); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = ((v_m.hora >= C_HORAS_TURNO) ? ({...v_m, aviso: ["el turno ya terminó (hora 8 de 8): no se puede avanzar; reinicia el turno"]}) : (() => { let v_con_fallas = (v_m.maquinas).map((v_x) => f_con_falla(v_m, v_x)); let v_paradas = (((__t18) => (v_m.maquinas).slice(0, __t18.length).flatMap((v_x, __i) => { const v_nueva = __t18[__i]; return ((((__t19) => (__t19 === "Corriendo" || (__t19 && __t19.c === "Corriendo")))(v_x.estado) && (!((__t20) => (__t20 === "Corriendo" || (__t20 && __t20.c === "Corriendo")))(v_nueva.estado)))) ? [v_nueva] : []; }))(v_con_fallas)); let v_despues = (v_con_fallas).map((v_x) => f_producir(v_x)); let v_buenos = (f_terminados(v_despues) - f_terminados(v_m.maquinas)); let v_malos = (((v_despues).map((v_x) => v_x.scrap)).reduce((s, v) => s + v, 0) - ((v_m.maquinas).map((v_x) => v_x.scrap)).reduce((s, v) => s + v, 0)); let v_renglones_falla = (v_paradas).flatMap((v_x, v_k) => (true) ? [({numero: (v_m.siguiente + v_k), hora: v_m.hora, clave: v_x.clave, detalle: __unir("falla programada: ", f_estado_largo(v_x.estado))})] : []); let v_n = (v_paradas).length; let v_renglon_hora = ({numero: (v_m.siguiente + v_n), hora: v_m.hora, clave: "turno", detalle: __unir(__unir(__unir(__unir(__unir(__unir(__unir(__unir("hora ", String(v_m.hora)), " → "), String((v_m.hora + 1))), ": +"), String(v_buenos)), " rines terminados, +"), String(v_malos)), " scrap")}); let v_nuevos = (__unir([v_renglon_hora], v_renglones_falla)).map((v_r, v___p) => [v_r, v___p]).filter(([v_r, v___p]) => true).map(([v_r, v___p]) => [v_r, v___p, [(-v_r.numero)]]).sort((a, b) => __cmpClaves(a[2], b[2])).map(([v_r, v___p]) => v_r); return ({...v_m, maquinas: v_despues, hora: (v_m.hora + 1), bitacora: __unir(v_nuevos, v_m.bitacora), aviso: [], siguiente: ((v_m.siguiente + v_n) + 1)}); })()); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_actualizar(v_m, v_e) {
   let __r;
-  try { __r = (() => { const __t17 = v_e; if ((__t17 && __t17.c === "Seleccionar" && true)) { const v_clave = __t17.a[0]; return ({...v_m, seleccion: v_clave, aviso: []}); } if ((__t17 && __t17.c === "Hacer" && true && true)) { const v_clave = __t17.a[0]; const v_mando = __t17.a[1]; return f_hacer(v_m, v_clave, v_mando); } if (__t17 === "AvanzarHora") {  return f_avanzar(v_m); } if (__t17 === "Reiniciar") {  return f_mundo_inicial(); } if (__t17 === "CerrarAviso") {  return ({...v_m, aviso: []}); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t21 = v_e; if ((__t21 && __t21.c === "Seleccionar" && true)) { const v_clave = __t21.a[0]; return ({...v_m, seleccion: v_clave, aviso: []}); } if ((__t21 && __t21.c === "Hacer" && true && true)) { const v_clave = __t21.a[0]; const v_mando = __t21.a[1]; return f_hacer(v_m, v_clave, v_mando); } if (__t21 === "AvanzarHora") {  return f_avanzar(v_m); } if (__t21 === "Reiniciar") {  return f_mundo_inicial(); } if (__t21 === "CerrarAviso") {  return ({...v_m, aviso: []}); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_dibujar(v_m) {
@@ -2499,7 +2460,7 @@ function f_dibujar(v_m) {
 }
 function f_encabezado(v_m) {
   let __r;
-  try { __r = (() => { let v_paradas = ((v_m.maquinas).filter((v_x) => ((__t18) => (__t18 === "Parada" || (__t18 && __t18.c === "Parada")))(v_x.estado)).map((v_x) => v_x)).length; let v_mantto = ((v_m.maquinas).filter((v_x) => ((__t19) => (__t19 === "Mantenimiento" || (__t19 && __t19.c === "Mantenimiento")))(v_x.estado)).map((v_x) => v_x)).length; let v_vencidas = ((v_m.maquinas).filter((v_x) => f_vencida(v_x)).map((v_x) => v_x)).length; let v_buenos = f_terminados(v_m.maquinas); let v_malos = ((v_m.maquinas).map((v_x) => v_x.scrap)).reduce((s, v) => s + v, 0); let v_franja = [({c: "Rect", a: [0, 0, C_ANCHO, 84, C_OSCURO]}), ({c: "Rect", a: [0, 84, C_ANCHO, 4, C_ACENTO]}), ({c: "Etiqueta", a: [24, 34, "GEMELO DIGITAL · PLANTA DE RINES", 14, 700, C_ACENTO]}), ({c: "Etiqueta", a: [24, 58, "Maquinado de rines de aluminio · datos inventados", 12, 400, C_GRIS_CLARO]})]; let v_indicadores = __unir(__unir(__unir(__unir(__unir(__unir(f_indicador(330, "OEE de la planta", f_pct_turno(v_m, f_oee_planta(v_m)), C_ACENTO), f_indicador(452, "rines terminados", String(v_buenos), C_VERDE)), f_indicador(548, "scrap", String(v_malos), C_ROJO)), f_indicador(618, "paradas", String(v_paradas), C_ROJO)), f_indicador(688, "en mantenimiento", String(v_mantto), C_AZUL)), f_indicador(796, "mant. vencidos", String(v_vencidas), C_ROJO)), f_indicador(892, "hora del turno", __unir(String(v_m.hora), " / 8"), C_BLANCO)); let v_botones = __unir(f_boton(990, 24, 124, 36, "Avanzar 1 hora", "AvanzarHora", C_ACENTO, C_TINTA), f_boton(1124, 24, 96, 36, "Reiniciar", "Reiniciar", "#3a4654", C_BLANCO)); return __unir(__unir(v_franja, v_indicadores), v_botones); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_paradas = ((v_m.maquinas).filter((v_x) => ((__t22) => (__t22 === "Parada" || (__t22 && __t22.c === "Parada")))(v_x.estado)).map((v_x) => v_x)).length; let v_mantto = ((v_m.maquinas).filter((v_x) => ((__t23) => (__t23 === "Mantenimiento" || (__t23 && __t23.c === "Mantenimiento")))(v_x.estado)).map((v_x) => v_x)).length; let v_vencidas = ((v_m.maquinas).filter((v_x) => f_vencida(v_x)).map((v_x) => v_x)).length; let v_buenos = f_terminados(v_m.maquinas); let v_malos = ((v_m.maquinas).map((v_x) => v_x.scrap)).reduce((s, v) => s + v, 0); let v_franja = [({c: "Rect", a: [0, 0, C_ANCHO, 84, C_OSCURO]}), ({c: "Rect", a: [0, 84, C_ANCHO, 4, C_ACENTO]}), ({c: "Etiqueta", a: [24, 34, "GEMELO DIGITAL · PLANTA DE RINES", 14, 700, C_ACENTO]}), ({c: "Etiqueta", a: [24, 58, "Maquinado de rines de aluminio · datos inventados", 12, 400, C_GRIS_CLARO]})]; let v_indicadores = __unir(__unir(__unir(__unir(__unir(__unir(f_indicador(330, "OEE de la planta", f_pct_turno(v_m, f_oee_planta(v_m)), C_ACENTO), f_indicador(452, "rines terminados", String(v_buenos), C_VERDE)), f_indicador(548, "scrap", String(v_malos), C_ROJO)), f_indicador(618, "paradas", String(v_paradas), C_ROJO)), f_indicador(688, "en mantenimiento", String(v_mantto), C_AZUL)), f_indicador(796, "mant. vencidos", String(v_vencidas), C_ROJO)), f_indicador(892, "hora del turno", __unir(String(v_m.hora), " / 8"), C_BLANCO)); let v_botones = __unir(f_boton(990, 24, 124, 36, "Avanzar 1 hora", "AvanzarHora", C_ACENTO, C_TINTA), f_boton(1124, 24, 96, 36, "Reiniciar", "Reiniciar", "#3a4654", C_BLANCO)); return __unir(__unir(v_franja, v_indicadores), v_botones); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_indicador(v_x, v_nombre, v_valor, v_color) {
@@ -2544,12 +2505,12 @@ function f_tarjeta(v_m, v_x, v_px, v_py) {
 }
 function f_nombre_corto(v_op) {
   let __r;
-  try { __r = (() => { const __t20 = v_op; if (((__t20 === "OP10") || (__t20 === "OP20"))) {  return "Torno CNC"; } if ((__t20 === "OP30")) {  return "Centro maq."; } if ((__t20 === "OP40")) {  return "Prueba fugas"; } if ((__t20 === "OP50")) {  return "Balanceo"; } if (true) {  return v_op; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t24 = v_op; if (((__t24 === "OP10") || (__t24 === "OP20"))) {  return "Torno CNC"; } if ((__t24 === "OP30")) {  return "Centro maq."; } if ((__t24 === "OP40")) {  return "Prueba fugas"; } if ((__t24 === "OP50")) {  return "Balanceo"; } if (true) {  return v_op; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_panel(v_m) {
   let __r;
-  try { __r = (() => { let v_fondo = [({c: "Caja", a: [C_PANEL_X, C_PLANO_Y, C_PANEL_ANCHO, 650, 10, C_BLANCO]}), ({c: "Etiqueta", a: [(C_PANEL_X + 16), (C_PLANO_Y + 24), "MÁQUINA SELECCIONADA", 11, 700, C_GRIS]})]; return (() => { const __t21 = f_maquinas_con(v_m, v_m.seleccion); if ((Array.isArray(__t21) && __t21.length === 1 && true)) { const v_x = __t21[0]; return __unir(v_fondo, f_ficha(v_m, v_x)); } if (true) {  return __unir(v_fondo, [({c: "Etiqueta", a: [(C_PANEL_X + 16), (C_PLANO_Y + 56), "Elige una máquina en el plano", 13, 400, C_GRIS]})]); } throw new Error("segun sin caso"); })(); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_fondo = [({c: "Caja", a: [C_PANEL_X, C_PLANO_Y, C_PANEL_ANCHO, 650, 10, C_BLANCO]}), ({c: "Etiqueta", a: [(C_PANEL_X + 16), (C_PLANO_Y + 24), "MÁQUINA SELECCIONADA", 11, 700, C_GRIS]})]; return (() => { const __t25 = f_maquinas_con(v_m, v_m.seleccion); if ((Array.isArray(__t25) && __t25.length === 1 && true)) { const v_x = __t25[0]; return __unir(v_fondo, f_ficha(v_m, v_x)); } if (true) {  return __unir(v_fondo, [({c: "Etiqueta", a: [(C_PANEL_X + 16), (C_PLANO_Y + 56), "Elige una máquina en el plano", 13, 400, C_GRIS]})]); } throw new Error("segun sin caso"); })(); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_ficha(v_m, v_x) {
@@ -2559,7 +2520,7 @@ function f_ficha(v_m, v_x) {
 }
 function f_dato(v_px, v_y, v_par, v_color) {
   let __r;
-  try { __r = (() => { const __t22 = v_par; if ((Array.isArray(__t22) && __t22.length === 2 && true && true)) { const v_nombre = __t22[0]; const v_valor = __t22[1]; return [({c: "Etiqueta", a: [v_px, v_y, v_nombre, 12, 400, C_GRIS]}), ({c: "Etiqueta", a: [(v_px + 170), v_y, v_valor, 12, 700, v_color]})]; } if (true) {  return []; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t26 = v_par; if ((Array.isArray(__t26) && __t26.length === 2 && true && true)) { const v_nombre = __t26[0]; const v_valor = __t26[1]; return [({c: "Etiqueta", a: [v_px, v_y, v_nombre, 12, 400, C_GRIS]}), ({c: "Etiqueta", a: [(v_px + 170), v_y, v_valor, 12, 700, v_color]})]; } if (true) {  return []; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_botones_accion(v_x, v_px, v_y) {
@@ -2579,7 +2540,7 @@ function f_renglon(v_r, v_y) {
 }
 function f_correr(v_m, v_pasos) {
   let __r;
-  try { __r = (() => { const __t23 = v_pasos; if ((Array.isArray(__t23) && __t23.length === 0)) {  return v_m; } if ((Array.isArray(__t23) && __t23.length >= 1 && true)) { const v_paso = __t23[0]; const v_resto = __t23.slice(1); return f_correr(f_actualizar(v_m, v_paso), v_resto); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t27 = v_pasos; if ((Array.isArray(__t27) && __t27.length === 0)) {  return v_m; } if ((Array.isArray(__t27) && __t27.length >= 1 && true)) { const v_paso = __t27[0]; const v_resto = __t27.slice(1); return f_correr(f_actualizar(v_m, v_paso), v_resto); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_maq(v_m, v_clave) {
@@ -2594,22 +2555,22 @@ function f_r_otras(v_m, v_clave) {
 }
 function f_r_corre(v_e) {
   let __r;
-  try { __r = (() => { const __t24 = v_e; if (__t24 === "Corriendo") {  return true; } if ((__t24 && __t24.c === "Parada" && true)) {  return false; } if ((__t24 && __t24.c === "Mantenimiento" && true)) {  return false; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t28 = v_e; if (__t28 === "Corriendo") {  return true; } if ((__t28 && __t28.c === "Parada" && true)) {  return false; } if ((__t28 && __t28.c === "Mantenimiento" && true)) {  return false; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_parada(v_e) {
   let __r;
-  try { __r = (() => { const __t25 = v_e; if (__t25 === "Corriendo") {  return false; } if ((__t25 && __t25.c === "Parada" && true)) {  return true; } if ((__t25 && __t25.c === "Mantenimiento" && true)) {  return false; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t29 = v_e; if (__t29 === "Corriendo") {  return false; } if ((__t29 && __t29.c === "Parada" && true)) {  return true; } if ((__t29 && __t29.c === "Mantenimiento" && true)) {  return false; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_mantto(v_e) {
   let __r;
-  try { __r = (() => { const __t26 = v_e; if (__t26 === "Corriendo") {  return false; } if ((__t26 && __t26.c === "Parada" && true)) {  return false; } if ((__t26 && __t26.c === "Mantenimiento" && true)) {  return true; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t30 = v_e; if (__t30 === "Corriendo") {  return false; } if ((__t30 && __t30.c === "Parada" && true)) {  return false; } if ((__t30 && __t30.c === "Mantenimiento" && true)) {  return true; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_estado_al_empezar(v_m, v_maq) {
   let __r;
-  try { __r = (() => { const __t27 = (v_m.fallas).filter((v_f) => (__igual(v_f.hora, v_m.hora) && __igual(v_f.clave, v_maq.clave))).map((v_f) => v_f.motivo); if ((Array.isArray(__t27) && __t27.length === 0)) {  return v_maq.estado; } if ((Array.isArray(__t27) && __t27.length >= 1 && true)) { const v_mo = __t27[0]; const v__ = __t27.slice(1); return (f_r_corre(v_maq.estado) ? ({c: "Parada", a: [v_mo]}) : v_maq.estado); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t31 = (v_m.fallas).filter((v_f) => (__igual(v_f.hora, v_m.hora) && __igual(v_f.clave, v_maq.clave))).map((v_f) => v_f.motivo); if ((Array.isArray(__t31) && __t31.length === 0)) {  return v_maq.estado; } if ((Array.isArray(__t31) && __t31.length >= 1 && true)) { const v_mo = __t31[0]; const v__ = __t31.slice(1); return (f_r_corre(v_maq.estado) ? ({c: "Parada", a: [v_mo]}) : v_maq.estado); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_hora(v_m, v_maq) {
@@ -2654,12 +2615,7 @@ function f_tarjeta_de(v_m, v_maq) {
 }
 function f_colores_caja(v_fs) {
   let __r;
-  try { __r = ((v_fs).map((v_f) => f_color_de_caja(v_f))).flat(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
-  return __r;
-}
-function f_color_de_caja(v_f) {
-  let __r;
-  try { __r = (() => { const __t28 = v_f; if ((__t28 && __t28.c === "Rect" && true && true && true && true && true)) { const v_a = __t28.a[0]; const v_b = __t28.a[1]; const v_w = __t28.a[2]; const v_h = __t28.a[3]; const v_c = __t28.a[4]; return []; } if ((__t28 && __t28.c === "Circulo" && true && true && true && true)) { const v_a = __t28.a[0]; const v_b = __t28.a[1]; const v_r = __t28.a[2]; const v_c = __t28.a[3]; return []; } if ((__t28 && __t28.c === "Letrero" && true && true && true && true && true)) { const v_a = __t28.a[0]; const v_b = __t28.a[1]; const v_t = __t28.a[2]; const v_s = __t28.a[3]; const v_c = __t28.a[4]; return []; } if ((__t28 && __t28.c === "Linea" && true && true && true && true && true && true)) { const v_a = __t28.a[0]; const v_b = __t28.a[1]; const v_a2 = __t28.a[2]; const v_b2 = __t28.a[3]; const v_g = __t28.a[4]; const v_c = __t28.a[5]; return []; } if ((__t28 && __t28.c === "Etiqueta" && true && true && true && true && true && true)) { const v_a = __t28.a[0]; const v_b = __t28.a[1]; const v_t = __t28.a[2]; const v_s = __t28.a[3]; const v_p = __t28.a[4]; const v_c = __t28.a[5]; return []; } if ((__t28 && __t28.c === "Caja" && true && true && true && true && true && true)) { const v_a = __t28.a[0]; const v_b = __t28.a[1]; const v_w = __t28.a[2]; const v_h = __t28.a[3]; const v_r = __t28.a[4]; const v_c = __t28.a[5]; return [v_c]; } if ((__t28 && __t28.c === "Zona" && true && true && true && true && true)) { const v_a = __t28.a[0]; const v_b = __t28.a[1]; const v_w = __t28.a[2]; const v_h = __t28.a[3]; const v_ev = __t28.a[4]; return []; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (v_fs).flatMap((__t32) => { if (!(__t32 && __t32.c === "Caja" && true && true && true && true && true && true)) return []; const v_c = __t32.a[5]; return (true) ? [v_c] : []; }); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_sin_cambio(v_a, v_b) {
@@ -2674,17 +2630,17 @@ function f_panel_de(v_m, v_clave) {
 }
 function f_r_primer_motivo(v_motivos, v_si_vacia) {
   let __r;
-  try { __r = (() => { const __t29 = v_motivos; if ((Array.isArray(__t29) && __t29.length === 0)) {  return v_si_vacia; } if ((Array.isArray(__t29) && __t29.length >= 1 && true)) { const v_primero = __t29[0]; const v__ = __t29.slice(1); return v_primero; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t33 = v_motivos; if ((Array.isArray(__t33) && __t33.length === 0)) {  return v_si_vacia; } if ((Array.isArray(__t33) && __t33.length >= 1 && true)) { const v_primero = __t33[0]; const v__ = __t33.slice(1); return v_primero; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_color(v_e) {
   let __r;
-  try { __r = (() => { const __t30 = v_e; if (__t30 === "Corriendo") {  return "#2e8b57"; } if ((__t30 && __t30.c === "Parada" && true)) {  return "#c0392b"; } if ((__t30 && __t30.c === "Mantenimiento" && true)) {  return "#2f6fb3"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t34 = v_e; if (__t34 === "Corriendo") {  return "#2e8b57"; } if ((__t34 && __t34.c === "Parada" && true)) {  return "#c0392b"; } if ((__t34 && __t34.c === "Mantenimiento" && true)) {  return "#2f6fb3"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_texto_estado(v_e) {
   let __r;
-  try { __r = (() => { const __t31 = v_e; if (__t31 === "Corriendo") {  return "Corriendo"; } if ((__t31 && __t31.c === "Parada" && __t31.a[0] === "FaltaMaterial")) {  return "Parada: falta de material"; } if ((__t31 && __t31.c === "Parada" && __t31.a[0] === "CambioHerramienta")) {  return "Parada: cambio de herramienta"; } if ((__t31 && __t31.c === "Parada" && __t31.a[0] === "FallaMecanica")) {  return "Parada: falla mecánica"; } if ((__t31 && __t31.c === "Parada" && __t31.a[0] === "ProblemaCalidad")) {  return "Parada: problema de calidad"; } if ((__t31 && __t31.c === "Mantenimiento" && __t31.a[0] === "Preventivo")) {  return "En mantenimiento preventivo"; } if ((__t31 && __t31.c === "Mantenimiento" && __t31.a[0] === "Correctivo")) {  return "En mantenimiento correctivo"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t35 = v_e; if (__t35 === "Corriendo") {  return "Corriendo"; } if ((__t35 && __t35.c === "Parada" && __t35.a[0] === "FaltaMaterial")) {  return "Parada: falta de material"; } if ((__t35 && __t35.c === "Parada" && __t35.a[0] === "CambioHerramienta")) {  return "Parada: cambio de herramienta"; } if ((__t35 && __t35.c === "Parada" && __t35.a[0] === "FallaMecanica")) {  return "Parada: falla mecánica"; } if ((__t35 && __t35.c === "Parada" && __t35.a[0] === "ProblemaCalidad")) {  return "Parada: problema de calidad"; } if ((__t35 && __t35.c === "Mantenimiento" && __t35.a[0] === "Preventivo")) {  return "En mantenimiento preventivo"; } if ((__t35 && __t35.c === "Mantenimiento" && __t35.a[0] === "Correctivo")) {  return "En mantenimiento correctivo"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_mandos() {
@@ -2697,7 +2653,7 @@ function f_rechazado(v_m, v_clave, v_mando) {
   try { __r = (() => { let v_d = f_actualizar(v_m, ({c: "Hacer", a: [v_clave, v_mando]})); return (f_sin_cambio(v_m, v_d) && (!__igual(v_d.aviso, []))); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { nombre_motivo: f_nombre_motivo, vencida: f_vencida, maquinas_con: f_maquinas_con, oee_planta: f_oee_planta, dibujar: f_dibujar, nombre_corto: f_nombre_corto, leyenda: f_leyenda, flecha: f_flecha, encabezado: f_encabezado, linea: f_linea, detalle_estado: f_detalle_estado, r_rend: f_r_rend, rechazado: f_rechazado, color_estado: f_color_estado, r_disp: f_r_disp, avanzar: f_avanzar, rechazar: f_rechazar, con_falla: f_con_falla, fallas_de: f_fallas_de, calidad: f_calidad, corriendo: f_corriendo, minutos_turno: f_minutos_turno, fondo_estado: f_fondo_estado, actualizar: f_actualizar, indicador: f_indicador, r_otras: f_r_otras, colores_caja: f_colores_caja, r_texto_estado: f_r_texto_estado, estado_largo: f_estado_largo, renglon: f_renglon, texto_rechazo: f_texto_rechazo, mundo_inicial: f_mundo_inicial, pct: f_pct, mandar: f_mandar, plano: f_plano, panel_de: f_panel_de, disponibilidad: f_disponibilidad, r_por_ciento: f_r_por_ciento, producir: f_producir, producidos: f_producidos, sin_cambio: f_sin_cambio, scrap_de_hora: f_scrap_de_hora, r_parada: f_r_parada, junto: f_junto, color_de_caja: f_color_de_caja, r_oee: f_r_oee, pct_turno: f_pct_turno, dato: f_dato, r_primer_motivo: f_r_primer_motivo, r_maq: f_r_maq, botones_accion: f_botones_accion, hacer: f_hacer, rines_por_hora: f_rines_por_hora, r_hora: f_r_hora, rendimiento: f_rendimiento, boton: f_boton, r_cal: f_r_cal, estado_corto: f_estado_corto, tarjeta: f_tarjeta, ficha: f_ficha, registrar: f_registrar, terminados: f_terminados, maquina: f_maquina, nombre_mantto: f_nombre_mantto, r_estado_al_empezar: f_r_estado_al_empezar, tarjeta_de: f_tarjeta_de, avisos: f_avisos, r_mantto: f_r_mantto, mandos: f_mandos, reemplazar: f_reemplazar, r_corre: f_r_corre, correr: f_correr, r_color: f_r_color, oee: f_oee, bitacora: f_bitacora, panel: f_panel, constantes: { ROJO_SUAVE: C_ROJO_SUAVE, LINEA_A_Y: C_LINEA_A_Y, GRIS_CLARO: C_GRIS_CLARO, TINTA: C_TINTA, HORAS_TURNO: C_HORAS_TURNO, MAQ_ANCHO: C_MAQ_ANCHO, AZUL: C_AZUL, BOTON: C_BOTON, FONDO: C_FONDO, VERDE: C_VERDE, AZUL_SUAVE: C_AZUL_SUAVE, ACENTO: C_ACENTO, PLANO_ANCHO: C_PLANO_ANCHO, MAQ_ALTO: C_MAQ_ALTO, BLANCO: C_BLANCO, GRIS: C_GRIS, ROJO: C_ROJO, MAQ_PASO: C_MAQ_PASO, PLANO_Y: C_PLANO_Y, ALTO: C_ALTO, MAQ_X: C_MAQ_X, BITACORA_Y: C_BITACORA_Y, ANCHO: C_ANCHO, PLANO_X: C_PLANO_X, PANEL_X: C_PANEL_X, PANEL_ANCHO: C_PANEL_ANCHO, PLANO_ALTO: C_PLANO_ALTO, MAX_BITACORA: C_MAX_BITACORA, OSCURO: C_OSCURO, VERDE_SUAVE: C_VERDE_SUAVE, LINEA_B_Y: C_LINEA_B_Y }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
+const Xyn = { hacer: f_hacer, actualizar: f_actualizar, calidad: f_calidad, minutos_turno: f_minutos_turno, r_parada: f_r_parada, nombre_mantto: f_nombre_mantto, panel: f_panel, flecha: f_flecha, texto_rechazo: f_texto_rechazo, r_estado_al_empezar: f_r_estado_al_empezar, tarjeta: f_tarjeta, scrap_de_hora: f_scrap_de_hora, r_mantto: f_r_mantto, producidos: f_producidos, r_otras: f_r_otras, r_por_ciento: f_r_por_ciento, r_cal: f_r_cal, avanzar: f_avanzar, sin_cambio: f_sin_cambio, mundo_inicial: f_mundo_inicial, plano: f_plano, estado_largo: f_estado_largo, colores_caja: f_colores_caja, nombre_motivo: f_nombre_motivo, fallas_de: f_fallas_de, color_estado: f_color_estado, r_primer_motivo: f_r_primer_motivo, indicador: f_indicador, rechazado: f_rechazado, producir: f_producir, mandar: f_mandar, disponibilidad: f_disponibilidad, dibujar: f_dibujar, dato: f_dato, tarjeta_de: f_tarjeta_de, r_color: f_r_color, reemplazar: f_reemplazar, leyenda: f_leyenda, registrar: f_registrar, fondo_estado: f_fondo_estado, linea: f_linea, oee_planta: f_oee_planta, pct_turno: f_pct_turno, junto: f_junto, vencida: f_vencida, oee: f_oee, r_maq: f_r_maq, terminados: f_terminados, maquinas_con: f_maquinas_con, bitacora: f_bitacora, ficha: f_ficha, encabezado: f_encabezado, correr: f_correr, maquina: f_maquina, r_hora: f_r_hora, rines_por_hora: f_rines_por_hora, nombre_corto: f_nombre_corto, boton: f_boton, detalle_estado: f_detalle_estado, botones_accion: f_botones_accion, estado_corto: f_estado_corto, r_rend: f_r_rend, rechazar: f_rechazar, r_disp: f_r_disp, r_oee: f_r_oee, mandos: f_mandos, r_texto_estado: f_r_texto_estado, r_corre: f_r_corre, con_falla: f_con_falla, avisos: f_avisos, renglon: f_renglon, panel_de: f_panel_de, rendimiento: f_rendimiento, pct: f_pct, constantes: { PLANO_X: C_PLANO_X, GRIS_CLARO: C_GRIS_CLARO, ACENTO: C_ACENTO, PLANO_Y: C_PLANO_Y, ANCHO: C_ANCHO, TINTA: C_TINTA, HORAS_TURNO: C_HORAS_TURNO, GRIS: C_GRIS, BOTON: C_BOTON, AZUL_SUAVE: C_AZUL_SUAVE, AZUL: C_AZUL, MAQ_ANCHO: C_MAQ_ANCHO, OSCURO: C_OSCURO, ALTO: C_ALTO, MAQ_X: C_MAQ_X, ROJO: C_ROJO, PANEL_ANCHO: C_PANEL_ANCHO, VERDE_SUAVE: C_VERDE_SUAVE, BITACORA_Y: C_BITACORA_Y, MAX_BITACORA: C_MAX_BITACORA, PLANO_ALTO: C_PLANO_ALTO, ROJO_SUAVE: C_ROJO_SUAVE, MAQ_ALTO: C_MAQ_ALTO, PLANO_ANCHO: C_PLANO_ANCHO, LINEA_B_Y: C_LINEA_B_Y, FONDO: C_FONDO, VERDE: C_VERDE, PANEL_X: C_PANEL_X, LINEA_A_Y: C_LINEA_A_Y, BLANCO: C_BLANCO, MAQ_PASO: C_MAQ_PASO }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
 <script id="fuenteHo" type="text/plain">// Anfitrión genérico para módulos de Xyn con interfaz. No sabe nada de embarques:
 // pinta las figuras que devuelve dibujar, entrega como evento el valor que lleva la Zona donde se hizo clic
 // y guarda el modelo en el navegador para que los cambios sobrevivan a una recarga.
@@ -2799,11 +2755,6 @@ function f_mundo_inicial() {
   try { __r = (() => { let v_linea_a = [f_maquina("A-OP10", "A", "OP10", "Torno CNC: cara exterior", 95, 102, 15, 120, 250), f_maquina("A-OP20", "A", "OP20", "Torno CNC: cara interior", 110, 118, 20, 245, 240), f_maquina("A-OP30", "A", "OP30", "Centro de maquinado: barrenos de birlos y de válvula", 140, 150, 12, 300, 400), f_maquina("A-OP40", "A", "OP40", "Prueba de fugas", 60, 64, 25, 90, 160), f_maquina("A-OP50", "A", "OP50", "Balanceo y medición final", 75, 80, 30, 150, 300)]; let v_linea_b = [f_maquina("B-OP10", "B", "OP10", "Torno CNC: cara exterior", 92, 100, 18, 200, 260), ({...f_maquina("B-OP20", "B", "OP20", "Torno CNC: cara interior", 105, 112, 16, 80, 240), estado: ({c: "Parada", a: ["CambioHerramienta"]})}), f_maquina("B-OP30", "B", "OP30", "Centro de maquinado: barrenos de birlos y de válvula", 135, 146, 10, 352, 360), f_maquina("B-OP40", "B", "OP40", "Prueba de fugas", 62, 66, 22, 158, 160), f_maquina("B-OP50", "B", "OP50", "Balanceo y medición final", 78, 85, 28, 40, 320)]; let v_maquinas = __unir(v_linea_a, v_linea_b); let v_fallas = [({hora: 2, clave: "B-OP10", motivo: "CambioHerramienta"}), ({hora: 3, clave: "B-OP30", motivo: "FallaMecanica"}), ({hora: 5, clave: "A-OP40", motivo: "ProblemaCalidad"}), ({hora: 6, clave: "A-OP10", motivo: "FaltaMaterial"})]; return ({maquinas: v_maquinas, fallas: v_fallas, hora: 0, seleccion: "A-OP10", bitacora: [], aviso: [], siguiente: 1}); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-function f_corriendo(v_x) {
-  let __r;
-  try { __r = __igual(v_x.estado, "Corriendo"); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
-  return __r;
-}
 function f_vencida(v_x) {
   let __r;
   try { __r = (v_x.husillo > v_x.limite); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
@@ -2828,7 +2779,7 @@ function f_scrap_de_hora(v_x, v_hechos) {
 }
 function f_producir(v_x) {
   let __r;
-  try { __r = (f_corriendo(v_x) ? (() => { let v_hechos = f_rines_por_hora(v_x); let v_malos = f_scrap_de_hora(v_x, v_hechos); return ({...v_x, buenos: ((v_x.buenos + v_hechos) - v_malos), scrap: (v_x.scrap + v_malos), husillo: (v_x.husillo + 1), min_corriendo: (v_x.min_corriendo + 60)}); })() : ({...v_x, min_detenida: (v_x.min_detenida + 60)})); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (((__t1) => (__t1 === "Corriendo" || (__t1 && __t1.c === "Corriendo")))(v_x.estado) ? (() => { let v_hechos = f_rines_por_hora(v_x); let v_malos = f_scrap_de_hora(v_x, v_hechos); return ({...v_x, buenos: ((v_x.buenos + v_hechos) - v_malos), scrap: (v_x.scrap + v_malos), husillo: (v_x.husillo + 1), min_corriendo: (v_x.min_corriendo + 60)}); })() : ({...v_x, min_detenida: (v_x.min_detenida + 60)})); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   { const v_resultado = (__r && typeof __r === "object" && "ok" in __r) ? __r.v : __r;
     if (!(__r && __r.ok === false) && !(__igual((v_resultado.min_corriendo + v_resultado.min_detenida), ((v_x.min_corriendo + v_x.min_detenida) + 60)))) throw new ContratoRoto("contrato roto: «producir» asegura resultado.min_corriendo + resultado.min_detenida == x.min_corriendo + x.min_detenida + 60"); }
   return __r;
@@ -2840,7 +2791,7 @@ function f_fallas_de(v_m, v_x) {
 }
 function f_con_falla(v_m, v_x) {
   let __r;
-  try { __r = (() => { const __t1 = f_fallas_de(v_m, v_x); if ((Array.isArray(__t1) && __t1.length === 0)) {  return v_x; } if ((Array.isArray(__t1) && __t1.length >= 1 && true)) { const v_f = __t1[0]; const v__ = __t1.slice(1); return (f_corriendo(v_x) ? ({...v_x, estado: ({c: "Parada", a: [v_f.motivo]})}) : v_x); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t2 = f_fallas_de(v_m, v_x); if ((Array.isArray(__t2) && __t2.length === 0)) {  return v_x; } if ((Array.isArray(__t2) && __t2.length >= 1 && true)) { const v_f = __t2[0]; const v__ = __t2.slice(1); return (((__t3) => (__t3 === "Corriendo" || (__t3 && __t3.c === "Corriendo")))(v_x.estado) ? ({...v_x, estado: ({c: "Parada", a: [v_f.motivo]})}) : v_x); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_minutos_turno(v_m) {
@@ -2881,37 +2832,37 @@ function f_oee_planta(v_m) {
 }
 function f_nombre_motivo(v_mo) {
   let __r;
-  try { __r = (() => { const __t2 = v_mo; if (__t2 === "FaltaMaterial") {  return "falta de material"; } if (__t2 === "CambioHerramienta") {  return "cambio de herramienta"; } if (__t2 === "FallaMecanica") {  return "falla mecánica"; } if (__t2 === "ProblemaCalidad") {  return "problema de calidad"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t4 = v_mo; if (__t4 === "FaltaMaterial") {  return "falta de material"; } if (__t4 === "CambioHerramienta") {  return "cambio de herramienta"; } if (__t4 === "FallaMecanica") {  return "falla mecánica"; } if (__t4 === "ProblemaCalidad") {  return "problema de calidad"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_nombre_mantto(v_t) {
   let __r;
-  try { __r = (() => { const __t3 = v_t; if (__t3 === "Preventivo") {  return "preventivo"; } if (__t3 === "Correctivo") {  return "correctivo"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t5 = v_t; if (__t5 === "Preventivo") {  return "preventivo"; } if (__t5 === "Correctivo") {  return "correctivo"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_estado_largo(v_e) {
   let __r;
-  try { __r = (() => { const __t4 = v_e; if (__t4 === "Corriendo") {  return "Corriendo"; } if ((__t4 && __t4.c === "Parada" && true)) { const v_mo = __t4.a[0]; return __unir("Parada: ", f_nombre_motivo(v_mo)); } if ((__t4 && __t4.c === "Mantenimiento" && true)) { const v_t = __t4.a[0]; return __unir("En mantenimiento ", f_nombre_mantto(v_t)); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t6 = v_e; if (__t6 === "Corriendo") {  return "Corriendo"; } if ((__t6 && __t6.c === "Parada" && true)) { const v_mo = __t6.a[0]; return __unir("Parada: ", f_nombre_motivo(v_mo)); } if ((__t6 && __t6.c === "Mantenimiento" && true)) { const v_t = __t6.a[0]; return __unir("En mantenimiento ", f_nombre_mantto(v_t)); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_estado_corto(v_e) {
   let __r;
-  try { __r = (() => { const __t5 = v_e; if (__t5 === "Corriendo") {  return "CORRIENDO"; } if ((__t5 && __t5.c === "Parada" && true)) {  return "PARADA"; } if ((__t5 && __t5.c === "Mantenimiento" && true)) {  return "MANTENIMIENTO"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t7 = v_e; if (__t7 === "Corriendo") {  return "CORRIENDO"; } if ((__t7 && __t7.c === "Parada" && true)) {  return "PARADA"; } if ((__t7 && __t7.c === "Mantenimiento" && true)) {  return "MANTENIMIENTO"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_detalle_estado(v_e) {
   let __r;
-  try { __r = (() => { const __t6 = v_e; if (__t6 === "Corriendo") {  return []; } if ((__t6 && __t6.c === "Parada" && true)) { const v_mo = __t6.a[0]; return [f_nombre_motivo(v_mo)]; } if ((__t6 && __t6.c === "Mantenimiento" && true)) { const v_t = __t6.a[0]; return [f_nombre_mantto(v_t)]; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t8 = v_e; if (__t8 === "Corriendo") {  return []; } if ((__t8 && __t8.c === "Parada" && true)) { const v_mo = __t8.a[0]; return [f_nombre_motivo(v_mo)]; } if ((__t8 && __t8.c === "Mantenimiento" && true)) { const v_t = __t8.a[0]; return [f_nombre_mantto(v_t)]; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_color_estado(v_e) {
   let __r;
-  try { __r = (() => { const __t7 = v_e; if (__t7 === "Corriendo") {  return C_VERDE; } if ((__t7 && __t7.c === "Parada" && true)) {  return C_ROJO; } if ((__t7 && __t7.c === "Mantenimiento" && true)) {  return C_AZUL; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t9 = v_e; if (__t9 === "Corriendo") {  return C_VERDE; } if ((__t9 && __t9.c === "Parada" && true)) {  return C_ROJO; } if ((__t9 && __t9.c === "Mantenimiento" && true)) {  return C_AZUL; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_fondo_estado(v_e) {
   let __r;
-  try { __r = (() => { const __t8 = v_e; if (__t8 === "Corriendo") {  return C_VERDE_SUAVE; } if ((__t8 && __t8.c === "Parada" && true)) {  return C_ROJO_SUAVE; } if ((__t8 && __t8.c === "Mantenimiento" && true)) {  return C_AZUL_SUAVE; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t10 = v_e; if (__t10 === "Corriendo") {  return C_VERDE_SUAVE; } if ((__t10 && __t10.c === "Parada" && true)) {  return C_ROJO_SUAVE; } if ((__t10 && __t10.c === "Mantenimiento" && true)) {  return C_AZUL_SUAVE; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_pct(v_x) {
@@ -2926,7 +2877,7 @@ function f_pct_turno(v_m, v_x) {
 }
 function f_texto_rechazo(v_r) {
   let __r;
-  try { __r = (() => { const __t9 = v_r; if (__t9 === "ArrancarEnMantenimiento") {  return "está en mantenimiento; termina el mantenimiento para arrancarla"; } if (__t9 === "YaEnMantenimiento") {  return "ya está en mantenimiento"; } if (__t9 === "SinMantenimiento") {  return "no está en mantenimiento; no hay mantenimiento que terminar"; } if (__t9 === "PararEnMantenimiento") {  return "está en mantenimiento; ya está detenida"; } if (__t9 === "MismoMotivo") {  return "ya está parada por ese motivo"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t11 = v_r; if (__t11 === "ArrancarEnMantenimiento") {  return "está en mantenimiento; termina el mantenimiento para arrancarla"; } if (__t11 === "YaEnMantenimiento") {  return "ya está en mantenimiento"; } if (__t11 === "SinMantenimiento") {  return "no está en mantenimiento; no hay mantenimiento que terminar"; } if (__t11 === "PararEnMantenimiento") {  return "está en mantenimiento; ya está detenida"; } if (__t11 === "MismoMotivo") {  return "ya está parada por ese motivo"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_maquinas_con(v_m, v_clave) {
@@ -2936,12 +2887,12 @@ function f_maquinas_con(v_m, v_clave) {
 }
 function f_hacer(v_m, v_clave, v_mando) {
   let __r;
-  try { __r = (() => { const __t10 = f_maquinas_con(v_m, v_clave); if ((Array.isArray(__t10) && __t10.length === 1 && true)) { const v_x = __t10[0]; return f_mandar(v_m, v_x, v_mando); } if (true) {  return v_m; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t12 = f_maquinas_con(v_m, v_clave); if ((Array.isArray(__t12) && __t12.length === 1 && true)) { const v_x = __t12[0]; return f_mandar(v_m, v_x, v_mando); } if (true) {  return v_m; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_mandar(v_m, v_x, v_mando) {
   let __r;
-  try { __r = (() => { const __t11 = v_mando; if (__t11 === "Arrancar") {  return (() => { const __t12 = v_x.estado; if (__t12 === "Corriendo") {  return v_m; } if ((__t12 && __t12.c === "Parada" && true)) {  return f_registrar(v_m, ({...v_x, estado: "Corriendo"}), "arranca"); } if ((__t12 && __t12.c === "Mantenimiento" && true)) {  return f_rechazar(v_m, v_x, "ArrancarEnMantenimiento"); } throw new Error("segun sin caso"); })(); } if ((__t11 && __t11.c === "Parar" && true)) { const v_mo = __t11.a[0]; return (() => { const __t13 = v_x.estado; if (__t13 === "Corriendo") {  return f_registrar(v_m, ({...v_x, estado: ({c: "Parada", a: [v_mo]})}), __unir("se para por ", f_nombre_motivo(v_mo))); } if ((__t13 && __t13.c === "Parada" && true)) { const v_actual = __t13.a[0]; return (__igual(v_actual, v_mo) ? f_rechazar(v_m, v_x, "MismoMotivo") : f_registrar(v_m, ({...v_x, estado: ({c: "Parada", a: [v_mo]})}), __unir("cambia el motivo de paro a ", f_nombre_motivo(v_mo)))); } if ((__t13 && __t13.c === "Mantenimiento" && true)) {  return f_rechazar(v_m, v_x, "PararEnMantenimiento"); } throw new Error("segun sin caso"); })(); } if ((__t11 && __t11.c === "Mandar" && true)) { const v_t = __t11.a[0]; return (() => { const __t14 = v_x.estado; if ((__t14 && __t14.c === "Mantenimiento" && true)) {  return f_rechazar(v_m, v_x, "YaEnMantenimiento"); } if ((__t14 === "Corriendo" || (__t14 && __t14.c === "Parada" && true))) {  return f_registrar(v_m, ({...v_x, estado: ({c: "Mantenimiento", a: [v_t]})}), __unir("entra a mantenimiento ", f_nombre_mantto(v_t))); } throw new Error("segun sin caso"); })(); } if (__t11 === "Terminar") {  return (() => { const __t15 = v_x.estado; if ((__t15 && __t15.c === "Mantenimiento" && true)) { const v_t = __t15.a[0]; return f_registrar(v_m, ({...v_x, estado: "Corriendo", husillo: 0}), __unir(__unir("termina mantenimiento ", f_nombre_mantto(v_t)), "; husillo en 0 h")); } if ((__t15 === "Corriendo" || (__t15 && __t15.c === "Parada" && true))) {  return f_rechazar(v_m, v_x, "SinMantenimiento"); } throw new Error("segun sin caso"); })(); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t13 = v_mando; if (__t13 === "Arrancar") {  return (() => { const __t14 = v_x.estado; if (__t14 === "Corriendo") {  return v_m; } if ((__t14 && __t14.c === "Parada" && true)) {  return f_registrar(v_m, ({...v_x, estado: "Corriendo"}), "arranca"); } if ((__t14 && __t14.c === "Mantenimiento" && true)) {  return f_rechazar(v_m, v_x, "ArrancarEnMantenimiento"); } throw new Error("segun sin caso"); })(); } if ((__t13 && __t13.c === "Parar" && true)) { const v_mo = __t13.a[0]; return (() => { const __t15 = v_x.estado; if (__t15 === "Corriendo") {  return f_registrar(v_m, ({...v_x, estado: ({c: "Parada", a: [v_mo]})}), __unir("se para por ", f_nombre_motivo(v_mo))); } if ((__t15 && __t15.c === "Parada" && true)) { const v_actual = __t15.a[0]; return (__igual(v_actual, v_mo) ? f_rechazar(v_m, v_x, "MismoMotivo") : f_registrar(v_m, ({...v_x, estado: ({c: "Parada", a: [v_mo]})}), __unir("cambia el motivo de paro a ", f_nombre_motivo(v_mo)))); } if ((__t15 && __t15.c === "Mantenimiento" && true)) {  return f_rechazar(v_m, v_x, "PararEnMantenimiento"); } throw new Error("segun sin caso"); })(); } if ((__t13 && __t13.c === "Mandar" && true)) { const v_t = __t13.a[0]; return (() => { const __t16 = v_x.estado; if ((__t16 && __t16.c === "Mantenimiento" && true)) {  return f_rechazar(v_m, v_x, "YaEnMantenimiento"); } if ((__t16 === "Corriendo" || (__t16 && __t16.c === "Parada" && true))) {  return f_registrar(v_m, ({...v_x, estado: ({c: "Mantenimiento", a: [v_t]})}), __unir("entra a mantenimiento ", f_nombre_mantto(v_t))); } throw new Error("segun sin caso"); })(); } if (__t13 === "Terminar") {  return (() => { const __t17 = v_x.estado; if ((__t17 && __t17.c === "Mantenimiento" && true)) { const v_t = __t17.a[0]; return f_registrar(v_m, ({...v_x, estado: "Corriendo", husillo: 0}), __unir(__unir("termina mantenimiento ", f_nombre_mantto(v_t)), "; husillo en 0 h")); } if ((__t17 === "Corriendo" || (__t17 && __t17.c === "Parada" && true))) {  return f_rechazar(v_m, v_x, "SinMantenimiento"); } throw new Error("segun sin caso"); })(); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_rechazar(v_m, v_x, v_r) {
@@ -2966,12 +2917,12 @@ function f_terminados(v_xs) {
 }
 function f_avanzar(v_m) {
   let __r;
-  try { __r = ((v_m.hora >= C_HORAS_TURNO) ? ({...v_m, aviso: ["el turno ya terminó (hora 8 de 8): no se puede avanzar; reinicia el turno"]}) : (() => { let v_con_fallas = (v_m.maquinas).map((v_x) => f_con_falla(v_m, v_x)); let v_paradas = (((__t16) => (v_m.maquinas).slice(0, __t16.length).flatMap((v_x, __i) => { const v_nueva = __t16[__i]; return ((f_corriendo(v_x) && (!f_corriendo(v_nueva)))) ? [v_nueva] : []; }))(v_con_fallas)); let v_despues = (v_con_fallas).map((v_x) => f_producir(v_x)); let v_buenos = (f_terminados(v_despues) - f_terminados(v_m.maquinas)); let v_malos = (((v_despues).map((v_x) => v_x.scrap)).reduce((s, v) => s + v, 0) - ((v_m.maquinas).map((v_x) => v_x.scrap)).reduce((s, v) => s + v, 0)); let v_renglones_falla = (v_paradas).flatMap((v_x, v_k) => (true) ? [({numero: (v_m.siguiente + v_k), hora: v_m.hora, clave: v_x.clave, detalle: __unir("falla programada: ", f_estado_largo(v_x.estado))})] : []); let v_n = (v_paradas).length; let v_renglon_hora = ({numero: (v_m.siguiente + v_n), hora: v_m.hora, clave: "turno", detalle: __unir(__unir(__unir(__unir(__unir(__unir(__unir(__unir("hora ", String(v_m.hora)), " → "), String((v_m.hora + 1))), ": +"), String(v_buenos)), " rines terminados, +"), String(v_malos)), " scrap")}); let v_nuevos = (__unir([v_renglon_hora], v_renglones_falla)).map((v_r, v___p) => [v_r, v___p]).filter(([v_r, v___p]) => true).map(([v_r, v___p]) => [v_r, v___p, [(-v_r.numero)]]).sort((a, b) => __cmpClaves(a[2], b[2])).map(([v_r, v___p]) => v_r); return ({...v_m, maquinas: v_despues, hora: (v_m.hora + 1), bitacora: __unir(v_nuevos, v_m.bitacora), aviso: [], siguiente: ((v_m.siguiente + v_n) + 1)}); })()); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = ((v_m.hora >= C_HORAS_TURNO) ? ({...v_m, aviso: ["el turno ya terminó (hora 8 de 8): no se puede avanzar; reinicia el turno"]}) : (() => { let v_con_fallas = (v_m.maquinas).map((v_x) => f_con_falla(v_m, v_x)); let v_paradas = (((__t18) => (v_m.maquinas).slice(0, __t18.length).flatMap((v_x, __i) => { const v_nueva = __t18[__i]; return ((((__t19) => (__t19 === "Corriendo" || (__t19 && __t19.c === "Corriendo")))(v_x.estado) && (!((__t20) => (__t20 === "Corriendo" || (__t20 && __t20.c === "Corriendo")))(v_nueva.estado)))) ? [v_nueva] : []; }))(v_con_fallas)); let v_despues = (v_con_fallas).map((v_x) => f_producir(v_x)); let v_buenos = (f_terminados(v_despues) - f_terminados(v_m.maquinas)); let v_malos = (((v_despues).map((v_x) => v_x.scrap)).reduce((s, v) => s + v, 0) - ((v_m.maquinas).map((v_x) => v_x.scrap)).reduce((s, v) => s + v, 0)); let v_renglones_falla = (v_paradas).flatMap((v_x, v_k) => (true) ? [({numero: (v_m.siguiente + v_k), hora: v_m.hora, clave: v_x.clave, detalle: __unir("falla programada: ", f_estado_largo(v_x.estado))})] : []); let v_n = (v_paradas).length; let v_renglon_hora = ({numero: (v_m.siguiente + v_n), hora: v_m.hora, clave: "turno", detalle: __unir(__unir(__unir(__unir(__unir(__unir(__unir(__unir("hora ", String(v_m.hora)), " → "), String((v_m.hora + 1))), ": +"), String(v_buenos)), " rines terminados, +"), String(v_malos)), " scrap")}); let v_nuevos = (__unir([v_renglon_hora], v_renglones_falla)).map((v_r, v___p) => [v_r, v___p]).filter(([v_r, v___p]) => true).map(([v_r, v___p]) => [v_r, v___p, [(-v_r.numero)]]).sort((a, b) => __cmpClaves(a[2], b[2])).map(([v_r, v___p]) => v_r); return ({...v_m, maquinas: v_despues, hora: (v_m.hora + 1), bitacora: __unir(v_nuevos, v_m.bitacora), aviso: [], siguiente: ((v_m.siguiente + v_n) + 1)}); })()); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_actualizar(v_m, v_e) {
   let __r;
-  try { __r = (() => { const __t17 = v_e; if ((__t17 && __t17.c === "Seleccionar" && true)) { const v_clave = __t17.a[0]; return ({...v_m, seleccion: v_clave, aviso: []}); } if ((__t17 && __t17.c === "Hacer" && true && true)) { const v_clave = __t17.a[0]; const v_mando = __t17.a[1]; return f_hacer(v_m, v_clave, v_mando); } if (__t17 === "AvanzarHora") {  return f_avanzar(v_m); } if (__t17 === "Reiniciar") {  return f_mundo_inicial(); } if (__t17 === "CerrarAviso") {  return ({...v_m, aviso: []}); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t21 = v_e; if ((__t21 && __t21.c === "Seleccionar" && true)) { const v_clave = __t21.a[0]; return ({...v_m, seleccion: v_clave, aviso: []}); } if ((__t21 && __t21.c === "Hacer" && true && true)) { const v_clave = __t21.a[0]; const v_mando = __t21.a[1]; return f_hacer(v_m, v_clave, v_mando); } if (__t21 === "AvanzarHora") {  return f_avanzar(v_m); } if (__t21 === "Reiniciar") {  return f_mundo_inicial(); } if (__t21 === "CerrarAviso") {  return ({...v_m, aviso: []}); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_dibujar(v_m) {
@@ -2981,7 +2932,7 @@ function f_dibujar(v_m) {
 }
 function f_encabezado(v_m) {
   let __r;
-  try { __r = (() => { let v_paradas = ((v_m.maquinas).filter((v_x) => ((__t18) => (__t18 === "Parada" || (__t18 && __t18.c === "Parada")))(v_x.estado)).map((v_x) => v_x)).length; let v_mantto = ((v_m.maquinas).filter((v_x) => ((__t19) => (__t19 === "Mantenimiento" || (__t19 && __t19.c === "Mantenimiento")))(v_x.estado)).map((v_x) => v_x)).length; let v_vencidas = ((v_m.maquinas).filter((v_x) => f_vencida(v_x)).map((v_x) => v_x)).length; let v_buenos = f_terminados(v_m.maquinas); let v_malos = ((v_m.maquinas).map((v_x) => v_x.scrap)).reduce((s, v) => s + v, 0); let v_franja = [({c: "Rect", a: [0, 0, C_ANCHO, 84, C_OSCURO]}), ({c: "Rect", a: [0, 84, C_ANCHO, 4, C_ACENTO]}), ({c: "Etiqueta", a: [24, 34, "GEMELO DIGITAL · PLANTA DE RINES", 14, 700, C_ACENTO]}), ({c: "Etiqueta", a: [24, 58, "Maquinado de rines de aluminio · datos inventados", 12, 400, C_GRIS_CLARO]})]; let v_indicadores = __unir(__unir(__unir(__unir(__unir(__unir(f_indicador(330, "OEE de la planta", f_pct_turno(v_m, f_oee_planta(v_m)), C_ACENTO), f_indicador(452, "rines terminados", String(v_buenos), C_VERDE)), f_indicador(548, "scrap", String(v_malos), C_ROJO)), f_indicador(618, "paradas", String(v_paradas), C_ROJO)), f_indicador(688, "en mantenimiento", String(v_mantto), C_AZUL)), f_indicador(796, "mant. vencidos", String(v_vencidas), C_ROJO)), f_indicador(892, "hora del turno", __unir(String(v_m.hora), " / 8"), C_BLANCO)); let v_botones = __unir(f_boton(990, 24, 124, 36, "Avanzar 1 hora", "AvanzarHora", C_ACENTO, C_TINTA), f_boton(1124, 24, 96, 36, "Reiniciar", "Reiniciar", "#3a4654", C_BLANCO)); return __unir(__unir(v_franja, v_indicadores), v_botones); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_paradas = ((v_m.maquinas).filter((v_x) => ((__t22) => (__t22 === "Parada" || (__t22 && __t22.c === "Parada")))(v_x.estado)).map((v_x) => v_x)).length; let v_mantto = ((v_m.maquinas).filter((v_x) => ((__t23) => (__t23 === "Mantenimiento" || (__t23 && __t23.c === "Mantenimiento")))(v_x.estado)).map((v_x) => v_x)).length; let v_vencidas = ((v_m.maquinas).filter((v_x) => f_vencida(v_x)).map((v_x) => v_x)).length; let v_buenos = f_terminados(v_m.maquinas); let v_malos = ((v_m.maquinas).map((v_x) => v_x.scrap)).reduce((s, v) => s + v, 0); let v_franja = [({c: "Rect", a: [0, 0, C_ANCHO, 84, C_OSCURO]}), ({c: "Rect", a: [0, 84, C_ANCHO, 4, C_ACENTO]}), ({c: "Etiqueta", a: [24, 34, "GEMELO DIGITAL · PLANTA DE RINES", 14, 700, C_ACENTO]}), ({c: "Etiqueta", a: [24, 58, "Maquinado de rines de aluminio · datos inventados", 12, 400, C_GRIS_CLARO]})]; let v_indicadores = __unir(__unir(__unir(__unir(__unir(__unir(f_indicador(330, "OEE de la planta", f_pct_turno(v_m, f_oee_planta(v_m)), C_ACENTO), f_indicador(452, "rines terminados", String(v_buenos), C_VERDE)), f_indicador(548, "scrap", String(v_malos), C_ROJO)), f_indicador(618, "paradas", String(v_paradas), C_ROJO)), f_indicador(688, "en mantenimiento", String(v_mantto), C_AZUL)), f_indicador(796, "mant. vencidos", String(v_vencidas), C_ROJO)), f_indicador(892, "hora del turno", __unir(String(v_m.hora), " / 8"), C_BLANCO)); let v_botones = __unir(f_boton(990, 24, 124, 36, "Avanzar 1 hora", "AvanzarHora", C_ACENTO, C_TINTA), f_boton(1124, 24, 96, 36, "Reiniciar", "Reiniciar", "#3a4654", C_BLANCO)); return __unir(__unir(v_franja, v_indicadores), v_botones); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_indicador(v_x, v_nombre, v_valor, v_color) {
@@ -3026,12 +2977,12 @@ function f_tarjeta(v_m, v_x, v_px, v_py) {
 }
 function f_nombre_corto(v_op) {
   let __r;
-  try { __r = (() => { const __t20 = v_op; if (((__t20 === "OP10") || (__t20 === "OP20"))) {  return "Torno CNC"; } if ((__t20 === "OP30")) {  return "Centro maq."; } if ((__t20 === "OP40")) {  return "Prueba fugas"; } if ((__t20 === "OP50")) {  return "Balanceo"; } if (true) {  return v_op; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t24 = v_op; if (((__t24 === "OP10") || (__t24 === "OP20"))) {  return "Torno CNC"; } if ((__t24 === "OP30")) {  return "Centro maq."; } if ((__t24 === "OP40")) {  return "Prueba fugas"; } if ((__t24 === "OP50")) {  return "Balanceo"; } if (true) {  return v_op; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_panel(v_m) {
   let __r;
-  try { __r = (() => { let v_fondo = [({c: "Caja", a: [C_PANEL_X, C_PLANO_Y, C_PANEL_ANCHO, 650, 10, C_BLANCO]}), ({c: "Etiqueta", a: [(C_PANEL_X + 16), (C_PLANO_Y + 24), "MÁQUINA SELECCIONADA", 11, 700, C_GRIS]})]; return (() => { const __t21 = f_maquinas_con(v_m, v_m.seleccion); if ((Array.isArray(__t21) && __t21.length === 1 && true)) { const v_x = __t21[0]; return __unir(v_fondo, f_ficha(v_m, v_x)); } if (true) {  return __unir(v_fondo, [({c: "Etiqueta", a: [(C_PANEL_X + 16), (C_PLANO_Y + 56), "Elige una máquina en el plano", 13, 400, C_GRIS]})]); } throw new Error("segun sin caso"); })(); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_fondo = [({c: "Caja", a: [C_PANEL_X, C_PLANO_Y, C_PANEL_ANCHO, 650, 10, C_BLANCO]}), ({c: "Etiqueta", a: [(C_PANEL_X + 16), (C_PLANO_Y + 24), "MÁQUINA SELECCIONADA", 11, 700, C_GRIS]})]; return (() => { const __t25 = f_maquinas_con(v_m, v_m.seleccion); if ((Array.isArray(__t25) && __t25.length === 1 && true)) { const v_x = __t25[0]; return __unir(v_fondo, f_ficha(v_m, v_x)); } if (true) {  return __unir(v_fondo, [({c: "Etiqueta", a: [(C_PANEL_X + 16), (C_PLANO_Y + 56), "Elige una máquina en el plano", 13, 400, C_GRIS]})]); } throw new Error("segun sin caso"); })(); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_ficha(v_m, v_x) {
@@ -3041,7 +2992,7 @@ function f_ficha(v_m, v_x) {
 }
 function f_dato(v_px, v_y, v_par, v_color) {
   let __r;
-  try { __r = (() => { const __t22 = v_par; if ((Array.isArray(__t22) && __t22.length === 2 && true && true)) { const v_nombre = __t22[0]; const v_valor = __t22[1]; return [({c: "Etiqueta", a: [v_px, v_y, v_nombre, 12, 400, C_GRIS]}), ({c: "Etiqueta", a: [(v_px + 170), v_y, v_valor, 12, 700, v_color]})]; } if (true) {  return []; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t26 = v_par; if ((Array.isArray(__t26) && __t26.length === 2 && true && true)) { const v_nombre = __t26[0]; const v_valor = __t26[1]; return [({c: "Etiqueta", a: [v_px, v_y, v_nombre, 12, 400, C_GRIS]}), ({c: "Etiqueta", a: [(v_px + 170), v_y, v_valor, 12, 700, v_color]})]; } if (true) {  return []; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_botones_accion(v_x, v_px, v_y) {
@@ -3061,7 +3012,7 @@ function f_renglon(v_r, v_y) {
 }
 function f_correr(v_m, v_pasos) {
   let __r;
-  try { __r = (() => { const __t23 = v_pasos; if ((Array.isArray(__t23) && __t23.length === 0)) {  return v_m; } if ((Array.isArray(__t23) && __t23.length >= 1 && true)) { const v_paso = __t23[0]; const v_resto = __t23.slice(1); return f_correr(f_actualizar(v_m, v_paso), v_resto); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t27 = v_pasos; if ((Array.isArray(__t27) && __t27.length === 0)) {  return v_m; } if ((Array.isArray(__t27) && __t27.length >= 1 && true)) { const v_paso = __t27[0]; const v_resto = __t27.slice(1); return f_correr(f_actualizar(v_m, v_paso), v_resto); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_maq(v_m, v_clave) {
@@ -3076,22 +3027,22 @@ function f_r_otras(v_m, v_clave) {
 }
 function f_r_corre(v_e) {
   let __r;
-  try { __r = (() => { const __t24 = v_e; if (__t24 === "Corriendo") {  return true; } if ((__t24 && __t24.c === "Parada" && true)) {  return false; } if ((__t24 && __t24.c === "Mantenimiento" && true)) {  return false; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t28 = v_e; if (__t28 === "Corriendo") {  return true; } if ((__t28 && __t28.c === "Parada" && true)) {  return false; } if ((__t28 && __t28.c === "Mantenimiento" && true)) {  return false; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_parada(v_e) {
   let __r;
-  try { __r = (() => { const __t25 = v_e; if (__t25 === "Corriendo") {  return false; } if ((__t25 && __t25.c === "Parada" && true)) {  return true; } if ((__t25 && __t25.c === "Mantenimiento" && true)) {  return false; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t29 = v_e; if (__t29 === "Corriendo") {  return false; } if ((__t29 && __t29.c === "Parada" && true)) {  return true; } if ((__t29 && __t29.c === "Mantenimiento" && true)) {  return false; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_mantto(v_e) {
   let __r;
-  try { __r = (() => { const __t26 = v_e; if (__t26 === "Corriendo") {  return false; } if ((__t26 && __t26.c === "Parada" && true)) {  return false; } if ((__t26 && __t26.c === "Mantenimiento" && true)) {  return true; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t30 = v_e; if (__t30 === "Corriendo") {  return false; } if ((__t30 && __t30.c === "Parada" && true)) {  return false; } if ((__t30 && __t30.c === "Mantenimiento" && true)) {  return true; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_estado_al_empezar(v_m, v_maq) {
   let __r;
-  try { __r = (() => { const __t27 = (v_m.fallas).filter((v_f) => (__igual(v_f.hora, v_m.hora) && __igual(v_f.clave, v_maq.clave))).map((v_f) => v_f.motivo); if ((Array.isArray(__t27) && __t27.length === 0)) {  return v_maq.estado; } if ((Array.isArray(__t27) && __t27.length >= 1 && true)) { const v_mo = __t27[0]; const v__ = __t27.slice(1); return (f_r_corre(v_maq.estado) ? ({c: "Parada", a: [v_mo]}) : v_maq.estado); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t31 = (v_m.fallas).filter((v_f) => (__igual(v_f.hora, v_m.hora) && __igual(v_f.clave, v_maq.clave))).map((v_f) => v_f.motivo); if ((Array.isArray(__t31) && __t31.length === 0)) {  return v_maq.estado; } if ((Array.isArray(__t31) && __t31.length >= 1 && true)) { const v_mo = __t31[0]; const v__ = __t31.slice(1); return (f_r_corre(v_maq.estado) ? ({c: "Parada", a: [v_mo]}) : v_maq.estado); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_hora(v_m, v_maq) {
@@ -3136,12 +3087,7 @@ function f_tarjeta_de(v_m, v_maq) {
 }
 function f_colores_caja(v_fs) {
   let __r;
-  try { __r = ((v_fs).map((v_f) => f_color_de_caja(v_f))).flat(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
-  return __r;
-}
-function f_color_de_caja(v_f) {
-  let __r;
-  try { __r = (() => { const __t28 = v_f; if ((__t28 && __t28.c === "Rect" && true && true && true && true && true)) { const v_a = __t28.a[0]; const v_b = __t28.a[1]; const v_w = __t28.a[2]; const v_h = __t28.a[3]; const v_c = __t28.a[4]; return []; } if ((__t28 && __t28.c === "Circulo" && true && true && true && true)) { const v_a = __t28.a[0]; const v_b = __t28.a[1]; const v_r = __t28.a[2]; const v_c = __t28.a[3]; return []; } if ((__t28 && __t28.c === "Letrero" && true && true && true && true && true)) { const v_a = __t28.a[0]; const v_b = __t28.a[1]; const v_t = __t28.a[2]; const v_s = __t28.a[3]; const v_c = __t28.a[4]; return []; } if ((__t28 && __t28.c === "Linea" && true && true && true && true && true && true)) { const v_a = __t28.a[0]; const v_b = __t28.a[1]; const v_a2 = __t28.a[2]; const v_b2 = __t28.a[3]; const v_g = __t28.a[4]; const v_c = __t28.a[5]; return []; } if ((__t28 && __t28.c === "Etiqueta" && true && true && true && true && true && true)) { const v_a = __t28.a[0]; const v_b = __t28.a[1]; const v_t = __t28.a[2]; const v_s = __t28.a[3]; const v_p = __t28.a[4]; const v_c = __t28.a[5]; return []; } if ((__t28 && __t28.c === "Caja" && true && true && true && true && true && true)) { const v_a = __t28.a[0]; const v_b = __t28.a[1]; const v_w = __t28.a[2]; const v_h = __t28.a[3]; const v_r = __t28.a[4]; const v_c = __t28.a[5]; return [v_c]; } if ((__t28 && __t28.c === "Zona" && true && true && true && true && true)) { const v_a = __t28.a[0]; const v_b = __t28.a[1]; const v_w = __t28.a[2]; const v_h = __t28.a[3]; const v_ev = __t28.a[4]; return []; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (v_fs).flatMap((__t32) => { if (!(__t32 && __t32.c === "Caja" && true && true && true && true && true && true)) return []; const v_c = __t32.a[5]; return (true) ? [v_c] : []; }); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_sin_cambio(v_a, v_b) {
@@ -3156,17 +3102,17 @@ function f_panel_de(v_m, v_clave) {
 }
 function f_r_primer_motivo(v_motivos, v_si_vacia) {
   let __r;
-  try { __r = (() => { const __t29 = v_motivos; if ((Array.isArray(__t29) && __t29.length === 0)) {  return v_si_vacia; } if ((Array.isArray(__t29) && __t29.length >= 1 && true)) { const v_primero = __t29[0]; const v__ = __t29.slice(1); return v_primero; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t33 = v_motivos; if ((Array.isArray(__t33) && __t33.length === 0)) {  return v_si_vacia; } if ((Array.isArray(__t33) && __t33.length >= 1 && true)) { const v_primero = __t33[0]; const v__ = __t33.slice(1); return v_primero; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_color(v_e) {
   let __r;
-  try { __r = (() => { const __t30 = v_e; if (__t30 === "Corriendo") {  return "#2e8b57"; } if ((__t30 && __t30.c === "Parada" && true)) {  return "#c0392b"; } if ((__t30 && __t30.c === "Mantenimiento" && true)) {  return "#2f6fb3"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t34 = v_e; if (__t34 === "Corriendo") {  return "#2e8b57"; } if ((__t34 && __t34.c === "Parada" && true)) {  return "#c0392b"; } if ((__t34 && __t34.c === "Mantenimiento" && true)) {  return "#2f6fb3"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_texto_estado(v_e) {
   let __r;
-  try { __r = (() => { const __t31 = v_e; if (__t31 === "Corriendo") {  return "Corriendo"; } if ((__t31 && __t31.c === "Parada" && __t31.a[0] === "FaltaMaterial")) {  return "Parada: falta de material"; } if ((__t31 && __t31.c === "Parada" && __t31.a[0] === "CambioHerramienta")) {  return "Parada: cambio de herramienta"; } if ((__t31 && __t31.c === "Parada" && __t31.a[0] === "FallaMecanica")) {  return "Parada: falla mecánica"; } if ((__t31 && __t31.c === "Parada" && __t31.a[0] === "ProblemaCalidad")) {  return "Parada: problema de calidad"; } if ((__t31 && __t31.c === "Mantenimiento" && __t31.a[0] === "Preventivo")) {  return "En mantenimiento preventivo"; } if ((__t31 && __t31.c === "Mantenimiento" && __t31.a[0] === "Correctivo")) {  return "En mantenimiento correctivo"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t35 = v_e; if (__t35 === "Corriendo") {  return "Corriendo"; } if ((__t35 && __t35.c === "Parada" && __t35.a[0] === "FaltaMaterial")) {  return "Parada: falta de material"; } if ((__t35 && __t35.c === "Parada" && __t35.a[0] === "CambioHerramienta")) {  return "Parada: cambio de herramienta"; } if ((__t35 && __t35.c === "Parada" && __t35.a[0] === "FallaMecanica")) {  return "Parada: falla mecánica"; } if ((__t35 && __t35.c === "Parada" && __t35.a[0] === "ProblemaCalidad")) {  return "Parada: problema de calidad"; } if ((__t35 && __t35.c === "Mantenimiento" && __t35.a[0] === "Preventivo")) {  return "En mantenimiento preventivo"; } if ((__t35 && __t35.c === "Mantenimiento" && __t35.a[0] === "Correctivo")) {  return "En mantenimiento correctivo"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_mandos() {
@@ -3179,7 +3125,7 @@ function f_rechazado(v_m, v_clave, v_mando) {
   try { __r = (() => { let v_d = f_actualizar(v_m, ({c: "Hacer", a: [v_clave, v_mando]})); return (f_sin_cambio(v_m, v_d) && (!__igual(v_d.aviso, []))); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { nombre_motivo: f_nombre_motivo, vencida: f_vencida, maquinas_con: f_maquinas_con, oee_planta: f_oee_planta, dibujar: f_dibujar, nombre_corto: f_nombre_corto, leyenda: f_leyenda, flecha: f_flecha, encabezado: f_encabezado, linea: f_linea, detalle_estado: f_detalle_estado, r_rend: f_r_rend, rechazado: f_rechazado, color_estado: f_color_estado, r_disp: f_r_disp, avanzar: f_avanzar, rechazar: f_rechazar, con_falla: f_con_falla, fallas_de: f_fallas_de, calidad: f_calidad, corriendo: f_corriendo, minutos_turno: f_minutos_turno, fondo_estado: f_fondo_estado, actualizar: f_actualizar, indicador: f_indicador, r_otras: f_r_otras, colores_caja: f_colores_caja, r_texto_estado: f_r_texto_estado, estado_largo: f_estado_largo, renglon: f_renglon, texto_rechazo: f_texto_rechazo, mundo_inicial: f_mundo_inicial, pct: f_pct, mandar: f_mandar, plano: f_plano, panel_de: f_panel_de, disponibilidad: f_disponibilidad, r_por_ciento: f_r_por_ciento, producir: f_producir, producidos: f_producidos, sin_cambio: f_sin_cambio, scrap_de_hora: f_scrap_de_hora, r_parada: f_r_parada, junto: f_junto, color_de_caja: f_color_de_caja, r_oee: f_r_oee, pct_turno: f_pct_turno, dato: f_dato, r_primer_motivo: f_r_primer_motivo, r_maq: f_r_maq, botones_accion: f_botones_accion, hacer: f_hacer, rines_por_hora: f_rines_por_hora, r_hora: f_r_hora, rendimiento: f_rendimiento, boton: f_boton, r_cal: f_r_cal, estado_corto: f_estado_corto, tarjeta: f_tarjeta, ficha: f_ficha, registrar: f_registrar, terminados: f_terminados, maquina: f_maquina, nombre_mantto: f_nombre_mantto, r_estado_al_empezar: f_r_estado_al_empezar, tarjeta_de: f_tarjeta_de, avisos: f_avisos, r_mantto: f_r_mantto, mandos: f_mandos, reemplazar: f_reemplazar, r_corre: f_r_corre, correr: f_correr, r_color: f_r_color, oee: f_oee, bitacora: f_bitacora, panel: f_panel, constantes: { ROJO_SUAVE: C_ROJO_SUAVE, LINEA_A_Y: C_LINEA_A_Y, GRIS_CLARO: C_GRIS_CLARO, TINTA: C_TINTA, HORAS_TURNO: C_HORAS_TURNO, MAQ_ANCHO: C_MAQ_ANCHO, AZUL: C_AZUL, BOTON: C_BOTON, FONDO: C_FONDO, VERDE: C_VERDE, AZUL_SUAVE: C_AZUL_SUAVE, ACENTO: C_ACENTO, PLANO_ANCHO: C_PLANO_ANCHO, MAQ_ALTO: C_MAQ_ALTO, BLANCO: C_BLANCO, GRIS: C_GRIS, ROJO: C_ROJO, MAQ_PASO: C_MAQ_PASO, PLANO_Y: C_PLANO_Y, ALTO: C_ALTO, MAQ_X: C_MAQ_X, BITACORA_Y: C_BITACORA_Y, ANCHO: C_ANCHO, PLANO_X: C_PLANO_X, PANEL_X: C_PANEL_X, PANEL_ANCHO: C_PANEL_ANCHO, PLANO_ALTO: C_PLANO_ALTO, MAX_BITACORA: C_MAX_BITACORA, OSCURO: C_OSCURO, VERDE_SUAVE: C_VERDE_SUAVE, LINEA_B_Y: C_LINEA_B_Y }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
+const Xyn = { hacer: f_hacer, actualizar: f_actualizar, calidad: f_calidad, minutos_turno: f_minutos_turno, r_parada: f_r_parada, nombre_mantto: f_nombre_mantto, panel: f_panel, flecha: f_flecha, texto_rechazo: f_texto_rechazo, r_estado_al_empezar: f_r_estado_al_empezar, tarjeta: f_tarjeta, scrap_de_hora: f_scrap_de_hora, r_mantto: f_r_mantto, producidos: f_producidos, r_otras: f_r_otras, r_por_ciento: f_r_por_ciento, r_cal: f_r_cal, avanzar: f_avanzar, sin_cambio: f_sin_cambio, mundo_inicial: f_mundo_inicial, plano: f_plano, estado_largo: f_estado_largo, colores_caja: f_colores_caja, nombre_motivo: f_nombre_motivo, fallas_de: f_fallas_de, color_estado: f_color_estado, r_primer_motivo: f_r_primer_motivo, indicador: f_indicador, rechazado: f_rechazado, producir: f_producir, mandar: f_mandar, disponibilidad: f_disponibilidad, dibujar: f_dibujar, dato: f_dato, tarjeta_de: f_tarjeta_de, r_color: f_r_color, reemplazar: f_reemplazar, leyenda: f_leyenda, registrar: f_registrar, fondo_estado: f_fondo_estado, linea: f_linea, oee_planta: f_oee_planta, pct_turno: f_pct_turno, junto: f_junto, vencida: f_vencida, oee: f_oee, r_maq: f_r_maq, terminados: f_terminados, maquinas_con: f_maquinas_con, bitacora: f_bitacora, ficha: f_ficha, encabezado: f_encabezado, correr: f_correr, maquina: f_maquina, r_hora: f_r_hora, rines_por_hora: f_rines_por_hora, nombre_corto: f_nombre_corto, boton: f_boton, detalle_estado: f_detalle_estado, botones_accion: f_botones_accion, estado_corto: f_estado_corto, r_rend: f_r_rend, rechazar: f_rechazar, r_disp: f_r_disp, r_oee: f_r_oee, mandos: f_mandos, r_texto_estado: f_r_texto_estado, r_corre: f_r_corre, con_falla: f_con_falla, avisos: f_avisos, renglon: f_renglon, panel_de: f_panel_de, rendimiento: f_rendimiento, pct: f_pct, constantes: { PLANO_X: C_PLANO_X, GRIS_CLARO: C_GRIS_CLARO, ACENTO: C_ACENTO, PLANO_Y: C_PLANO_Y, ANCHO: C_ANCHO, TINTA: C_TINTA, HORAS_TURNO: C_HORAS_TURNO, GRIS: C_GRIS, BOTON: C_BOTON, AZUL_SUAVE: C_AZUL_SUAVE, AZUL: C_AZUL, MAQ_ANCHO: C_MAQ_ANCHO, OSCURO: C_OSCURO, ALTO: C_ALTO, MAQ_X: C_MAQ_X, ROJO: C_ROJO, PANEL_ANCHO: C_PANEL_ANCHO, VERDE_SUAVE: C_VERDE_SUAVE, BITACORA_Y: C_BITACORA_Y, MAX_BITACORA: C_MAX_BITACORA, PLANO_ALTO: C_PLANO_ALTO, ROJO_SUAVE: C_ROJO_SUAVE, MAQ_ALTO: C_MAQ_ALTO, PLANO_ANCHO: C_PLANO_ANCHO, LINEA_B_Y: C_LINEA_B_Y, FONDO: C_FONDO, VERDE: C_VERDE, PANEL_X: C_PANEL_X, LINEA_A_Y: C_LINEA_A_Y, BLANCO: C_BLANCO, MAQ_PASO: C_MAQ_PASO }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
 </script>
 <script>
 {

@@ -151,11 +151,6 @@ fn mundo_inicial() -> Mundo
 
 # ---- reglas: estado, producción y OEE
 
-fn corriendo(x: Maquina) -> Bool
-    efectos: ninguno
-=
-    x.estado == Corriendo
-
 # Mantenimiento vencido: horas de husillo mayores que su límite.
 fn vencida(x: Maquina) -> Bool
     efectos: ninguno
@@ -185,7 +180,7 @@ fn producir(x: Maquina) -> Maquina
     efectos: ninguno
     asegura: resultado.min_corriendo + resultado.min_detenida == x.min_corriendo + x.min_detenida + 60
 =
-    si corriendo(x)
+    si x.estado es Corriendo
         hechos = rines_por_hora(x)
         malos = scrap_de_hora(x, hechos)
         x con {
@@ -208,7 +203,7 @@ fn con_falla(m: Mundo, x: Maquina) -> Maquina
 =
     segun fallas_de(m, x)
         [] -> x
-        [f, ..._] -> si corriendo(x) entonces x con { estado: Parada(f.motivo) } sino x
+        [f, ..._] -> si x.estado es Corriendo entonces x con { estado: Parada(f.motivo) } sino x
 
 fn minutos_turno(m: Mundo) -> Flotante
     efectos: ninguno
@@ -402,7 +397,7 @@ fn avanzar(m: Mundo) -> Mundo
     sino
         con_fallas = [con_falla(m, x) para x en m.maquinas]
         # Las que corrían y la falla de esta hora acaba de parar, ya con su motivo.
-        paradas = [nueva para x, nueva en m.maquinas, con_fallas si corriendo(x) y no corriendo(nueva)]
+        paradas = [nueva para x, nueva en m.maquinas, con_fallas si x.estado es Corriendo y no (nueva.estado es Corriendo)]
         despues = [producir(x) para x en con_fallas]
         buenos = terminados(despues) - terminados(m.maquinas)
         malos = suma([x.scrap para x en despues]) - suma([x.scrap para x en m.maquinas])
@@ -767,19 +762,7 @@ fn tarjeta_de(m: Mundo, maq: Maquina) -> Lista[Figura]
 fn colores_caja(fs: Lista[Figura]) -> Lista[Texto]
     efectos: ninguno
 =
-    aplanar([color_de_caja(f) para f en fs])
-
-fn color_de_caja(f: Figura) -> Lista[Texto]
-    efectos: ninguno
-=
-    segun f
-        Rect(a, b, w, h, c) -> []
-        Circulo(a, b, r, c) -> []
-        Letrero(a, b, t, s, c) -> []
-        Linea(a, b, a2, b2, g, c) -> []
-        Etiqueta(a, b, t, s, p, c) -> []
-        Caja(a, b, w, h, r, c) -> [c]
-        Zona(a, b, w, h, ev) -> []
+    [c para Caja(_, _, _, _, _, c) en fs]
 
 fn sin_cambio(a: Mundo, b: Mundo) -> Bool
     efectos: ninguno

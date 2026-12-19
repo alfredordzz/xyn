@@ -448,11 +448,6 @@ fn avisar(m: Mundo, o: Orden, motivo: Texto) -> Mundo
 =
     m con { aviso: [o.folio ++ ": " ++ motivo] }
 
-fn en_lugar_de(x: Orden, folio: Texto, nuevas: Lista[Orden]) -> Lista[Orden]
-    efectos: ninguno
-=
-    si x.folio == folio entonces nuevas sino [x]
-
 # Las existencias después de que sale la orden.
 fn descontar(m: Mundo, sale: Orden) -> Lista[Existencia]
     efectos: ninguno
@@ -464,7 +459,7 @@ fn descontar(m: Mundo, sale: Orden) -> Lista[Existencia]
 fn anotar(m: Mundo, folio: Texto, nuevas: Lista[Orden], existencias: Lista[Existencia], detalle: Texto) -> Mundo
     efectos: ninguno
 =
-    ordenes = aplanar([en_lugar_de(x, folio, nuevas) para x en m.ordenes])
+    ordenes = aplanar([(si x.folio == folio entonces nuevas sino [x]) para x en m.ordenes])
     cambio = Cambio { numero: m.siguiente, folio: folio, detalle: detalle }
     antes = Foto { ordenes: m.ordenes, existencias: m.existencias }
     m con {
@@ -978,22 +973,10 @@ fn esperadas_tarimas(m: Mundo, od: Orden) -> Flotante
 =
     suma([techo(max(0, rg.cantidad) / piezas_por_tarima(m, rg.sku)) para rg en od.renglones])
 
-fn evento_de(f: Figura) -> Lista[Evento]
-    efectos: ninguno
-=
-    segun f
-        Zona(a, b, c, d, ev) -> [ev]
-        Rect(a, b, c, d, e) -> []
-        Circulo(a, b, c, d) -> []
-        Linea(a, b, c, d, e, g) -> []
-        Letrero(a, b, c, d, e) -> []
-        Etiqueta(a, b, c, d, e, g) -> []
-        Caja(a, b, c, d, e, g) -> []
-
 fn zonas_de(fs: Lista[Figura], ev: Evento) -> Flotante
     efectos: ninguno
 =
-    largo([x para x en aplanar([evento_de(f) para f en fs]) si x == ev])
+    largo([x para x en [e para Zona(_, _, _, _, e) en fs] si x == ev])
 
 fn texto_de(f: Figura) -> Lista[Texto]
     efectos: ninguno

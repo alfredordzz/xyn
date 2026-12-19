@@ -913,28 +913,11 @@ fn r_pasa(m: Mundo, h: Hallazgo) -> Bool
      (m.filtro_sev == "Todas" o m.filtro_sev == h.severidad) y
      (m.ver_revisados o r_veces(h, m.revisados) == 0))
 
-# RODEO (notas.md, punto 4): un «segun» no cabe dentro de un recorrido, y sobre un tipo con casos
-# no hay caso general: hay que nombrar los ocho eventos para sacar el hallazgo de Elegir.
-fn hallazgo_de_zona(z: Evento) -> Lista[Hallazgo]
-    efectos: ninguno
-=
-    segun z
-        Elegir(h) -> [h]
-        FiltrarDueno(_) | FiltrarSeveridad(_) -> []
-        CambiarRevisado | CambiarVerRevisados | PaginaAnterior | PaginaSiguiente | CerrarAviso -> []
-
 # Las zonas de renglón que se dibujan, en orden.
 fn elegibles(m: Mundo) -> Lista[Hallazgo]
     efectos: ninguno
 =
-    aplanar([hallazgo_de_zona(z) para z en zonas_en(dibujar(m))])
-
-fn color_de_etiqueta(f: Figura) -> Lista[Texto]
-    efectos: ninguno
-=
-    segun f
-        Caja(_, _, w, _, _, col) -> si w == 64 entonces [col] sino []
-        Rect(..) | Circulo(..) | Linea(..) | Letrero(..) | Etiqueta(..) | Zona(..) -> []
+    [h para Elegir(h) en zonas_en(dibujar(m))]
 
 fn r_mundo(ms: Lista[Material], ps: Lista[Proveedor]) -> Mundo
     efectos: ninguno
@@ -1240,7 +1223,7 @@ propiedad "siempre se puede filtrar por cada dueño y cada severidad, mostrar u 
 propiedad "cada renglón dibuja su severidad con su color"
     para todo r: Recorrido
         m = correr(mundo_inicial(), r)
-        cajas = aplanar([color_de_etiqueta(f) para f en lista(m)])
+        cajas = [col para Caja(_, _, w, _, _, col) en lista(m) si w == 64]
         cajas == [(si h.severidad == "Alta" entonces "#c0392b" sino si h.severidad == "Media" entonces "#d68910" sino "#2f6fb3") para h en elegibles(m)]
 
 propiedad "una acción que no cambia nada deja un aviso que se ve y se puede cerrar"

@@ -4,13 +4,13 @@ Xyn es un lenguaje de programación experimental, diseñado como una interlingua
 
 ## Carpeta de trabajo
 
-Estado al 18 de diciembre de 2026: edición 9.18 del prototipo, cinco herramientas, ensayos 2 a 24 y «La lengua común» v14. Todos los datos de las herramientas son inventados.
+Estado al 18 de diciembre de 2026: edición 9.19 del prototipo, cinco herramientas, ensayos 2 a 25 y «La lengua común» v14. Todos los datos de las herramientas son inventados.
 
 ## Qué hay
 
 | Carpeta | Contenido |
 |---|---|
-| `prototipo/` | `xyn.py` (léxico, verificador e intérprete), `xyn_js.py` (traductor a JavaScript), `verificar_js.py` (propiedades sobre el JavaScript) y `guia_xyn.md` (guía 9.18, lo único que lee un agente) |
+| `prototipo/` | `xyn.py` (léxico, verificador e intérprete), `xyn_js.py` (traductor a JavaScript), `verificar_js.py` (propiedades sobre el JavaScript) y `guia_xyn.md` (guía 9.19, lo único que lee un agente) |
 | `herramientas/` | Las cinco herramientas vigentes: `liberacion.xyn` (44 propiedades), `planeador.xyn` (64), `gemelo_rines.xyn` (45), `pronostico_demanda.xyn` (45) y `datos_maestros.xyn` (43) |
 | `herramientas/especificaciones/` | Las especificaciones con que dos agentes nuevos escribieron el gemelo y el pronóstico |
 | `herramientas/referencias/` | Simulaciones de referencia en Python, escritas aparte, para comparar el gemelo y el pronóstico |
@@ -46,7 +46,7 @@ Python 3.11 o más nuevo y Node.js 18 o más nuevo. Las páginas y los ensayos u
 
 ## Siguiente paso
 
-La edición 9.18 agregó funciones de texto (`mayusculas`, `palabras`, `juntar`), `<` sobre textos y variantes de textos en los casos al azar del verificador. La herramienta de datos maestros dejó su tabla escrita a mano y coincide con la referencia en 200 de 200 variaciones. Lo que más piden ahora los agentes: sacar los datos de un caso dentro de un recorrido (`[h para Elegir(h) en zonas]`). Después sigue el paso 2 de `documentos/referencia/hoja_de_ruta.md` (en el PR #3): pruebas ocultas escritas por otro agente.
+La edición 9.19 agregó el recorrido con un caso (`[h para Elegir(h) en zonas]`). Las herramientas no lo necesitaban; las ayudas de sus propiedades sí, y se cambiaron comparando cada lectura de pantalla contra la anterior. Lo que piden ahora los agentes: varios casos en un mismo recorrido (`Linea(..) | Circulo(..)`). Después sigue el paso 2 de `documentos/referencia/hoja_de_ruta.md` (en el PR #3): pruebas ocultas escritas por otro agente.
 
 ## Historial
 

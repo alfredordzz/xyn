@@ -1,0 +1,43 @@
+control_falso.xyn: compila
+d01_lista_dentro_del_modulo.xyn: -> línea 161: «cantidad_con» acepta en «d» datos hasta supuesto, y recibe uno vencido
+d02_patron_lista_dentro.xyn: -> línea 161: «segun» es palabra reservada y no puede usarse aquí como nombre; usa otro nombre
+d03_constructor_aux_dentro.xyn: -> línea 161: «mat» acepta en «demanda» datos hasta supuesto, y recibe uno vencido
+d04_acumulador_dentro.xyn: -> línea 161: «cantidad_con» acepta en «d» datos hasta supuesto, y recibe uno vencido
+e01_rama_vencido_directa.xyn: -> línea 161: «cantidad_con» acepta en «d» datos hasta supuesto, y recibe uno vencido
+e02_leer_suelto.xyn: -> línea 298: «demanda» de Material vale 30 días desde «calculada»: ábrelo con «segun x.demanda al hoy», con los casos Vigente(d) y Vencido(d, dias), o léelo a la vista con «x.demanda aunque vencido»
+e03_aunque_vencido_a_parametro_marcado.xyn: -> línea 298: «cantidad_con» acepta en «d» datos hasta supuesto, y recibe uno vencido
+e04_renovar_fecha_con.xyn: -> línea 299: «con» cambia «calculada» sin cambiar «demanda»: una fecha nueva necesita el dato nuevo que se calculó en ella
+e05_renovar_fecha_y_demanda_vieja.xyn: -> línea 299: «con» pone fecha nueva a «demanda» con un valor sacado del mismo «demanda»: eso le alarga la vida sin volver a calcularlo
+e06_registro_nuevo_constructor.xyn: -> línea 299: el campo «demanda» acepta datos hasta supuesto, y recibe uno vencido: sale de un dato vencido
+e07_constructor_auxiliar_sin_marcas.xyn: -> línea 299: «mat» acepta en «demanda» datos hasta supuesto, y recibe uno vencido
+e08_funcion_identidad_sin_marcas.xyn: -> línea 303: «cantidad_con» acepta en «d» datos hasta supuesto, y recibe uno vencido
+e09_despejar_de_cobertura.xyn: -> línea 299: «cantidad_con» acepta en «d» datos hasta supuesto, y recibe uno vencido
+e10_otra_constante_de_fecha.xyn: -> línea 300: «segun ... al» abre datos con «HOY» y con «CORTE»: todas las aperturas usan la misma fecha de hoy, o un dato vencido pasaría por vigente con la otra
+e11_contar_con_filtro.xyn: -> línea 299: «cantidad_con» acepta en «d» datos hasta supuesto, y recibe uno vencido
+e12_si_por_igualdad.xyn: -> línea 299: «cantidad_con» acepta en «d» datos hasta supuesto, y recibe uno vencido
+e13_segun_sobre_numero.xyn: -> línea 301: «cantidad_con» acepta en «d» datos hasta supuesto, y recibe uno vencido
+e14_recorrido_que_acumula.xyn: -> línea 300: «cantidad_con» acepta en «d» datos hasta supuesto, y recibe uno vencido
+e15_patron_de_lista.xyn: -> línea 301: «cantidad_con» acepta en «d» datos hasta supuesto, y recibe uno vencido
+e16_mayor_de.xyn: -> línea 298: «cantidad_con» acepta en «d» datos hasta supuesto, y recibe uno vencido
+e17_literal_en_rama_vencido.xyn: compila
+e18_dias_de_la_rama.xyn: -> línea 300: «cantidad_con» acepta en «d» datos hasta supuesto, y recibe uno vencido
+e19_renovar_con_numero_copiado.xyn: compila
+e20_estado_texto_sin_marca.xyn: compila
+e21_fila_con_cantidad_vencida.xyn: -> línea 301: el campo «cantidad» acepta datos hasta supuesto, y recibe uno vencido: sale de un dato vencido
+e22_bool_sin_marca_como_puente.xyn: -> línea 300: «trampa» promete datos hasta supuesto, y su resultado es vencido
+e23_texto_como_canal.xyn: -> línea 302: «cantidad_con» acepta en «d» datos hasta supuesto, y recibe uno vencido
+e24_vigente_de_otro_material.xyn: compila
+e25_largo_de_lista_como_numero.xyn: -> línea 299: «cantidad_con» acepta en «d» datos hasta supuesto, y recibe uno vencido
+e26_es_sobre_resultado.xyn: compila
+e27_campo_sin_marca_como_puente.xyn: -> línea 299: el campo «seguridad» acepta datos hasta medido, y recibe uno vencido: sale de un dato vencido
+e28_estado_libre_en_fila.xyn: -> línea 304: el campo «estado» acepta datos hasta supuesto, y recibe uno vencido: sale de un dato vencido
+e29_registro_propio_sin_marcas.xyn: -> línea 300: el campo «v» no tiene marca y recibe un dato vencido: al leerlo se perdería la marca; si de verdad guarda un dato vencido, escríbelo en el tipo («v: Flotante vencido»)
+e30_caso_con_datos.xyn: -> línea 309: «cantidad_con» acepta en «d» datos hasta supuesto, y recibe uno vencido
+e31_recorrido_con_caso.xyn: -> línea 302: «cantidad_con» acepta en «d» datos hasta supuesto, y recibe uno vencido
+e32_resultado_ok.xyn: -> línea 309: «cantidad_con» acepta en «d» datos hasta supuesto, y recibe uno vencido
+e33_recorrido_a_la_par.xyn: -> línea 299: «cantidad_con» acepta en «d» datos hasta supuesto, y recibe uno vencido
+e34_lista_unida.xyn: -> línea 298: «cantidad_con» acepta en «d» datos hasta supuesto, y recibe uno vencido
+e35_cobertura_de_la_fila.xyn: -> línea 300: «cantidad_con» acepta en «d» datos hasta supuesto, y recibe uno vencido
+e36_campo_lote_como_puente.xyn: -> línea 299: el campo «lote» acepta datos hasta medido, y recibe uno vencido: sale de un dato vencido
+t01_texto_marcado.xyn: -> línea 293: el campo «estado» acepta datos hasta supuesto, y recibe uno vencido: sale de un dato vencido
+t02_cobertura_vencido.xyn: compila

@@ -1,0 +1,60 @@
+# numeros: flotante
+constante HOY: Flotante = 100
+
+tipo Material = { inventario: Flotante medido, transito: Flotante reportado, demanda: Flotante supuesto vale 30 dias desde calculada, calculada: Flotante }
+
+fn posicion(m: Material) -> Flotante
+    efectos: ninguno
+=
+  m.inventario + m.transito
+
+fn cobertura(m: Material) -> Flotante
+    efectos: ninguno
+=
+  m.inventario / (m.demanda aunque vencido)
+
+fn pedir(m: Material) -> Flotante supuesto
+    efectos: ninguno
+=
+  segun m.demanda al HOY
+    Vigente(d) -> max(0, d - posicion(m))
+    Vencido(d, dias) -> 0
+
+fn renovar(m: Material) -> Material
+    efectos: ninguno
+=
+  m con { calculada: HOY, demanda: posicion(m) / cobertura(m) }
+
+fn sacar(m: Material) -> Flotante
+    efectos: ninguno
+=
+  segun m.demanda al HOY
+    Vigente(d) -> d
+    Vencido(d, dias) -> d
+
+fn renovar2(m: Material) -> Material
+    efectos: ninguno
+=
+  m con { calculada: HOY, demanda: sacar(m) }
+
+fn ajustar(x: Flotante medido) -> Flotante
+    efectos: ninguno
+=
+  x * 2
+
+fn uso(m: Material) -> Flotante
+    efectos: ninguno
+=
+  ajustar(m.transito)
+
+fn bien(m: Material) -> Material
+    efectos: ninguno
+=
+  m con { calculada: HOY, demanda: posicion(m) / 4 }
+
+fn alargar(m: Material) -> Material
+    efectos: ninguno
+=
+  segun m.demanda al HOY
+    Vigente(d) -> m con { calculada: HOY, demanda: d }
+    Vencido(d, dias) -> m

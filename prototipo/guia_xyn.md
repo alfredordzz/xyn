@@ -1,4 +1,4 @@
-# Guía de Xyn · edición 9.24
+# Guía de Xyn · edición 9.25
 
 Xyn es un lenguaje experimental. Sus programas se revisan antes de correr: el verificador comprueba tipos, efectos, casos completos y contratos, y prueba las propiedades con miles de casos al azar. Esta guía describe todo lo que necesitas para escribir programas en Xyn.
 
@@ -269,7 +269,28 @@ Desde ese momento `m.demanda` no se puede leer suelto. Para usarlo hay que abrir
 
 `Vigente(d)` da el valor; `Vencido(d, dias)` da el valor y cuántos días tiene desde su fecha. Vence cuando `HOY - m.calculada` pasa de 30. Faltar uno de los dos casos es un error.
 
-Si de verdad hace falta el valor aunque esté vencido (por ejemplo, para mostrarlo con una marca), se escribe a la vista: `m.demanda aunque vencido`. Y `m con { calculada: HOY }` sin cambiar también `demanda` se rechaza: una fecha nueva necesita el dato que se calculó en ella. Crear un registro completo (`Material { ... }`) siempre se puede.
+La fecha de `al` tiene que ser una constante del programa, como `HOY`, la misma en todas las aperturas, y ningún nombre local ni parámetro puede llamarse igual: con otra fecha cualquier dato pasaría por vigente.
+
+Si de verdad hace falta el valor aunque esté vencido (por ejemplo, para mostrarlo con una marca), se escribe a la vista: `m.demanda aunque vencido`. Y `m con { calculada: HOY }` sin cambiar también `demanda` se rechaza: una fecha nueva necesita el dato que se calculó en ella. Esa demanda nueva tampoco puede salir de la vieja (ver la sección siguiente).
+
+## De dónde viene un número
+
+Cada número puede decir de dónde viene. Se escribe después del tipo, en un campo, en un parámetro o en el resultado de una función:
+
+    tipo Material = { inventario: Flotante medido, transito: Flotante reportado, demanda: Flotante supuesto vale 30 dias desde calculada, ... }
+
+    fn cantidad_con(m: Material, d: Flotante supuesto) -> Flotante supuesto
+
+Los orígenes van de más firme a menos: `medido` (se contó), `reportado` (alguien lo dijo), `supuesto` (se estimó) y `vencido`. Es vencido todo lo leído con `aunque vencido` y lo que da la rama `Vencido(d, dias)`, los días incluidos.
+
+- Un número sin marca y una constante son `medido`.
+- Una cuenta toma el origen menos firme de todo lo que usa, también las condiciones de un `si` y lo que pasa por una función. `m.inventario / (m.demanda aunque vencido)` es vencido, y lo que se calcule con eso también.
+- En un campo, la marca dice el origen de lo que se lee y es el tope de lo que se escribe: a `cantidad: Flotante supuesto` no se le puede poner un número vencido. Un campo sin marca no acepta un número vencido, porque al leerlo se perdería la marca: si el campo de verdad guarda uno (una cobertura calculada con la demanda vencida, para mostrarla), se escribe `cobertura: Flotante vencido`, y lo que se lea de ahí es vencido.
+- Una lista lleva el origen de sus elementos: `mayor_de`, `suma`, un recorrido o un patrón `[x]` lo conservan.
+- En un parámetro o en el resultado, la marca es el tope: `cantidad_con(m, posicion(m) / cobertura(m))` no compila si la cobertura usó la demanda vencida («`cantidad_con` acepta en `d` datos hasta supuesto, y recibe uno vencido»). Sin marca no hay tope.
+- `m con { calculada: HOY, demanda: ... }` se rechaza si la demanda nueva sale de la vieja, aunque esté vigente: eso le alarga la vida sin volver a calcularla.
+
+Marca los campos que vienen de fuera y los resultados que alguien va a usar para decidir (una cantidad a pedir, un estado). Un número que nadie reporta ni pasa a otra función marcada no se revisa. Y el origen sigue a los datos, no a la intención: un número escrito a mano (`demanda: 2`) es medido aunque alguien lo haya copiado de un dato vencido; eso lo atrapan las propiedades, no el compilador.
 
 
 

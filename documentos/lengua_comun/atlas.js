@@ -705,6 +705,7 @@ pronostico = [f = d1, a * d + (1 - a) * f para d en demanda]`, 'Dos listas a la 
 c.push(...caja('nota', ['La edición 9.16 dejó una regla que vale más que la forma que la provocó. Un cuerpo de función en Xyn aceptaba en silencio un valor sin nombre en medio, que se calculaba y se tiraba. Antes casi nunca pasaba; con una línea que sigue después de un operador, bastaba con olvidar el operador. Ahora el verificador rechaza esa línea y dice qué falta. Cada forma nueva cambia qué errores son fáciles de cometer, y esa es una pregunta que hay que hacerse en cada edición.'], 'Lo que cambió de fondo'));
 
 require('./version15.js').atlas(H);
+require('./version16.js').atlas(H);
 
 c.push(h2('Lo que Xyn rechaza'));
 c.push(...tabla(['Rechaza', 'Por qué', 'En su lugar'], [

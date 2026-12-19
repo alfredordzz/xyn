@@ -1,4 +1,4 @@
-// Anexo E. Diccionario de Xyn (edición 9.25). La columna «Alemán» sale de la tabla de traducción del prototipo.
+// Anexo E. Diccionario de Xyn (edición 9.29). La columna «Alemán» sale de la tabla de traducción del prototipo.
 const DIC = [
  [
   "Archivo y declaraciones",
@@ -526,7 +526,7 @@ const DIC = [
    [
     "`segun x.c al HOY`",
     "`gemäß am`",
-    "Abre un dato con vigencia; exige los dos casos. La fecha es una sola constante.",
+    "Abre un dato con vigencia; exige los dos casos. La fecha es una sola: una constante o el reloj del modelo.",
     "`segun m.demanda al HOY`",
     "9.24"
    ],
@@ -557,6 +557,41 @@ const DIC = [
     "El origen menos firme; un campo que de verdad guarda un dato vencido lo dice.",
     "`cobertura: Flotante vencido`",
     "9.25"
+   ],
+   [
+    "`x.c al HOY es Vencido`",
+    "`am ist`",
+    "Pregunta corta: si un dato con vigencia venció, sin abrir los dos casos.",
+    "`si m.demanda al HOY es Vencido`",
+    "9.26"
+   ],
+   [
+    "`reloj`",
+    "`uhr`",
+    "Campo del modelo que guarda el día; solo avanza, y `al` puede leerlo.",
+    "`hoy: Flotante reloj`",
+    "9.27"
+   ],
+   [
+    "`como medido`",
+    "`als gemessen`",
+    "Cambia el origen de un número a la vista, al contarlo; no acepta un dato vencido.",
+    "`l.cantidad como medido`",
+    "9.27"
+   ],
+   [
+    "`Caso(Texto, Flotante medido)`",
+    "",
+    "Marca de origen en los datos de un caso; se revisa al construirlo.",
+    "`FaltaMedido(Texto, Flotante medido)`",
+    "9.27"
+   ],
+   [
+    "`como regreso`",
+    "`als rückkehr`",
+    "Lo único que regresa un reloj: el día guardado en una foto, en Deshacer.",
+    "`hoy: f.hoy como regreso`",
+    "9.29"
    ]
   ]
  ],
@@ -632,7 +667,7 @@ const DIC = [
 module.exports = function (H) {
 const { c, p, h1, h2, tabla, caja, lista } = H;
 c.push(h1('Anexo E. Diccionario de Xyn'));
-c.push(p('Todas las palabras y formas de Xyn en la edición 9.25, agrupadas por lo que hacen. Es un diccionario bilingüe, como el lenguaje: la columna «Alemán» es la palabra que escribe quien programa en alemán, y sale de la tabla de traducción del prototipo, la misma que lleva un programa de un idioma al otro sin cambiar su árbol. «Igual» quiere decir que el signo no se traduce.'));
+c.push(p('Todas las palabras y formas de Xyn en la edición 9.29, agrupadas por lo que hacen. Es un diccionario bilingüe, como el lenguaje: la columna «Alemán» es la palabra que escribe quien programa en alemán, y sale de la tabla de traducción del prototipo, la misma que lleva un programa de un idioma al otro sin cambiar su árbol. «Igual» quiere decir que el signo no se traduce.'));
 c.push(p('La columna «Desde» dice en qué edición entró cada forma, según la bitácora del anexo D. «Base» es el núcleo del diseño, anterior a las herramientas; «antes de 9.5» son las formas que trajeron el juego de Pong y el planeador, que ya estaban cuando se midió el planeador en el ensayo 2; «9.16 o antes» son las que ya estaban en la primera edición del repositorio sin que la bitácora registre cuándo entraron.'));
 c.push(...caja('nota', ['Las palabras van sin acento en el código (`segun`, `anfitrion`, `dias`) para que cualquier teclado las escriba; en alemán sí llevan sus letras propias (`gemäß`, `länge`). Los nombres de varias palabras se unen con guion bajo (`menor_de`). Las palabras clave contextuales, `y`, `o`, `si` y `no`, también pueden ser nombres, porque la inicial de una orden chocaba con la disyunción.'], 'Cómo leer el diccionario'));
 for (const [grupo, filas] of DIC) {
@@ -651,7 +686,7 @@ c.push(...tabla(['Se busca', 'Viene de', 'En Xyn'], [
   ['`default` en un `switch`', 'C, Java', 'Sobre un tipo con casos, ninguno: hay que nombrar cada caso'],
   ['`any`', 'TypeScript', 'Nada: cada valor tiene su tipo'],
   ['`assert`', 'Python, C', '`requiere`, `asegura` y propiedades'],
-  ['`now()`', 'Casi todos', 'Una constante de fecha, la misma en todo el programa (`HOY`)'],
+  ['`now()`', 'Casi todos', 'Una constante de fecha, la misma en todo el programa (`HOY`), o un campo `reloj` en el modelo'],
 ], [2200, 2400, 4760], { primeraCol: true }));
 c.push(p('Las palabras reservadas, que no pueden ser nombres de variables ni de parámetros, son 19: `tipo fn efectos requiere asegura segun sino propiedad para todo verdadero falso ninguno ok error constante con en anfitrion`, más `y`, `o`, `si` y `no` en su papel de operadores. Todas las demás palabras del diccionario son nombres de la biblioteca o palabras que solo cuentan en su lugar, como `vale`, `al` o `cuando`.', { size: 20, color: H.GRIS }));
 };

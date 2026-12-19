@@ -1,4 +1,4 @@
-# Guía de Xyn · edición 9.25
+# Guía de Xyn · edición 9.26
 
 Xyn es un lenguaje experimental. Sus programas se revisan antes de correr: el verificador comprueba tipos, efectos, casos completos y contratos, y prueba las propiedades con miles de casos al azar. Esta guía describe todo lo que necesitas para escribir programas en Xyn.
 
@@ -267,7 +267,11 @@ Desde ese momento `m.demanda` no se puede leer suelto. Para usarlo hay que abrir
         Vigente(d) -> d * (m.entrega + m.seguridad)
         Vencido(d, dias) -> 0
 
-`Vigente(d)` da el valor; `Vencido(d, dias)` da el valor y cuántos días tiene desde su fecha. Vence cuando `HOY - m.calculada` pasa de 30. Faltar uno de los dos casos es un error.
+`Vigente(d)` da el valor; `Vencido(d, dias)` da el valor y cuántos días tiene desde su fecha. Vence cuando `HOY - m.calculada` pasa de 30. Faltar uno de los dos casos es un error. Si una rama no usa los datos, escribe `_` o `(..)`: `Vigente(_)`, `Vencido(_, _)` o `Vencido(..)`.
+
+Los días pueden ser una constante: `demanda: Flotante vale VIGENCIA dias desde calculada`, con `constante VIGENCIA: Flotante = 30`, así el número vive en un solo lugar.
+
+Para solo preguntar si un dato venció, sin usar su valor, basta `es`: `m.demanda al HOY es Vencido` da un `Bool`, igual que un `segun` con las dos ramas. No puede nombrar los datos; para usarlos, abre el dato con `segun`.
 
 La fecha de `al` tiene que ser una constante del programa, como `HOY`, la misma en todas las aperturas, y ningún nombre local ni parámetro puede llamarse igual: con otra fecha cualquier dato pasaría por vigente.
 
@@ -281,7 +285,7 @@ Cada número puede decir de dónde viene. Se escribe después del tipo, en un ca
 
     fn cantidad_con(m: Material, d: Flotante supuesto) -> Flotante supuesto
 
-Los orígenes van de más firme a menos: `medido` (se contó), `reportado` (alguien lo dijo), `supuesto` (se estimó) y `vencido`. Es vencido todo lo leído con `aunque vencido` y lo que da la rama `Vencido(d, dias)`, los días incluidos.
+Los orígenes van de más firme a menos: `medido` (se contó), `reportado` (alguien lo dijo), `supuesto` (se estimó) y `vencido`. Es vencido todo lo leído con `aunque vencido` y lo que da la rama `Vencido(d, dias)`, los días incluidos. Un número escrito en esa rama, como el `0` de `Vencido(_, _) -> 0`, no usa el dato y no hereda nada.
 
 - Un número sin marca y una constante son `medido`.
 - Una cuenta toma el origen menos firme de todo lo que usa, también las condiciones de un `si` y lo que pasa por una función. `m.inventario / (m.demanda aunque vencido)` es vencido, y lo que se calcule con eso también.

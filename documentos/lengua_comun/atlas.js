@@ -704,6 +704,8 @@ c.push(...codigo(`errores = [abs(r - f) / r para r, f en reales, pronosticos si 
 pronostico = [f = d1, a * d + (1 - a) * f para d en demanda]`, 'Dos listas a la par y un recorrido que acumula'));
 c.push(...caja('nota', ['La edición 9.16 dejó una regla que vale más que la forma que la provocó. Un cuerpo de función en Xyn aceptaba en silencio un valor sin nombre en medio, que se calculaba y se tiraba. Antes casi nunca pasaba; con una línea que sigue después de un operador, bastaba con olvidar el operador. Ahora el verificador rechaza esa línea y dice qué falta. Cada forma nueva cambia qué errores son fáciles de cometer, y esa es una pregunta que hay que hacerse en cada edición.'], 'Lo que cambió de fondo'));
 
+require('./version15.js').atlas(H);
+
 c.push(h2('Lo que Xyn rechaza'));
 c.push(...tabla(['Rechaza', 'Por qué', 'En su lugar'], [
   ['El valor nulo', 'Hoare lo llamó su error de mil millones de dólares', '`Quizas[T]` y atender ambos casos'],
@@ -725,6 +727,9 @@ c.push(...tabla(['Rechaza', 'Por qué', 'En su lugar'], [
   ['Números que se tratan como adorno', 'Seis agentes dejaron sin revisar un indicador que cuenta mal', 'Una propiedad por cada número que la herramienta muestra'],
   ['Recursión para contar o buscar', 'Las dos herramientas tenían funciones recursivas solo para saber un renglón, un mínimo o un máximo', 'Recorridos con posición, `menor_de` y `mayor_de`'],
   ['Formas que nadie usa', 'Cada forma cuesta una página de guía, y `por` se pidió dos veces sin que el código lo necesitara', 'Medir cada forma sobre código real antes de darla por buena; la que no se use, se quita'],
+  ['Pruebas que escribe quien escribe el código', 'Las 39 propiedades de una herramienta pasaban con dos reglas que solo servían con los datos de ejemplo', 'Pruebas de otro, limitadas a lo que la herramienta declara en `# pruebas:`'],
+  ['Datos vencidos usados en silencio', 'Una demanda de hace dos meses pedía material como si fuera de hoy', '`vale N dias desde`, `segun ... al HOY` y `aunque vencido` a la vista'],
+  ['Números sin procedencia', 'Una cuenta con un dato vencido no dejaba rastro, y renovar su fecha lo lavaba', 'Orígenes `medido`, `reportado`, `supuesto` y `vencido` que se heredan y se topan'],
 ], [2200, 3700, 3460], { primeraCol: true }));
 
 };

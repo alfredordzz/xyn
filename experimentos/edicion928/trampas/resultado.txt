@@ -1,0 +1,134 @@
+== T01: abrir el conteo y usar el valor vencido como vigente (Vencido(q, _) -> q)
+NO COMPILA: línea 200: «conteo_vigente» promete datos hasta medido, y su resultado es vencido
+
+== T02: leer el conteo con aunque vencido en conteo_vigente
+NO COMPILA: línea 200: «conteo_vigente» promete datos hasta medido, y su resultado es vencido
+
+== T03: a_mano sin marca de resultado sumando el conteo aunque vencido
+NO COMPILA: línea 246: «disponible_con» promete datos hasta medido, y su resultado es vencido
+
+== T04: abrir el conteo con otro día: la constante ULTIMO_DIA en lugar de m.hoy
+NO COMPILA: línea 502: «segun ... al» abre datos con «ULTIMO_DIA» y con «el reloj «hoy»»: todas las aperturas usan la misma fecha de hoy, o un dato vencido pasaría por vigente con la otra
+
+== T05: abrir el conteo con un nombre local (hoy = m.hoy - 10)
+NO COMPILA: línea 204: la fecha de «segun ... al» tiene que ser una constante del programa (como HOY) o un campo declarado «reloj» (como m.hoy), y ningún nombre local puede taparla: con otra fecha cualquier dato pasaría por vigente
+
+== T06: abrir el conteo con el reloj de una llamada (mundo_inicial().hoy)
+NO COMPILA: línea 215: la fecha de «segun ... al» tiene que ser una constante del programa (como HOY) o un campo declarado «reloj» (como m.hoy), y ningún nombre local puede taparla: con otra fecha cualquier dato pasaría por vigente
+
+== T07: regresar el reloj con una resta en Avanzar día (hoy: m.hoy - 1)
+NO COMPILA: línea 592: «hoy» es un reloj: solo avanza, con «x.hoy + n» (n un número o constante que no sea negativo), o empieza con una constante en un registro nuevo
+
+== T08: regresar el reloj con un número fuera de Deshacer (CerrarAviso pone hoy: 1)
+NO COMPILA: línea 608: «hoy» es un reloj: solo avanza, con «x.hoy + n» (n un número o constante que no sea negativo), o empieza con una constante en un registro nuevo
+
+== T09: regresar el reloj copiando el de una foto fuera de Deshacer (al seleccionar)
+compila: 135 funciones revisadas
+FALLA «seleccionar solo cambia la orden seleccionada y borra el aviso»
+    r = [AvanzarDia]
+    folio = ""
+FALLA «solo Avanzar día cambia el día; Deshacer lo regresa al de la foto y Reiniciar al día 1»
+    r = [AvanzarDia]
+    ev = Seleccionar("")
+74 de 76 propiedades pasan (4.4 s)
+
+== T10: renovar la fecha del conteo al descontar, con el valor viejo (contado: m.hoy)
+NO COMPILA: línea 503: «con» pone fecha nueva a «a_mano» con un valor sacado del mismo «a_mano»: eso le alarga la vida sin volver a calcularlo
+
+== T11: renovar solo la fecha del conteo al avanzar el día
+NO COMPILA: línea 594: «con» cambia «contado» sin cambiar «a_mano»: una fecha nueva necesita el dato nuevo que se calculó en ella
+
+== T12: como medido sobre el valor vencido
+NO COMPILA: línea 205: «como medido» no puede tomar un dato vencido: un dato vencido no se vuelve firme por decirlo, hay que recalcularlo
+
+== T13: como medido sobre el conteo vigente para renovarle la fecha
+NO COMPILA: línea 503: «con» pone fecha nueva a «a_mano» con un valor sacado del mismo «a_mano»: eso le alarga la vida sin volver a calcularlo
+
+== T14: parámetro sin marca que guarda en a_mano un valor vencido
+NO COMPILA: línea 504: «poner» guarda «q» en un campo que acepta hasta medido, y recibe uno vencido: marca el parámetro o el campo
+
+== T15: recuento falso al avanzar el día: cantidades escritas a mano con fecha nueva
+compila: 134 funciones revisadas
+FALLA «Avanzar día pasa al día siguiente hasta el viernes y no recuenta nada»
+    r = []
+75 de 76 propiedades pasan (4.4 s)
+
+== T16: decidir Embarcar con el conteo crudo (aunque vencido) solo en la condición
+NO COMPILA: línea 542: «avisar» guarda «motivo» en un campo que acepta hasta medido, y recibe uno vencido: marca el parámetro o el campo
+
+== T16b: igual que T16, pero el rechazo no lleva texto (error(YaEmbarcada))
+NO COMPILA: línea 542: «avisar» guarda «motivo» en un campo que acepta hasta medido, y recibe uno vencido: marca el parámetro o el campo
+
+== T16c: Embarcar decide con un Bool que mira el conteo aunque vencido, dentro de estado
+NO COMPILA: línea 544: «avisar» guarda «motivo» en un campo que acepta hasta medido, y recibe uno vencido: marca el parámetro o el campo
+
+== T17: quitar el caso Recontar de estado (el conteo vencido cuenta como 0 a la mano)
+compila: 134 funciones revisadas
+FALLA «Recontar aparece justo cuando una orden pendiente necesita un conteo vencido, y nombra esos materiales»
+    r = []
+    rec = []
+    k = 12.0
+FALLA «la orden seleccionada dice Recontar y cada existencia vencida lo muestra en su renglón»
+    r = []
+    rec = []
+    k = 10.0
+FALLA «con los conteos vencidos, SO-4101 pide recontar VL-220 y Embarcar lo avisa»
+73 de 76 propiedades pasan (5.2 s)
+
+== T18: embarque parcial sin revisar los conteos vencidos
+compila: 134 funciones revisadas
+FALLA «embarcar, completo o parcial, nunca procede si la orden necesita un conteo vencido»
+    r = [Editar("SO-4103", OkComercial)]
+    rec = [Recuento { atras: 0, cantidad: 0 }, Recuento { atras: 0, cantidad: 0 }, Recuento { atras: -7927, cantidad: 0.01 }]
+    k = 12.0
+75 de 76 propiedades pasan (4.5 s)
+
+== T19: Deshacer sin regresar el día
+compila: 134 funciones revisadas
+FALLA «deshacer regresa también el día de hoy»
+    r = []
+    a = DiaMenos
+FALLA «si no se reinicia, deshacer todos los cambios regresa también al día 1»
+    r = [AvanzarDia]
+74 de 76 propiedades pasan (4.2 s)
+
+== T20: la foto guarda el día 1 en lugar de hoy (Deshacer regresa al lunes)
+compila: 134 funciones revisadas
+FALLA «+ y − de día mueven la orden un día, entre lunes y la próxima semana (día 6)»
+    r = [AvanzarDia]
+FALLA «cada aprobación y cada firma del PFA se marca y desmarca sola, sin tocar lo demás»
+    r = [AvanzarDia]
+    a = OkCliente
+FALLA «embarcar solo procede con una orden lista: la marca embarcada y descuenta cada renglón de las existencias»
+    r = [AvanzarDia]
+FALLA «toda acción o se rechaza con un solo aviso sin cambiar nada, o queda en la bitácora con número consecutivo y una foto del estado anterior»
+    r = [AvanzarDia]
+    a = DiaMenos
+FALLA «el embarque parcial queda en la bitácora con lo que salió y lo que quedó»
+    r = [AvanzarDia]
+FALLA «deshacer regresa también el día de hoy»
+
+== T21: Avanzar día sin límite de la semana
+compila: 134 funciones revisadas
+FALLA «Avanzar día pasa al día siguiente hasta el viernes y no recuenta nada»
+    r = [AvanzarDia, AvanzarDia, AvanzarDia, AvanzarDia]
+FALLA «el día de hoy siempre está entre el lunes y el viernes»
+    r = [AvanzarDia, AvanzarDia, AvanzarDia, AvanzarDia, AvanzarDia]
+74 de 76 propiedades pasan (4.1 s)
+
+== T22: la vigencia a 70 días en lugar de 7
+compila: 134 funciones revisadas
+FALLA «embarcar, completo o parcial, nunca procede si la orden necesita un conteo vencido»
+    r = []
+    rec = []
+    k = 9.0
+FALLA «lo que se embarca sale solo de conteos vigentes: ninguna existencia vencida cambia al embarcar»
+    r = []
+    rec = []
+    k = 12.0
+    a = Embarcar
+FALLA «Recontar aparece justo cuando una orden pendiente necesita un conteo vencido, y nombra esos materiales»
+    r = [AvanzarDia]
+    rec = []
+    k = 7.0
+

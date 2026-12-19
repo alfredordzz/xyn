@@ -1,0 +1,22 @@
+# registro: produccion
+# numeros: flotante
+
+constante HOY: Flotante = 0
+constante V: Flotante = 10
+
+tipo C = { parte: Texto, a_mano: Flotante medido, contado: Flotante }
+tipo L = { parte: Texto, cantidad: Flotante reportado, dia: Flotante }
+tipo E = { parte: Texto, cantidad: Flotante reportado vale V dias desde contado, contado: Flotante }
+tipo M = { cs: Lista[C], ls: Lista[L], hoy: Flotante }
+
+fn ex(m: M, c: C) -> E
+    efectos: ninguno
+=
+    E { parte: c.parte, cantidad: c.a_mano, contado: c.contado - m.hoy }
+
+fn usable(e: E) -> Flotante medido
+    efectos: ninguno
+=
+    segun e.cantidad al HOY
+        Vigente(q) -> q
+        Vencido(_, _) -> 0

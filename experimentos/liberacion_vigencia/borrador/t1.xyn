@@ -1,0 +1,15 @@
+# registro: produccion
+# numeros: flotante
+
+constante VIGENCIA: Flotante = 10
+constante HOY: Flotante = 1
+
+tipo C = { parte: Texto, a_mano: Flotante medido vale VIGENCIA dias desde contado, contado: Flotante }
+tipo L = { parte: Texto, cantidad: Flotante reportado, dia: Flotante }
+
+fn usable(c: C, m: L) -> Flotante medido
+    efectos: ninguno
+=
+    segun c.a_mano al m.dia
+        Vigente(d) -> d
+        Vencido(_, _) -> 0

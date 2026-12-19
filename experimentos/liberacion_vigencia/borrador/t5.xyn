@@ -1,0 +1,10 @@
+# registro: produccion
+# numeros: flotante
+
+tipo C = { parte: Texto, a_mano: Flotante medido, contado: Flotante }
+tipo L = { parte: Texto, cantidad: Flotante reportado, dia: Flotante }
+
+fn listo(c: C, l: L) -> Bool medido
+    efectos: ninguno
+=
+    c.a_mano + l.cantidad >= 3

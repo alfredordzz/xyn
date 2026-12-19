@@ -1,0 +1,10 @@
+# registro: produccion
+# numeros: flotante
+
+tipo C = { parte: Texto, a_mano: Flotante medido, contado: Flotante }
+tipo L = { parte: Texto, cantidad: Flotante reportado, dia: Flotante }
+
+fn recibir(c: C, l: L, dia: Flotante) -> C
+    efectos: ninguno
+=
+    c con { a_mano: c.a_mano + l.cantidad, contado: dia }

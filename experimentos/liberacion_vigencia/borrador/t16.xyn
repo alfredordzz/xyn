@@ -1,0 +1,13 @@
+# registro: produccion
+# numeros: flotante
+
+constante HOY: Flotante = 0
+constante V: Flotante = 10
+
+tipo C = { parte: Texto, a_mano: Flotante medido, contado: Flotante }
+tipo E = { parte: Texto, stock: Flotante medido vale V dias desde contado, contado: Flotante }
+
+fn renovar(c: C, d: Flotante) -> C
+    efectos: ninguno
+=
+    c con { contado: d }

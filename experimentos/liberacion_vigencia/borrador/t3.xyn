@@ -1,0 +1,18 @@
+# registro: produccion
+# numeros: flotante
+
+tipo C = { parte: Texto, a_mano: Flotante medido, contado: Flotante }
+tipo L = { parte: Texto, cantidad: Flotante reportado, dia: Flotante }
+tipo E =
+    | Ok
+    | Falta(Texto, Flotante medido)
+
+fn listo(c: C, n: Flotante) -> Bool medido
+    efectos: ninguno
+=
+    c.a_mano >= n
+
+fn est(c: C, l: L) -> E
+    efectos: ninguno
+=
+    si c.a_mano + l.cantidad > 3 entonces Ok sino Falta("x", 1)

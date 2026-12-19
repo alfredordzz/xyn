@@ -1,0 +1,379 @@
+# registro: produccion
+# numeros: flotante
+# Escenarios del punto de reorden: «qué pasaría si», varios futuros a la vez.
+# Todos los datos son inventados.
+
+tipo Material = {
+    clave: Texto, descripcion: Texto, inventario: Flotante, transito: Flotante,
+    demanda: Flotante, entrega: Flotante, seguridad: Flotante, lote: Flotante,
+    precio: Flotante
+}
+
+tipo Fila = { clave: Texto, estado: Texto, cobertura: Flotante, cantidad: Flotante, valor: Flotante }
+
+tipo Resumen = { pedir: Flotante, vigilar: Flotante, bien: Flotante, valor_total: Flotante }
+
+constante COBERTURA_SIN_DEMANDA: Flotante = 999
+constante DIAS_MAXIMO: Flotante = 30
+constante DIAS_VIGILAR: Flotante = 7
+
+constante PEDIR_YA: Texto = "Pedir ya"
+constante VIGILAR: Texto = "Vigilar"
+constante BIEN: Texto = "Bien"
+
+fn mat(clave: Texto, descripcion: Texto, inventario: Flotante, transito: Flotante,
+       demanda: Flotante, entrega: Flotante, seguridad: Flotante, lote: Flotante,
+       precio: Flotante) -> Material
+    efectos: ninguno
+=
+    Material { clave: clave, descripcion: descripcion, inventario: inventario,
+               transito: transito, demanda: demanda, entrega: entrega,
+               seguridad: seguridad, lote: lote, precio: precio }
+
+fn materiales_base() -> Lista[Material]
+    efectos: ninguno
+=
+    [
+        mat("RF-101", "Rodamiento 6205", 120, 0, 8, 10, 5, 50, 92),
+        mat("RF-102", "Sello de flecha 45 mm", 40, 60, 6, 14, 4, 20, 61),
+        mat("RF-103", "Filtro de aceite FX-10", 300, 0, 12, 7, 3, 24, 185),
+        mat("RF-104", "Banda BD-22", 15, 0, 2, 20, 10, 10, 310),
+        mat("RF-105", "Tornillo M12 x 40", 2000, 500, 150, 5, 2, 500, 4.2),
+        mat("RF-106", "Grasa de litio EP2", 0, 0, 0, 12, 5, 6, 74),
+        mat("RF-107", "Pintura epóxica gris", 18, 12, 3, 12, 3, 4, 410),
+        mat("RF-108", "Empaque de cartón 40 x 30", 900, 0, 60, 5, 2, 100, 12.5),
+        mat("RF-109", "Arandela plana 1/2", 3000, 0, 40, 7, 3, 1000, 0.6),
+        mat("RF-110", "Cinta de empaque", 55, 30, 9, 5, 2, 12, 28),
+        mat("RF-111", "Solera de acero 2 x 1/4", 70, 0, 4, 15, 5, 10, 55),
+        mat("RF-112", "Tuerca M12", 400, 600, 100, 5, 2, 250, 1.8),
+    ]
+
+# ---------------------------------------------------------------- reglas
+
+fn posicion(m: Material) -> Flotante
+    efectos: ninguno
+=
+    m.inventario + m.transito
+
+fn reorden(m: Material) -> Flotante
+    efectos: ninguno
+=
+    m.demanda * (m.entrega + m.seguridad)
+
+fn maximo(m: Material) -> Flotante
+    efectos: ninguno
+=
+    reorden(m) + m.demanda * DIAS_MAXIMO
+
+fn cobertura(m: Material) -> Flotante
+    efectos: ninguno
+=
+    si m.demanda == 0 entonces COBERTURA_SIN_DEMANDA sino posicion(m) / m.demanda
+
+fn estado_de(m: Material) -> Texto
+    efectos: ninguno
+=
+    si m.demanda == 0
+        BIEN
+    sino si posicion(m) <= reorden(m)
+        PEDIR_YA
+    sino si posicion(m) <= reorden(m) + m.demanda * DIAS_VIGILAR
+        VIGILAR
+    sino
+        BIEN
+
+# El menor múltiplo del lote que es mayor o igual a falta.
+# techo(falta / lote) puede quedarse un múltiplo corto por el redondeo
+# de los flotantes; si pasa, se sube un lote más.
+fn redondear_a_lote(falta: Flotante, lote: Flotante) -> Flotante
+    efectos: ninguno
+    requiere: lote > 0
+    asegura: resultado >= falta
+=
+    q = techo(falta / lote) * lote
+    si q < falta entonces q + lote sino q
+
+fn cantidad_a_pedir(m: Material) -> Flotante
+    efectos: ninguno
+    requiere: m.lote > 0
+    asegura: resultado >= 0
+=
+    si estado_de(m) == PEDIR_YA
+        redondear_a_lote(max(maximo(m) - posicion(m), 0), m.lote)
+    sino
+        0
+
+fn fila_de(m: Material) -> Fila
+    efectos: ninguno
+    requiere: m.lote > 0
+=
+    q = cantidad_a_pedir(m)
+    Fila { clave: m.clave, estado: estado_de(m), cobertura: cobertura(m),
+           cantidad: q, valor: q * m.precio }
+
+fn revision(ms: Lista[Material]) -> Lista[Fila]
+    efectos: ninguno
+    requiere: todas([m.lote > 0 para m en ms])
+=
+    filas = [fila_de(m) para m en ms]
+    [fila para fila en filas por fila.cobertura, fila.clave]
+
+fn resumen(ms: Lista[Material]) -> Resumen
+    efectos: ninguno
+    requiere: todas([m.lote > 0 para m en ms])
+=
+    filas = [fila_de(m) para m en ms]
+    Resumen {
+        pedir: largo([f para f en filas si f.estado == PEDIR_YA]),
+        vigilar: largo([f para f en filas si f.estado == VIGILAR]),
+        bien: largo([f para f en filas si f.estado == BIEN]),
+        valor_total: suma([f.valor para f en filas])
+    }
+# ---------------------------------------------------------------- propiedades
+
+# Auxiliares de las propiedades: cálculos propios, escritos aparte.
+fn p_cerca(a: Flotante, b: Flotante) -> Bool
+    efectos: ninguno
+=
+    abs(a - b) <= 0.000001 * max(1, max(abs(a), abs(b)))
+
+fn p_material(inventario: Flotante, transito: Flotante, demanda: Flotante,
+              entrega: Flotante, seguridad: Flotante, lote: Flotante) -> Material
+    efectos: ninguno
+=
+    mat("P-1", "prueba", inventario, transito, demanda, entrega, seguridad, lote, 10)
+
+# ================================================================ escenarios
+# Un escenario es un nombre y una lista de ajustes. Cada ajuste es un dato
+# (un caso de Ajuste), no una función: así se puede comparar, imprimir y
+# combinar. Combinar escenarios es unir sus listas de ajustes con ++.
+
+tipo Ajuste =
+    | EntregaMas(Flotante)                # días que se suman a la entrega de todos
+    | DemandaPor(Lista[Texto], Flotante)  # claves y factor de su demanda
+    | LoteDobleBajo(Flotante)             # se duplica el lote si el precio es menor
+
+tipo Escenario = { nombre: Texto, ajustes: Lista[Ajuste] }
+
+tipo Linea = {
+    nombre: Texto, pedir: Flotante, vigilar: Flotante, bien: Flotante,
+    valor_total: Flotante, diferencia: Flotante
+}
+
+tipo Cambio = { clave: Texto, estado_base: Texto, estado_escenario: Texto }
+
+constante BASE: Texto = "Base"
+constante LENTOS: Texto = "Proveedores lentos"
+constante DEMANDA_ALTA: Texto = "Demanda alta en rodamientos y sellos"
+constante LOTES_DOBLES: Texto = "Lotes dobles"
+constante LENTOS_Y_DEMANDA: Texto = "Proveedores lentos y demanda alta"
+
+fn proveedores_lentos() -> Lista[Ajuste]
+    efectos: ninguno
+=
+    [EntregaMas(7)]
+
+fn demanda_alta() -> Lista[Ajuste]
+    efectos: ninguno
+=
+    [DemandaPor(["RF-101", "RF-102"], 1.25)]
+
+fn lotes_dobles() -> Lista[Ajuste]
+    efectos: ninguno
+=
+    [LoteDobleBajo(5)]
+
+fn escenarios() -> Lista[Escenario]
+    efectos: ninguno
+=
+    [
+        Escenario { nombre: BASE, ajustes: [] },
+        Escenario { nombre: LENTOS, ajustes: proveedores_lentos() },
+        Escenario { nombre: DEMANDA_ALTA, ajustes: demanda_alta() },
+        Escenario { nombre: LOTES_DOBLES, ajustes: lotes_dobles() },
+        Escenario { nombre: LENTOS_Y_DEMANDA, ajustes: proveedores_lentos() ++ demanda_alta() },
+    ]
+
+# ---------------------------------------------------------------- aplicar
+
+fn ajustar(a: Ajuste, m: Material) -> Material
+    efectos: ninguno
+=
+    segun a
+        EntregaMas(dias) -> m con { entrega: m.entrega + dias }
+        DemandaPor(claves, factor) ->
+            si alguna([c == m.clave para c en claves])
+                m con { demanda: m.demanda * factor }
+            sino
+                m
+        LoteDobleBajo(precio) ->
+            si m.precio < precio entonces m con { lote: m.lote * 2 } sino m
+
+# Aplica los ajustes en orden: el estado va de un ajuste al siguiente.
+fn ajustar_todos(ajustes: Lista[Ajuste], m: Material) -> Material
+    efectos: ninguno
+=
+    segun ajustes
+        [] -> m
+        [a, ...resto] -> ajustar_todos(resto, ajustar(a, m))
+
+fn aplicar(ajustes: Lista[Ajuste], ms: Lista[Material]) -> Lista[Material]
+    efectos: ninguno
+=
+    [ajustar_todos(ajustes, m) para m en ms]
+
+fn materiales_de(e: Escenario) -> Lista[Material]
+    efectos: ninguno
+=
+    aplicar(e.ajustes, materiales_base())
+
+# ---------------------------------------------------------------- comparar
+
+fn linea_de(e: Escenario, valor_base: Flotante) -> Linea
+    efectos: ninguno
+=
+    r = resumen(materiales_de(e))
+    Linea { nombre: e.nombre, pedir: r.pedir, vigilar: r.vigilar, bien: r.bien,
+            valor_total: r.valor_total, diferencia: r.valor_total - valor_base }
+
+fn comparacion() -> Lista[Linea]
+    efectos: ninguno
+=
+    valor_base = resumen(materiales_base()).valor_total
+    [linea_de(e, valor_base) para e en escenarios()]
+
+fn cambios_entre(antes: Lista[Material], despues: Lista[Material]) -> Lista[Cambio]
+    efectos: ninguno
+=
+    cs = [Cambio { clave: a.clave, estado_base: estado_de(a), estado_escenario: estado_de(d) }
+          para a, d en antes, despues
+          si estado_de(a) != estado_de(d)]
+    [c para c en cs por c.clave]
+
+# Un nombre que no es de ningún escenario da la lista vacía.
+fn cambios(nombre: Texto) -> Lista[Cambio]
+    efectos: ninguno
+=
+    base = materiales_base()
+    aplanar([cambios_entre(base, materiales_de(e)) para e en escenarios() si e.nombre == nombre])
+
+# ---------------------------------------------------------------- propiedades: punto de reorden
+# (las mismas del módulo de punto de reorden que siguen valiendo aquí)
+
+propiedad "el resumen de la especificación"
+    r = resumen(materiales_base())
+    r.pedir == 5 y r.vigilar == 2 y r.bien == 5 y p_cerca(r.valor_total, 120730)
+
+propiedad "Pedir ya exactamente cuando la posición no pasa del punto de reorden"
+    para todo m: Material cuando m.demanda > 0
+        (estado_de(m) == "Pedir ya") ==
+        (m.inventario + m.transito <= m.demanda * (m.entrega + m.seguridad))
+
+# ---------------------------------------------------------------- propiedades: escenarios
+
+# Ajustes propios de las pruebas: el mismo dato, cambiado campo por campo.
+fn p_mismo_salvo_entrega(a: Material, b: Material) -> Bool
+    efectos: ninguno
+=
+    a.clave == b.clave y a.descripcion == b.descripcion y a.inventario == b.inventario y
+    a.transito == b.transito y a.demanda == b.demanda y a.seguridad == b.seguridad y
+    a.lote == b.lote y a.precio == b.precio
+
+fn p_mismo_salvo_demanda(a: Material, b: Material) -> Bool
+    efectos: ninguno
+=
+    a == (b con { demanda: a.demanda })
+
+fn p_mismo_salvo_lote(a: Material, b: Material) -> Bool
+    efectos: ninguno
+=
+    a == (b con { lote: a.lote })
+
+propiedad "la comparación de la especificación"
+    ls = comparacion()
+    [l.nombre para l en ls] == [
+        "Base", "Proveedores lentos", "Demanda alta en rodamientos y sellos",
+        "Lotes dobles", "Proveedores lentos y demanda alta",
+    ] y
+    [l.pedir para l en ls] == [5, 7, 5, 5, 7] y
+    [l.vigilar para l en ls] == [2, 2, 2, 2, 2] y
+    [l.bien para l en ls] == [5, 3, 5, 5, 3] y
+    todas([p_cerca(l.valor_total, v) para l, v en ls, [120730, 155756, 133590, 120730, 169836]]) y
+    todas([p_cerca(l.diferencia, v) para l, v en ls, [0, 35026, 12860, 0, 49106]])
+
+propiedad "los cambios de estado de la especificación"
+    lentos = [
+        Cambio { clave: "RF-105", estado_base: "Bien", estado_escenario: "Vigilar" },
+        Cambio { clave: "RF-108", estado_base: "Bien", estado_escenario: "Vigilar" },
+        Cambio { clave: "RF-110", estado_base: "Vigilar", estado_escenario: "Pedir ya" },
+        Cambio { clave: "RF-112", estado_base: "Vigilar", estado_escenario: "Pedir ya" },
+    ]
+    cambios("Base") == [] y
+    cambios("Proveedores lentos") == lentos y
+    cambios("Demanda alta en rodamientos y sellos") == [] y
+    cambios("Lotes dobles") == [] y
+    cambios("Proveedores lentos y demanda alta") == lentos y
+    cambios("No existe") == []
+
+propiedad "la diferencia es el valor total menos el de la base"
+    ls = comparacion()
+    base = suma([l.valor_total para l en ls si l.nombre == "Base"])
+    todas([p_cerca(l.diferencia, l.valor_total - base) para l en ls])
+
+propiedad "cada línea cuenta los doce materiales"
+    todas([l.pedir + l.vigilar + l.bien == 12 para l en comparacion()])
+
+propiedad "Proveedores lentos suma 7 días a la entrega y no toca nada más"
+    para todo ms: Lista[Material]
+        ds = aplicar(proveedores_lentos(), ms)
+        largo(ds) == largo(ms) y
+        todas([d.entrega == m.entrega + 7 y p_mismo_salvo_entrega(d, m) para d, m en ds, ms])
+
+propiedad "Demanda alta sube 25 % solo RF-101 y RF-102, y solo la demanda"
+    para todo ms: Lista[Material]
+        ds = aplicar(demanda_alta(), ms)
+        largo(ds) == largo(ms) y
+        todas([p_mismo_salvo_demanda(d, m) y
+               (si m.clave == "RF-101" o m.clave == "RF-102"
+                entonces p_cerca(d.demanda, m.demanda * 1.25)
+                sino d.demanda == m.demanda)
+               para d, m en ds, ms])
+
+propiedad "Lotes dobles duplica el lote solo bajo 5 pesos, y solo el lote"
+    para todo ms: Lista[Material]
+        ds = aplicar(lotes_dobles(), ms)
+        largo(ds) == largo(ms) y
+        todas([p_mismo_salvo_lote(d, m) y
+               d.lote == (si m.precio < 5 entonces m.lote * 2 sino m.lote)
+               para d, m en ds, ms])
+
+propiedad "en la base, Lotes dobles toca RF-105, RF-109 y RF-112"
+    ds = aplicar(lotes_dobles(), materiales_base())
+    [d.clave para d, m en ds, materiales_base() si d.lote != m.lote] == ["RF-105", "RF-109", "RF-112"]
+
+propiedad "combinar 2 y 3 da lo mismo en cualquier orden"
+    para todo ms: Lista[Material]
+        aplicar(proveedores_lentos() ++ demanda_alta(), ms) ==
+        aplicar(demanda_alta() ++ proveedores_lentos(), ms)
+
+propiedad "combinar es aplicar uno y luego el otro"
+    para todo ms: Lista[Material], xs: Lista[Ajuste], zs: Lista[Ajuste]
+        aplicar(xs ++ zs, ms) == aplicar(zs, aplicar(xs, ms))
+
+propiedad "un escenario sin ajustes es la base"
+    para todo ms: Lista[Material]
+        aplicar([], ms) == ms
+
+propiedad "los cambios van por clave y cada uno cambia de verdad"
+    para todo e: Escenario
+        cs = cambios_entre(materiales_base(), materiales_de(e))
+        siguientes = ultimos(cs, largo(cs) - 1)
+        todas([a.clave < b.clave para a, b en cs, siguientes]) y
+        todas([c.estado_base != c.estado_escenario para c en cs])
+
+propiedad "cambios da lo mismo que comparar los estados material por material"
+    para todo e: Escenario cuando todas([m.lote > 0 para m en materiales_de(e)])
+        base = materiales_base()
+        ds = materiales_de(e)
+        [c.clave para c en cambios_entre(base, ds)] ==
+        [b.clave para b, d en base, ds si estado_de(b) != estado_de(d)]

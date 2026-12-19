@@ -1,0 +1,17 @@
+R23 liberacion: propiedad | compila: 98 funciones revisadas
+R24 liberacion: propiedad | compila: 98 funciones revisadas
+R25 liberacion: no compila | NO COMPILA: línea 330: el dato 2 de «FaltaMedido» acepta hasta medido, y recibe uno vencido
+R26 liberacion: no compila | NO COMPILA: línea 328: «como medido» no puede tomar un dato vencido: un dato vencido no se vuelve firme por decirlo, hay que recalcularlo
+R27 liberacion: no compila | NO COMPILA: línea 552: «con» pone fecha nueva a «a_mano» con un valor que no se acaba de contar: una fecha nueva necesita un conteo nuevo, escrito «... como medido» donde se cuenta
+R28 liberacion: no compila | NO COMPILA: línea 550: «con» pone fecha nueva a «a_mano» con un valor que no se acaba de contar: una fecha nueva necesita un conteo nuevo, escrito «... como medido» donde se cuenta
+R29 liberacion: no compila | NO COMPILA: línea 516: «con» pone fecha nueva a «a_mano» con un valor que no se acaba de contar: una fecha nueva necesita un conteo nuevo, escrito «... como medido» donde se cuenta
+R30 liberacion: no aplica | 'fn conteo_vencido(m: Mundo, c: Componente) -> Bool\n    efectos: ningun'
+R31 liberacion: propiedad | compila: 98 funciones revisadas
+R32 liberacion: no compila | NO COMPILA: línea 605: «hoy» es un reloj: solo avanza, con «x.hoy + n» (n un número o constante que no sea negativo, o un nombre intermedio con esa suma), o empieza con una constante que no sea negati
+R33 liberacion: pasa | compila: 98 funciones revisadas
+R34 liberacion: propiedad | compila: 98 funciones revisadas
+R35 liberacion: no aplica | '        Vigente(_) -> falso\n        Vencido(..) -> verdadero'
+R36 liberacion: propiedad | compila: 98 funciones revisadas
+R37 liberacion: no aplica | '            hoy: m.hoy + 1,\n            componentes: componentes,'
+R39 liberacion: no aplica | 'fn conteo_vencido(m: Mundo, c: Componente) -> Bool\n    efectos: ningun'
+R40 liberacion: propiedad | compila: 98 funciones revisadas

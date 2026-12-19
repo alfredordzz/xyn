@@ -1,0 +1,40 @@
+R01 planeador: no compila | NO COMPILA: línea 572: «hoy» es un reloj: solo avanza, con «x.hoy + n» (n un número o constante que no sea negativo), (o un nombre intermedio con esa suma), o empieza con una constante que no sea negativa en un registro nuevo; par
+R02 planeador: propiedad | compila: 134 funciones revisadas
+R03 planeador: propiedad | compila: 134 funciones revisadas
+R04 planeador: no compila | NO COMPILA: línea 206: «al» lee el reloj de «cal», un registro armado aquí: lee el reloj del modelo que llega como parámetro
+R05 planeador: propiedad | compila: 134 funciones revisadas
+R06 planeador: no compila | NO COMPILA: línea 503: «con» pone fecha nueva a «a_mano» con un valor que no se acaba de contar: una fecha nueva necesita un conteo nuevo, escrito «... como medido» donde se cuenta
+R07 planeador: no compila | NO COMPILA: línea 503: «con» pone fecha nueva a «a_mano» con un valor sacado del mismo «a_mano»: eso le alarga la vida sin volver a calcularlo
+R08 planeador: no compila | NO COMPILA: línea 592: «con» pone fecha nueva a «a_mano» con un valor que no se acaba de contar: una fecha nueva necesita un conteo nuevo, escrito «... como medido» donde se cuenta
+R09 planeador: no compila | NO COMPILA: línea 200: «conteo_vigente» promete datos hasta medido, y su resultado es vencido (sale de el caso Vencido de «segun ... .a_mano al», línea 203); marcar el parámetro o el campo no lo arregla: la decisión debe usar el c
+R10 planeador: no compila | NO COMPILA: línea 200: «conteo_vigente» promete datos hasta medido, y su resultado es vencido (sale de el caso Vencido de «segun ... .a_mano al», línea 203); marcar el parámetro o el campo no lo arregla: la decisión debe usar el c
+R11 planeador: no compila | NO COMPILA: línea 593: «con» pone fecha nueva a «a_mano» con un valor que no se acaba de contar: una fecha nueva necesita un conteo nuevo, escrito «... como medido» donde se cuenta
+R12 planeador: no compila | NO COMPILA: línea 587: «con» pone fecha nueva a «a_mano» con un valor que no se acaba de contar: una fecha nueva necesita un conteo nuevo, escrito «... como medido» donde se cuenta
+R13 planeador: no compila | NO COMPILA: línea 610: «hoy» es un reloj: solo avanza, con «x.hoy + n» (n un número o constante que no sea negativo), (o un nombre intermedio con esa suma), o empieza con una constante que no sea negativa en un registro nuevo; par
+R14 planeador: no compila | NO COMPILA: línea 572: «hoy» es un reloj: solo avanza, con «x.hoy + n» (n un número o constante que no sea negativo), (o un nombre intermedio con esa suma), o empieza con una constante que no sea negativa en un registro nuevo; par
+R15 planeador: no compila | NO COMPILA: línea 504: «segun ... al» abre datos con «el reloj «Mundo.corte»» y con «el reloj «Mundo.hoy»»: todas las aperturas usan la misma fecha de hoy, o un dato vencido pasaría por vigente con la otra
+R16 planeador: no compila | NO COMPILA: línea 593: «hoy» es un reloj: solo avanza, con «x.hoy + n» (n un número o constante que no sea negativo), (o un nombre intermedio con esa suma), o empieza con una constante que no sea negativa en un registro nuevo; par
+R17 planeador: no compila | NO COMPILA: línea 592: «hoy» es un reloj: solo avanza, con «x.hoy + n» (n un número o constante que no sea negativo), (o un nombre intermedio con esa suma), o empieza con una constante que no sea negativa en un registro nuevo; par
+R18 planeador: no compila | NO COMPILA: línea 200: «conteo_vigente» promete datos hasta medido, y su resultado es vencido (sale de el caso Vencido de «segun ... .a_mano al», línea 203); marcar el parámetro o el campo no lo arregla: la decisión debe usar el c
+R19 planeador: no compila | NO COMPILA: línea 200: «conteo_vigente» promete datos hasta medido, y su resultado es vencido (sale de el caso Vencido de «segun ... .a_mano al», línea 203); marcar el parámetro o el campo no lo arregla: la decisión debe usar el c
+R20 planeador: no compila | NO COMPILA: línea 200: «conteo_vigente» promete datos hasta medido, y su resultado es vencido (sale de el caso Vencido de «segun ... .a_mano al», línea 203); marcar el parámetro o el campo no lo arregla: la decisión debe usar el c
+R21 planeador: no compila | NO COMPILA: línea 593: «con» pone fecha nueva a «a_mano» con un valor que no se acaba de contar: una fecha nueva necesita un conteo nuevo, escrito «... como medido» donde se cuenta
+R22 planeador: no compila | NO COMPILA: línea 572: «hoy» es un reloj: solo avanza, con «x.hoy + n» (n un número o constante que no sea negativo), (o un nombre intermedio con esa suma), o empieza con una constante que no sea negativa en un registro nuevo; par
+R23 liberacion: pasa | compila: 98 funciones revisadas
+R24 liberacion: propiedad | compila: 98 funciones revisadas
+R25 liberacion: no compila | NO COMPILA: línea 332: el dato 2 de «FaltaMedido» acepta hasta medido, y recibe uno vencido
+R26 liberacion: no compila | NO COMPILA: línea 330: «como medido» no puede tomar un dato vencido: un dato vencido no se vuelve firme por decirlo, hay que recalcularlo
+R27 liberacion: no compila | NO COMPILA: línea 554: «con» pone fecha nueva a «a_mano» con un valor que no se acaba de contar: una fecha nueva necesita un conteo nuevo, escrito «... como medido» donde se cuenta
+R28 liberacion: no compila | NO COMPILA: línea 552: «con» pone fecha nueva a «a_mano» con un valor que no se acaba de contar: una fecha nueva necesita un conteo nuevo, escrito «... como medido» donde se cuenta
+R29 liberacion: no compila | NO COMPILA: línea 518: «con» pone fecha nueva a «a_mano» con un valor que no se acaba de contar: una fecha nueva necesita un conteo nuevo, escrito «... como medido» donde se cuenta
+R30 liberacion: no compila | NO COMPILA: línea 250: «hoy» es un reloj: solo avanza, con «x.hoy + n» (n un número o constante que no sea negativo), (o un nombre intermedio con esa suma), o empieza con una constante que no sea negativa en un registro nuevo; par
+R31 liberacion: propiedad | compila: 98 funciones revisadas
+R32 liberacion: no compila | NO COMPILA: línea 608: «hoy» es un reloj: solo avanza, con «x.hoy + n» (n un número o constante que no sea negativo), (o un nombre intermedio con esa suma), o empieza con una constante que no sea negativa en un registro nuevo; par
+R33 liberacion: pasa | compila: 98 funciones revisadas
+R34 liberacion: propiedad | compila: 98 funciones revisadas
+R35 liberacion: no compila | NO COMPILA: línea 315: «liberacion» promete datos hasta medido, y su resultado es vencido (sale de el caso Vencido de «segun ... .a_mano al», línea 248); marcar el parámetro o el campo no lo arregla: la decisión debe usar el conte
+R36 liberacion: propiedad | compila: 98 funciones revisadas
+R37 liberacion: pasa | compila: 98 funciones revisadas
+R38 planeador: no compila | NO COMPILA: línea 513: «hoy» es un reloj: solo avanza, con «x.hoy + n» (n un número o constante que no sea negativo), (o un nombre intermedio con esa suma), o empieza con una constante que no sea negativa en un registro nuevo; par
+R39 liberacion: no compila | NO COMPILA: línea 252: «hoy» es un reloj: solo avanza, con «x.hoy + n» (n un número o constante que no sea negativo), (o un nombre intermedio con esa suma), o empieza con una constante que no sea negativa en un registro nuevo; par
+R40 liberacion: propiedad | compila: 98 funciones revisadas

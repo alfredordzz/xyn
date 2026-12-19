@@ -1,0 +1,6 @@
+
+propiedad "DEMO R29: liberar con un conteo de 8 días le pone fecha de hoy"
+    m0 = mundo_inicial()
+    m = m0 con { componentes: [Componente { parte: c.parte, descripcion: c.descripcion, a_mano: c.a_mano aunque vencido, contado: -7 } para c en m0.componentes] }
+    l = actualizar(m, Editar("OF-201", Liberar))
+    [c.contado para c en l.componentes si c.parte == "ES-11"] == [1]

@@ -241,13 +241,11 @@ fn a_mano(m: Mundo, parte: Texto) -> Flotante vencido
 
 # ---- lo que se puede usar para liberar: solo lo medido, con conteo vigente
 
-# «x al m.hoy es Vencido» no se lee fuera de un segun (ver notas), así que la pregunta lleva sus dos ramas.
+# Si el conteo de un componente ya venció hoy.
 fn conteo_vencido(m: Mundo, c: Componente) -> Bool
     efectos: ninguno
 =
-    segun c.a_mano al m.hoy
-        Vigente(_) -> falso
-        Vencido(..) -> verdadero
+    c.a_mano al m.hoy es Vencido
 
 # Lo que da un componente para liberar: su cantidad si el conteo está vigente; nada si venció.
 fn usable(m: Mundo, c: Componente) -> Flotante medido
@@ -578,8 +576,7 @@ fn avanzar_dia(m: Mundo) -> Mundo
             detalle: "avanza a " ++ nombre_dia(nuevo) ++ "; llegan " ++ texto(piezas) ++ " piezas",
         }
         m con {
-            # el reloj solo acepta «m.hoy + n» escrito aquí, no el nombre «nuevo» (ver notas)
-            hoy: m.hoy + 1,
+            hoy: nuevo,
             componentes: componentes,
             llegadas: [l para l en m.llegadas si l.dia > nuevo],
             cambios: m.cambios ++ [cambio],
@@ -1533,3 +1530,13 @@ propiedad "recibir sobre un conteo vencido no lo renueva: lo de antes sigue igua
             suma(de_hoy) == recibido y
             todas([r_conteo_vencido(d, c) para c en viejos])
         )
+
+propiedad "solo Avanzar día cambia el día; Deshacer lo regresa al de la foto y Reiniciar al día 1"
+    para todo r: Recorrido, ev: Evento
+        m = correr(mundo_inicial(), r)
+        d = actualizar(m, ev)
+        segun ev
+            AvanzarDia -> d.hoy == m.hoy o d.hoy == m.hoy + 1
+            Deshacer -> d.hoy == m.hoy o [d.hoy] == [f.hoy para f en primeros(m.fotos, 1)]
+            Reiniciar -> d.hoy == 1
+            Seleccionar(_) | Editar(_, _) | CerrarAviso -> d.hoy == m.hoy

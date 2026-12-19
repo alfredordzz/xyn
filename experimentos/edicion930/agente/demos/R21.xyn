@@ -1,0 +1,5 @@
+
+propiedad "DEMO R21: un conteo a punto de vencer se rueda al avanzar el día y SO-4101 sigue lista"
+    m = mundo_inicial() con { existencias: [Existencia { sku: "VL-220", descripcion: "x", a_mano: 350, contado: -6, por_tarima: 20 }] }
+    d = actualizar(m, AvanzarDia)
+    [estado(d, od) para od en con_folio(d, "SO-4101")] == [Lista]

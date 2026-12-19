@@ -1,0 +1,6 @@
+
+propiedad "DEMO R32: sin cambios guardados, Deshacer regresa al lunes y OF-201 se libera con conteos de 11 días"
+    m0 = mundo_inicial()
+    m = m0 con { hoy: 5, componentes: [Componente { parte: c.parte, descripcion: c.descripcion, a_mano: c.a_mano aunque vencido, contado: -6 } para c en m0.componentes] }
+    l = actualizar(actualizar(m, Deshacer), Editar("OF-201", Liberar))
+    [x.liberada para x en ordenes_de(l, "OF-201")] == [verdadero]

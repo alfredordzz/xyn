@@ -22,7 +22,8 @@ CANON = ['tipo', 'fn', 'efectos', 'requiere', 'asegura', 'segun', 'si', 'sino',
          'Letrero', 'Linea', 'inicio', 'actualizar', 'dibujar', 'modelo', 'evento',
          'suma', 'techo', 'piso', 'redondear', 'aplanar', 'Etiqueta', 'Caja', 'Zona',
          'textos_en', 'zonas_en', 'todas', 'alguna', 'entre', 'primeros', 'incluye', 'empieza_con', 'termina_con', 'por', 'menor_de', 'mayor_de', 'entonces', 'es',
-         'mayusculas', 'palabras', 'juntar', 'cuando', 'buscar', 'casi_igual']
+         'mayusculas', 'palabras', 'juntar', 'cuando', 'buscar', 'casi_igual',
+         'vale', 'dias', 'desde', 'al', 'aunque', 'vencido', 'Vigente', 'Vencido']
 ES = {w: w for w in CANON}
 DE = {'tipo': 'typ', 'fn': 'fn', 'efectos': 'effekte', 'requiere': 'erfordert',
       'asegura': 'sichert', 'segun': 'gemäß', 'si': 'wenn', 'sino': 'sonst',
@@ -43,7 +44,8 @@ DE = {'tipo': 'typ', 'fn': 'fn', 'efectos': 'effekte', 'requiere': 'erfordert',
       'todas': 'jede', 'alguna': 'irgendeine', 'entre': 'zwischen',
       'primeros': 'erste', 'incluye': 'enthält', 'empieza_con': 'beginnt_mit', 'termina_con': 'endet_mit',
       'por': 'nach', 'menor_de': 'kleinstes_von', 'mayor_de': 'größtes_von', 'entonces': 'dann', 'es': 'ist',
-      'mayusculas': 'großbuchstaben', 'palabras': 'wörter', 'juntar': 'verbinde', 'cuando': 'falls', 'buscar': 'suche', 'casi_igual': 'fast_gleich'}
+      'mayusculas': 'großbuchstaben', 'palabras': 'wörter', 'juntar': 'verbinde', 'cuando': 'falls', 'buscar': 'suche', 'casi_igual': 'fast_gleich',
+      'vale': 'gilt', 'dias': 'tage', 'desde': 'ab', 'al': 'am', 'aunque': 'obwohl', 'vencido': 'abgelaufen', 'Vigente': 'Gueltig', 'Vencido': 'Abgelaufen'}
 LOCALES = {'es': ES, 'de': DE}
 KEYWORDS = {'tipo', 'fn', 'efectos', 'requiere', 'asegura', 'segun', 'si', 'sino',
             'propiedad', 'para', 'todo', 'y', 'o', 'no', 'verdadero', 'falso',
@@ -210,7 +212,10 @@ class P:
         self.saltar_nl()
         while not self.es('EOF'):
             if self.es('kw', 'tipo'):
+                self.vigencias_pend = []
                 decl.append(self.tipo())
+                if self.vigencias_pend:
+                    decl.append(('vigencia', decl[-1][1], tuple(self.vigencias_pend), decl[-1][-1]))
             elif self.es('kw', 'fn'):
                 decl.append(self.fn())
             elif self.es('kw', 'propiedad'):
@@ -277,6 +282,18 @@ class P:
         while not self.es('op', '}'):
             cn = self.nombre_campo(); self.tomar('op', ':')
             campos.append((cn, self.tipo_expr()))
+            # «demanda: Flotante vale 30 dias desde calculada»: el dato vence a los 30 días de su fecha
+            if self.ver()[0] == 'name' and self.ver()[1] == 'vale':
+                n = self.ver()[2]; self.i += 1
+                dias = self.suma()
+                if not (self.ver()[0] == 'name' and self.ver()[1] == 'dias'):
+                    raise ErrorCompilacion(f'línea {n}: la vigencia se escribe «vale 30 dias desde fecha»')
+                self.i += 1
+                if not (self.ver()[0] == 'name' and self.ver()[1] == 'desde'):
+                    raise ErrorCompilacion(f'línea {n}: la vigencia se escribe «vale 30 dias desde fecha»')
+                self.i += 1
+                fecha = self.nombre_campo()
+                self.vigencias_pend.append((cn, dias, fecha, n))
             if self.es('op', ','):
                 self.i += 1
         self.tomar('op', '}')
@@ -458,7 +475,13 @@ class P:
 
     def segun(self):
         n = self.tomar('kw', 'segun')[2]
-        e = self.expr(); self.tomar('NL'); self.tomar('INDENT')
+        e = self.expr()
+        hoy = None
+        if self.ver()[0] == 'name' and self.ver()[1] == 'al':
+            # «segun m.demanda al HOY»: abre un dato con vigencia, con los casos Vigente(d) y Vencido(d, dias)
+            self.i += 1
+            hoy = self.expr()
+        self.tomar('NL'); self.tomar('INDENT')
         casos = []
         while not self.es('DEDENT'):
             pat = self.patron()
@@ -478,6 +501,21 @@ class P:
                 cuerpo = self.expr(); self.tomar('NL')
             casos.append((pat, cuerpo))
         self.tomar('DEDENT')
+        if hoy is not None:
+            if e[0] != 'campo':
+                raise ErrorCompilacion(f'línea {n}: «segun ... al» abre un campo con vigencia, como «segun m.demanda al hoy»')
+            ramas = {}
+            for pat, cuerpo in casos:
+                if pat[0] == 'ctor' and pat[1] == 'Vigente' and len(pat[2]) == 1 and pat[2][0][0] == 'nombre':
+                    ramas['Vigente'] = ((pat[2][0][1],), cuerpo)
+                elif pat[0] == 'ctor' and pat[1] == 'Vencido' and len(pat[2]) == 2 and all(x[0] == 'nombre' for x in pat[2]):
+                    ramas['Vencido'] = ((pat[2][0][1], pat[2][1][1]), cuerpo)
+                else:
+                    raise ErrorCompilacion(f'línea {n}: «segun ... al» lleva dos casos: Vigente(d) y Vencido(d, dias)')
+            if set(ramas) != {'Vigente', 'Vencido'}:
+                falta = ({'Vigente', 'Vencido'} - set(ramas)).pop()
+                raise ErrorCompilacion(f'línea {n}: falta el caso {falta}: un dato con vigencia puede estar vigente o vencido, y hay que decir qué hacer en los dos')
+            return ('vigencia_segun', e[1], e[2], hoy, ramas['Vigente'], ramas['Vencido'], n)
         return ('segun', e, tuple(casos), n)
 
     def patron(self):
@@ -624,6 +662,9 @@ class P:
                 self.i += 1; e = ('prueba', e, n)
             elif self.es('op', '.'):
                 self.i += 1; e = ('campo', e, self.nombre_campo(), n)
+                if self.ver()[0] == 'name' and self.ver()[1] == 'aunque' and self.ver(1)[0] == 'name' and self.ver(1)[1] == 'vencido':
+                    # «m.demanda aunque vencido»: lee un dato con vigencia sin abrirlo, a la vista de quien revisa
+                    self.i += 2; e = e + ('libre',)
             elif self.es('kw', 'con'):
                 self.i += 1; e = ('con', e, self.campos_valor(), n)
             elif self.es('op', '['):
@@ -862,6 +903,7 @@ class Verificador:
         self.ctor_tipo = {c: t for t, cs in self.tipos.items() for c in cs}
         self.fns = {d[1]: d for d in decl if d[0] == 'fn'}
         self.registros = {d[1]: dict(d[2]) for d in decl if d[0] == 'registro'}
+        self.vig = vigencias_de(decl)
         self.consts = {d[1]: d[2] for d in decl if d[0] == 'const'}
         ev = next((dict(d[1]).get('evento') for d in decl if d[0] == 'anfitrion'), None)
         self.evento = ev if ev else TXT
@@ -870,6 +912,36 @@ class Verificador:
         self.inferidos = {}
         self.ef_inferidos = {}
         self.dinamicos = []
+        self.revisar_hoy(decl)
+
+    def revisar_hoy(self, decl):
+        # «segun x.dato al HOY»: HOY tiene que ser una constante del programa, no un nombre local que la tape:
+        # si no, «HOY = m.calculada» haría pasar por vigente cualquier dato.
+        def nodos(e):
+            if isinstance(e, tuple):
+                yield e
+                for y in e:
+                    yield from nodos(y)
+        for d in decl:
+            if d[0] not in ('fn', 'propiedad', 'busqueda'):
+                continue
+            locales = set()
+            if d[0] == 'fn':
+                locales |= {pn for pn, _ in d[2]}
+            else:
+                locales |= {v for v, _ in d[2]}
+            for x in nodos(d):
+                if x and x[0] == 'asigna' and isinstance(x[1], str):
+                    locales.add(x[1])
+                elif x and x[0] in ('comp', 'par', 'acum', 'pcomp') and len(x) > 2 and isinstance(x[2], str):
+                    locales.add(x[2])
+                elif x and x[0] == 'nombre' and isinstance(x[1], str):
+                    locales.add(x[1])
+            for x in nodos(d):
+                if x and x[0] == 'vigencia_segun':
+                    hoy = x[3]
+                    if not (hoy[0] == 'var' and hoy[1] in self.consts and hoy[1] not in locales):
+                        self.err(x[6], 'la fecha de «segun ... al» tiene que ser una constante del programa (como HOY), y ningún nombre local puede taparla: con otra fecha cualquier dato pasaría por vigente')
 
     def err(self, n, msg):
         self.errores.append(f'línea {n}: {msg}')
@@ -1209,6 +1281,8 @@ class Verificador:
             if e[2] not in self.registros[t[0]]:
                 self.err(e[3], f'{t[0]} no tiene el campo «{e[2]}»')
                 return COMODIN, ef
+            if e[2] in self.vig and self.vig[e[2]][0] == t[0] and len(e) < 5:
+                self.err(e[3], f'«{e[2]}» de {t[0]} vale {texto_expr(self.vig[e[2]][1])} días desde «{self.vig[e[2]][2]}»: ábrelo con «segun x.{e[2]} al hoy», con los casos Vigente(d) y Vencido(d, dias), o léelo a la vista con «x.{e[2]} aunque vencido»')
             return self.registros[t[0]][e[2]], ef
         if k == 'con':
             t, ef = self.expr(e[1], env, ret)
@@ -1216,6 +1290,10 @@ class Verificador:
                 if t not in (None, COMODIN):
                     self.err(e[3], f'«con» solo actualiza registros, no {nombre_tipo(t)}')
                 return COMODIN, ef
+            cambiados = {cn for cn, _ in e[2]}
+            for campo, (reg, _, fecha) in self.vig.items():
+                if reg == t[0] and fecha in cambiados and campo not in cambiados:
+                    self.err(e[3], f'«con» cambia «{fecha}» sin cambiar «{campo}»: una fecha nueva necesita el dato nuevo que se calculó en ella')
             for cn, ce in e[2]:
                 tc, ec = self.expr(ce, env, ret); ef |= ec
                 if cn not in self.registros[t[0]]:
@@ -1328,6 +1406,15 @@ class Verificador:
             return unir(t1, t2), ef | e1 | e2
         if k == 'segun':
             return self.segun(e, env, ret)
+        if k == 'vigencia_segun':
+            tobj, ef = self.expr(e[1], env, ret)
+            if tobj not in (None, COMODIN) and not (e[2] in self.vig and self.vig[e[2]][0] == tobj[0]):
+                self.err(e[6], f'«segun ... al» abre un campo con vigencia, y «{e[2]}» de {nombre_tipo(tobj)} no la tiene')
+                return COMODIN, ef
+            if tobj in (None, COMODIN):
+                return COMODIN, ef
+            t, ef2 = self.expr(desarmar_vigencia(e, self.vig), env, ret)
+            return t, ef | ef2
         if k == 'es':
             ts, ef = self.expr(e[1], env, ret)
             pats = e[2][1] if e[2][0] == 'alt' else (e[2],)
@@ -1521,6 +1608,7 @@ class Interprete:
         self.fns = {d[1]: d for d in decl if d[0] == 'fn'}
         self.ctores = {c for d in decl if d[0] == 'tipo' for c in d[2]}
         self.ctor_args = {c: a for d in decl if d[0] == 'tipo' for c, a in zip(d[2], d[4])}
+        self.vig = vigencias_de(decl)
         self.salida = salida
         self.pila = []
         self.consts = {}
@@ -1735,6 +1823,8 @@ class Interprete:
             return self.ev(e[3], dict(env)) if e[3] else None
         if k == 'es':
             return self.casa(caso_suelto(e[2], self.ctores), self.ev(e[1], env), {})
+        if k == 'vigencia_segun':
+            return self.ev(desarmar_vigencia(e, self.vig), env)
         if k == 'segun':
             v = self.ev(e[1], env)
             for pat, cuerpo in e[2]:
@@ -2268,6 +2358,32 @@ def unir_pruebas(herramienta, pruebas, locale='es'):
     for d in dp:
         revisar(d, d[-1] if isinstance(d[-1], int) else 0)
     return sin_propiedades(herramienta) + '\n\n# ===== pruebas escritas aparte =====\n' + pruebas
+
+
+def vigencias_de(decl):
+    """campo -> (registro, días, campo de la fecha), de las declaraciones «vale N dias desde fecha»."""
+    out = {}
+    for d in decl:
+        if d[0] == 'vigencia':
+            for campo, dias, fecha, n in d[2]:
+                if campo in out and out[campo][0] != d[1]:
+                    raise ErrorCompilacion(f'línea {n}: «{campo}» ya tiene vigencia en {out[campo][0]}; usa otro nombre de campo')
+                out[campo] = (d[1], dias, fecha)
+    return out
+
+
+def desarmar_vigencia(e, vig):
+    """segun m.demanda al hoy → si (hoy - m.calculada) <= 30 entonces (d = ...; vigente) sino (d = ...; dias = ...; vencido)."""
+    _, obj, campo, hoy, (nv, cv), (nd, cd), n = e
+    _, dias, fecha = vig[campo]
+    valor = ('campo', obj, campo, n, 'libre')
+    edad = ('bin', '-', hoy, ('campo', obj, fecha, n), n)
+    def rama(asignas, cuerpo):
+        resto = cuerpo[1] if cuerpo[0] == 'bloque' else (cuerpo,)
+        return ('bloque', tuple(asignas) + tuple(resto))
+    return ('si', ('bin', '<=', edad, dias, n),
+            rama([('asigna', nv[0], valor, n)], cv),
+            rama([('asigna', nd[0], valor, n), ('asigna', nd[1], edad, n)], cd), n)
 
 
 def compilar(fuente, locale='es'):

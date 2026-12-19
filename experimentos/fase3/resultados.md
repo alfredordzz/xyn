@@ -26,3 +26,13 @@ Un agente escribió con el lenguaje actual la comparación de cinco escenarios d
 | Lentos y demanda alta | 7 | 2 | 3 | 169,836 | +49,106 |
 
 Las cinco filas coinciden con la referencia en Python. **No hace falta una forma nueva para escenarios:** en Xyn nada cambia de valor, así que varios futuros conviven en una lista. Lo que sí faltó: emparejar dos listas por clave en lugar de por posición. El agente propone `para a, d en antes, despues junto por clave`, con un `segun` obligatorio para las claves que están solo en una lista.
+
+## Funes: la vigencia en el tipo (edición 9.24, `vigencia/`)
+
+`demanda: Flotante vale 30 dias desde calculada` en el registro, `segun m.demanda al HOY` con `Vigente(d)` y `Vencido(d, dias)`, y `m.demanda aunque vencido` para leerlo a la vista. Un agente reescribió el módulo de la fase 2 con la forma nueva (de 21 a 18 funciones) y sembró los mismos 9 descuidos: con la 9.20 se atrapaban 7; con la 9.24, los 9 (7 al compilar y 2 por contratos).
+
+El agente encontró además tres formas de esquivar la vigencia:
+
+1. Abrir el dato contra otra fecha (`HOY = m.calculada` antes del `segun`, `al 300`, un parámetro llamado `HOY`). **Corregido en esta edición:** la fecha de `al` tiene que ser una constante del programa que ningún nombre local tape.
+2. Renovar la fecha con `con` dando también una demanda que sale del dato vencido (`m con { calculada: HOY, demanda: posicion(m) / cobertura(m) }`). **Abierto:** para verlo hace falta saber de dónde sale un número, que es la idea del origen.
+3. Sacar el número por otro camino (un `segun` cuyas dos ramas dan el valor, o despejarlo de la cobertura). **Abierto,** por la misma razón.

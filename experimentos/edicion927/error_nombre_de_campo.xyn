@@ -1,0 +1,11 @@
+# registro: produccion
+# numeros: flotante
+
+
+tipo L = { parte: Texto, cantidad: Flotante reportado, dia: Flotante }
+tipo O = { folio: Texto, cantidad: Flotante medido }
+
+fn n(o: O) -> Flotante medido
+    efectos: ninguno
+=
+    o.cantidad

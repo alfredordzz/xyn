@@ -1,0 +1,32 @@
+# registro: produccion
+# T10. Conversión de unidades. Datos inventados.
+
+tipo Unidad =
+    | Pieza
+    | Caja
+    | Tarima
+
+fn a_piezas(cantidad: Decimal, unidad: Unidad, piezas_por_caja: Decimal, cajas_por_tarima: Decimal) -> Decimal
+    efectos: ninguno
+    requiere: cantidad >= 0 y piezas_por_caja > 0 y cajas_por_tarima > 0
+    asegura: resultado >= 0
+=
+    segun unidad
+        Pieza -> cantidad
+        Caja -> cantidad * piezas_por_caja
+        Tarima -> cantidad * piezas_por_caja * cajas_por_tarima
+
+fn tarimas_completas(piezas: Decimal, piezas_por_caja: Decimal, cajas_por_tarima: Decimal) -> Decimal
+    efectos: ninguno
+    requiere: piezas >= 0 y piezas_por_caja > 0 y cajas_por_tarima > 0
+    asegura: resultado >= 0
+=
+    piso(piezas / (piezas_por_caja * cajas_por_tarima))
+
+propiedad "convertir piezas a piezas no cambia la cantidad"
+    para todo q: Decimal, p: Decimal, c: Decimal
+        q < 0 o p <= 0 o c <= 0 o a_piezas(q, Pieza, p, c) == q
+
+propiedad "las tarimas completas nunca son negativas"
+    para todo q: Decimal, p: Decimal, c: Decimal
+        q < 0 o p <= 0 o c <= 0 o tarimas_completas(q, p, c) >= 0

@@ -1,0 +1,33 @@
+
+# ---- pruebas del evaluador
+fn sn__(b: Bool) -> Texto
+    efectos: ninguno
+=
+    si b
+        "si"
+    sino
+        "no"
+
+fn val__(r: Resultado[Decimal, ErrorSurtido]) -> Texto
+    efectos: ninguno
+=
+    segun r
+        ok(v) -> texto(v)
+        error(x) -> "error"
+
+fn prueba_1__() -> Nada
+    efectos: escribe
+=
+    mostrar(texto(surtido(LineaPedido { sku: "P3", pedida: 50, surtida: 60 })))
+
+fn prueba_2__() -> Nada
+    efectos: escribe
+=
+    xs = [LineaPedido { sku: "P1", pedida: 100, surtida: 100 }, LineaPedido { sku: "P2", pedida: 50, surtida: 30 }, LineaPedido { sku: "P3", pedida: 50, surtida: 60 }]
+    mostrar(val__(fill_rate(xs)))
+
+fn prueba_3__() -> Nada
+    efectos: escribe
+=
+    xs = [LineaPedido { sku: "P1", pedida: 100, surtida: 100 }, LineaPedido { sku: "P2", pedida: 50, surtida: 30 }, LineaPedido { sku: "P3", pedida: 50, surtida: 60 }]
+    mostrar(sn__(fill_rate(ultimos(xs, 0)) == error(SinPedido)))

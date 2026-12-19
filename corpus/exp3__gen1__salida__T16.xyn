@@ -1,0 +1,32 @@
+# registro: produccion
+# T16. Necesidad neta (MRP). Datos inventados.
+
+tipo Componente = { parte: Texto, cantidad_por_unidad: Decimal, existencia: Decimal }
+
+fn necesidad_neta(bruta: Decimal, existencia: Decimal, en_transito: Decimal, seguridad: Decimal) -> Decimal
+    efectos: ninguno
+    asegura: resultado >= 0
+=
+    max(bruta + seguridad - existencia - en_transito, 0)
+
+fn requerimientos(xs: Lista[Componente], unidades: Decimal) -> Lista[Decimal]
+    efectos: ninguno
+=
+    [max(x.cantidad_por_unidad * unidades - x.existencia, 0) para x en xs]
+
+fn partes_faltantes(xs: Lista[Componente], unidades: Decimal) -> Lista[Texto]
+    efectos: ninguno
+=
+    [x.parte para x en xs si x.cantidad_por_unidad * unidades > x.existencia]
+
+propiedad "la necesidad neta nunca es negativa"
+    para todo b: Decimal, e: Decimal, t: Decimal, s: Decimal
+        necesidad_neta(b, e, t, s) >= 0
+
+propiedad "los requerimientos nunca son negativos"
+    para todo c: Decimal, e: Decimal, u: Decimal
+        suma(requerimientos([Componente { parte: "BRK-10", cantidad_por_unidad: c, existencia: e }], u)) >= 0
+
+propiedad "con existencia suficiente la parte no falta"
+    para todo c: Decimal, u: Decimal
+        partes_faltantes([Componente { parte: "BRK-20", cantidad_por_unidad: c, existencia: c * u }], u) == []

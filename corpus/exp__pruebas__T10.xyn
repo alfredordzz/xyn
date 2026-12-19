@@ -1,0 +1,34 @@
+
+# ---- pruebas del evaluador
+fn sn__(b: Bool) -> Texto
+    efectos: ninguno
+=
+    si b
+        "si"
+    sino
+        "no"
+
+fn prueba_1__() -> Nada
+    efectos: escribe
+=
+    mostrar(texto(a_piezas(3, Caja, 24, 40)))
+
+fn prueba_2__() -> Nada
+    efectos: escribe
+=
+    mostrar(texto(a_piezas(2, Tarima, 24, 40)))
+
+fn prueba_3__() -> Nada
+    efectos: escribe
+=
+    mostrar(texto(a_piezas(7, Pieza, 24, 40)))
+
+fn prueba_4__() -> Nada
+    efectos: escribe
+=
+    mostrar(texto(tarimas_completas(2000, 24, 40)))
+
+fn prueba_5__() -> Nada
+    efectos: escribe
+=
+    mostrar(texto(a_piezas(3, Caja, 0, 40)))

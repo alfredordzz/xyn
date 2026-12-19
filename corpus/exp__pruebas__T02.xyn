@@ -1,0 +1,38 @@
+
+# ---- pruebas del evaluador
+fn sn__(b: Bool) -> Texto
+    efectos: ninguno
+=
+    si b
+        "si"
+    sino
+        "no"
+
+fn val__(r: Resultado[Decimal, ErrorCobertura]) -> Texto
+    efectos: ninguno
+=
+    segun r
+        ok(v) -> texto(v)
+        error(x) -> "error"
+
+fn prueba_1__() -> Nada
+    efectos: escribe
+=
+    mostrar(val__(cobertura(Inventario { sku: "A1", existencia: 120, demanda_diaria: 15 })))
+
+fn prueba_2__() -> Nada
+    efectos: escribe
+=
+    mostrar(sn__(cobertura(Inventario { sku: "C3", existencia: 50, demanda_diaria: 0 }) == error(SinDemanda)))
+
+fn prueba_3__() -> Nada
+    efectos: escribe
+=
+    xs = [Inventario { sku: "A1", existencia: 120, demanda_diaria: 15 }, Inventario { sku: "B2", existencia: 300, demanda_diaria: 10 }, Inventario { sku: "C3", existencia: 50, demanda_diaria: 0 }, Inventario { sku: "D4", existencia: 20, demanda_diaria: 4 }]
+    mostrar(sn__(en_riesgo(xs, 10) == ["A1", "D4"]))
+
+fn prueba_4__() -> Nada
+    efectos: escribe
+=
+    xs = [Inventario { sku: "A1", existencia: 120, demanda_diaria: 15 }, Inventario { sku: "B2", existencia: 300, demanda_diaria: 10 }, Inventario { sku: "C3", existencia: 50, demanda_diaria: 0 }, Inventario { sku: "D4", existencia: 20, demanda_diaria: 4 }]
+    mostrar(texto(largo(en_riesgo(xs, 40))))

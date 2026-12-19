@@ -1,0 +1,19 @@
+# registro: produccion
+# T11. Suavizamiento exponencial. Todos los datos son inventados.
+
+fn suavizar(pronostico: Decimal, real: Decimal, alfa: Decimal) -> Decimal
+    efectos: ninguno
+    requiere: alfa >= 0 y alfa <= 1
+    asegura: resultado >= min(pronostico, real) y resultado <= max(pronostico, real)
+=
+    alfa * real + (1 - alfa) * pronostico
+
+fn suavizar_dos(pronostico: Decimal, real1: Decimal, real2: Decimal, alfa: Decimal) -> Decimal
+    efectos: ninguno
+    requiere: alfa >= 0 y alfa <= 1
+=
+    suavizar(suavizar(pronostico, real1, alfa), real2, alfa)
+
+propiedad "con alfa 1 el pronóstico es el dato real"
+    para todo p: Decimal, r: Decimal
+        suavizar(p, r, 1) == r

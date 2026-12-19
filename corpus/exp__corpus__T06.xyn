@@ -1,0 +1,36 @@
+# registro: produccion
+# T06. Clasificación ABC. Todos los datos son inventados.
+
+tipo Clase =
+    | A
+    | B
+    | C
+
+tipo Articulo = { sku: Texto, valor_anual: Decimal }
+
+fn clasificar(valor_anual: Decimal) -> Clase
+    efectos: ninguno
+=
+    si valor_anual >= 100000
+        A
+    sino si valor_anual >= 20000
+        B
+    sino
+        C
+
+fn contar(xs: Lista[Articulo], clase: Clase) -> Decimal
+    efectos: ninguno
+=
+    largo([a para a en xs si clasificar(a.valor_anual) == clase])
+
+fn nombre_clase(c: Clase) -> Texto
+    efectos: ninguno
+=
+    segun c
+        A -> "A"
+        B -> "B"
+        C -> "C"
+
+propiedad "lo de alto valor siempre es A"
+    para todo v: Decimal
+        v < 100000 o clasificar(v) == A

@@ -1,0 +1,42 @@
+# registro: produccion
+# C1. Órdenes de compra abiertas. Datos inventados.
+
+tipo Orden = { folio: Texto, proveedor: Texto, cantidad: Decimal, recibida: Decimal, urgente: Bool }
+
+fn pendiente(orden: Orden) -> Decimal
+    efectos: ninguno
+    asegura: resultado >= 0
+=
+    max(orden.cantidad - orden.recibida, 0)
+
+fn ordenes_abiertas(ordenes: Lista[Orden]) -> Lista[Texto]
+    efectos: ninguno
+=
+    [x.folio para x en ordenes si pendiente(x) > 0]
+
+fn total_pendiente(ordenes: Lista[Orden]) -> Decimal
+    efectos: ninguno
+    asegura: resultado >= 0
+=
+    suma([pendiente(x) para x en ordenes])
+
+fn a_revisar(ordenes: Lista[Orden]) -> Lista[Texto]
+    efectos: ninguno
+=
+    [x.folio para x en ordenes si x.urgente o pendiente(x) > 100]
+
+propiedad "lo pendiente nunca es negativo"
+    para todo c: Decimal, r: Decimal
+        pendiente(Orden { folio: "OC-1001", proveedor: "Aceros del Norte", cantidad: c, recibida: r, urgente: falso }) >= 0
+
+propiedad "una orden recibida completa no está abierta"
+    para todo c: Decimal
+        ordenes_abiertas([Orden { folio: "OC-1002", proveedor: "Empaques GDL", cantidad: c, recibida: c, urgente: verdadero }]) == []
+
+propiedad "sin órdenes no hay nada pendiente"
+    para todo c: Decimal
+        total_pendiente([]) == 0
+
+propiedad "una orden urgente siempre se revisa"
+    para todo c: Decimal, r: Decimal
+        a_revisar([Orden { folio: "OC-1003", proveedor: "Plásticos MTY", cantidad: c, recibida: r, urgente: verdadero }]) == ["OC-1003"]

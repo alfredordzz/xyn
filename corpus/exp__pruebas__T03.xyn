@@ -1,0 +1,50 @@
+
+# ---- pruebas del evaluador
+fn sn__(b: Bool) -> Texto
+    efectos: ninguno
+=
+    si b
+        "si"
+    sino
+        "no"
+
+fn val__(r: Resultado[Decimal, ErrorOrdenes]) -> Texto
+    efectos: ninguno
+=
+    segun r
+        ok(v) -> texto(v)
+        error(x) -> "error"
+
+fn prueba_1__() -> Nada
+    efectos: escribe
+=
+    mostrar(texto(dias_atraso(Orden { folio: "F2", dia_compromiso: 12, dia_entrega: 15, cantidad: 20 })))
+
+fn prueba_2__() -> Nada
+    efectos: escribe
+=
+    mostrar(texto(dias_atraso(Orden { folio: "F1", dia_compromiso: 10, dia_entrega: 9, cantidad: 50 })))
+
+fn prueba_3__() -> Nada
+    efectos: escribe
+=
+    xs = [Orden { folio: "F1", dia_compromiso: 10, dia_entrega: 9, cantidad: 50 }, Orden { folio: "F2", dia_compromiso: 12, dia_entrega: 15, cantidad: 20 }, Orden { folio: "F3", dia_compromiso: 14, dia_entrega: 14, cantidad: 70 }, Orden { folio: "F4", dia_compromiso: 15, dia_entrega: 18, cantidad: 10 }]
+    mostrar(sn__(vencidas(xs) == ["F2", "F4"]))
+
+fn prueba_4__() -> Nada
+    efectos: escribe
+=
+    xs = [Orden { folio: "F1", dia_compromiso: 10, dia_entrega: 9, cantidad: 50 }, Orden { folio: "F2", dia_compromiso: 12, dia_entrega: 15, cantidad: 20 }, Orden { folio: "F3", dia_compromiso: 14, dia_entrega: 14, cantidad: 70 }, Orden { folio: "F4", dia_compromiso: 15, dia_entrega: 18, cantidad: 10 }]
+    mostrar(val__(tasa_a_tiempo(xs)))
+
+fn prueba_5__() -> Nada
+    efectos: escribe
+=
+    xs = [Orden { folio: "F9", dia_compromiso: 1, dia_entrega: 1, cantidad: 1 }]
+    mostrar(val__(tasa_a_tiempo(ultimos(xs, 0))))
+
+fn prueba_6__() -> Nada
+    efectos: escribe
+=
+    xs = [Orden { folio: "F9", dia_compromiso: 1, dia_entrega: 1, cantidad: 1 }]
+    mostrar(sn__(tasa_a_tiempo(ultimos(xs, 0)) == error(SinOrdenes)))

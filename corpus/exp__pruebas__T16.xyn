@@ -1,0 +1,31 @@
+
+# ---- pruebas del evaluador
+fn sn__(b: Bool) -> Texto
+    efectos: ninguno
+=
+    si b
+        "si"
+    sino
+        "no"
+
+fn prueba_1__() -> Nada
+    efectos: escribe
+=
+    mostrar(texto(necesidad_neta(400, 120, 80, 50)))
+
+fn prueba_2__() -> Nada
+    efectos: escribe
+=
+    mostrar(texto(necesidad_neta(100, 120, 80, 50)))
+
+fn prueba_3__() -> Nada
+    efectos: escribe
+=
+    xs = [Componente { parte: "tornillo", cantidad_por_unidad: 8, existencia: 500 }, Componente { parte: "placa", cantidad_por_unidad: 2, existencia: 300 }, Componente { parte: "empaque", cantidad_por_unidad: 1, existencia: 50 }]
+    mostrar(sn__(requerimientos(xs, 100) == [300, 0, 50]))
+
+fn prueba_4__() -> Nada
+    efectos: escribe
+=
+    xs = [Componente { parte: "tornillo", cantidad_por_unidad: 8, existencia: 500 }, Componente { parte: "placa", cantidad_por_unidad: 2, existencia: 300 }, Componente { parte: "empaque", cantidad_por_unidad: 1, existencia: 50 }]
+    mostrar(sn__(partes_faltantes(xs, 100) == ["tornillo", "empaque"]))

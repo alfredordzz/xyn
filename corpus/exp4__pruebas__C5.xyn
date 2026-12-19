@@ -1,0 +1,31 @@
+
+# ---- pruebas del evaluador
+fn sn__(b: Bool) -> Texto
+    efectos: ninguno
+=
+    si b
+        "si"
+    sino
+        "no"
+
+fn prueba_1__() -> Nada
+    efectos: escribe
+=
+    xs = [OrdenProduccion { folio: "OP-1", atraso: 0, urgente: verdadero, liberada: verdadero }, OrdenProduccion { folio: "OP-2", atraso: 5, urgente: falso, liberada: verdadero }, OrdenProduccion { folio: "OP-3", atraso: 9, urgente: verdadero, liberada: falso }, OrdenProduccion { folio: "OP-4", atraso: 2, urgente: falso, liberada: verdadero }]
+    mostrar(sn__(criticas(xs) == ["OP-1", "OP-2"]))
+
+fn prueba_2__() -> Nada
+    efectos: escribe
+=
+    xs = [OrdenProduccion { folio: "OP-1", atraso: 0, urgente: verdadero, liberada: verdadero }, OrdenProduccion { folio: "OP-2", atraso: 5, urgente: falso, liberada: verdadero }, OrdenProduccion { folio: "OP-3", atraso: 9, urgente: verdadero, liberada: falso }, OrdenProduccion { folio: "OP-4", atraso: 2, urgente: falso, liberada: verdadero }]
+    mostrar(texto(en_espera(xs)))
+
+fn prueba_3__() -> Nada
+    efectos: escribe
+=
+    mostrar(sn__(prioridad(OrdenProduccion { folio: "X", atraso: 3, urgente: falso, liberada: verdadero }) == Normal))
+
+fn prueba_4__() -> Nada
+    efectos: escribe
+=
+    mostrar(sn__(prioridad(OrdenProduccion { folio: "X", atraso: 9, urgente: verdadero, liberada: falso }) == Espera))

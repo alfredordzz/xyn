@@ -1,0 +1,36 @@
+# registro: produccion
+# C3. Sitios de entrega. Datos inventados.
+
+tipo Sitio = { clave: Texto, ventana_inicio: Decimal, ventana_fin: Decimal, requiere_cita: Bool }
+
+fn abierto(sitio: Sitio, hora: Decimal) -> Bool
+    efectos: ninguno
+=
+    hora >= sitio.ventana_inicio y hora < sitio.ventana_fin
+
+fn horas_de_ventana(sitio: Sitio) -> Decimal
+    efectos: ninguno
+    asegura: resultado >= 0
+=
+    max(sitio.ventana_fin - sitio.ventana_inicio, 0)
+
+fn sitios_disponibles(sitios: Lista[Sitio], hora: Decimal) -> Lista[Texto]
+    efectos: ninguno
+=
+    [x.clave para x en sitios si abierto(x, hora) y x.requiere_cita == falso]
+
+propiedad "las horas de ventana nunca son negativas"
+    para todo i: Decimal, f: Decimal
+        horas_de_ventana(Sitio { clave: "MTY-01", ventana_inicio: i, ventana_fin: f, requiere_cita: falso }) >= 0
+
+propiedad "a la hora de cierre el sitio ya no está abierto"
+    para todo i: Decimal, f: Decimal
+        abierto(Sitio { clave: "SLW-02", ventana_inicio: i, ventana_fin: f, requiere_cita: falso }, f) == falso
+
+propiedad "un sitio que requiere cita nunca está disponible"
+    para todo i: Decimal, f: Decimal, h: Decimal
+        sitios_disponibles([Sitio { clave: "GDL-03", ventana_inicio: i, ventana_fin: f, requiere_cita: verdadero }], h) == []
+
+propiedad "un sitio sin cita abierto a esa hora está disponible"
+    para todo i: Decimal, d: Decimal
+        d <= 0 o sitios_disponibles([Sitio { clave: "QRO-04", ventana_inicio: i, ventana_fin: i + d, requiere_cita: falso }], i) == ["QRO-04"]

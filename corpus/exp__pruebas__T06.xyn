@@ -1,0 +1,36 @@
+
+# ---- pruebas del evaluador
+fn sn__(b: Bool) -> Texto
+    efectos: ninguno
+=
+    si b
+        "si"
+    sino
+        "no"
+
+fn prueba_1__() -> Nada
+    efectos: escribe
+=
+    mostrar(nombre_clase(clasificar(250000)))
+
+fn prueba_2__() -> Nada
+    efectos: escribe
+=
+    mostrar(nombre_clase(clasificar(20000)))
+
+fn prueba_3__() -> Nada
+    efectos: escribe
+=
+    mostrar(nombre_clase(clasificar(19999.99)))
+
+fn prueba_4__() -> Nada
+    efectos: escribe
+=
+    xs = [Articulo { sku: "M1", valor_anual: 250000 }, Articulo { sku: "M2", valor_anual: 45000 }, Articulo { sku: "M3", valor_anual: 8000 }, Articulo { sku: "M4", valor_anual: 100000 }, Articulo { sku: "M5", valor_anual: 19999 }]
+    mostrar(texto(contar(xs, A)))
+
+fn prueba_5__() -> Nada
+    efectos: escribe
+=
+    xs = [Articulo { sku: "M1", valor_anual: 250000 }, Articulo { sku: "M2", valor_anual: 45000 }, Articulo { sku: "M3", valor_anual: 8000 }, Articulo { sku: "M4", valor_anual: 100000 }, Articulo { sku: "M5", valor_anual: 19999 }]
+    mostrar(texto(contar(xs, C)))

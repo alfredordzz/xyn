@@ -1,0 +1,32 @@
+
+# ---- pruebas del evaluador
+fn sn__(b: Bool) -> Texto
+    efectos: ninguno
+=
+    si b
+        "si"
+    sino
+        "no"
+
+fn prueba_1__() -> Nada
+    efectos: escribe
+=
+    mostrar(texto(pendiente(Orden { folio: "A", proveedor: "P", cantidad: 300, recibida: 120, urgente: falso })))
+
+fn prueba_2__() -> Nada
+    efectos: escribe
+=
+    xs = [Orden { folio: "OC-101", proveedor: "Aceros del Norte", cantidad: 500, recibida: 500, urgente: falso }, Orden { folio: "OC-102", proveedor: "Plásticos Sierra", cantidad: 300, recibida: 120, urgente: falso }, Orden { folio: "OC-103", proveedor: "Tornillería Ruiz", cantidad: 80, recibida: 50, urgente: verdadero }, Orden { folio: "OC-104", proveedor: "Empaques Cumbre", cantidad: 40, recibida: 60, urgente: falso }]
+    mostrar(sn__(ordenes_abiertas(xs) == ["OC-102", "OC-103"]))
+
+fn prueba_3__() -> Nada
+    efectos: escribe
+=
+    xs = [Orden { folio: "OC-101", proveedor: "Aceros del Norte", cantidad: 500, recibida: 500, urgente: falso }, Orden { folio: "OC-102", proveedor: "Plásticos Sierra", cantidad: 300, recibida: 120, urgente: falso }, Orden { folio: "OC-103", proveedor: "Tornillería Ruiz", cantidad: 80, recibida: 50, urgente: verdadero }, Orden { folio: "OC-104", proveedor: "Empaques Cumbre", cantidad: 40, recibida: 60, urgente: falso }]
+    mostrar(texto(total_pendiente(xs)))
+
+fn prueba_4__() -> Nada
+    efectos: escribe
+=
+    xs = [Orden { folio: "OC-101", proveedor: "Aceros del Norte", cantidad: 500, recibida: 500, urgente: falso }, Orden { folio: "OC-102", proveedor: "Plásticos Sierra", cantidad: 300, recibida: 120, urgente: falso }, Orden { folio: "OC-103", proveedor: "Tornillería Ruiz", cantidad: 80, recibida: 50, urgente: verdadero }, Orden { folio: "OC-104", proveedor: "Empaques Cumbre", cantidad: 40, recibida: 60, urgente: falso }]
+    mostrar(sn__(a_revisar(xs) == ["OC-102", "OC-103"]))

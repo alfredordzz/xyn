@@ -1,0 +1,30 @@
+
+# ---- pruebas del evaluador
+fn sn__(b: Bool) -> Texto
+    efectos: ninguno
+=
+    si b
+        "si"
+    sino
+        "no"
+
+fn prueba_1__() -> Nada
+    efectos: escribe
+=
+    mostrar(texto(termina(Cita { proveedor: "X", hora_inicio: 7, duracion: 1.5 })))
+
+fn prueba_2__() -> Nada
+    efectos: escribe
+=
+    mostrar(sn__(se_traslapan(Cita { proveedor: "X", hora_inicio: 7, duracion: 1.5 }, Cita { proveedor: "Y", hora_inicio: 8, duracion: 1 })))
+
+fn prueba_3__() -> Nada
+    efectos: escribe
+=
+    mostrar(sn__(se_traslapan(Cita { proveedor: "X", hora_inicio: 7, duracion: 1 }, Cita { proveedor: "Y", hora_inicio: 8, duracion: 1 })))
+
+fn prueba_4__() -> Nada
+    efectos: escribe
+=
+    xs = [Cita { proveedor: "Aceros del Norte", hora_inicio: 7, duracion: 1.5 }, Cita { proveedor: "Empaques Cumbre", hora_inicio: 15, duracion: 2 }, Cita { proveedor: "Tornillería Ruiz", hora_inicio: 16.5, duracion: 0.5 }]
+    mostrar(sn__(citas_tarde(xs, 16.5) == ["Empaques Cumbre", "Tornillería Ruiz"]))

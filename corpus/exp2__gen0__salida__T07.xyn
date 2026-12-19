@@ -1,0 +1,33 @@
+# registro: produccion
+# T07. Prioridad de embarques. Datos inventados.
+
+tipo Prioridad =
+    | Urgente
+    | Normal
+    | Baja
+
+tipo Embarque = { folio: Texto, dias_para_compromiso: Decimal, cliente_critico: Bool }
+
+fn prioridad(e: Embarque) -> Prioridad
+    efectos: ninguno
+=
+    dias = e.dias_para_compromiso
+    si dias <= 1 o (e.cliente_critico y dias <= 3)
+        Urgente
+    sino si dias <= 5
+        Normal
+    sino
+        Baja
+
+fn urgentes(xs: Lista[Embarque]) -> Lista[Texto]
+    efectos: ninguno
+=
+    [e.folio para e en xs si prioridad(e) == Urgente]
+
+propiedad "un embarque a un día o menos siempre es urgente"
+    para todo d: Decimal
+        d > 1 o prioridad(Embarque { folio: "EMB-1", dias_para_compromiso: d, cliente_critico: falso }) == Urgente
+
+propiedad "un embarque a más de 5 días es de baja prioridad"
+    para todo d: Decimal
+        d <= 5 o prioridad(Embarque { folio: "EMB-2", dias_para_compromiso: d, cliente_critico: verdadero }) == Baja

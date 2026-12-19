@@ -1,0 +1,32 @@
+
+# ---- pruebas del evaluador
+fn sn__(b: Bool) -> Texto
+    efectos: ninguno
+=
+    si b
+        "si"
+    sino
+        "no"
+
+fn prueba_1__() -> Nada
+    efectos: escribe
+=
+    mostrar(texto(balance(Nodo { nombre: "N", inventario: 300, demanda: 450 })))
+
+fn prueba_2__() -> Nada
+    efectos: escribe
+=
+    xs = [Nodo { nombre: "Monterrey", inventario: 1200, demanda: 900 }, Nodo { nombre: "Saltillo", inventario: 300, demanda: 450 }, Nodo { nombre: "Reynosa", inventario: 200, demanda: 260 }]
+    mostrar(sn__(nodos_con_faltante(xs) == ["Saltillo", "Reynosa"]))
+
+fn prueba_3__() -> Nada
+    efectos: escribe
+=
+    xs = [Nodo { nombre: "Monterrey", inventario: 1200, demanda: 900 }, Nodo { nombre: "Saltillo", inventario: 300, demanda: 450 }, Nodo { nombre: "Reynosa", inventario: 200, demanda: 260 }]
+    mostrar(texto(excedente_total(xs)))
+
+fn prueba_4__() -> Nada
+    efectos: escribe
+=
+    xs = [Nodo { nombre: "Monterrey", inventario: 1200, demanda: 900 }, Nodo { nombre: "Saltillo", inventario: 300, demanda: 450 }, Nodo { nombre: "Reynosa", inventario: 200, demanda: 260 }]
+    mostrar(texto(faltante_total(xs)))

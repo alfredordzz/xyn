@@ -1,0 +1,30 @@
+# registro: produccion
+# C2. Yardas de tráileres. Todos los datos son inventados.
+
+tipo Yarda = { nombre: Texto, cajones: Decimal, ocupados: Decimal }
+
+tipo ErrorYarda =
+    | SinCajones
+
+fn disponibles(y: Yarda) -> Decimal
+    efectos: ninguno
+    asegura: resultado >= 0
+=
+    max(0, y.cajones - y.ocupados)
+
+fn ocupacion(y: Yarda) -> Resultado[Decimal, ErrorYarda]
+    efectos: ninguno
+=
+    si y.cajones <= 0
+        error(SinCajones)
+    sino
+        ok(min(y.ocupados, y.cajones) / y.cajones * 100)
+
+fn yardas_llenas(yardas: Lista[Yarda]) -> Lista[Texto]
+    efectos: ninguno
+=
+    [y.nombre para y en yardas si disponibles(y) == 0 y y.cajones > 0]
+
+propiedad "una yarda sin cajones es un error"
+    para todo n: Decimal
+        ocupacion(Yarda { nombre: "Y", cajones: 0, ocupados: n }) == error(SinCajones)

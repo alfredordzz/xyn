@@ -1,0 +1,29 @@
+
+# ---- pruebas del evaluador
+fn sn__(b: Bool) -> Texto
+    efectos: ninguno
+=
+    si b
+        "si"
+    sino
+        "no"
+
+fn prueba_1__() -> Nada
+    efectos: escribe
+=
+    mostrar(texto(eoq(12000, 50, 3)))
+
+fn prueba_2__() -> Nada
+    efectos: escribe
+=
+    mostrar(texto(costo_total(12000, 50, 3, 600)))
+
+fn prueba_3__() -> Nada
+    efectos: escribe
+=
+    mostrar(texto(costo_total(12000, 50, 3, 400)))
+
+fn prueba_4__() -> Nada
+    efectos: escribe
+=
+    mostrar(texto(eoq(100, 10, 0)))

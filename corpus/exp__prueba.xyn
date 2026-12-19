@@ -1,0 +1,15 @@
+tipo Item = { sku: Texto, cantidad: Decimal, costo: Decimal }
+fn valor_total(xs: Lista[Item]) -> Decimal
+    efectos: ninguno
+=
+    suma([x.cantidad * x.costo para x en xs si x.cantidad > 0])
+fn lotes(n: Decimal, lote: Decimal) -> Decimal
+    efectos: ninguno
+    requiere: lote > 0
+=
+    techo(n / lote) * lote
+fn principal() -> Nada
+    efectos: escribe
+=
+    xs = [Item { sku: "A", cantidad: 3, costo: 2.5 }, Item { sku: "B", cantidad: 0, costo: 9 }]
+    mostrar(texto(valor_total(xs)) ++ " " ++ texto(lotes(101, 25)) ++ " " ++ texto(redondear(2.345, 2)))

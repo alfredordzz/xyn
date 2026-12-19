@@ -1,0 +1,46 @@
+# registro: produccion
+# C5. Órdenes de producción. Datos inventados.
+
+tipo Prioridad =
+    | Critica
+    | Normal
+    | Espera
+
+tipo OrdenProduccion = { folio: Texto, atraso: Decimal, urgente: Bool, liberada: Bool }
+
+fn prioridad(orden: OrdenProduccion) -> Prioridad
+    efectos: ninguno
+=
+    si no orden.liberada
+        Espera
+    sino si orden.urgente o orden.atraso > 3
+        Critica
+    sino
+        Normal
+
+fn criticas(ordenes: Lista[OrdenProduccion]) -> Lista[Texto]
+    efectos: ninguno
+=
+    [x.folio para x en ordenes si prioridad(x) == Critica]
+
+fn en_espera(ordenes: Lista[OrdenProduccion]) -> Decimal
+    efectos: ninguno
+    asegura: resultado >= 0
+=
+    largo([x.folio para x en ordenes si no x.liberada])
+
+propiedad "una orden no liberada siempre está en espera"
+    para todo a: Decimal
+        prioridad(OrdenProduccion { folio: "OP-501", atraso: a, urgente: verdadero, liberada: falso }) == Espera
+
+propiedad "una orden liberada con más de 3 días de atraso es crítica"
+    para todo a: Decimal
+        a <= 3 o prioridad(OrdenProduccion { folio: "OP-502", atraso: a, urgente: falso, liberada: verdadero }) == Critica
+
+propiedad "una orden liberada no cuenta como en espera"
+    para todo a: Decimal
+        en_espera([OrdenProduccion { folio: "OP-503", atraso: a, urgente: falso, liberada: verdadero }]) == 0
+
+propiedad "una orden no liberada nunca es crítica"
+    para todo a: Decimal
+        criticas([OrdenProduccion { folio: "OP-504", atraso: a, urgente: verdadero, liberada: falso }]) == []

@@ -1,0 +1,477 @@
+
+# ---- propiedades de las reglas del negocio
+# Las funciones de abajo hacen sus propios cálculos, sin usar las de la herramienta,
+# para que un error en la herramienta no rompa a la vez la regla y la comprobación.
+
+fn correr(m: Mundo, pasos: Lista[Evento]) -> Mundo
+    efectos: ninguno
+=
+    segun pasos
+        [] -> m
+        [e, ...resto] -> correr(actualizar(m, e), resto)
+
+fn todas(xs: Lista[Bool]) -> Bool
+    efectos: ninguno
+=
+    largo([b para b en xs si b == falso]) == 0
+
+fn buscar(m: Mundo, folio: Texto) -> Lista[OrdenFab]
+    efectos: ninguno
+=
+    [orden_x para orden_x en m.ordenes si orden_x.folio == folio]
+
+fn otras(m: Mundo, folio: Texto) -> Lista[OrdenFab]
+    efectos: ninguno
+=
+    [orden_x para orden_x en m.ordenes si orden_x.folio != folio]
+
+fn mis_usos(m: Mundo, clave: Texto) -> Lista[Uso]
+    efectos: ninguno
+=
+    aplanar([prod.lista para prod en m.productos si prod.clave == clave])
+
+fn mis_partes(m: Mundo, clave: Texto) -> Lista[Texto]
+    efectos: ninguno
+=
+    [u.parte para u en mis_usos(m, clave)]
+
+fn hay_producto(m: Mundo, clave: Texto) -> Bool
+    efectos: ninguno
+=
+    largo(mis_usos(m, clave)) > 0
+
+# Piezas de una parte que pide la orden completa: cantidad por lo que lleva cada pieza.
+fn mi_necesita(m: Mundo, ord: OrdenFab, parte: Texto) -> Flotante
+    efectos: ninguno
+=
+    ord.cantidad * suma([u.por_pieza para u en mis_usos(m, ord.producto) si u.parte == parte])
+
+# Lo que hay de una parte para un día: lo que está a la mano más las llegadas hasta ese día.
+fn mi_hay(m: Mundo, parte: Texto, dia: Flotante) -> Flotante
+    efectos: ninguno
+=
+    suma([comp.a_mano para comp en m.componentes si comp.parte == parte]) + suma([lleg.cantidad para lleg en m.llegadas si lleg.parte == parte y lleg.dia <= dia])
+
+# Una orden va primero si es de un día anterior o, el mismo día, de prioridad con número menor.
+fn va_primero(a: OrdenFab, b: OrdenFab) -> Bool
+    efectos: ninguno
+=
+    si a.dia < b.dia
+        verdadero
+    sino si a.dia > b.dia
+        falso
+    sino
+        a.prioridad < b.prioridad
+
+fn pendiente(ord: OrdenFab) -> Bool
+    efectos: ninguno
+=
+    ord.liberada == falso y ord.retenida == falso
+
+fn mi_reservado(m: Mundo, ord: OrdenFab, parte: Texto) -> Flotante
+    efectos: ninguno
+=
+    suma([mi_necesita(m, otra, parte) para otra en m.ordenes si pendiente(otra) y va_primero(otra, ord)])
+
+# Lo que le falta: lo que necesita menos lo que alcanza a cubrir con lo que queda.
+fn mi_falta(m: Mundo, ord: OrdenFab, parte: Texto) -> Flotante
+    efectos: ninguno
+=
+    n = mi_necesita(m, ord, parte)
+    libre = mi_hay(m, parte, ord.dia) - mi_reservado(m, ord, parte)
+    cubre = si libre <= 0
+        0
+    sino si libre >= n
+        n
+    sino
+        libre
+    n - cubre
+
+fn mis_faltas(m: Mundo, ord: OrdenFab) -> Lista[Uso]
+    efectos: ninguno
+=
+    [Uso { parte: p, por_pieza: mi_falta(m, ord, p) } para p en mis_partes(m, ord.producto) si mi_falta(m, ord, p) > 0]
+
+fn completa(m: Mundo, ord: OrdenFab) -> Bool
+    efectos: ninguno
+=
+    largo(mis_faltas(m, ord)) == 0
+
+fn mayor(xs: Lista[Flotante]) -> Flotante
+    efectos: ninguno
+=
+    segun xs
+        [] -> 0
+        [x] -> x
+        [x, ...resto] -> si_mayor(x, mayor(resto))
+
+fn si_mayor(a: Flotante, b: Flotante) -> Flotante
+    efectos: ninguno
+=
+    si a > b
+        a
+    sino
+        b
+
+fn a_mano_de(m: Mundo, parte: Texto) -> Flotante
+    efectos: ninguno
+=
+    suma([comp.a_mano para comp en m.componentes si comp.parte == parte])
+
+fn por_llegar_de(m: Mundo, parte: Texto) -> Flotante
+    efectos: ninguno
+=
+    suma([lleg.cantidad para lleg en m.llegadas si lleg.parte == parte])
+
+fn sin_cambios(antes: Mundo, despues: Mundo) -> Bool
+    efectos: ninguno
+=
+    despues.ordenes == antes.ordenes y despues.componentes == antes.componentes y despues.llegadas == antes.llegadas y despues.hoy == antes.hoy y despues.cambios == antes.cambios
+
+fn rechazo(antes: Mundo, despues: Mundo) -> Bool
+    efectos: ninguno
+=
+    sin_cambios(antes, despues) y despues.aviso != []
+
+fn igual_salvo(a: OrdenFab, b: OrdenFab) -> Bool
+    efectos: ninguno
+=
+    a.folio == b.folio y a.producto == b.producto
+
+fn faltante_correcto(m: Mundo, ord: OrdenFab) -> Bool
+    efectos: ninguno
+=
+    segun mis_faltas(m, ord)
+        [] -> estado(m, ord) == Lista
+        [f, ...resto] -> estado(m, ord) == Faltan(f.parte, f.por_pieza)
+
+# ---- reglas del estado de una orden
+
+propiedad "una orden liberada siempre se ve como liberada, aunque esté retenida o le falte algo"
+    para todo r: Recorrido, extra: OrdenFab
+        m = correr(mundo_inicial(), r)
+        estado(m, extra con { liberada: verdadero }) == Liberada y todas([estado(m, ord) == Liberada para ord en m.ordenes si ord.liberada])
+
+propiedad "una orden retenida y no liberada se ve como retenida, falte lo que falte"
+    para todo r: Recorrido, extra: OrdenFab
+        m = correr(mundo_inicial(), r)
+        ret = extra con { retenida: verdadero, liberada: falso }
+        estado(m, ret) == Retenida y todas([estado(m, ord) == Retenida para ord en m.ordenes si ord.retenida y ord.liberada == falso])
+
+propiedad "una orden de un producto sin lista de materiales queda sin lista"
+    para todo r: Recorrido, clave: Texto
+        m = correr(mundo_inicial(), r)
+        ord = OrdenFab { folio: "X", producto: clave, cantidad: 10, dia: 1, prioridad: 1, retenida: falso, liberada: falso }
+        si hay_producto(m, clave)
+            estado(m, ord) != SinLista
+        sino
+            estado(m, ord) == SinLista
+
+propiedad "una orden pendiente está lista solo si no le falta ninguna parte"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todas([(estado(m, ord) == Lista) == completa(m, ord) para ord en m.ordenes si pendiente(ord) y hay_producto(m, ord.producto)])
+
+propiedad "el faltante que se muestra es la primera parte de la lista que falta, con su cantidad"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todas([faltante_correcto(m, ord) para ord en m.ordenes si pendiente(ord) y hay_producto(m, ord.producto)])
+
+# ---- reglas del reparto de componentes
+
+propiedad "una orden necesita su cantidad por lo que lleva cada pieza de cada parte"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todas([necesita(m, ord, p) == mi_necesita(m, ord, p) para ord en m.ordenes para p en mis_partes(m, ord.producto)])
+
+propiedad "a una orden nunca le falta más de lo que necesita ni menos de cero"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todas([falta(m, ord, p) >= 0 y falta(m, ord, p) <= mi_necesita(m, ord, p) para ord en m.ordenes para p en mis_partes(m, ord.producto)])
+
+propiedad "lo que le falta a cada orden sale del reparto por día y prioridad"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todas([falta(m, ord, p) == mi_falta(m, ord, p) para ord en m.ordenes para p en mis_partes(m, ord.producto) si pendiente(ord)])
+
+propiedad "una orden que va después no le quita componentes a una que va antes"
+    para todo r: Recorrido, extra: OrdenFab
+        m = correr(mundo_inicial(), r)
+        nueva = extra con { folio: "NUEVA", retenida: falso, liberada: falso }
+        m2 = m con { ordenes: m.ordenes ++ [nueva] }
+        todas([falta(m2, ord, p) == falta(m, ord, p) para ord en m.ordenes para p en mis_partes(m, ord.producto) si pendiente(ord) y va_primero(ord, nueva)])
+
+propiedad "una orden que va antes aparta sus componentes primero"
+    para todo r: Recorrido, extra: OrdenFab
+        m = correr(mundo_inicial(), r)
+        nueva = extra con { folio: "NUEVA", retenida: falso, liberada: falso }
+        m2 = m con { ordenes: m.ordenes ++ [nueva] }
+        extra.cantidad < 0 o todas([falta(m2, ord, p) >= falta(m, ord, p) para ord en m.ordenes para p en mis_partes(m, ord.producto) si pendiente(ord) y va_primero(nueva, ord)])
+
+propiedad "una orden retenida no aparta componentes"
+    para todo r: Recorrido, extra: OrdenFab
+        m = correr(mundo_inicial(), r)
+        m2 = m con { ordenes: m.ordenes ++ [extra con { folio: "NUEVA", retenida: verdadero }] }
+        todas([falta(m2, ord, p) == falta(m, ord, p) para ord en m.ordenes para p en mis_partes(m, ord.producto)])
+
+propiedad "una orden liberada ya no aparta componentes"
+    para todo r: Recorrido, extra: OrdenFab
+        m = correr(mundo_inicial(), r)
+        m2 = m con { ordenes: m.ordenes ++ [extra con { folio: "NUEVA", liberada: verdadero }] }
+        todas([falta(m2, ord, p) == falta(m, ord, p) para ord en m.ordenes para p en mis_partes(m, ord.producto)])
+
+propiedad "una llegada posterior al día de la orden no cuenta para ella"
+    para todo r: Recorrido, lleg: Llegada
+        m = correr(mundo_inicial(), r)
+        m2 = m con { llegadas: m.llegadas ++ [lleg] }
+        todas([falta(m2, ord, p) == falta(m, ord, p) para ord en m.ordenes para p en mis_partes(m, ord.producto) si lleg.dia > ord.dia])
+
+propiedad "una llegada hasta el día de la orden cuenta para ella"
+    para todo r: Recorrido, lleg: Llegada
+        m = correr(mundo_inicial(), r)
+        m2 = m con { llegadas: m.llegadas ++ [lleg] }
+        lleg.cantidad < 0 o todas([falta(m2, ord, p) <= falta(m, ord, p) para ord en m.ordenes para p en mis_partes(m, ord.producto) si lleg.dia <= ord.dia])
+
+propiedad "una llegada a tiempo y suficiente cubre a la primera orden que la necesita"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        m2 = m con { llegadas: m.llegadas ++ [Llegada { parte: p, cantidad: mi_necesita(m, ord, p) + mi_reservado(m, ord, p), dia: ord.dia } para ord en m.ordenes para p en mis_partes(m, ord.producto)] }
+        todas([falta(m2, ord, p) == 0 para ord en m.ordenes para p en mis_partes(m, ord.producto) si pendiente(ord)])
+
+propiedad "se pueden armar todas las piezas de una orden pendiente solo si está lista"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todas([(armables(m, ord) == ord.cantidad) == (estado(m, ord) == Lista) para ord en m.ordenes si pendiente(ord) y hay_producto(m, ord.producto)])
+
+propiedad "las piezas que se pueden armar son enteras y no pasan de la cantidad"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todas([armables(m, ord) >= 0 y armables(m, ord) <= ord.cantidad y piso(armables(m, ord)) == armables(m, ord) para ord en m.ordenes])
+
+propiedad "dos órdenes del mismo día nunca empatan en prioridad"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        largo([a para a en m.ordenes para b en m.ordenes si a.folio != b.folio y a.dia == b.dia y a.prioridad == b.prioridad]) == 0
+
+# ---- reglas de las acciones
+
+fn liberar_bien(m: Mundo, ord: OrdenFab) -> Bool
+    efectos: ninguno
+=
+    m2 = actualizar(m, Editar(ord.folio, Liberar))
+    pasa = ord.liberada == falso y ord.dia <= m.hoy y estado(m, ord) == Lista
+    si pasa
+        buscar(m2, ord.folio) == [ord con { liberada: verdadero }] y otras(m2, ord.folio) == otras(m, ord.folio) y m2.hoy == m.hoy y m2.llegadas == m.llegadas
+    sino
+        rechazo(m, m2)
+
+propiedad "solo se libera una orden lista de hoy o de un día anterior; si no, nada cambia y hay aviso"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todas([liberar_bien(m, ord) para ord en m.ordenes])
+
+propiedad "no se libera una orden de un día futuro aunque esté lista"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todas([rechazo(m, actualizar(m, Editar(ord.folio, Liberar))) para ord en m.ordenes si ord.dia > m.hoy])
+
+fn consume_bien(m: Mundo, ord: OrdenFab) -> Bool
+    efectos: ninguno
+=
+    m2 = actualizar(m, Editar(ord.folio, Liberar))
+    liberada = ord.liberada == falso y buscar(m2, ord.folio) == [ord con { liberada: verdadero }]
+    liberada == falso o todas([a_mano_de(m2, comp.parte) == a_mano_de(m, comp.parte) - mi_necesita(m, ord, comp.parte) para comp en m.componentes])
+
+propiedad "al liberar se descuenta de lo que hay a la mano exactamente lo que pide la orden"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todas([consume_bien(m, ord) para ord en m.ordenes])
+
+propiedad "nunca queda a la mano una cantidad negativa"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todas([comp.a_mano >= 0 para comp en m.componentes])
+
+propiedad "una orden liberada ya no se puede cambiar"
+    para todo r: Recorrido, accion: Accion
+        m = correr(mundo_inicial(), r)
+        todas([rechazo(m, actualizar(m, Editar(ord.folio, accion))) para ord en m.ordenes si ord.liberada])
+
+fn mover_bien(m: Mundo, ord: OrdenFab, delta: Flotante, accion: Accion) -> Bool
+    efectos: ninguno
+=
+    m2 = actualizar(m, Editar(ord.folio, accion))
+    nuevo = ord.dia + delta
+    al_final = mayor([x.prioridad para x en m.ordenes si x.dia == nuevo]) + 1
+    si ord.liberada o nuevo < 1 o nuevo > ULTIMO_DIA o nuevo < m.hoy
+        rechazo(m, m2)
+    sino
+        buscar(m2, ord.folio) == [ord con { dia: nuevo, prioridad: al_final }] y otras(m2, ord.folio) == otras(m, ord.folio) y m2.componentes == m.componentes
+
+propiedad "una orden se mueve un día dentro de la semana, nunca antes de hoy, y queda al final de su nuevo día"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todas([mover_bien(m, ord, 1, DiaMas) y mover_bien(m, ord, -1, DiaMenos) para ord en m.ordenes])
+
+fn cantidad_bien(m: Mundo, ord: OrdenFab) -> Bool
+    efectos: ninguno
+=
+    mas = actualizar(m, Editar(ord.folio, CantidadMas))
+    menos = actualizar(m, Editar(ord.folio, CantidadMenos))
+    abajo = si ord.cantidad - PASO_CANTIDAD < PASO_CANTIDAD
+        PASO_CANTIDAD
+    sino
+        ord.cantidad - PASO_CANTIDAD
+    ord.liberada o (buscar(mas, ord.folio) == [ord con { cantidad: ord.cantidad + PASO_CANTIDAD }] y buscar(menos, ord.folio) == [ord con { cantidad: abajo }] y otras(mas, ord.folio) == otras(m, ord.folio) y otras(menos, ord.folio) == otras(m, ord.folio))
+
+propiedad "la cantidad sube y baja de cinco en cinco y nunca baja de cinco"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todas([cantidad_bien(m, ord) para ord en m.ordenes])
+
+fn vecinos(m: Mundo, ord: OrdenFab, arriba: Bool) -> Lista[OrdenFab]
+    efectos: ninguno
+=
+    candidatos = [x para x en m.ordenes si x.dia == ord.dia y x.liberada == falso y x.folio != ord.folio y (x.prioridad < ord.prioridad) == arriba y x.prioridad != ord.prioridad]
+    mejor = si arriba
+        mayor([x.prioridad para x en candidatos])
+    sino
+        0 - mayor([0 - x.prioridad para x en candidatos])
+    [x para x en candidatos si x.prioridad == mejor]
+
+fn cambio_lugar_bien(m: Mundo, ord: OrdenFab, arriba: Bool, accion: Accion) -> Bool
+    efectos: ninguno
+=
+    m2 = actualizar(m, Editar(ord.folio, accion))
+    si ord.liberada
+        rechazo(m, m2)
+    sino
+        segun vecinos(m, ord, arriba)
+            [] -> rechazo(m, m2)
+            [v] -> buscar(m2, ord.folio) == [ord con { prioridad: v.prioridad }] y buscar(m2, v.folio) == [v con { prioridad: ord.prioridad }] y largo([x para x en m.ordenes si x.folio != ord.folio y x.folio != v.folio y buscar(m2, x.folio) != [x]]) == 0
+            otro -> falso
+
+propiedad "subir o bajar cambia de lugar con la orden pendiente de al lado del mismo día"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todas([cambio_lugar_bien(m, ord, verdadero, Subir) y cambio_lugar_bien(m, ord, falso, Bajar) para ord en m.ordenes])
+
+fn retener_bien(m: Mundo, ord: OrdenFab) -> Bool
+    efectos: ninguno
+=
+    m2 = actualizar(m, Editar(ord.folio, Retener))
+    ord.liberada o (buscar(m2, ord.folio) == [ord con { retenida: ord.retenida == falso }] y otras(m2, ord.folio) == otras(m, ord.folio) y m2.componentes == m.componentes)
+
+propiedad "retener por calidad pone o quita la retención y no toca nada más"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todas([retener_bien(m, ord) para ord en m.ordenes])
+
+# ---- reglas de los días, deshacer y la bitácora
+
+propiedad "avanzar un día mete a la mano lo que llega hasta ese día"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        m2 = actualizar(m, AvanzarDia)
+        si m.hoy >= ULTIMO_DIA
+            rechazo(m, m2)
+        sino
+            m2.hoy == m.hoy + 1 y m2.ordenes == m.ordenes y todas([a_mano_de(m2, comp.parte) == a_mano_de(m, comp.parte) + suma([lleg.cantidad para lleg en m.llegadas si lleg.parte == comp.parte y lleg.dia <= m.hoy + 1]) para comp en m.componentes]) y m2.llegadas == [lleg para lleg en m.llegadas si lleg.dia > m.hoy + 1]
+
+propiedad "avanzar un día no crea ni pierde piezas"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        m2 = actualizar(m, AvanzarDia)
+        todas([a_mano_de(m2, comp.parte) + por_llegar_de(m2, comp.parte) == a_mano_de(m, comp.parte) + por_llegar_de(m, comp.parte) para comp en m.componentes])
+
+propiedad "hoy siempre es un día de la semana y lo que falta por llegar llega después de hoy"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        m.hoy >= 1 y m.hoy <= ULTIMO_DIA y todas([lleg.dia > m.hoy para lleg en m.llegadas])
+
+propiedad "todas las órdenes quedan dentro de la semana"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todas([ord.dia >= 1 y ord.dia <= ULTIMO_DIA para ord en m.ordenes])
+
+propiedad "deshacer regresa las órdenes, los componentes, las llegadas y el día a como estaban"
+    para todo r: Recorrido, e: Evento
+        m = correr(mundo_inicial(), r)
+        m2 = actualizar(m, e)
+        m3 = actualizar(m2, Deshacer)
+        largo(m2.fotos) != largo(m.fotos) + 1 o (m3.ordenes == m.ordenes y m3.componentes == m.componentes y m3.llegadas == m.llegadas y m3.hoy == m.hoy)
+
+propiedad "deshacer sin cambios avisa y no cambia nada"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        m.fotos != [] o rechazo(m, actualizar(m, Deshacer))
+
+propiedad "cada cambio queda en la bitácora con el número siguiente; un rechazo no se anota"
+    para todo r: Recorrido, e: Evento
+        m = correr(mundo_inicial(), r)
+        m2 = actualizar(m, e)
+        nuevos = largo(m2.cambios) - largo(m.cambios)
+        cambio_real = m2.ordenes != m.ordenes o m2.componentes != m.componentes o m2.hoy != m.hoy
+        si e == Reiniciar
+            verdadero
+        sino si cambio_real
+            nuevos == 1 y ultimos(m2.cambios, 1) == [Cambio { numero: m.siguiente, folio: ultimo_folio(m2), detalle: ultimo_detalle(m2) }] y m2.siguiente == m.siguiente + 1
+        sino
+            nuevos <= 1
+
+fn ultimo_folio(m: Mundo) -> Texto
+    efectos: ninguno
+=
+    segun ultimos(m.cambios, 1)
+        [c] -> c.folio
+        otro -> ""
+
+fn ultimo_detalle(m: Mundo) -> Texto
+    efectos: ninguno
+=
+    segun ultimos(m.cambios, 1)
+        [c] -> c.detalle
+        otro -> ""
+
+propiedad "los números de la bitácora siempre crecen"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        largo([a para a en m.cambios para b en m.cambios si a.numero >= b.numero y a != b y posicion_en(m.cambios, a) < posicion_en(m.cambios, b)]) == 0 y todas([c.numero < m.siguiente para c en m.cambios])
+
+fn posicion_en(cs: Lista[Cambio], c: Cambio) -> Flotante
+    efectos: ninguno
+=
+    segun cs
+        [] -> 0
+        [x, ...resto] -> si_igual(x == c, 0, 1 + posicion_en(resto, c))
+
+propiedad "reiniciar regresa al inicio"
+    para todo r: Recorrido
+        actualizar(correr(mundo_inicial(), r), Reiniciar) == mundo_inicial()
+
+propiedad "seleccionar una orden solo cambia la selección"
+    para todo r: Recorrido, folio: Texto
+        m = correr(mundo_inicial(), r)
+        m2 = actualizar(m, Seleccionar(folio))
+        m2.seleccion == folio y sin_cambios(m, m2)
+
+propiedad "el encabezado cuenta las órdenes listas, retenidas y liberadas"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        listas = largo([ord para ord en m.ordenes si pendiente(ord) y hay_producto(m, ord.producto) y completa(m, ord)])
+        retenidas = largo([ord para ord en m.ordenes si ord.retenida y ord.liberada == falso])
+        liberadas = largo([ord para ord en m.ordenes si ord.liberada])
+        textos = textos_en(encabezado(m))
+        largo([t para t en textos si t == texto(listas)]) >= 1 y largo([t para t en textos si t == texto(retenidas)]) >= 1 y largo([t para t en textos si t == texto(liberadas)]) >= 1
+
+fn no_mueve_a_otras(m: Mundo, ord: OrdenFab) -> Bool
+    efectos: ninguno
+=
+    m2 = actualizar(m, Editar(ord.folio, Liberar))
+    se_libero = ord.liberada == falso y buscar(m2, ord.folio) == [ord con { liberada: verdadero }]
+    se_libero == falso o todas([falta(m2, x, p) == falta(m, x, p) para x en otras(m, ord.folio) para p en mis_partes(m, x.producto) si pendiente(x)])
+
+propiedad "liberar una orden no cambia lo que les falta a las demás"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todas([no_mueve_a_otras(m, ord) para ord en m.ordenes])

@@ -1,0 +1,30 @@
+# registro: produccion
+# C4. Nodos de distribución. Todos los datos son inventados.
+
+tipo Nodo = { nombre: Texto, inventario: Decimal, demanda: Decimal }
+
+fn balance(no: Nodo) -> Decimal
+    efectos: ninguno
+=
+    no.inventario - no.demanda
+
+fn nodos_con_faltante(nodos: Lista[Nodo]) -> Lista[Texto]
+    efectos: ninguno
+=
+    [no.nombre para no en nodos si balance(no) < 0]
+
+fn excedente_total(nodos: Lista[Nodo]) -> Decimal
+    efectos: ninguno
+    asegura: resultado >= 0
+=
+    suma([max(0, balance(no)) para no en nodos])
+
+fn faltante_total(nodos: Lista[Nodo]) -> Decimal
+    efectos: ninguno
+    asegura: resultado >= 0
+=
+    suma([max(0, 0 - balance(no)) para no en nodos])
+
+propiedad "con inventario igual a la demanda no hay faltante"
+    para todo d: Decimal
+        faltante_total([Nodo { nombre: "N", inventario: d, demanda: d }]) == 0

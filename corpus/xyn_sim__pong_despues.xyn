@@ -1,0 +1,371 @@
+# registro: produccion
+# numeros: flotante
+# Pong en Xyn, segunda versión. Todo el juego vive aquí: reglas, teclas, modos,
+# pausa, rastro, mensajes y lo que se dibuja. El anfitrión solo entrega eventos
+# y pinta las figuras que este módulo le devuelve.
+
+constante ANCHO: Flotante = 800
+constante ALTO: Flotante = 500
+constante PALETA: Flotante = 90
+constante GROSOR: Flotante = 12
+constante MARGEN: Flotante = 24
+constante RADIO: Flotante = 8
+constante PASO_PALETA: Flotante = 7
+constante PASO_CPU: Flotante = 5
+constante VEL_INICIAL: Flotante = 5
+constante VEL_MAXIMA: Flotante = 13
+constante PUNTOS_PARA_GANAR: Flotante = 7
+constante LARGO_RASTRO: Flotante = 8
+
+tipo Mando =
+    | Arriba
+    | Abajo
+    | Quieto
+
+tipo Modo =
+    | ContraCpu
+    | DosJugadores
+
+tipo Evento =
+    | Tic
+    | Tecla(Texto, Bool)
+    | Toque(Flotante, Flotante)
+    | FinToque
+
+tipo Pelota = { x: Flotante, y: Flotante, vx: Flotante, vy: Flotante }
+
+tipo Juego = { pelota: Pelota, izq: Flotante, der: Flotante, puntos_izq: Flotante, puntos_der: Flotante, saque: Flotante }
+
+tipo Teclas = { w: Bool, s: Bool, arriba: Bool, abajo: Bool }
+
+tipo Mundo = { juego: Juego, teclas: Teclas, modo: Modo, corriendo: Bool, toque_izq: Flotante, toque_der: Flotante, hay_toque_izq: Bool, hay_toque_der: Bool, rastro: Lista[Pelota] }
+
+anfitrion
+    modelo: Mundo
+    evento: Evento
+    inicio: mundo_inicial
+    actualizar: actualizar
+    dibujar: dibujar
+
+# ---- las reglas del juego, iguales a la primera versión
+
+fn juego_inicial() -> Juego
+    efectos: ninguno
+=
+    Juego { pelota: pelota_al_centro(1, 2), izq: (ALTO - PALETA) / 2, der: (ALTO - PALETA) / 2, puntos_izq: 0, puntos_der: 0, saque: 60 }
+
+fn pelota_al_centro(direccion: Flotante, vy: Flotante) -> Pelota
+    efectos: ninguno
+    requiere: direccion == 1 o direccion == -1
+=
+    Pelota { x: ANCHO / 2, y: ALTO / 2, vx: VEL_INICIAL * direccion, vy: vy }
+
+fn mover_paleta(pos: Flotante, m: Mando, vel: Flotante) -> Flotante
+    efectos: ninguno
+    asegura: resultado >= 0 y resultado <= ALTO - PALETA
+=
+    segun m
+        Arriba -> acotar(pos - vel, 0, ALTO - PALETA)
+        Abajo -> acotar(pos + vel, 0, ALTO - PALETA)
+        Quieto -> acotar(pos, 0, ALTO - PALETA)
+
+fn golpea(p: Pelota, paleta_y: Flotante) -> Bool
+    efectos: ninguno
+=
+    p.y + RADIO >= paleta_y y p.y - RADIO <= paleta_y + PALETA
+
+fn efecto_de_golpe(p: Pelota, paleta_y: Flotante) -> Flotante
+    efectos: ninguno
+    asegura: abs(resultado) <= 6
+=
+    acotar((p.y - (paleta_y + PALETA / 2)) * 0.12, -6, 6)
+
+fn rebotar_bordes(p: Pelota) -> Pelota
+    efectos: ninguno
+    asegura: resultado.y >= RADIO y resultado.y <= ALTO - RADIO
+=
+    si p.y < RADIO
+        p con { y: acotar(2 * RADIO - p.y, RADIO, ALTO - RADIO), vy: abs(p.vy) }
+    sino si p.y > ALTO - RADIO
+        p con { y: acotar(2 * (ALTO - RADIO) - p.y, RADIO, ALTO - RADIO), vy: -abs(p.vy) }
+    sino
+        p
+
+fn rebotar_paletas(p: Pelota, izq: Flotante, der: Flotante) -> Pelota
+    efectos: ninguno
+=
+    si p.vx < 0 y p.x - RADIO <= MARGEN + GROSOR y p.x + RADIO >= MARGEN y golpea(p, izq)
+        p con { x: MARGEN + GROSOR + RADIO, vx: min(abs(p.vx) * 1.06, VEL_MAXIMA), vy: efecto_de_golpe(p, izq) }
+    sino si p.vx > 0 y p.x + RADIO >= ANCHO - MARGEN - GROSOR y p.x - RADIO <= ANCHO - MARGEN y golpea(p, der)
+        p con { x: ANCHO - MARGEN - GROSOR - RADIO, vx: -min(abs(p.vx) * 1.06, VEL_MAXIMA), vy: efecto_de_golpe(p, der) }
+    sino
+        p
+
+fn anotar_izquierda(j: Juego) -> Juego
+    efectos: ninguno
+    asegura: resultado.puntos_izq == j.puntos_izq + 1
+=
+    j con { puntos_izq: j.puntos_izq + 1, pelota: pelota_al_centro(-1, 3), saque: 45 }
+
+fn anotar_derecha(j: Juego) -> Juego
+    efectos: ninguno
+    asegura: resultado.puntos_der == j.puntos_der + 1
+=
+    j con { puntos_der: j.puntos_der + 1, pelota: pelota_al_centro(1, -3), saque: 45 }
+
+fn terminado(j: Juego) -> Bool
+    efectos: ninguno
+=
+    j.puntos_izq >= PUNTOS_PARA_GANAR o j.puntos_der >= PUNTOS_PARA_GANAR
+
+fn avanzar(j: Juego) -> Juego
+    efectos: ninguno
+=
+    p = j.pelota
+    movida = p con { x: p.x + p.vx, y: p.y + p.vy }
+    nueva = rebotar_paletas(rebotar_bordes(movida), j.izq, j.der)
+    si nueva.x < 0
+        anotar_derecha(j)
+    sino si nueva.x > ANCHO
+        anotar_izquierda(j)
+    sino
+        j con { pelota: nueva }
+
+fn paso(j: Juego, mi: Mando, md: Mando, vel_der: Flotante) -> Juego
+    efectos: ninguno
+=
+    izq = mover_paleta(j.izq, mi, PASO_PALETA)
+    der = mover_paleta(j.der, md, vel_der)
+    si terminado(j)
+        j con { izq: izq, der: der }
+    sino si j.saque > 0
+        j con { izq: izq, der: der, saque: j.saque - 1 }
+    sino
+        avanzar(j con { izq: izq, der: der })
+
+fn mando_cpu(j: Juego) -> Mando
+    efectos: ninguno
+=
+    seguir_a(j.der + PALETA / 2, objetivo_cpu(j), 16)
+
+fn objetivo_cpu(j: Juego) -> Flotante
+    efectos: ninguno
+=
+    si j.pelota.vx > 0 y j.pelota.x > ANCHO * 0.45
+        j.pelota.y
+    sino
+        ALTO / 2
+
+fn seguir_a(centro: Flotante, objetivo: Flotante, zona: Flotante) -> Mando
+    efectos: ninguno
+=
+    si objetivo < centro - zona
+        Arriba
+    sino si objetivo > centro + zona
+        Abajo
+    sino
+        Quieto
+
+# ---- lo que antes hacía la página: el mundo alrededor del juego
+
+fn mundo_inicial() -> Mundo
+    efectos: ninguno
+=
+    Mundo { juego: juego_inicial(), teclas: Teclas { w: falso, s: falso, arriba: falso, abajo: falso }, modo: ContraCpu, corriendo: falso, toque_izq: 0, toque_der: 0, hay_toque_izq: falso, hay_toque_der: falso, rastro: [] }
+
+fn actualizar(m: Mundo, e: Evento) -> Mundo
+    efectos: ninguno
+=
+    segun e
+        Tic -> tic(m)
+        Tecla(k, pulsada) -> tecla(m, k, pulsada)
+        Toque(tx, ty) -> toque(m, tx, ty)
+        FinToque -> m con { hay_toque_izq: falso, hay_toque_der: falso }
+
+fn tic(m: Mundo) -> Mundo
+    efectos: ninguno
+=
+    si no m.corriendo
+        m
+    sino
+        cpu = m.modo == ContraCpu
+        md = si_cpu(m, cpu)
+        vel = velocidad_derecha(cpu)
+        juego = paso(m.juego, mando_izquierdo(m, cpu), md, vel)
+        m con { juego: juego, rastro: nuevo_rastro(m.rastro, juego) }
+
+fn si_cpu(m: Mundo, cpu: Bool) -> Mando
+    efectos: ninguno
+=
+    si cpu
+        mando_cpu(m.juego)
+    sino si m.hay_toque_der
+        seguir_a(m.juego.der + PALETA / 2, m.toque_der, 10)
+    sino
+        de_teclas(m.teclas.arriba, m.teclas.abajo)
+
+fn velocidad_derecha(cpu: Bool) -> Flotante
+    efectos: ninguno
+=
+    si cpu
+        PASO_CPU
+    sino
+        PASO_PALETA
+
+fn mando_izquierdo(m: Mundo, cpu: Bool) -> Mando
+    efectos: ninguno
+=
+    si m.hay_toque_izq
+        seguir_a(m.juego.izq + PALETA / 2, m.toque_izq, 10)
+    sino
+        de_teclas(m.teclas.w o (cpu y m.teclas.arriba), m.teclas.s o (cpu y m.teclas.abajo))
+
+fn de_teclas(sube: Bool, baja: Bool) -> Mando
+    efectos: ninguno
+=
+    si sube
+        Arriba
+    sino si baja
+        Abajo
+    sino
+        Quieto
+
+fn nuevo_rastro(r: Lista[Pelota], j: Juego) -> Lista[Pelota]
+    efectos: ninguno
+    asegura: largo(resultado) <= LARGO_RASTRO
+=
+    si j.saque > 0
+        []
+    sino
+        ultimos(r ++ [j.pelota], LARGO_RASTRO)
+
+fn tecla(m: Mundo, k: Texto, pulsada: Bool) -> Mundo
+    efectos: ninguno
+=
+    t = m.teclas
+    si k == "w"
+        m con { teclas: t con { w: pulsada } }
+    sino si k == "s"
+        m con { teclas: t con { s: pulsada } }
+    sino si k == "arriba"
+        m con { teclas: t con { arriba: pulsada } }
+    sino si k == "abajo"
+        m con { teclas: t con { abajo: pulsada } }
+    sino si k == "espacio" y pulsada
+        alternar(m)
+    sino si k == "r" y pulsada
+        m con { juego: juego_inicial(), corriendo: verdadero, rastro: [] }
+    sino si k == "1" y pulsada
+        cambiar_modo(m, ContraCpu)
+    sino si k == "2" y pulsada
+        cambiar_modo(m, DosJugadores)
+    sino
+        m
+
+fn alternar(m: Mundo) -> Mundo
+    efectos: ninguno
+=
+    si terminado(m.juego)
+        m con { juego: juego_inicial(), corriendo: verdadero, rastro: [] }
+    sino
+        m con { corriendo: no m.corriendo }
+
+fn cambiar_modo(m: Mundo, modo: Modo) -> Mundo
+    efectos: ninguno
+=
+    m con { modo: modo, juego: juego_inicial(), corriendo: falso, rastro: [] }
+
+fn toque(m: Mundo, tx: Flotante, ty: Flotante) -> Mundo
+    efectos: ninguno
+=
+    si tx < ANCHO / 2 o m.modo == ContraCpu
+        m con { toque_izq: ty, hay_toque_izq: verdadero, corriendo: verdadero }
+    sino
+        m con { toque_der: ty, hay_toque_der: verdadero, corriendo: verdadero }
+
+# ---- lo que se dibuja: una lista de figuras, sin tocar la pantalla
+
+constante MESA: Texto = "#17694a"
+constante BLANCO: Texto = "#f7fbf8"
+constante GIS: Texto = "#e9f5ee"
+constante BOLA: Texto = "#ffb02e"
+constante RASTRO: Texto = "rgba(255,176,46,0.28)"
+constante VELO: Texto = "rgba(8,40,27,0.74)"
+
+fn dibujar(m: Mundo) -> Lista[Figura]
+    efectos: ninguno
+=
+    j = m.juego
+    mesa = [Rect(0, 0, ANCHO, ALTO, MESA), Linea(6, 6, ANCHO - 6, 6, 3, GIS), Linea(6, ALTO - 6, ANCHO - 6, ALTO - 6, 3, GIS), Linea(6, 6, 6, ALTO - 6, 3, GIS), Linea(ANCHO - 6, 6, ANCHO - 6, ALTO - 6, 3, GIS)]
+    red = [Rect(ANCHO / 2 - 1.5, 14 + i * 26, 3, 13, GIS) para i en rango(19)]
+    marcador = [Letrero(ANCHO / 2 - 80, 82, texto(j.puntos_izq), 64, BLANCO), Letrero(ANCHO / 2 + 80, 82, texto(j.puntos_der), 64, BLANCO)]
+    paletas = [Rect(MARGEN, j.izq, GROSOR, PALETA, BLANCO), Rect(ANCHO - MARGEN - GROSOR, j.der, GROSOR, PALETA, BLANCO)]
+    rastro = [Circulo(p.x, p.y, RADIO * 0.6, RASTRO) para p en m.rastro]
+    pelota = [Circulo(j.pelota.x, j.pelota.y, RADIO, BOLA)]
+    modo = [Letrero(ANCHO / 2, ALTO - 20, nombre_modo(m.modo), 15, GIS)]
+    mesa ++ red ++ marcador ++ paletas ++ rastro ++ pelota ++ modo ++ aviso(m)
+
+fn nombre_modo(modo: Modo) -> Texto
+    efectos: ninguno
+=
+    segun modo
+        ContraCpu -> "Tú contra la computadora · teclas W y S o flechas"
+        DosJugadores -> "Dos jugadores · izquierda W y S · derecha flechas"
+
+fn aviso(m: Mundo) -> Lista[Figura]
+    efectos: ninguno
+=
+    si terminado(m.juego)
+        cartel(ganador(m) ++ " · R para otra")
+    sino si no m.corriendo
+        cartel("Espacio o toca para jugar")
+    sino
+        []
+
+fn ganador(m: Mundo) -> Texto
+    efectos: ninguno
+=
+    si m.juego.puntos_izq > m.juego.puntos_der y m.modo == ContraCpu
+        "Ganaste"
+    sino si m.juego.puntos_izq > m.juego.puntos_der
+        "Gana la izquierda"
+    sino si m.modo == ContraCpu
+        "Gana la computadora"
+    sino
+        "Gana la derecha"
+
+fn cartel(t: Texto) -> Lista[Figura]
+    efectos: ninguno
+=
+    [Rect(0, ALTO / 2 - 44, ANCHO, 88, VELO), Letrero(ANCHO / 2, ALTO / 2 + 10, t, 30, "#ffffff")]
+
+# ---- propiedades
+
+fn dentro_vertical(p: Pelota) -> Bool
+    efectos: ninguno
+=
+    p.y >= RADIO y p.y <= ALTO - RADIO
+
+propiedad "la paleta nunca sale del campo"
+    para todo pos: Flotante
+        mover_paleta(pos, Arriba, PASO_PALETA) >= 0 y mover_paleta(pos, Abajo, PASO_PALETA) <= ALTO - PALETA
+
+propiedad "después de rebotar en los bordes, la pelota queda dentro"
+    para todo px: Flotante, py: Flotante, vx: Flotante, vy: Flotante
+        dentro_vertical(rebotar_bordes(Pelota { x: px, y: py, vx: vx, vy: vy }))
+
+propiedad "la pelota nunca pasa de la velocidad máxima al rebotar en una paleta"
+    para todo px: Flotante, py: Flotante, vx: Flotante, vy: Flotante, izq: Flotante
+        abs(rebotar_paletas(Pelota { x: px, y: py, vx: acotar(vx, -VEL_MAXIMA, VEL_MAXIMA), vy: vy }, izq, izq).vx) <= VEL_MAXIMA
+
+propiedad "anotar suma exactamente un punto"
+    para todo a: Flotante
+        anotar_izquierda(juego_inicial() con { puntos_izq: a }).puntos_izq == a + 1
+
+propiedad "en pausa, el tiempo no mueve nada"
+    para todo px: Flotante, py: Flotante
+        actualizar(mundo_inicial() con { juego: juego_inicial() con { pelota: pelota_al_centro(1, 2) con { x: px, y: py } } }, Tic) == mundo_inicial() con { juego: juego_inicial() con { pelota: pelota_al_centro(1, 2) con { x: px, y: py } } }
+
+propiedad "una tecla desconocida no cambia el mundo"
+    para todo n: Flotante
+        actualizar(mundo_inicial(), Tecla("tecla" ++ texto(n), verdadero)) == mundo_inicial()

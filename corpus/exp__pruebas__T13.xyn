@@ -1,0 +1,38 @@
+
+# ---- pruebas del evaluador
+fn sn__(b: Bool) -> Texto
+    efectos: ninguno
+=
+    si b
+        "si"
+    sino
+        "no"
+
+fn val__(r: Resultado[Decimal, ErrorMape]) -> Texto
+    efectos: ninguno
+=
+    segun r
+        ok(v) -> texto(v)
+        error(x) -> "error"
+
+fn prueba_1__() -> Nada
+    efectos: escribe
+=
+    mostrar(val__(error_pct(Periodo { real: 200, pronostico: 230 })))
+
+fn prueba_2__() -> Nada
+    efectos: escribe
+=
+    mostrar(sn__(error_pct(Periodo { real: 0, pronostico: 5 }) == error(RealCero)))
+
+fn prueba_3__() -> Nada
+    efectos: escribe
+=
+    xs = [Periodo { real: 100, pronostico: 90 }, Periodo { real: 200, pronostico: 230 }, Periodo { real: 0, pronostico: 15 }, Periodo { real: 50, pronostico: 50 }]
+    mostrar(val__(mape(xs)))
+
+fn prueba_4__() -> Nada
+    efectos: escribe
+=
+    xs = [Periodo { real: 0, pronostico: 15 }]
+    mostrar(sn__(mape(xs) == error(SinDatos)))

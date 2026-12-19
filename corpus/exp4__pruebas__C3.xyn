@@ -1,0 +1,36 @@
+
+# ---- pruebas del evaluador
+fn sn__(b: Bool) -> Texto
+    efectos: ninguno
+=
+    si b
+        "si"
+    sino
+        "no"
+
+fn prueba_1__() -> Nada
+    efectos: escribe
+=
+    mostrar(sn__(abierto(Sitio { clave: "S", ventana_inicio: 6, ventana_fin: 14, requiere_cita: falso }, 14)))
+
+fn prueba_2__() -> Nada
+    efectos: escribe
+=
+    mostrar(sn__(abierto(Sitio { clave: "S", ventana_inicio: 6, ventana_fin: 14, requiere_cita: falso }, 6)))
+
+fn prueba_3__() -> Nada
+    efectos: escribe
+=
+    mostrar(texto(horas_de_ventana(Sitio { clave: "S", ventana_inicio: 9, ventana_fin: 21, requiere_cita: falso })))
+
+fn prueba_4__() -> Nada
+    efectos: escribe
+=
+    xs = [Sitio { clave: "CEDIS-1", ventana_inicio: 6, ventana_fin: 14, requiere_cita: falso }, Sitio { clave: "CEDIS-2", ventana_inicio: 8, ventana_fin: 18, requiere_cita: verdadero }, Sitio { clave: "TIENDA-7", ventana_inicio: 9, ventana_fin: 21, requiere_cita: falso }]
+    mostrar(sn__(sitios_disponibles(xs, 10) == ["CEDIS-1", "TIENDA-7"]))
+
+fn prueba_5__() -> Nada
+    efectos: escribe
+=
+    xs = [Sitio { clave: "CEDIS-1", ventana_inicio: 6, ventana_fin: 14, requiere_cita: falso }, Sitio { clave: "CEDIS-2", ventana_inicio: 8, ventana_fin: 18, requiere_cita: verdadero }, Sitio { clave: "TIENDA-7", ventana_inicio: 9, ventana_fin: 21, requiere_cita: falso }]
+    mostrar(sn__(sitios_disponibles(xs, 15) == ["TIENDA-7"]))

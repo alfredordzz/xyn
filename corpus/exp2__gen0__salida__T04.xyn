@@ -1,0 +1,22 @@
+# registro: produccion
+# T04. Cantidad a pedir por lotes. Datos inventados.
+
+fn cantidad_a_pedir(necesidad: Decimal, existencia: Decimal, lote: Decimal, minimo: Decimal) -> Decimal
+    efectos: ninguno
+    requiere: lote > 0 y minimo >= 0
+    asegura: resultado >= 0
+=
+    faltante = max(necesidad - existencia, 0)
+    si faltante == 0
+        0
+    sino
+        redondeado = techo(faltante / lote) * lote
+        max(redondeado, minimo)
+
+propiedad "lo pedido cubre siempre el faltante"
+    para todo n: Decimal, e: Decimal, l: Decimal, m: Decimal
+        l <= 0 o m < 0 o cantidad_a_pedir(n, e, l, m) >= n - e
+
+propiedad "si hay existencia suficiente no se pide nada"
+    para todo n: Decimal, l: Decimal, m: Decimal
+        l <= 0 o m < 0 o cantidad_a_pedir(n, n, l, m) == 0

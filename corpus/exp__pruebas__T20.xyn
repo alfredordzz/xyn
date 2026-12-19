@@ -1,0 +1,40 @@
+
+# ---- pruebas del evaluador
+fn sn__(b: Bool) -> Texto
+    efectos: ninguno
+=
+    si b
+        "si"
+    sino
+        "no"
+
+fn val__(r: Resultado[Decimal, ErrorServicio]) -> Texto
+    efectos: ninguno
+=
+    segun r
+        ok(v) -> texto(v)
+        error(x) -> "error"
+
+fn prueba_1__() -> Nada
+    efectos: escribe
+=
+    xs = [Semana { numero: 1, demanda: 100, disponible: 120 }, Semana { numero: 2, demanda: 150, disponible: 130 }, Semana { numero: 3, demanda: 80, disponible: 50 }, Semana { numero: 4, demanda: 70, disponible: 70 }]
+    mostrar(texto(semanas_con_faltante(xs)))
+
+fn prueba_2__() -> Nada
+    efectos: escribe
+=
+    xs = [Semana { numero: 1, demanda: 100, disponible: 120 }, Semana { numero: 2, demanda: 150, disponible: 130 }, Semana { numero: 3, demanda: 80, disponible: 50 }, Semana { numero: 4, demanda: 70, disponible: 70 }]
+    mostrar(texto(unidades_perdidas(xs)))
+
+fn prueba_3__() -> Nada
+    efectos: escribe
+=
+    xs = [Semana { numero: 1, demanda: 100, disponible: 120 }, Semana { numero: 2, demanda: 150, disponible: 130 }, Semana { numero: 3, demanda: 80, disponible: 50 }, Semana { numero: 4, demanda: 70, disponible: 70 }]
+    mostrar(val__(nivel_servicio(xs)))
+
+fn prueba_4__() -> Nada
+    efectos: escribe
+=
+    xs = [Semana { numero: 1, demanda: 0, disponible: 10 }]
+    mostrar(sn__(nivel_servicio(xs) == error(SinDemanda)))

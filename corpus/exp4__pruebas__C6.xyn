@@ -1,0 +1,31 @@
+
+# ---- pruebas del evaluador
+fn sn__(b: Bool) -> Texto
+    efectos: ninguno
+=
+    si b
+        "si"
+    sino
+        "no"
+
+fn prueba_1__() -> Nada
+    efectos: escribe
+=
+    xs = [Oferta { proveedor: "Aceros del Norte", precio: 18.5, dias_entrega: 7 }, Oferta { proveedor: "Metales Cumbre", precio: 17.9, dias_entrega: 15 }, Oferta { proveedor: "Hierro Regio", precio: 19.2, dias_entrega: 4 }]
+    mostrar(sn__(ofertas_validas(xs, 19, 10) == ["Aceros del Norte"]))
+
+fn prueba_2__() -> Nada
+    efectos: escribe
+=
+    xs = [Oferta { proveedor: "Aceros del Norte", precio: 18.5, dias_entrega: 7 }, Oferta { proveedor: "Metales Cumbre", precio: 17.9, dias_entrega: 15 }, Oferta { proveedor: "Hierro Regio", precio: 19.2, dias_entrega: 4 }]
+    mostrar(sn__(ofertas_validas(xs, 20, 20) == ["Aceros del Norte", "Metales Cumbre", "Hierro Regio"]))
+
+fn prueba_3__() -> Nada
+    efectos: escribe
+=
+    mostrar(texto(costo_con_flete(Oferta { proveedor: "X", precio: 18.5, dias_entrega: 7 }, 1000, 350)))
+
+fn prueba_4__() -> Nada
+    efectos: escribe
+=
+    mostrar(texto(costo_con_flete(Oferta { proveedor: "X", precio: 18.5, dias_entrega: 7 }, -5, 350)))

@@ -1,0 +1,26 @@
+# registro: produccion
+# T12. Tarimas y camiones. Todos los datos son inventados.
+
+tipo Carga = { destino: Texto, piezas: Decimal }
+
+fn tarimas_necesarias(piezas: Decimal, piezas_por_tarima: Decimal) -> Decimal
+    efectos: ninguno
+    requiere: piezas >= 0 y piezas_por_tarima > 0
+=
+    techo(piezas / piezas_por_tarima)
+
+fn camiones(tarimas: Decimal, capacidad: Decimal) -> Decimal
+    efectos: ninguno
+    requiere: tarimas >= 0 y capacidad > 0
+=
+    techo(tarimas / capacidad)
+
+fn total_tarimas(xs: Lista[Carga], piezas_por_tarima: Decimal) -> Decimal
+    efectos: ninguno
+    requiere: piezas_por_tarima > 0
+=
+    suma([tarimas_necesarias(c.piezas, piezas_por_tarima) para c en xs])
+
+propiedad "las tarimas alcanzan para todas las piezas"
+    para todo p: Decimal, t: Decimal
+        p < 0 o t <= 0 o tarimas_necesarias(p, t) * t >= p

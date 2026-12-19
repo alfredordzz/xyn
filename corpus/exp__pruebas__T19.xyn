@@ -1,0 +1,44 @@
+
+# ---- pruebas del evaluador
+fn sn__(b: Bool) -> Texto
+    efectos: ninguno
+=
+    si b
+        "si"
+    sino
+        "no"
+
+fn prueba_1__() -> Nada
+    efectos: escribe
+=
+    mostrar(texto(precio_unitario(1200, 20)))
+
+fn prueba_2__() -> Nada
+    efectos: escribe
+=
+    mostrar(texto(precio_unitario(500, 20)))
+
+fn prueba_3__() -> Nada
+    efectos: escribe
+=
+    mostrar(texto(costo_pedido(480, 20)))
+
+fn prueba_4__() -> Nada
+    efectos: escribe
+=
+    mostrar(sn__(conviene_subir(480, 20)))
+
+fn prueba_5__() -> Nada
+    efectos: escribe
+=
+    mostrar(sn__(conviene_subir(980, 20)))
+
+fn prueba_6__() -> Nada
+    efectos: escribe
+=
+    mostrar(sn__(conviene_subir(300, 20)))
+
+fn prueba_7__() -> Nada
+    efectos: escribe
+=
+    mostrar(texto(costo_pedido(-5, 20)))

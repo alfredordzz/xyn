@@ -1,0 +1,28 @@
+# registro: produccion
+# T09. Pronóstico por promedio móvil. Datos inventados.
+
+tipo ErrorPronostico =
+    | HistoriaCorta
+    | PeriodoInvalido
+
+fn promedio_movil(historia: Lista[Decimal], n: Decimal) -> Resultado[Decimal, ErrorPronostico]
+    efectos: ninguno
+=
+    si n <= 0
+        error(PeriodoInvalido)
+    sino si largo(historia) < n
+        error(HistoriaCorta)
+    sino
+        ok(suma(ultimos(historia, n)) / n)
+
+propiedad "un periodo de 0 o menos es inválido"
+    para todo n: Decimal, x: Decimal
+        n > 0 o promedio_movil([x, x, x], n) == error(PeriodoInvalido)
+
+propiedad "el promedio de valores iguales es ese valor"
+    para todo x: Decimal
+        promedio_movil([x, x, x], 3) == ok(x)
+
+propiedad "una historia vacía es corta para cualquier periodo válido"
+    para todo n: Decimal
+        n <= 0 o promedio_movil([], n) == error(HistoriaCorta)

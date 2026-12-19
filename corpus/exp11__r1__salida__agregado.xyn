@@ -1,0 +1,703 @@
+
+# ---- reglas del negocio: funciones auxiliares de las propiedades
+# Estas funciones vuelven a escribir cada regla con un cálculo propio, para no comparar
+# la herramienta contra sí misma.
+
+fn correr(m: Mundo, pasos: Lista[Evento]) -> Mundo
+    efectos: ninguno
+=
+    segun pasos
+        [] -> m
+        [ev, ...resto] -> correr(actualizar(m, ev), resto)
+
+fn todos(bs: Lista[Bool]) -> Bool
+    efectos: ninguno
+=
+    largo([b para b en bs si no b]) == 0
+
+fn alguno(bs: Lista[Bool]) -> Bool
+    efectos: ninguno
+=
+    largo([b para b en bs si b]) > 0
+
+fn con_folio(m: Mundo, folio: Texto) -> Lista[Orden]
+    efectos: ninguno
+=
+    [od para od en m.ordenes si od.folio == folio]
+
+fn unica(m: Mundo, od: Orden) -> Bool
+    efectos: ninguno
+=
+    largo(con_folio(m, od.folio)) == 1
+
+fn va_primero(a: Orden, b: Orden) -> Bool
+    efectos: ninguno
+=
+    a.dia < b.dia o (a.dia == b.dia y a.secuencia < b.secuencia)
+
+fn hay(m: Mundo, sku: Texto) -> Flotante
+    efectos: ninguno
+=
+    suma([ex.a_mano para ex en m.existencias si ex.sku == sku])
+
+fn piezas_de(od: Orden, sku: Texto) -> Flotante
+    efectos: ninguno
+=
+    suma([rg.cantidad para rg en od.renglones si rg.sku == sku])
+
+fn piezas(od: Orden) -> Flotante
+    efectos: ninguno
+=
+    suma([rg.cantidad para rg en od.renglones])
+
+fn tomado_antes(m: Mundo, od: Orden, sku: Texto) -> Flotante
+    efectos: ninguno
+=
+    suma([piezas_de(x, sku) para x en m.ordenes si no x.embarcada y va_primero(x, od)])
+
+fn esperado_faltante(m: Mundo, od: Orden) -> Flotante
+    efectos: ninguno
+=
+    suma([max(0, tomado_antes(m, od, rg.sku) + rg.cantidad - hay(m, rg.sku)) para rg en od.renglones])
+
+fn esperado_disponible(m: Mundo, od: Orden, rg: Renglon) -> Flotante
+    efectos: ninguno
+=
+    max(0, min(rg.cantidad, hay(m, rg.sku) - tomado_antes(m, od, rg.sku)))
+
+fn cuenta_falso(b: Bool) -> Flotante
+    efectos: ninguno
+=
+    si b
+        0
+    sino
+        1
+
+fn firmas_que_faltan(od: Orden) -> Flotante
+    efectos: ninguno
+=
+    si od.modo == Aereo
+        cuenta_falso(od.pfa.gerente) + cuenta_falso(od.pfa.jefe) + cuenta_falso(od.pfa.director)
+    sino
+        0
+
+fn firmas_completas(od: Orden) -> Bool
+    efectos: ninguno
+=
+    od.modo != Aereo o (od.pfa.gerente y od.pfa.jefe y od.pfa.director)
+
+fn aprobaciones_completas(od: Orden) -> Bool
+    efectos: ninguno
+=
+    firmas_completas(od) y od.ok_cliente y od.ok_comercial
+
+fn puede_salir(m: Mundo, od: Orden) -> Bool
+    efectos: ninguno
+=
+    no od.embarcada y no esperado_faltante(m, od) > 0 y aprobaciones_completas(od)
+
+fn solo_aviso(antes: Mundo, despues: Mundo) -> Bool
+    efectos: ninguno
+=
+    despues.ordenes == antes.ordenes y despues.existencias == antes.existencias y despues.cambios == antes.cambios y despues.fotos == antes.fotos y despues.siguiente == antes.siguiente y despues.seleccion == antes.seleccion y largo(despues.aviso) == 1
+
+fn registrado(antes: Mundo, despues: Mundo, folio: Texto) -> Bool
+    efectos: ninguno
+=
+    nuevo = ultimos(despues.cambios, 1)
+    despues.cambios == antes.cambios ++ nuevo y [c.numero para c en nuevo] == [antes.siguiente] y [c.folio para c en nuevo] == [folio] y despues.fotos == [Foto { ordenes: antes.ordenes, existencias: antes.existencias }] ++ antes.fotos y despues.siguiente == antes.siguiente + 1 y despues.aviso == [] y despues.seleccion == antes.seleccion
+
+fn descontado(m: Mundo, od: Orden) -> Lista[Existencia]
+    efectos: ninguno
+=
+    [ex con { a_mano: ex.a_mano - piezas_de(od, ex.sku) } para ex en m.existencias]
+
+fn modo_que_sigue(modo: Modo) -> Modo
+    efectos: ninguno
+=
+    segun modo
+        Terrestre -> Aereo
+        Aereo -> Maritimo
+        Maritimo -> Terrestre
+
+fn primera_cantidad(rs: Lista[Renglon]) -> Lista[Flotante]
+    efectos: ninguno
+=
+    segun rs
+        [] -> []
+        [rg, ...resto] -> [rg.cantidad]
+
+fn piezas_por_tarima(m: Mundo, sku: Texto) -> Flotante
+    efectos: ninguno
+=
+    max(1, suma([ex.por_tarima para ex en m.existencias si ex.sku == sku]))
+
+fn esperadas_tarimas(m: Mundo, od: Orden) -> Flotante
+    efectos: ninguno
+=
+    suma([techo(max(0, rg.cantidad) / piezas_por_tarima(m, rg.sku)) para rg en od.renglones])
+
+fn evento_de(f: Figura) -> Lista[Evento]
+    efectos: ninguno
+=
+    segun f
+        Zona(a, b, c, d, ev) -> [ev]
+        Rect(a, b, c, d, e) -> []
+        Circulo(a, b, c, d) -> []
+        Linea(a, b, c, d, e, g) -> []
+        Letrero(a, b, c, d, e) -> []
+        Etiqueta(a, b, c, d, e, g) -> []
+        Caja(a, b, c, d, e, g) -> []
+
+fn zonas_de(fs: Lista[Figura], ev: Evento) -> Flotante
+    efectos: ninguno
+=
+    largo([x para x en aplanar([evento_de(f) para f en fs]) si x == ev])
+
+fn texto_de(f: Figura) -> Lista[Texto]
+    efectos: ninguno
+=
+    segun f
+        Zona(a, b, c, d, ev) -> []
+        Rect(a, b, c, d, e) -> []
+        Circulo(a, b, c, d) -> []
+        Linea(a, b, c, d, e, g) -> []
+        Letrero(a, b, t, d, e) -> [t]
+        Etiqueta(a, b, t, d, e, g) -> [t]
+        Caja(a, b, c, d, e, g) -> []
+
+fn textos(fs: Lista[Figura]) -> Lista[Texto]
+    efectos: ninguno
+=
+    aplanar([texto_de(f) para f en fs])
+
+fn aparece(fs: Lista[Figura], t: Texto) -> Bool
+    efectos: ninguno
+=
+    largo([x para x en textos(fs) si x == t]) > 0
+
+fn orden_libre(folio: Texto, sku: Texto, q: Flotante, dia: Flotante, secuencia: Flotante) -> Orden
+    efectos: ninguno
+=
+    Orden { folio: folio, cliente: "C", renglones: [Renglon { sku: sku, cantidad: q }], dia: dia, secuencia: secuencia, modo: Terrestre, ok_cliente: verdadero, ok_comercial: verdadero, pfa: Pfa { gerente: falso, jefe: falso, director: falso }, embarcada: falso }
+
+fn texto_material(od: Orden) -> Texto
+    efectos: ninguno
+=
+    segun od.renglones
+        [] -> "sin renglones"
+        [rg] -> rg.sku
+        [rg, ...resto] -> rg.sku ++ " +" ++ texto(largo(od.renglones) - 1)
+
+fn deshacer_todo(m: Mundo) -> Mundo
+    efectos: ninguno
+=
+    segun m.fotos
+        [] -> m
+        otro -> deshacer_todo(actualizar(m, Deshacer))
+
+# ---- chequeos por orden (cada uno dice una regla para una orden de un mundo dado)
+
+fn chequeo_embarcar(m: Mundo, od: Orden) -> Bool
+    efectos: ninguno
+=
+    despues = actualizar(m, Editar(od.folio, Embarcar))
+    si no unica(m, od)
+        verdadero
+    sino si puede_salir(m, od)
+        con_folio(despues, od.folio) == [od con { embarcada: verdadero }] y despues.existencias == descontado(m, od) y registrado(m, despues, od.folio)
+    sino
+        solo_aviso(m, despues)
+
+fn chequeo_mover(m: Mundo, od: Orden, accion: Accion, delta: Flotante) -> Bool
+    efectos: ninguno
+=
+    despues = actualizar(m, Editar(od.folio, accion))
+    nuevo = od.dia + delta
+    si no unica(m, od)
+        verdadero
+    sino si od.embarcada
+        solo_aviso(m, despues)
+    sino si nuevo < 1 o nuevo > 6
+        solo_aviso(m, despues) y despues.aviso == [od.folio ++ ": la orden no puede salir de la semana"]
+    sino
+        con_folio(despues, od.folio) == [od con { dia: nuevo }] y despues.existencias == m.existencias y registrado(m, despues, od.folio)
+
+fn chequeo_cantidad(m: Mundo, od: Orden, accion: Accion, delta: Flotante) -> Bool
+    efectos: ninguno
+=
+    despues = actualizar(m, Editar(od.folio, accion))
+    nuevas = [x.renglones para x en con_folio(despues, od.folio)]
+    n = largo(od.renglones)
+    si no unica(m, od)
+        verdadero
+    sino si od.embarcada
+        solo_aviso(m, despues)
+    sino
+        largo(nuevas) == 1 y todos([largo(rs) == n y ultimos(rs, n - 1) == ultimos(od.renglones, n - 1) y primera_cantidad(rs) == [max(0, q + delta) para q en primera_cantidad(od.renglones)] y [rg.sku para rg en rs] == [rg.sku para rg en od.renglones] para rs en nuevas]) y [x con { renglones: [] } para x en con_folio(despues, od.folio)] == [od con { renglones: [] }] y despues.existencias == m.existencias
+
+fn chequeo_modo(m: Mundo, od: Orden) -> Bool
+    efectos: ninguno
+=
+    despues = actualizar(m, Editar(od.folio, CambiarModo))
+    si no unica(m, od)
+        verdadero
+    sino si od.embarcada
+        solo_aviso(m, despues)
+    sino
+        con_folio(despues, od.folio) == [od con { modo: modo_que_sigue(od.modo), pfa: Pfa { gerente: falso, jefe: falso, director: falso } }]
+
+fn esperado_alternar(od: Orden, accion: Accion) -> Orden
+    efectos: ninguno
+=
+    segun accion
+        OkCliente -> od con { ok_cliente: no od.ok_cliente }
+        OkComercial -> od con { ok_comercial: no od.ok_comercial }
+        PfaGerente -> od con { pfa: Pfa { gerente: no od.pfa.gerente, jefe: od.pfa.jefe, director: od.pfa.director } }
+        PfaJefe -> od con { pfa: Pfa { gerente: od.pfa.gerente, jefe: no od.pfa.jefe, director: od.pfa.director } }
+        PfaDirector -> od con { pfa: Pfa { gerente: od.pfa.gerente, jefe: od.pfa.jefe, director: no od.pfa.director } }
+        DiaMenos -> od
+        DiaMas -> od
+        CantidadMenos -> od
+        CantidadMas -> od
+        CambiarModo -> od
+        Embarcar -> od
+        EmbarcarParcial -> od
+
+fn es_alternar(accion: Accion) -> Bool
+    efectos: ninguno
+=
+    accion == OkCliente o accion == OkComercial o accion == PfaGerente o accion == PfaJefe o accion == PfaDirector
+
+fn chequeo_alternar(m: Mundo, od: Orden, accion: Accion) -> Bool
+    efectos: ninguno
+=
+    despues = actualizar(m, Editar(od.folio, accion))
+    si no unica(m, od) o no es_alternar(accion)
+        verdadero
+    sino si od.embarcada
+        solo_aviso(m, despues)
+    sino
+        con_folio(despues, od.folio) == [esperado_alternar(od, accion)] y despues.existencias == m.existencias y registrado(m, despues, od.folio)
+
+fn chequeo_embarcada_fija(m: Mundo, od: Orden, accion: Accion) -> Bool
+    efectos: ninguno
+=
+    despues = actualizar(m, Editar(od.folio, accion))
+    no unica(m, od) o no od.embarcada o (solo_aviso(m, despues) y despues.aviso == [od.folio ++ ": la orden ya se embarcó y no se puede cambiar"])
+
+fn chequeo_bitacora(m: Mundo, od: Orden, accion: Accion) -> Bool
+    efectos: ninguno
+=
+    despues = actualizar(m, Editar(od.folio, accion))
+    no unica(m, od) o solo_aviso(m, despues) o registrado(m, despues, od.folio)
+
+fn chequeo_otras_intactas(m: Mundo, od: Orden, accion: Accion) -> Bool
+    efectos: ninguno
+=
+    despues = actualizar(m, Editar(od.folio, accion))
+    antes_otras = [x para x en m.ordenes si x.folio != od.folio]
+    despues_otras = [x para x en despues.ordenes si x.folio != od.folio y x.folio != od.folio ++ "-R"]
+    no unica(m, od) o largo(con_folio(m, od.folio ++ "-R")) > 0 o despues_otras == antes_otras
+
+fn chequeo_deshacer(m: Mundo, od: Orden, accion: Accion) -> Bool
+    efectos: ninguno
+=
+    d1 = actualizar(m, Editar(od.folio, accion))
+    d2 = actualizar(d1, Deshacer)
+    largo(d1.fotos) == largo(m.fotos) o (d2.ordenes == m.ordenes y d2.existencias == m.existencias y d2.fotos == m.fotos y d2.cambios == d1.cambios ++ [Cambio { numero: d1.siguiente, folio: "", detalle: "se deshizo el último cambio" }] y d2.siguiente == d1.siguiente + 1 y d2.aviso == [])
+
+fn enviados_esperados(m: Mundo, od: Orden) -> Lista[Renglon]
+    efectos: ninguno
+=
+    [rg con { cantidad: esperado_disponible(m, od, rg) } para rg en od.renglones si esperado_disponible(m, od, rg) > 0]
+
+fn quedan_esperados(m: Mundo, od: Orden) -> Lista[Renglon]
+    efectos: ninguno
+=
+    [rg con { cantidad: rg.cantidad - esperado_disponible(m, od, rg) } para rg en od.renglones si rg.cantidad - esperado_disponible(m, od, rg) > 0]
+
+fn parcial_procede(m: Mundo, od: Orden) -> Bool
+    efectos: ninguno
+=
+    no od.embarcada y esperado_faltante(m, od) > 0 y aprobaciones_completas(od) y enviados_esperados(m, od) != []
+
+fn chequeo_parcial_rechazado(m: Mundo, od: Orden) -> Bool
+    efectos: ninguno
+=
+    despues = actualizar(m, Editar(od.folio, EmbarcarParcial))
+    no unica(m, od) o parcial_procede(m, od) o solo_aviso(m, despues)
+
+fn aviso_parcial(m: Mundo, od: Orden) -> Texto
+    efectos: ninguno
+=
+    si od.embarcada
+        od.folio ++ ": la orden ya se embarcó y no se puede cambiar"
+    sino si no esperado_faltante(m, od) > 0
+        od.folio ++ ": no le falta material; usa Embarcar"
+    sino si no aprobaciones_completas(od)
+        od.folio ++ ": faltan firmas o aprobaciones"
+    sino
+        od.folio ++ ": no hay material a la mano para esta orden"
+
+fn chequeo_aviso_parcial(m: Mundo, od: Orden) -> Bool
+    efectos: ninguno
+=
+    despues = actualizar(m, Editar(od.folio, EmbarcarParcial))
+    no unica(m, od) o parcial_procede(m, od) o despues.aviso == [aviso_parcial(m, od)]
+
+fn chequeo_parcial_sale(m: Mundo, od: Orden) -> Bool
+    efectos: ninguno
+=
+    despues = actualizar(m, Editar(od.folio, EmbarcarParcial))
+    no unica(m, od) o no parcial_procede(m, od) o con_folio(despues, od.folio) == [od con { renglones: enviados_esperados(m, od), embarcada: verdadero }]
+
+fn chequeo_parcial_queda(m: Mundo, od: Orden) -> Bool
+    efectos: ninguno
+=
+    despues = actualizar(m, Editar(od.folio, EmbarcarParcial))
+    queda = od con { folio: od.folio ++ "-R", renglones: quedan_esperados(m, od), secuencia: od.secuencia + 0.5, embarcada: falso }
+    no unica(m, od) o largo(con_folio(m, od.folio ++ "-R")) > 0 o no parcial_procede(m, od) o con_folio(despues, od.folio ++ "-R") == [queda]
+
+fn chequeo_parcial_conserva(m: Mundo, od: Orden) -> Bool
+    efectos: ninguno
+=
+    despues = actualizar(m, Editar(od.folio, EmbarcarParcial))
+    partes = con_folio(despues, od.folio) ++ con_folio(despues, od.folio ++ "-R")
+    no unica(m, od) o largo(con_folio(m, od.folio ++ "-R")) > 0 o no parcial_procede(m, od) o todos([suma([piezas_de(x, rg.sku) para x en partes]) == piezas_de(od, rg.sku) para rg en od.renglones])
+
+fn chequeo_parcial_existencias(m: Mundo, od: Orden) -> Bool
+    efectos: ninguno
+=
+    despues = actualizar(m, Editar(od.folio, EmbarcarParcial))
+    sale = od con { renglones: enviados_esperados(m, od) }
+    no unica(m, od) o no parcial_procede(m, od) o (despues.existencias == descontado(m, sale) y todos([ex.a_mano >= 0 para ex en descontado(m, sale) si hay(m, ex.sku) >= 0]))
+
+fn chequeo_parcial_bitacora(m: Mundo, od: Orden) -> Bool
+    efectos: ninguno
+=
+    despues = actualizar(m, Editar(od.folio, EmbarcarParcial))
+    enviadas = suma([rg.cantidad para rg en enviados_esperados(m, od)])
+    quedan = suma([rg.cantidad para rg en quedan_esperados(m, od)])
+    detalle = "embarque parcial: " ++ texto(enviadas) ++ " pz; quedan " ++ texto(quedan) ++ " en " ++ od.folio ++ "-R"
+    no unica(m, od) o no parcial_procede(m, od) o (registrado(m, despues, od.folio) y [c.detalle para c en ultimos(despues.cambios, 1)] == [detalle])
+
+fn chequeo_parcial_deja_pendiente(m: Mundo, od: Orden) -> Bool
+    efectos: ninguno
+=
+    despues = actualizar(m, Editar(od.folio, EmbarcarParcial))
+    no unica(m, od) o largo(con_folio(m, od.folio ++ "-R")) > 0 o no parcial_procede(m, od) o todos([esperado_faltante(despues, x) > 0 y no x.embarcada para x en con_folio(despues, od.folio ++ "-R")])
+
+fn empata(a: Orden, b: Orden) -> Bool
+    efectos: ninguno
+=
+    a.dia == b.dia y a.secuencia >= b.secuencia y a.secuencia <= b.secuencia + 0.5
+
+fn chequeo_no_roba(m: Mundo, od: Orden, accion: Accion) -> Bool
+    efectos: ninguno
+=
+    despues = actualizar(m, Editar(od.folio, accion))
+    otras = [x para x en m.ordenes si x.folio != od.folio y no x.embarcada y no empata(x, od)]
+    no unica(m, od) o todos([esperado_faltante(despues, x) == esperado_faltante(m, x) para x en otras])
+
+# ---- propiedades de las reglas del negocio
+
+# Material a la mano
+
+propiedad "lo que le falta a una orden es la suma de lo que le falta a cada renglón, después de lo que toman las órdenes pendientes anteriores"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        [faltante(m, od) para od en m.ordenes] == [esperado_faltante(m, od) para od en m.ordenes]
+
+propiedad "el material se reparte por día y, dentro del día, por secuencia, sin importar el orden de la lista"
+    para todo d1: Flotante, s1: Flotante, d2: Flotante, s2: Flotante, q: Flotante
+        a = orden_libre("A", "ZZ-1", q, d1, s1)
+        b = orden_libre("B", "ZZ-1", q, d2, s2)
+        m = mundo_inicial() con { ordenes: [b, a], existencias: [Existencia { sku: "ZZ-1", descripcion: "prueba", a_mano: q, por_tarima: 1 }] }
+        b_primero = d2 < d1 o (d2 == d1 y s2 < s1)
+        q <= 0 o d1 < 1 o d1 > 6 o d2 < 1 o d2 > 6 o ((faltante(m, a) == 0) != b_primero y (faltante(m, a) == q) == b_primero)
+
+propiedad "las órdenes de la próxima semana toman material después de todas las de esta semana"
+    para todo d: Flotante, s1: Flotante, s2: Flotante, q: Flotante
+        semana = orden_libre("A", "ZZ-1", q, d, s1)
+        proxima = orden_libre("B", "ZZ-1", q, 6, s2)
+        m = mundo_inicial() con { ordenes: [proxima, semana], existencias: [Existencia { sku: "ZZ-1", descripcion: "prueba", a_mano: q, por_tarima: 1 }] }
+        q <= 0 o d < 1 o d > 5 o (faltante(m, semana) == 0 y faltante(m, proxima) == q)
+
+propiedad "las órdenes embarcadas ya no toman material de las existencias"
+    para todo r: Recorrido, x: Orden
+        m = correr(mundo_inicial(), r)
+        m2 = m con { ordenes: m.ordenes ++ [x con { folio: "EMB-X", embarcada: verdadero }] }
+        [faltante(m2, od) para od en m.ordenes] == [faltante(m, od) para od en m.ordenes]
+
+propiedad "una orden posterior no le quita material a las anteriores"
+    para todo r: Recorrido, x: Orden
+        m = correr(mundo_inicial(), r)
+        m2 = m con { ordenes: m.ordenes ++ [x con { folio: "TARDE-X", dia: 6, secuencia: 100000, embarcada: falso }] }
+        [faltante(m2, od) para od en m.ordenes si od.secuencia < 100000] == [faltante(m, od) para od en m.ordenes si od.secuencia < 100000]
+
+propiedad "la primera orden de la semana toma primero lo que hay a la mano"
+    para todo r: Recorrido, rg: Renglon
+        m = correr(mundo_inicial(), r)
+        primera = orden_libre("PRIMERA-X", rg.sku, rg.cantidad, 1, -100000)
+        m2 = m con { ordenes: [primera] ++ m.ordenes }
+        rg.cantidad < 0 o (faltante(m2, primera) == max(0, rg.cantidad - hay(m, rg.sku)) y todos([faltante(m2, od) >= faltante(m, od) para od en m.ordenes]))
+
+propiedad "embarcar o embarcar parcial no cambia lo que les falta a las demás órdenes pendientes"
+    para todo r: Recorrido, a: Accion
+        m = correr(mundo_inicial(), r)
+        a != Embarcar y a != EmbarcarParcial o todos([chequeo_no_roba(m, od, a) para od en m.ordenes])
+
+# Estado de una orden
+
+propiedad "una orden embarcada siempre está en estado Embarcada"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todos([estado(m, od) == Embarcada para od en m.ordenes si od.embarcada])
+
+propiedad "si a una orden pendiente le falta material, su estado es FaltaMaterial con las piezas que faltan, antes que firmas y aprobaciones"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todos([estado(m, od) == FaltaMaterial(esperado_faltante(m, od)) para od en m.ordenes si no od.embarcada y esperado_faltante(m, od) > 0])
+
+propiedad "una orden aérea con material y sin las tres firmas del PFA espera las firmas que le faltan"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todos([estado(m, od) == FaltaPfa(firmas_que_faltan(od)) para od en m.ordenes si no od.embarcada y esperado_faltante(m, od) == 0 y firmas_que_faltan(od) > 0])
+
+propiedad "el PFA solo se pide en embarques aéreos"
+    para todo r: Recorrido, x: Orden
+        m = correr(mundo_inicial(), r)
+        todos([no alguno([estado(m, od) == FaltaPfa(n) para n en [1, 2, 3]]) para od en m.ordenes ++ [x] si od.modo != Aereo])
+
+propiedad "con material y PFA completo, primero se pide la aprobación del cliente y después la comercial"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        sin_bloqueo = [od para od en m.ordenes si no od.embarcada y esperado_faltante(m, od) == 0 y firmas_completas(od)]
+        todos([estado(m, od) == FaltaAprobacion("cliente") para od en sin_bloqueo si no od.ok_cliente]) y todos([estado(m, od) == FaltaAprobacion("comercial") para od en sin_bloqueo si od.ok_cliente y no od.ok_comercial])
+
+propiedad "una orden está lista si y solo si está pendiente, tiene todo su material, sus firmas y las dos aprobaciones"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        [estado(m, od) == Lista para od en m.ordenes] == [puede_salir(m, od) para od en m.ordenes]
+
+propiedad "una orden armada al azar está lista solo si cumple todas las condiciones"
+    para todo x: Orden
+        m = mundo_inicial() con { ordenes: mundo_inicial().ordenes ++ [x] }
+        (estado(m, x) == Lista) == puede_salir(m, x)
+
+# Tarimas y capacidad
+
+propiedad "las tarimas de una orden son la suma por renglón, redondeada hacia arriba con las piezas por tarima de su material"
+    para todo r: Recorrido, x: Orden
+        m = correr(mundo_inicial(), r)
+        [tarimas(m, od) para od en m.ordenes ++ [x]] == [esperadas_tarimas(m, od) para od en m.ordenes ++ [x]]
+
+propiedad "SO-4103 al inicio ocupa 6 tarimas: 4 de KT-115 y 2 de CP-400"
+    para todo k: Flotante
+        todos([tarimas(mundo_inicial(), od) == 6 para od en con_folio(mundo_inicial(), "SO-4103")]) y largo(con_folio(mundo_inicial(), "SO-4103")) == 1
+
+propiedad "las tarimas del día solo cuentan las órdenes pendientes de ese día"
+    para todo r: Recorrido, d: Flotante
+        m = correr(mundo_inicial(), r)
+        tarimas_del_dia(m, d) == suma([esperadas_tarimas(m, od) para od en m.ordenes si od.dia == d y no od.embarcada])
+
+propiedad "las órdenes de la próxima semana no cuentan en las tarimas de lunes a viernes"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        suma([tarimas_del_dia(m, d) para d en [1, 2, 3, 4, 5]]) == suma([esperadas_tarimas(m, od) para od en m.ordenes si od.dia <= 5 y no od.embarcada])
+
+propiedad "la barra del día se pinta roja solo si pasa de 20 tarimas"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todos([alguno([f == Caja(COL_X + (d - 1) * COL_PASO + 12, TABLERO_Y + 52, (COL_ANCHO - 24) * min(1, tarimas_del_dia(m, d) / 20), 5, 2, ROJO) para f en columna(m, d)]) == (tarimas_del_dia(m, d) > 20) para d en [1, 2, 3, 4, 5]])
+
+# Acciones sobre una orden
+
+propiedad "+ y − de día mueven la orden un día, entre lunes y la próxima semana (día 6)"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todos([chequeo_mover(m, od, DiaMas, 1) y chequeo_mover(m, od, DiaMenos, -1) para od en m.ordenes])
+
+propiedad "un viernes pasa a la próxima semana y de ahí regresa al viernes"
+    para todo k: Flotante
+        m = actualizar(mundo_inicial(), Editar("SO-4109", DiaMas))
+        m2 = actualizar(m, Editar("SO-4109", DiaMas))
+        m3 = actualizar(m, Editar("SO-4109", DiaMenos))
+        [od.dia para od en con_folio(m, "SO-4109")] == [6] y solo_aviso(m, m2) y [od.dia para od en con_folio(m3, "SO-4109")] == [5] y nombre_dia(6) == "Próxima semana"
+
+propiedad "los botones de cantidad cambian 10 piezas del primer renglón, sin bajar de cero, y no tocan lo demás"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todos([chequeo_cantidad(m, od, CantidadMas, 10) y chequeo_cantidad(m, od, CantidadMenos, -10) para od en m.ordenes])
+
+propiedad "cambiar el modo sigue el ciclo terrestre, aéreo, marítimo y borra las firmas del PFA"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todos([chequeo_modo(m, od) para od en m.ordenes])
+
+propiedad "cada aprobación y cada firma del PFA se marca y desmarca sola, sin tocar lo demás"
+    para todo r: Recorrido, a: Accion
+        m = correr(mundo_inicial(), r)
+        todos([chequeo_alternar(m, od, a) para od en m.ordenes])
+
+propiedad "embarcar solo procede con una orden lista: la marca embarcada y descuenta cada renglón de las existencias"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todos([chequeo_embarcar(m, od) para od en m.ordenes])
+
+propiedad "una orden embarcada ya no se puede cambiar con ninguna acción"
+    para todo r: Recorrido, a: Accion
+        m = correr(mundo_inicial(), r)
+        todos([chequeo_embarcada_fija(m, od, a) para od en m.ordenes])
+
+propiedad "una acción sobre una orden no cambia las demás órdenes"
+    para todo r: Recorrido, a: Accion
+        m = correr(mundo_inicial(), r)
+        todos([chequeo_otras_intactas(m, od, a) para od en m.ordenes])
+
+propiedad "editar un folio que no existe o que está repetido no cambia nada"
+    para todo r: Recorrido, folio: Texto, a: Accion
+        m = correr(mundo_inicial(), r)
+        largo(con_folio(m, folio)) == 1 o actualizar(m, Editar(folio, a)) == m
+
+# Bitácora, deshacer y demás eventos
+
+propiedad "toda acción o se rechaza con un solo aviso sin cambiar nada, o queda en la bitácora con número consecutivo y una foto del estado anterior"
+    para todo r: Recorrido, a: Accion
+        m = correr(mundo_inicial(), r)
+        todos([chequeo_bitacora(m, od, a) para od en m.ordenes])
+
+propiedad "deshacer regresa las órdenes y las existencias de antes del último cambio y lo anota en la bitácora"
+    para todo r: Recorrido, a: Accion
+        m = correr(mundo_inicial(), r)
+        todos([chequeo_deshacer(m, od, a) para od en m.ordenes])
+
+propiedad "deshacer sin cambios guardados solo avisa"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r) con { fotos: [] }
+        d = actualizar(m, Deshacer)
+        d == m con { aviso: ["no hay cambios que deshacer"] }
+
+propiedad "si no se reinicia, deshacer todos los cambios regresa al plan inicial"
+    para todo r: Recorrido
+        pasos = [ev para ev en r si ev != Reiniciar]
+        m = deshacer_todo(correr(mundo_inicial(), pasos))
+        m.ordenes == mundo_inicial().ordenes y m.existencias == mundo_inicial().existencias
+
+propiedad "reiniciar regresa al plan inicial"
+    para todo r: Recorrido
+        actualizar(correr(mundo_inicial(), r), Reiniciar) == mundo_inicial()
+
+propiedad "cerrar el aviso solo borra el aviso"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        actualizar(m, CerrarAviso) == m con { aviso: [] }
+
+propiedad "seleccionar solo cambia la orden seleccionada y borra el aviso"
+    para todo r: Recorrido, folio: Texto
+        m = correr(mundo_inicial(), r)
+        actualizar(m, Seleccionar(folio)) == m con { seleccion: folio, aviso: [] }
+
+# Embarque parcial
+
+propiedad "el embarque parcial solo aplica a una orden pendiente, aprobada, con faltante y con algo disponible; si no, solo avisa"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todos([chequeo_parcial_rechazado(m, od) para od en m.ordenes])
+
+propiedad "el aviso del embarque parcial dice por qué no procede"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todos([chequeo_aviso_parcial(m, od) para od en m.ordenes])
+
+propiedad "el embarque parcial embarca de cada renglón lo disponible para la orden, sin pasar de lo que pide"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todos([chequeo_parcial_sale(m, od) para od en m.ordenes])
+
+propiedad "lo que falta queda en una orden -R pendiente, con los mismos datos, secuencia más 0.5 y solo los renglones con cantidad"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todos([chequeo_parcial_queda(m, od) para od en m.ordenes])
+
+propiedad "en un embarque parcial lo que sale más lo que queda es lo que pedía la orden"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todos([chequeo_parcial_conserva(m, od) para od en m.ordenes])
+
+propiedad "el embarque parcial descuenta de las existencias solo lo que salió y no las deja negativas"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todos([chequeo_parcial_existencias(m, od) para od en m.ordenes])
+
+propiedad "el embarque parcial queda en la bitácora con lo que salió y lo que quedó"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todos([chequeo_parcial_bitacora(m, od) para od en m.ordenes])
+
+propiedad "la orden -R queda pendiente por falta de material"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todos([chequeo_parcial_deja_pendiente(m, od) para od en m.ordenes])
+
+propiedad "deshacer revierte por completo un embarque parcial"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todos([chequeo_deshacer(m, od, EmbarcarParcial) para od en m.ordenes])
+
+propiedad "al inicio SO-4108 embarca parcialmente las 100 piezas de CP-400 que le quedan y deja 300 en SO-4108-R"
+    para todo k: Flotante
+        m = actualizar(mundo_inicial(), Editar("SO-4108", EmbarcarParcial))
+        sale = con_folio(m, "SO-4108")
+        queda = con_folio(m, "SO-4108-R")
+        [od.renglones para od en sale] == [[Renglon { sku: "CP-400", cantidad: 100 }]] y [od.embarcada para od en sale] == [verdadero] y [od.renglones para od en queda] == [[Renglon { sku: "CP-400", cantidad: 300 }]] y [od.embarcada para od en queda] == [falso] y [od.secuencia para od en queda] == [8.5] y [od.dia para od en queda] == [4] y hay(m, "CP-400") == 1000
+
+# Lo que se muestra
+
+propiedad "los días se llaman de lunes a viernes, y el 6 es la próxima semana"
+    para todo k: Flotante
+        [nombre_dia(d) para d en [1, 2, 3, 4, 5, 6]] == ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Próxima semana"]
+
+propiedad "la tarjeta muestra el primer material, +N si hay más renglones, el total de piezas y el modo"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todos([aparece(dibujar(m), texto_material(od) ++ " · " ++ texto(piezas(od)) ++ " pz · " ++ modo_corto(od.modo)) para od en m.ordenes si od.dia <= 5 y unica(m, od)])
+
+propiedad "al inicio la tarjeta de SO-4103 dice KT-115 +1 · 700 pz · Terr."
+    para todo k: Flotante
+        aparece(dibujar(mundo_inicial()), "KT-115 +1 · 700 pz · Terr.")
+
+propiedad "cada orden tiene una sola zona para seleccionarla: su tarjeta de lunes a viernes, o su ficha en la sección de la próxima semana"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        figs = dibujar(m)
+        seccion = proxima_semana(m)
+        todos([zonas_de(figs, Seleccionar(od.folio)) == largo(con_folio(m, od.folio)) y (zonas_de(seccion, Seleccionar(od.folio)) > 0) == alguno([x.dia == 6 para x en con_folio(m, od.folio)]) para od en m.ordenes])
+
+propiedad "la sección Próxima semana aparece solo si hay órdenes en el día 6"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        n = largo([od para od en m.ordenes si od.dia == 6])
+        aparece(dibujar(m), "Próxima semana: " ++ texto(n)) == (n > 0) y (largo(proxima_semana(m)) == 0) == (n == 0)
+
+propiedad "el panel muestra el total de piezas y ofrece Embarcar y Embarque parcial"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        figs = dibujar(m)
+        largo(con_folio(m, m.seleccion)) != 1 o todos([aparece(figs, texto(piezas(od)) ++ " pz") y zonas_de(figs, Editar(od.folio, Embarcar)) == 1 y zonas_de(figs, Editar(od.folio, EmbarcarParcial)) == 1 para od en con_folio(m, m.seleccion)])
+
+propiedad "el encabezado cuenta las órdenes listas, bloqueadas, embarcadas y las tarimas pendientes"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        pendientes = [od para od en m.ordenes si no od.embarcada]
+        listas = largo([od para od en pendientes si puede_salir(m, od)])
+        figs = encabezado(m)
+        alguno([f == Etiqueta(560, 38, texto(listas), 24, 700, BLANCO) para f en figs]) y alguno([f == Etiqueta(680, 38, texto(largo(pendientes) - listas), 24, 700, BLANCO) para f en figs]) y alguno([f == Etiqueta(800, 38, texto(largo(m.ordenes) - largo(pendientes)), 24, 700, BLANCO) para f en figs]) y alguno([f == Etiqueta(920, 38, texto(suma([esperadas_tarimas(m, od) para od en pendientes])), 24, 700, BLANCO) para f en figs])
+
+# Datos de ejemplo
+
+propiedad "los datos de ejemplo: cada orden con un renglón, salvo SO-4103 con KT-115 600 y CP-400 100"
+    para todo k: Flotante
+        m = mundo_inicial()
+        largo(m.ordenes) == 10 y [od.renglones para od en con_folio(m, "SO-4103")] == [[Renglon { sku: "KT-115", cantidad: 600 }, Renglon { sku: "CP-400", cantidad: 100 }]] y todos([largo(od.renglones) == 1 para od en m.ordenes si od.folio != "SO-4103"]) y todos([no od.embarcada y od.pfa == Pfa { gerente: falso, jefe: falso, director: falso } para od en m.ordenes]) y m.cambios == [] y m.fotos == [] y m.siguiente == 1

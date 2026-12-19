@@ -1,0 +1,36 @@
+
+# ---- pruebas del evaluador
+fn sn__(b: Bool) -> Texto
+    efectos: ninguno
+=
+    si b
+        "si"
+    sino
+        "no"
+
+fn val__(r: Resultado[Decimal, ErrorRotacion]) -> Texto
+    efectos: ninguno
+=
+    segun r
+        ok(v) -> texto(v)
+        error(x) -> "error"
+
+fn prueba_1__() -> Nada
+    efectos: escribe
+=
+    mostrar(val__(rotacion(1825000, 250000)))
+
+fn prueba_2__() -> Nada
+    efectos: escribe
+=
+    mostrar(val__(dias_inventario(1825000, 250000)))
+
+fn prueba_3__() -> Nada
+    efectos: escribe
+=
+    mostrar(sn__(dias_inventario(500, 0) == error(InventarioCero)))
+
+fn prueba_4__() -> Nada
+    efectos: escribe
+=
+    mostrar(sn__(dias_inventario(0, 400) == error(RotacionCero)))

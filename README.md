@@ -1,0 +1,52 @@
+# Xyn
+
+Xyn es un lenguaje de programación experimental, diseñado como una interlingua entre lenguajes de programación y probado con agentes que lo aprenden solo con su guía. Este repositorio tiene el prototipo, sus cuatro herramientas de ejemplo, las pruebas y los documentos que cuentan su desarrollo.
+
+## Carpeta de trabajo
+
+Estado al 18 de diciembre de 2026: edición 9.16 del prototipo, cuatro herramientas, ensayos 2 a 21 y «La lengua común» v13. Todos los datos de las herramientas son inventados.
+
+## Qué hay
+
+| Carpeta | Contenido |
+|---|---|
+| `prototipo/` | `xyn.py` (léxico, verificador e intérprete), `xyn_js.py` (traductor a JavaScript), `verificar_js.py` (propiedades sobre el JavaScript) y `guia_xyn.md` (guía 9.16, lo único que lee un agente) |
+| `herramientas/` | Las cuatro herramientas vigentes: `liberacion.xyn` (44 propiedades), `planeador.xyn` (64), `gemelo_rines.xyn` (45) y `pronostico_demanda.xyn` (45) |
+| `herramientas/especificaciones/` | Las especificaciones con que dos agentes nuevos escribieron el gemelo y el pronóstico |
+| `herramientas/referencias/` | Simulaciones de referencia en Python, escritas aparte, para comparar el gemelo y el pronóstico |
+| `paginas/` | Las cuatro páginas publicadas como artefactos, con su código en español, alemán y JavaScript |
+| `corpus/` | 300 programas distintos escritos desde la edición 2 (los duplicados se quitaron); son la base de la regresión |
+| `pruebas/` | `regresion.py` y la versión anterior del intérprete en `anterior/` |
+| `scripts/` | `actualizar_pagina.py`, `verificar_cli.py`, `comparar.py`, `toc.py` y la plantilla de los ensayos en `ensayo/` |
+| `documentos/` | «La lengua común» v13 en PDF y sus fuentes en `lengua_comun/`; los ensayos 2 a 21 en `ensayos/` |
+
+## Páginas (artefactos)
+
+| Herramienta | Identificador |
+|---|---|
+| Plan de embarques en Xyn | 6709bf0b-0ff1-4865-9559-4ff67aafa1fe |
+| Liberación a piso en Xyn | 7a0f8ce0-31b7-4c9d-b8a6-4b530a2302a1 |
+| Gemelo digital de rines en Xyn | 9c26f9da-3572-4fea-bdc8-8df8992b5607 |
+| Pronóstico de demanda en Xyn | a77e9edc-05e3-42af-b28d-3e49c94ebce9 |
+
+## Requisitos
+
+Python 3.11 o más nuevo y Node.js 18 o más nuevo. Las páginas y los ensayos usan el paquete `docx` de npm y LibreOffice para pasar a PDF.
+
+## El método de cada edición
+
+1. Copiar `prototipo/xyn.py` a `pruebas/anterior/xyn_anterior.py`.
+2. Cambiar el lenguaje en `prototipo/` y documentar la forma en `guia_xyn.md`.
+3. `python3 pruebas/regresion.py arboles` y `python3 pruebas/regresion.py propiedades`: 0 cambios.
+4. Una carpeta de prueba (por ejemplo `../exp27`) con una subcarpeta por herramienta (`entrada/`, `salida/`, `verificar.sh`), y un agente por herramienta que la simplifique sin tocar sus propiedades. `verificar.sh` llama a `XYN_EXP=<carpeta> python3 scripts/verificar_cli.py <agente> <archivo>`.
+5. `XYN_EXP=<carpeta> python3 scripts/comparar.py <agente>`: 0 diferencias en 300 recorridos.
+6. `python3 scripts/actualizar_pagina.py paginas/<página>.html herramientas/<herramienta>.xyn`: 0 diferencias entre el intérprete y el navegador; luego actualizar el artefacto.
+7. Un ensayo corto en PDF con `scripts/ensayo/` (`node build.js`, luego `python3 scripts/toc.py <docx> <pdf>`).
+
+## Siguiente paso
+
+Lo pendiente desde el ensayo 19: acumular y emparejar listas, lo que le falta a Xyn para series de tiempo (el pronóstico usa funciones recursivas a mano y recorridos dobles, y su revisión tarda más de un minuto).
+
+## Historial
+
+Las copias de cada edición, las carpetas de cada prueba con agentes y las versiones anteriores de «La lengua común» no están en este repositorio: quedaron en un archivo .zip aparte (`xyn_historial_2026-12-18.zip`, 16.6 MB).

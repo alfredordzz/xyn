@@ -1,0 +1,54 @@
+# registro: produccion
+# T13. Error de pronóstico (MAPE). Datos inventados.
+
+tipo Periodo = { real: Decimal, pronostico: Decimal }
+
+tipo ErrorMape =
+    | RealCero
+    | SinDatos
+
+fn absoluto(x: Decimal) -> Decimal
+    efectos: ninguno
+    asegura: resultado >= 0
+=
+    max(x, 0 - x)
+
+fn porcentaje(p: Periodo) -> Decimal
+    efectos: ninguno
+    requiere: p.real < 0 o p.real > 0
+    asegura: resultado >= 0
+=
+    absoluto(p.real - p.pronostico) / absoluto(p.real) * 100
+
+fn error_pct(p: Periodo) -> Resultado[Decimal, ErrorMape]
+    efectos: ninguno
+=
+    si p.real == 0
+        error(RealCero)
+    sino
+        ok(porcentaje(p))
+
+fn mape(xs: Lista[Periodo]) -> Resultado[Decimal, ErrorMape]
+    efectos: ninguno
+=
+    validos = [p para p en xs si p.real < 0 o p.real > 0]
+    si largo(validos) == 0
+        error(SinDatos)
+    sino
+        ok(suma([porcentaje(p) para p en validos]) / largo(validos))
+
+propiedad "un real de cero siempre es error"
+    para todo f: Decimal
+        error_pct(Periodo { real: 0, pronostico: f }) == error(RealCero)
+
+propiedad "un pronóstico exacto tiene error cero"
+    para todo r: Decimal
+        r == 0 o error_pct(Periodo { real: r, pronostico: r }) == ok(0)
+
+propiedad "sin periodos válidos el MAPE es un error"
+    para todo f: Decimal
+        mape([Periodo { real: 0, pronostico: f }]) == error(SinDatos)
+
+propiedad "los periodos con real cero se ignoran"
+    para todo r: Decimal, f: Decimal
+        r == 0 o mape([Periodo { real: r, pronostico: f }, Periodo { real: 0, pronostico: f }]) == error_pct(Periodo { real: r, pronostico: f })

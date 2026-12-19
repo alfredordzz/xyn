@@ -1,0 +1,78 @@
+# registro: produccion
+# CARTILLA DE XYN. Acompaña a todos los programas. Usa todo el vocabulario básico.
+# Datos inventados: recepción de materiales en un almacén.
+# Palabras reservadas, que no pueden ser nombres de variables ni parámetros:
+# tipo fn efectos requiere asegura segun si sino propiedad para todo y o no verdadero falso ninguno ok error constante con en
+# Las listas no tienen índices (xs[0] no existe): usa recorridos, largo, suma, ultimos y rango.
+
+constante TOLERANCIA: Decimal = 0.02
+
+tipo Estado =
+    | Completa
+    | Parcial(Decimal)
+    | Rechazada(Texto)
+
+tipo ErrorRecepcion =
+    | SinCantidad
+    | ProveedorVacio
+
+tipo Recepcion = { proveedor: Texto, esperada: Decimal, recibida: Decimal, urgente: Bool }
+
+fn diferencia(r: Recepcion) -> Decimal
+    efectos: ninguno
+    asegura: resultado >= 0
+=
+    abs(r.recibida - r.esperada)
+
+fn revisar(r: Recepcion) -> Resultado[Estado, ErrorRecepcion]
+    efectos: ninguno
+=
+    si r.esperada <= 0
+        error(SinCantidad)
+    sino si r.proveedor == ""
+        error(ProveedorVacio)
+    sino si diferencia(r) / r.esperada <= TOLERANCIA
+        ok(Completa)
+    sino si r.recibida != 0 y no r.urgente
+        ok(Parcial(r.esperada - r.recibida))
+    sino
+        ok(Rechazada("faltante crítico"))
+
+fn faltante(r: Recepcion) -> Resultado[Decimal, ErrorRecepcion]
+    efectos: ninguno
+=
+    estado = revisar(r)?
+    segun estado
+        Completa -> ok(0)
+        Parcial(cantidad) -> ok(max(cantidad, 0))
+        Rechazada(motivo) -> ok(r.esperada)
+
+fn faltante_o_cero(r: Recepcion) -> Decimal
+    efectos: ninguno
+=
+    segun faltante(r)
+        ok(v) -> v
+        error(e) -> 0
+
+fn ajustar(r: Recepcion, merma: Decimal) -> Recepcion
+    efectos: ninguno
+    requiere: merma >= 0
+    asegura: resultado.recibida <= r.recibida
+=
+    r con { recibida: r.recibida - merma }
+
+fn resumen(xs: Lista[Recepcion]) -> Texto
+    efectos: ninguno
+=
+    urgentes = [x.proveedor para x en xs si x.urgente == verdadero]
+    total = suma([faltante_o_cero(x) para x en xs])
+    promedio = suma(ultimos([x.recibida para x en xs], 3)) / max(min(largo(xs), 3), 1)
+    "urgentes: " ++ texto(largo(urgentes)) ++ ", faltante: " ++ texto(redondear(total, 2)) ++ ", tarimas: " ++ texto(techo(total / 40)) ++ " completas: " ++ texto(piso(total / 40)) ++ ", promedio: " ++ texto(promedio) ++ ", lista: " ++ texto(suma(rango(3))) ++ ", raíz: " ++ texto(raiz(16)) ++ ", ajuste: " ++ texto(-1.5)
+
+propiedad "una recepción exacta siempre está completa"
+    para todo q: Decimal
+        q <= 0 o revisar(Recepcion { proveedor: "Aceros del Norte", esperada: q, recibida: q, urgente: falso }) == ok(Completa)
+
+propiedad "la diferencia nunca es negativa"
+    para todo e: Decimal, r: Decimal
+        diferencia(Recepcion { proveedor: "X", esperada: e, recibida: r, urgente: verdadero }) >= 0

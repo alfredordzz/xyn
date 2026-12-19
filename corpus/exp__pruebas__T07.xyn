@@ -1,0 +1,30 @@
+
+# ---- pruebas del evaluador
+fn sn__(b: Bool) -> Texto
+    efectos: ninguno
+=
+    si b
+        "si"
+    sino
+        "no"
+
+fn prueba_1__() -> Nada
+    efectos: escribe
+=
+    xs = [Embarque { folio: "E1", dias_para_compromiso: 1, cliente_critico: falso }, Embarque { folio: "E2", dias_para_compromiso: 3, cliente_critico: verdadero }, Embarque { folio: "E3", dias_para_compromiso: 3, cliente_critico: falso }, Embarque { folio: "E4", dias_para_compromiso: 9, cliente_critico: verdadero }]
+    mostrar(sn__(urgentes(xs) == ["E1", "E2"]))
+
+fn prueba_2__() -> Nada
+    efectos: escribe
+=
+    mostrar(sn__(prioridad(Embarque { folio: "E3", dias_para_compromiso: 3, cliente_critico: falso }) == Normal))
+
+fn prueba_3__() -> Nada
+    efectos: escribe
+=
+    mostrar(sn__(prioridad(Embarque { folio: "E4", dias_para_compromiso: 9, cliente_critico: verdadero }) == Baja))
+
+fn prueba_4__() -> Nada
+    efectos: escribe
+=
+    mostrar(sn__(prioridad(Embarque { folio: "E5", dias_para_compromiso: 5, cliente_critico: falso }) == Normal))

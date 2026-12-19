@@ -1,0 +1,29 @@
+
+# ---- pruebas del evaluador
+fn sn__(b: Bool) -> Texto
+    efectos: ninguno
+=
+    si b
+        "si"
+    sino
+        "no"
+
+fn prueba_1__() -> Nada
+    efectos: escribe
+=
+    mostrar(texto(inventario_seguridad(1.65, 12, 9)))
+
+fn prueba_2__() -> Nada
+    efectos: escribe
+=
+    mostrar(texto(inventario_seguridad(2.33, 0, 16)))
+
+fn prueba_3__() -> Nada
+    efectos: escribe
+=
+    mostrar(texto(punto_reorden(40, 6, 59.4)))
+
+fn prueba_4__() -> Nada
+    efectos: escribe
+=
+    mostrar(texto(inventario_seguridad(-1, 5, 4)))

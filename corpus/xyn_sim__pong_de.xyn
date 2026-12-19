@@ -1,0 +1,181 @@
+# register: produktion
+# Pong en Xyn. Toda la lógica del juego es pura: no dibuja ni lee el teclado.
+# Dibujar y leer las teclas le toca a la página que lo aloja.
+
+konstante ANCHO: Dezimal = 800
+konstante ALTO: Dezimal = 500
+konstante PALETA: Dezimal = 90
+konstante GROSOR: Dezimal = 12
+konstante MARGEN: Dezimal = 24
+konstante RADIO: Dezimal = 8
+konstante PASO_PALETA: Dezimal = 7
+konstante PASO_CPU: Dezimal = 5
+konstante VEL_INICIAL: Dezimal = 5
+konstante VEL_MAXIMA: Dezimal = 13
+konstante PUNTOS_PARA_GANAR: Dezimal = 7
+
+typ Mando =
+    | Arriba
+    | Abajo
+    | Quieto
+
+typ Pelota = { x: Dezimal, und: Dezimal, vx: Dezimal, vy: Dezimal }
+
+typ Juego = { pelota: Pelota, izq: Dezimal, der: Dezimal, puntos_izq: Dezimal, puntos_der: Dezimal, saque: Dezimal }
+
+# ---- inicio
+
+fn juego_inicial() -> Juego
+    effekte: keine
+=
+    Juego { pelota: pelota_al_centro(1, 2), izq: (ALTO - PALETA) / 2, der: (ALTO - PALETA) / 2, puntos_izq: 0, puntos_der: 0, saque: 60 }
+
+fn pelota_al_centro(direccion: Dezimal, vy: Dezimal) -> Pelota
+    effekte: keine
+    erfordert: direccion == 1 oder direccion == -1
+=
+    Pelota { x: ANCHO / 2, und: ALTO / 2, vx: VEL_INICIAL * direccion, vy: vy }
+
+# ---- paletas
+
+fn mover_paleta(pos: Dezimal, m: Mando, vel: Dezimal) -> Dezimal
+    effekte: keine
+    sichert: ergebnis >= 0 und ergebnis <= ALTO - PALETA
+=
+    gemäß m
+        Arriba -> begrenze(pos - vel, 0, ALTO - PALETA)
+        Abajo -> begrenze(pos + vel, 0, ALTO - PALETA)
+        Quieto -> begrenze(pos, 0, ALTO - PALETA)
+
+fn golpea(p: Pelota, paleta_y: Dezimal) -> Wahrheit
+    effekte: keine
+=
+    p.und + RADIO >= paleta_y und p.und - RADIO <= paleta_y + PALETA
+
+fn efecto_de_golpe(p: Pelota, paleta_y: Dezimal) -> Dezimal
+    effekte: keine
+    sichert: betrag(ergebnis) <= 6
+=
+    begrenze((p.und - (paleta_y + PALETA / 2)) * 0.12, -6, 6)
+
+# ---- pelota
+
+fn rebotar_bordes(p: Pelota) -> Pelota
+    effekte: keine
+    sichert: ergebnis.und >= RADIO und ergebnis.und <= ALTO - RADIO
+=
+    wenn p.und < RADIO
+        p mit { und: begrenze(2 * RADIO - p.und, RADIO, ALTO - RADIO), vy: betrag(p.vy) }
+    sonst
+        wenn p.und > ALTO - RADIO
+            p mit { und: begrenze(2 * (ALTO - RADIO) - p.und, RADIO, ALTO - RADIO), vy: -betrag(p.vy) }
+        sonst
+            p
+
+fn rebotar_paletas(p: Pelota, izq: Dezimal, der: Dezimal) -> Pelota
+    effekte: keine
+=
+    wenn p.vx < 0 und p.x - RADIO <= MARGEN + GROSOR und p.x + RADIO >= MARGEN und golpea(p, izq)
+        p mit { x: MARGEN + GROSOR + RADIO, vx: min(betrag(p.vx) * 1.06, VEL_MAXIMA), vy: efecto_de_golpe(p, izq) }
+    sonst
+        wenn p.vx > 0 und p.x + RADIO >= ANCHO - MARGEN - GROSOR und p.x - RADIO <= ANCHO - MARGEN und golpea(p, der)
+            p mit { x: ANCHO - MARGEN - GROSOR - RADIO, vx: -min(betrag(p.vx) * 1.06, VEL_MAXIMA), vy: efecto_de_golpe(p, der) }
+        sonst
+            p
+
+# ---- marcador
+
+fn anotar_izquierda(j: Juego) -> Juego
+    effekte: keine
+    sichert: ergebnis.puntos_izq == j.puntos_izq + 1
+=
+    j mit { puntos_izq: j.puntos_izq + 1, pelota: pelota_al_centro(-1, 3), saque: 45 }
+
+fn anotar_derecha(j: Juego) -> Juego
+    effekte: keine
+    sichert: ergebnis.puntos_der == j.puntos_der + 1
+=
+    j mit { puntos_der: j.puntos_der + 1, pelota: pelota_al_centro(1, -3), saque: 45 }
+
+fn terminado(j: Juego) -> Wahrheit
+    effekte: keine
+=
+    j.puntos_izq >= PUNTOS_PARA_GANAR oder j.puntos_der >= PUNTOS_PARA_GANAR
+
+# ---- un cuadro del juego
+
+fn avanzar(j: Juego) -> Juego
+    effekte: keine
+=
+    p = j.pelota
+    movida = p mit { x: p.x + p.vx, und: p.und + p.vy }
+    nueva = rebotar_paletas(rebotar_bordes(movida), j.izq, j.der)
+    wenn nueva.x < 0
+        anotar_derecha(j)
+    sonst
+        wenn nueva.x > ANCHO
+            anotar_izquierda(j)
+        sonst
+            j mit { pelota: nueva }
+
+fn paso(j: Juego, mi: Mando, md: Mando, vel_der: Dezimal) -> Juego
+    effekte: keine
+=
+    izq = mover_paleta(j.izq, mi, PASO_PALETA)
+    der = mover_paleta(j.der, md, vel_der)
+    wenn terminado(j)
+        j mit { izq: izq, der: der }
+    sonst
+        wenn j.saque > 0
+            j mit { izq: izq, der: der, saque: j.saque - 1 }
+        sonst
+            avanzar(j mit { izq: izq, der: der })
+
+# ---- la computadora
+
+fn mando_cpu(j: Juego) -> Mando
+    effekte: keine
+=
+    seguir_a(j.der + PALETA / 2, objetivo_cpu(j))
+
+fn objetivo_cpu(j: Juego) -> Dezimal
+    effekte: keine
+=
+    wenn j.pelota.vx > 0 und j.pelota.x > ANCHO * 0.45
+        j.pelota.und
+    sonst
+        ALTO / 2
+
+fn seguir_a(centro: Dezimal, objetivo: Dezimal) -> Mando
+    effekte: keine
+=
+    wenn objetivo < centro - 16
+        Arriba
+    sonst
+        wenn objetivo > centro + 16
+            Abajo
+        sonst
+            Quieto
+
+# ---- propiedades
+
+fn dentro_vertical(p: Pelota) -> Wahrheit
+    effekte: keine
+=
+    p.und >= RADIO und p.und <= ALTO - RADIO
+
+eigenschaft "la paleta nunca sale del campo"
+    für alle pos: Dezimal
+        mover_paleta(pos, Arriba, PASO_PALETA) >= 0 und mover_paleta(pos, Abajo, PASO_PALETA) <= ALTO - PALETA
+
+eigenschaft "después de rebotar en los bordes, la pelota queda dentro"
+    für alle px: Dezimal, py: Dezimal, vx: Dezimal, vy: Dezimal
+        dentro_vertical(rebotar_bordes(Pelota { x: px, und: py, vx: vx, vy: vy }))
+
+eigenschaft "la pelota nunca pasa de la velocidad máxima al rebotar en una paleta"
+    für alle px: Dezimal, py: Dezimal, vx: Dezimal, vy: Dezimal, izq: Dezimal
+        betrag(rebotar_paletas(Pelota { x: px, und: py, vx: begrenze(vx, -VEL_MAXIMA, VEL_MAXIMA), vy: vy }, izq, izq).vx) <= VEL_MAXIMA
+
+eigenschaft "anotar suma exactamente un punto"
+    für alle a: Dezimal
+        anotar_izquierda(juego_inicial() mit { puntos_izq: a }).puntos_izq == a + 1

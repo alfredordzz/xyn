@@ -1,0 +1,34 @@
+# registro: produccion
+# C4. Nodos de distribución. Datos inventados.
+
+tipo Nodo = { nombre: Texto, inventario: Decimal, demanda: Decimal }
+
+fn balance(nodo: Nodo) -> Decimal
+    efectos: ninguno
+=
+    nodo.inventario - nodo.demanda
+
+fn nodos_con_faltante(nodos: Lista[Nodo]) -> Lista[Texto]
+    efectos: ninguno
+=
+    [nd.nombre para nd en nodos si balance(nd) < 0]
+
+fn excedente_total(nodos: Lista[Nodo]) -> Decimal
+    efectos: ninguno
+    asegura: resultado >= 0
+=
+    suma([balance(nd) para nd en nodos si balance(nd) > 0])
+
+fn faltante_total(nodos: Lista[Nodo]) -> Decimal
+    efectos: ninguno
+    asegura: resultado >= 0
+=
+    suma([0 - balance(nd) para nd en nodos si balance(nd) < 0])
+
+propiedad "excedente menos faltante es el balance de la red"
+    para todo i1: Decimal, d1: Decimal, i2: Decimal, d2: Decimal
+        excedente_total([Nodo { nombre: "CD Apodaca", inventario: i1, demanda: d1 }, Nodo { nombre: "CD Saltillo", inventario: i2, demanda: d2 }]) - faltante_total([Nodo { nombre: "CD Apodaca", inventario: i1, demanda: d1 }, Nodo { nombre: "CD Saltillo", inventario: i2, demanda: d2 }]) == (i1 - d1) + (i2 - d2)
+
+propiedad "el faltante nunca es negativo"
+    para todo i: Decimal, d: Decimal
+        faltante_total([Nodo { nombre: "CD Monterrey", inventario: i, demanda: d }]) >= 0

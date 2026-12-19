@@ -1,0 +1,308 @@
+# Guía de Xyn · edición 9.16
+
+Xyn es un lenguaje experimental. Sus programas se revisan antes de correr: el verificador comprueba tipos, efectos, casos completos y contratos, y prueba las propiedades con miles de casos al azar. Esta guía describe todo lo que necesitas para escribir programas en Xyn.
+
+## Archivo y registro
+
+La primera línea de un programa declara su registro. En el registro de producción, cada función debe declarar el tipo de cada parámetro, el tipo que devuelve y sus efectos.
+
+    # registro: produccion
+
+Las líneas que empiezan con `#` son comentarios. La sangría es de 4 espacios y marca los bloques, como en Python. No hay llaves ni punto y coma para los bloques.
+
+## Tipos básicos
+
+- `Decimal`: números decimales exactos. Literales como `12`, `0.95`, `-3.5`. Es el tipo de número por omisión.
+- `Flotante`: números de punto flotante, como los de JavaScript. Un módulo que los usa lo declara en su segunda línea con `# numeros: flotante`, y entonces todos sus números son `Flotante`. Sirve para programas con interfaz, que se traducen a JavaScript; para dinero y cantidades exactas, usa `Decimal`. Mezclar los dos tipos no compila sin una conversión escrita.
+- `Texto`: entre comillas dobles, `"Saltillo"`. Se unen con `++`. `texto(n)` convierte un número a texto. Para buscar dentro de un texto: `incluye(t, parte)`, `empieza_con(t, parte)` y `termina_con(t, parte)` dan un `Bool`.
+- `++` también une dos listas del mismo tipo: `[a, b] ++ [c]` da `[a, b, c]`.
+- `Bool`: `verdadero` y `falso`. Operadores `y`, `o`, `no`.
+- `Nada`: lo que devuelve una función que no devuelve nada.
+- `Lista[T]`: lista de valores del mismo tipo.
+- `Resultado[T, E]`: un valor de tipo T o un error de tipo E.
+
+Comparaciones: `==`, `!=`, `<`, `<=`, `>`, `>=`. Aritmética: `+`, `-`, `*`, `/`. `==` y `!=` comparan cualquier par de valores del mismo tipo: números, textos, `Bool`, casos, registros y listas.
+
+## Funciones
+
+    fn nombre(a: Decimal, b: Decimal) -> Decimal
+        efectos: ninguno
+        requiere: b > 0
+        asegura: resultado >= 0
+    =
+        cuerpo
+
+- `efectos:` es obligatorio en producción. `ninguno` si la función no escribe en pantalla ni toca el exterior.
+- `requiere:` (opcional) es la condición de entrada. Si alguien llama la función sin cumplirla, el programa se detiene con un error de contrato que dice quién la llamó y con qué valores.
+- `asegura:` (opcional) es la condición de salida; la palabra `resultado` nombra lo que devuelve la función. Si la función devuelve un `Resultado`, `resultado` se refiere al valor que hay dentro de `ok`, y la condición solo se revisa cuando la función devuelve `ok`; un `error` no la viola.
+- Una función puede llamarse a sí misma. Cuida que la recursión termine; un `requiere` ayuda a dejarlo claro.
+- El signo `=` va solo en su línea, sin sangría, y el cuerpo va sangrado debajo.
+- El cuerpo es una serie de líneas; la última es el valor que devuelve. Se pueden nombrar valores intermedios con `nombre = expresión`. A la derecha de `=` también puede ir una decisión completa, con un `si` que lleve su `sino` o un `segun`; cada rama termina con el valor:
+
+        color = si excede
+            ROJO
+        sino
+            VERDE
+        etiqueta = segun o.modo
+            Terrestre -> "Terr."
+            Aereo -> "Aéreo"
+            Maritimo -> "Marít."
+
+  Un `si` sin `sino` no puede ir ahí, porque el nombre se quedaría sin valor cuando la condición no se cumple.
+
+## Decisiones
+
+    si x > 10
+        "alto"
+    sino si x > 5
+        "medio"
+    sino
+        "bajo"
+
+Cada rama es un bloque sangrado. Las ramas pueden tener varias líneas; la última es el valor.
+
+Cuando las dos ramas son un valor corto, la decisión cabe en una línea y se puede usar dentro de cualquier expresión: `si c entonces a sino b`. El `sino` es obligatorio y las dos ramas deben dar el mismo tipo:
+
+    color = si excede entonces ROJO sino VERDE
+    [Rect(x, y, 10, 10, si o.urgente entonces ROJO sino GRIS) para o en ordenes]
+    nivel = si x > 10 entonces "alto" sino si x > 5 entonces "medio" sino "bajo"
+
+El `sino` se lleva todo lo que sigue en la línea: `si c entonces 1 sino 2 + 3` da 5 cuando c no se cumple. Para sumar al resultado de la decisión, enciérrala entre paréntesis: `(si c entonces 1 sino 2) + 3`. Si una rama necesita varias líneas, usa la forma con bloques.
+
+## Tipos propios
+
+Un tipo con casos se escribe en varias líneas, un caso por línea, cada uno con `|`. Un caso puede llevar datos:
+
+    tipo Transporte =
+        | Terrestre
+        | Aereo
+        | Paqueteria(Decimal)
+
+Los casos se usan por su nombre: `Terrestre`, `Paqueteria(12.5)`. Se comparan con `==`.
+
+Un tipo registro se declara con sus campos entre llaves (en una línea, o en varias mientras la llave siga abierta):
+
+    tipo Envio = { guia: Texto, kilos: Decimal, transporte: Transporte }
+
+Se construye con el nombre del tipo y todos sus campos: `Envio { guia: "G1", kilos: 30, transporte: Aereo }`. Un campo se lee con punto, `e.kilos`, y una copia con cambios se hace con `con`: `e con { kilos: 40 }`. `con` va después de cualquier expresión que dé un registro, también de una llamada: `envio_base() con { kilos: 40 }`.
+
+## Según: casos completos
+
+    segun t
+        Terrestre -> 4.5
+        Aereo -> 18
+        Paqueteria(tarifa) -> tarifa
+
+Una rama corta va en la misma línea, después de `->`. Una rama larga va debajo, con sangría: puede nombrar valores intermedios y termina con el valor de la rama.
+
+        Faltan(parte, n) ->
+            base = "faltan " ++ texto(n) ++ " de " ++ parte
+            si termina_con(folio, "-R")
+                base ++ " (pendiente)"
+            sino
+                base
+ El verificador rechaza un `segun` que olvide un caso. Sobre un tipo con casos no hay caso general: hay que nombrar cada caso, para que agregar uno nuevo obligue a revisar cada `segun` que lo atiende. Los casos se prueban en orden y gana el primero que coincide. Solo un `segun` sobre una lista, un número o un texto puede terminar con un nombre que tome todo lo demás, y ese nombre va al final.
+
+Varios casos que dan lo mismo se unen con `|`: `DiaMenos | DiaMas -> mover(o, a)`. Un caso unido no puede tomar datos con nombres, porque no se sabría de cuál caso vienen; sí puede ignorarlos con `_`: `A(_) | B(_) -> 1`. Cuando un caso lleva datos que la rama no usa, escribe `_` en su lugar: `Faltan(_, n) -> n`.
+
+### Según sobre números y textos
+
+Un `segun` también separa un número o un texto por su valor. Como hay infinitos valores, el último caso es un nombre que toma cualquier otro, y el verificador lo exige:
+
+    segun d
+        1 -> "Lunes"
+        2 -> "Martes"
+        otro -> "Día " ++ texto(otro)
+
+    segun clave
+        "MT-40" | "MT-41" -> TARIMA_CHICA
+        "BR-10" -> TARIMA_GRANDE
+        _ -> TARIMA_CHICA
+
+Cada valor puede aparecer una sola vez, y un caso después del nombre final es un error, porque nunca se usaría. Para rangos, como `d > 3`, sigue usando `si`.
+
+### Caso(..) y «es»
+
+`Caso(..)` es el caso con los datos que traiga, sin nombrarlos ni contarlos: `Linea(..) -> []` en lugar de `Linea(a, b, c, d, e, g) -> []`. Sirve en un `segun` y en un caso unido.
+
+Para preguntar si un valor es de un caso, sin escribir un `segun` completo, usa `es`. Da un `Bool` y va donde iría una comparación:
+
+    e.estado es Parada                      # Parada con cualquier motivo
+    e.estado es Parada(FallaMecanica)       # solo ese motivo
+    e.estado es Parada | Mantenimiento      # cualquiera de los dos
+    [x para x en m.maquinas si x.estado es Mantenimiento(Preventivo)]
+    d es 6 | 7                              # también con valores literales
+
+Un caso sin paréntesis vale traiga o no datos. `es` solo pregunta: no puede tomar datos con nombres (usa `_` o `(..)`), y para usar los datos de un caso hace falta un `segun`. Cuando la decisión tiene más de dos salidas, también conviene un `segun`, porque el verificador revisa que estén todas.
+
+## Resultados y errores
+
+Una función que puede fallar devuelve `Resultado[T, E]`, donde E es un tipo con los casos de error. Se construye con `ok(valor)` o `error(Caso)`.
+
+- `segun` con los patrones `ok(v)` y `error(Caso)` atiende cada posibilidad.
+- El signo `?` después de una expresión que da un Resultado saca el valor si es `ok`, y si es un error regresa ese error de inmediato desde la función actual. Solo se puede usar dentro de una función que también devuelve un Resultado con el mismo tipo de error.
+- Un Resultado no se puede usar como número: hay que atenderlo con `segun` o con `?`.
+
+## Listas
+
+- Literal: `[1, 2, 3]`, o `[]` para la vacía.
+- Recorrido: `[e.kilos para e en envios]` produce una lista nueva.
+- Recorrido con filtro: `[e.guia para e en envios si e.kilos > 100]`.
+- Recorrido con posición: `[o.folio ++ " en el renglón " ++ texto(k) para o, k en ordenes]`. El segundo nombre es la posición del elemento en la lista, contando desde 0, y se puede usar en el filtro. La posición es la de la lista original, aunque el filtro deje fuera elementos. Sirve sobre todo para dibujar: `[Etiqueta(x, y + k * 18, t, 11, 400, GRIS) para t, k en textos]` pone cada texto en su renglón sin una función recursiva.
+- Recorrido ordenado (forma en prueba; se quitará si las herramientas no la usan): `[o para o en ordenes si o.dia == d por o.prioridad, o.folio]` da las órdenes de ese día, de la prioridad menor a la mayor y, con la misma prioridad, por folio. Las claves de `por` son números o textos y van de menor a mayor; para un número de mayor a menor, usa `-clave`. Con claves iguales, se queda el orden de la lista. Primero se filtra y después se ordena. Si el recorrido lleva posición, es la de la lista original; para saber en qué renglón queda cada elemento ya ordenado, guarda la lista ordenada en un nombre y recórrela con posición. `por` no se usa con dos recorridos.
+- Dos recorridos juntan todos los pares, y el filtro ve los dos nombres: `[a.folio para a en ordenes para b en ordenes si a.dia == b.dia y a.folio != b.folio]`.
+- `largo(xs)`: cuántos elementos tiene, como número.
+- `suma(xs)`: suma de una lista de números (0 si está vacía).
+- `ultimos(xs, n)`: los últimos n elementos.
+- `menor_de(xs, si_vacia)` y `mayor_de(xs, si_vacia)`: el menor y el mayor número de una lista. El segundo argumento es lo que dan si la lista está vacía, porque Xyn no inventa un valor por ti: `mayor_de([c.carga para c en dias], 0)`.
+- `primeros(xs, n)`: los primeros n elementos. Xyn no tiene índices, porque un índice fuera de la lista falla; el elemento número k se toma con `ultimos(primeros(xs, k), 1)`, que da una lista con ese elemento, o vacía si no existe, y se atiende con `segun`. Para saber en qué posición va cada elemento, usa un recorrido con posición (ver «Listas»).
+- `rango(n)`: la lista 0, 1, ..., n-1.
+- `aplanar(xss)`: junta una lista de listas en una sola.
+- `todas(bs)` y `alguna(bs)`: reciben una lista de afirmaciones. `todas` es verdadero si ninguna es falsa (también con la lista vacía), y `alguna` si al menos una es verdadera. Así se dice «para toda orden»: `todas([o.cantidad > 0 para o en m.ordenes])`.
+- Las listas se comparan con `==`.
+
+
+### Patrones de lista
+
+Un `segun` sobre una lista separa los casos por largo:
+
+    segun historial
+        [] -> "sin cambios"
+        [x] -> "un cambio"
+        [x, ...resto] -> "varios; el más reciente es " ++ texto(x)
+
+`[]` es la lista vacía, `[x]` o `[x, y]` un largo exacto, y `[x, ...resto]` el primero con lo demás; `resto` puede quedar vacío, así que `[x, ...resto]` también coincide con una lista de un solo elemento. El verificador exige cubrir todos los largos, o terminar con un nombre que tome la lista completa (`otro -> ...`). No hay índices: esta es la forma de sacar un elemento.
+
+## Funciones de números
+
+`raiz(x)`, `abs(x)`, `min(a, b)`, `max(a, b)`, `acotar(x, minimo, maximo)`, `techo(x)` (redondea hacia arriba al entero), `piso(x)` (hacia abajo), `redondear(x, decimales)`, que redondea la mitad hacia arriba: `redondear(41.25, 1)` da 41.3, igual en el intérprete y en el navegador.
+
+## Qué se evalúa primero
+
+De lo que se evalúa primero a lo que se evalúa al final:
+
+1. Llamadas, campos y sufijos: `f(x)`, `e.kilos`, `r?`, `e con { ... }`.
+2. El menos de un solo término: `-x`.
+3. `*` y `/`.
+4. `+` y `-`.
+5. `++` (unir textos).
+6. Comparaciones: `==`, `!=`, `<`, `<=`, `>`, `>=`.
+7. `no`.
+8. `y`.
+9. `o`.
+
+Así, `no a > b` es `no (a > b)`, y `x.urgente o pendiente(x) > 100 y x.abierta` es `x.urgente o ((pendiente(x) > 100) y x.abierta)`. Los paréntesis cambian el orden y siempre se pueden usar para aclarar. Un `no` justo después de una comparación niega solo lo que sigue: `x.urgente == no y.urgente` es `x.urgente == (no y.urgente)`.
+
+## Constantes
+
+    constante CARGO_MINIMO: Decimal = 350
+
+## Propiedades
+
+Una propiedad es una afirmación que el verificador prueba con 1000 combinaciones de valores al azar. Si encuentra una combinación que la rompe, la simplifica (listas más cortas, números más chicos, casos más simples) y reporta el contraejemplo más simple que encontró, escrito como valor de Xyn.
+
+    propiedad "un envío sin peso siempre es un error"
+        para todo k: Decimal
+            k > 0 o costo(Envio { guia: "G0", destino: "Saltillo", kilos: k, transporte: Terrestre }) == error(SinPeso)
+
+Las variables de `para todo` pueden ser de cualquier tipo del programa, y el verificador arma los valores solo:
+
+- **Números:** cero, uno, negativos y números grandes, enteros chicos, y cada número que aparece en el programa con sus vecinos, porque ahí suelen estar las fronteras.
+- **`Texto`:** sobre todo los textos del estado inicial de la herramienta (folios, claves, nombres), luego los demás textos del programa, y a veces uno inventado.
+- **`Bool`**, **`Lista[T]`** (casi siempre corta, a veces de varias decenas), **registros** (cada campo al azar) y **tipos con casos** (un caso al azar, con sus datos al azar).
+
+En un módulo con anfitrión hay además un tipo especial, `Recorrido`: una lista de eventos que el verificador arma haciendo clic, en cada paso, en una de las zonas que la herramienta dibuja en ese momento, como alguien que la explora sin saber usarla. Prefiere los clics que llevan a un estado nuevo, así que un recorrido avanza: firma, aprueba, embarca, mueve órdenes. Es la forma de llegar a los estados profundos de la herramienta sin armarlos a mano. Un `Recorrido` se usa como una `Lista` del tipo de evento del anfitrión:
+
+    fn correr(m: Mundo, pasos: Lista[Evento]) -> Mundo
+        efectos: ninguno
+    =
+        segun pasos
+            [] -> m
+            [e, ...resto] -> correr(actualizar(m, e), resto)
+
+    propiedad "embarcar nunca aumenta las existencias"
+        para todo r: Recorrido, folio: Texto
+            antes = correr(mundo_inicial(), r)
+            despues = actualizar(antes, Editar(folio, Embarcar))
+            suma([e.a_mano para e en despues.existencias]) <= suma([e.a_mano para e en antes.existencias])
+
+Si la propiedad falla, el contraejemplo es la lista más corta de clics que todavía la rompe, y una persona puede repetirla en la herramienta. Si un clic rompe un contrato de la herramienta mientras el verificador recorre, eso también cuenta como falla, y el contraejemplo es la lista más corta de clics que la rompe. Una `Lista[Evento]` común, en cambio, se arma evento por evento sin mirar la pantalla y casi nunca pasa de los primeros pasos.
+
+- En una revisión, el verificador arma los recorridos una vez y los comparte entre todas las propiedades: el caso 1 de cada propiedad usa el mismo recorrido, el caso 2 el siguiente, y así. Además recuerda lo que ya calculó cada función sin efectos, porque con los mismos valores da lo mismo. Por eso una revisión con decenas de propiedades sobre recorridos tarda alrededor de un minuto, y no hace falta partir el archivo.
+- En un módulo con `# numeros: flotante`, el verificador puede revisar las propiedades sobre el JavaScript que corre en la página, en vez del intérprete: traduce el módulo con sus propiedades y las corre en el navegador de línea de comandos. Una revisión que tarda un minuto en el intérprete tarda unos segundos así. Cuando una propiedad falla, el verificador repite ese caso en el intérprete: si el intérprete también falla, simplifica el contraejemplo como siempre; si no, avisa que el intérprete y el JavaScript no coinciden, porque eso es un error del traductor y no del programa.
+- El cuerpo de una propiedad es un bloque, como el de una función: puede nombrar valores intermedios con `nombre = expresión`, y la última línea es la afirmación, que debe ser `Bool`.
+- Un número puede llevar su rango: `para todo d: Flotante entre 1 y 5`. El verificador solo arma valores dentro del rango, casi siempre los extremos y los enteros, y al simplificar un contraejemplo no se sale de él. Los límites pueden ser números o constantes.
+- Un registro o un número armado al azar puede no tener sentido para la herramienta (una cantidad negativa, un material que no existe). Si la regla solo vale para valores con sentido, usa un rango, o descarta los demás con `o`, como en el primer ejemplo (`k > 0 o ...`). Si la afirmación llama una función con `requiere`, también hay que descartar los valores que no lo cumplen: un contrato roto cuenta como falla.
+- Lo que la herramienta muestra en un número también es una regla: un indicador como «órdenes con faltante» o «tarimas por salir» decide lo que hace quien la usa. Escribe una propiedad para cada indicador, igual que para el reparto o las existencias.
+- Compara contra un cálculo propio, no contra la función que pruebas: si la propiedad usa la misma función, un error en ella rompe los dos lados por igual y la propiedad sigue pasando.
+
+## Palabras reservadas
+
+Estas palabras no pueden ser nombres de variables ni de parámetros: `tipo fn efectos requiere asegura segun sino propiedad para todo verdadero falso ninguno ok error constante con en anfitrion`. Sí pueden ser nombres de campos de un registro.
+
+Cuatro palabras clave son contextuales: `y`, `o`, `si` y `no`. Funcionan como palabras clave donde el lenguaje las espera, y como nombres en cualquier otro lugar. Por ejemplo, `[o.folio para o en ordenes si o.atraso > 0 o o.urgente]` es válido: la primera `o` de cada par es una orden y la que está entre dos condiciones es la disyunción.
+
+## Expresiones en varias líneas
+
+Mientras un paréntesis, un corchete o una llave siga abierto, la expresión continúa en la línea siguiente, y la sangría de esas líneas no cuenta. Sirve para listas largas, registros con muchos campos, recorridos largos y llamadas con muchos argumentos:
+
+    fn maquinas() -> Lista[Maquina]
+    =
+        [
+            Maquina { clave: "A-OP10", ciclo: 72, limite: 300 },
+            Maquina { clave: "A-OP20", ciclo: 80, limite: 250 }
+        ]
+
+    total = suma([o.cantidad
+                  para o en ordenes
+                  si o.dia == d y o.modo == Aereo])
+
+Una línea que termina en un operador (`++`, `+`, `-`, `*`, `/`, `==`, `!=`, `<`, `>`, `<=`, `>=`) también sigue en la de abajo, sin paréntesis:
+
+    rotulo = m.clave ++ " · ciclo " ++
+             texto(m.ciclo) ++ " s"
+
+El operador va al final de la línea que sigue, no al principio de la siguiente: una línea que empieza con `-` es otra sentencia. `y` y `o` no cuentan, porque también pueden ser nombres; para partir una condición larga, enciérrala entre paréntesis.
+
+Una lista, una llamada o un registro partidos pueden llevar una coma después del último elemento, así cada elemento ocupa una línea igual y agregar uno al final no toca la línea de arriba:
+
+    [
+        Maquina { clave: "A-OP10", ciclo: 72, limite: 300 },
+        Maquina { clave: "A-OP20", ciclo: 80, limite: 250 },
+    ]
+
+Fuera de paréntesis, corchetes y llaves, y sin un operador al final, una línea nueva sigue terminando la sentencia. Si olvidas el operador al final, la línea de abajo queda como un valor suelto, y el verificador lo rechaza: «esta línea calcula un valor que nadie usa». Dentro, el `sino` de un «si» de una línea se lleva también lo que sigue en las líneas de abajo hasta la siguiente coma o cierre: encierra la decisión entre paréntesis si va a seguir otra operación. Alinea las líneas de continuación para que se lean como una sola expresión.
+
+## Lo que no hay
+
+No hay ciclos (`for`, `while`), ni variables que cambien, ni índices de lista (`xs[0]`), ni `null`. Los recorridos de listas y las funciones de lista sustituyen a los ciclos. No hay clases ni métodos.
+
+
+## Estilo
+
+El compilador acepta `o`, `y`, `si` y `no` como nombres, pero junto a los operadores obligan a leer dos veces. Úsalos solo en recorridos cortos; si la variable aparece en la misma condición que `o`, `y` o `no`, prefiere un nombre completo: `orden`, `yarda`, `sitio`, `nodo`.
+
+    # se entiende, pero cuesta
+    [y.nombre para y en yardas si y.cajones > 0 y disponibles(y) == 0]
+    # se lee de corrido
+    [yarda.nombre para yarda en yardas si yarda.cajones > 0 y disponibles(yarda) == 0]
+
+## Mensajes del verificador
+
+Cuando algo no compila, el verificador dice qué hacer. Por ejemplo: «`tipo` es palabra reservada y no puede ser nombre; usa otro nombre», «Xyn no tiene índices de lista (xs[i]); usa ultimos(xs, n), largo, suma o un recorrido» y «rango recibe 1 argumento: rango(n) da 0, 1, ..., n-1».
+
+
+## Programas con interfaz
+
+Un módulo con interfaz declara su frontera con el anfitrión: un modelo, un tipo de evento y tres funciones puras.
+
+    anfitrion
+        modelo: Mundo
+        evento: Evento
+        inicio: mundo_inicial
+        actualizar: actualizar
+        dibujar: dibujar
+
+`dibujar` devuelve una `Lista[Figura]`. Las figuras son `Rect(x, y, ancho, alto, color)`, `Circulo(x, y, radio, color)`, `Linea(x1, y1, x2, y2, grosor, color)`, `Letrero(x, y, texto, tamaño, color)` (texto centrado), `Etiqueta(x, y, texto, tamaño, peso, color)` (texto a la izquierda), `Caja(x, y, ancho, alto, radio, color)` y `Zona(x, y, ancho, alto, evento)`. Una `Zona` no se ve: lleva un valor del tipo de evento del módulo, y cuando el usuario hace clic sobre ella el anfitrión llama a `actualizar` con ese valor. Así, todo lo que el usuario puede hacer es un caso de `Evento`, y el `segun` de `actualizar` debe cubrirlos todos.
+
+Para revisar lo que se ve sin recorrer las siete figuras: `textos_en(figuras)` da los textos de los letreros y etiquetas, en orden, y `zonas_en(figuras)` da los eventos de las zonas donde se puede hacer clic. Por ejemplo, una propiedad puede afirmar que `largo([z para z en zonas_en(dibujar(m)) si z == Seleccionar(o.folio)]) >= 1`.

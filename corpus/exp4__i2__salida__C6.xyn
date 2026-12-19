@@ -1,0 +1,32 @@
+# registro: produccion
+# C6. Ofertas de proveedores. Datos inventados.
+
+tipo Oferta = { proveedor: Texto, precio: Decimal, dias_entrega: Decimal }
+
+fn valida(oferta: Oferta, precio_max: Decimal, dias_max: Decimal) -> Bool
+    efectos: ninguno
+=
+    oferta.precio <= precio_max y oferta.dias_entrega <= dias_max
+
+fn ofertas_validas(ofertas: Lista[Oferta], precio_max: Decimal, dias_max: Decimal) -> Lista[Texto]
+    efectos: ninguno
+=
+    [x.proveedor para x en ofertas si valida(x, precio_max, dias_max)]
+
+fn costo_con_flete(oferta: Oferta, cantidad: Decimal, flete_por_dia: Decimal) -> Decimal
+    efectos: ninguno
+    requiere: cantidad >= 0 y flete_por_dia >= 0
+=
+    oferta.precio * cantidad + oferta.dias_entrega * flete_por_dia
+
+propiedad "una oferta en el límite exacto es válida"
+    para todo p: Decimal, d: Decimal
+        valida(Oferta { proveedor: "Plásticos del Bajío", precio: p, dias_entrega: d }, p, d) == verdadero
+
+propiedad "una oferta más cara que el máximo no es válida"
+    para todo p: Decimal, d: Decimal, x: Decimal
+        x <= 0 o ofertas_validas([Oferta { proveedor: "Aceros del Norte", precio: p + x, dias_entrega: d }], p, d) == []
+
+propiedad "sin flete el costo es precio por cantidad"
+    para todo p: Decimal, d: Decimal, q: Decimal
+        q < 0 o costo_con_flete(Oferta { proveedor: "Resinas del Golfo", precio: p, dias_entrega: d }, q, 0) == p * q

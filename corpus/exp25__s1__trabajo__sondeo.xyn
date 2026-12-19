@@ -1,0 +1,12 @@
+# registro: produccion
+# numeros: flotante
+
+fn f(c: Bool) -> Lista[Flotante]
+    efectos: ninguno
+=
+    [si c entonces 1 sino 2
+     + 10, 3]
+
+propiedad "sondeo sino multilinea"
+    para todo c: Bool
+        f(falso) == [12, 3]

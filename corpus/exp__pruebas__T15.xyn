@@ -1,0 +1,30 @@
+
+# ---- pruebas del evaluador
+fn sn__(b: Bool) -> Texto
+    efectos: ninguno
+=
+    si b
+        "si"
+    sino
+        "no"
+
+fn prueba_1__() -> Nada
+    efectos: escribe
+=
+    mostrar(texto_calificacion(calificar(97, 99)))
+
+fn prueba_2__() -> Nada
+    efectos: escribe
+=
+    mostrar(texto_calificacion(calificar(90, 92)))
+
+fn prueba_3__() -> Nada
+    efectos: escribe
+=
+    mostrar(texto_calificacion(calificar(95, 95)))
+
+fn prueba_4__() -> Nada
+    efectos: escribe
+=
+    xs = [Proveedor { nombre: "Aceros del Norte", a_tiempo: 97, calidad: 99 }, Proveedor { nombre: "Plásticos Sierra", a_tiempo: 78, calidad: 96 }, Proveedor { nombre: "Tornillería Ruiz", a_tiempo: 90, calidad: 92 }, Proveedor { nombre: "Empaques Cumbre", a_tiempo: 95, calidad: 79.5 }]
+    mostrar(sn__(criticos(xs) == ["Plásticos Sierra", "Empaques Cumbre"]))

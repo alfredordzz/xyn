@@ -1,0 +1,24 @@
+# registro: produccion
+# C3. Sitios de entrega. Todos los datos son inventados.
+
+tipo Sitio = { clave: Texto, ventana_inicio: Decimal, ventana_fin: Decimal, requiere_cita: Bool }
+
+fn abierto(si: Sitio, hora: Decimal) -> Bool
+    efectos: ninguno
+=
+    hora >= si.ventana_inicio y hora < si.ventana_fin
+
+fn horas_de_ventana(si: Sitio) -> Decimal
+    efectos: ninguno
+    asegura: resultado >= 0
+=
+    max(0, si.ventana_fin - si.ventana_inicio)
+
+fn sitios_disponibles(sitios: Lista[Sitio], hora: Decimal) -> Lista[Texto]
+    efectos: ninguno
+=
+    [si.clave para si en sitios si abierto(si, hora) y no si.requiere_cita]
+
+propiedad "la ventana nunca es negativa"
+    para todo a: Decimal, b: Decimal
+        horas_de_ventana(Sitio { clave: "S", ventana_inicio: a, ventana_fin: b, requiere_cita: falso }) >= 0

@@ -1,0 +1,1292 @@
+# registro: produccion
+# numeros: flotante
+# Pronóstico de demanda de refacciones, escrito en Xyn.
+# Todos los datos son inventados: refacciones, claves y cantidades.
+# 36 meses de historia (enero 2024 = mes 1 ... diciembre 2026 = mes 36) y 6 meses de pronóstico (37 a 42).
+# α y β se guardan en décimas (1 a 9) para que subir y bajar de 0.1 en 0.1 no acumule error de punto flotante.
+
+constante ANCHO: Flotante = 1240
+constante ALTO: Flotante = 800
+constante MESES: Flotante = 36
+constante HORIZONTE: Flotante = 6
+constante TOTAL_MESES: Flotante = 42
+constante PRUEBA_DESDE: Flotante = 31
+constante N_MIN: Flotante = 2
+constante N_MAX: Flotante = 12
+constante D_MIN: Flotante = 1
+constante D_MAX: Flotante = 9
+
+constante GX0: Flotante = 390
+constante GX1: Flotante = 1196
+constante GY0: Flotante = 186
+constante GY1: Flotante = 508
+constante PANEL_X: Flotante = 20
+constante PANEL_Y: Flotante = 130
+constante PANEL_ANCHO: Flotante = 280
+constante GRAF_X: Flotante = 320
+constante GRAF_ANCHO: Flotante = 900
+constante TABLA_Y: Flotante = 572
+constante TABLA_X0: Flotante = 452
+constante TABLA_PASO: Flotante = 63
+
+constante FONDO: Texto = "#eef0f2"
+constante TINTA: Texto = "#1d232b"
+constante GRIS: Texto = "#66707c"
+constante GRIS_CLARO: Texto = "#b8c0c9"
+constante GUIA: Texto = "#dfe3e8"
+constante BLANCO: Texto = "#ffffff"
+constante OSCURO: Texto = "#1f2a36"
+constante ACENTO: Texto = "#e0a526"
+constante ROJO: Texto = "#c0392b"
+constante ROJO_SUAVE: Texto = "#f9e1de"
+constante BOTON: Texto = "#e4e8ec"
+constante COLOR_DEMANDA: Texto = "#2f6fb3"
+constante COLOR_AJUSTE: Texto = "#e07b26"
+constante COLOR_PRONOSTICO: Texto = "#2e8b57"
+constante FRANJA_PRUEBA: Texto = "#fbf0d9"
+constante FRANJA_PRONOSTICO: Texto = "#e2f3e8"
+
+tipo Metodo =
+    | Movil
+    | Simple
+    | Holt
+    | Estacional
+
+tipo Param =
+    | N
+    | Alfa
+    | Beta
+
+tipo Evento =
+    | Elegir(Texto)
+    | Usar(Metodo)
+    | Subir(Param)
+    | Bajar(Param)
+    | PedirMejor
+    | CambiarAjuste
+    | CerrarAviso
+
+tipo Refaccion = { clave: Texto, nombre: Texto, demanda: Lista[Flotante] }
+
+tipo Punto = { mes: Flotante, valor: Flotante }
+
+tipo EstadoHolt = { mes: Flotante, nivel: Flotante, tend: Flotante }
+
+tipo Par = { mes: Flotante, real: Flotante, pron: Flotante }
+
+tipo Medidas = { mape: Flotante, mae: Flotante, sesgo: Flotante }
+
+tipo Candidato = { metodo: Metodo, n: Flotante, alfa10: Flotante, beta10: Flotante, mape: Flotante }
+
+tipo Mundo = {
+    refacciones: Lista[Refaccion],
+    sel: Texto,
+    metodo: Metodo,
+    n: Flotante,
+    alfa10: Flotante,
+    beta10: Flotante,
+    ajuste: Bool,
+    aviso: Lista[Texto]
+}
+
+anfitrion
+    modelo: Mundo
+    evento: Evento
+    inicio: mundo_inicial
+    actualizar: actualizar
+    dibujar: dibujar
+
+# ---- datos de ejemplo, todos inventados
+
+fn mundo_inicial() -> Mundo
+    efectos: ninguno
+=
+    # Un renglón por año: 2024, 2025 y 2026, de enero a diciembre.
+    fx = Refaccion {
+        clave: "FX-10",
+        nombre: "Filtro de aceite FX-10",
+        demanda: [445, 485, 435, 503, 518, 490, 414, 388, 394, 344, 388, 376,
+                  468, 471, 544, 596, 591, 561, 441, 475, 417, 388, 448, 496,
+                  583, 549, 629, 493, 586, 573, 520, 538, 474, 508, 523, 490]
+    }
+    bd = Refaccion {
+        clave: "BD-22",
+        nombre: "Banda de transmisión BD-22",
+        demanda: [158, 162, 162, 154, 152, 163, 142, 141, 153, 150, 141, 128,
+                  121, 150, 149, 162, 159, 138, 136, 133, 130, 133, 143, 134,
+                  135, 131, 127, 127, 125, 130, 136, 108, 103, 116, 142, 100]
+    }
+    sl = Refaccion {
+        clave: "SL-05",
+        nombre: "Sello de flecha SL-05",
+        demanda: [ 82, 104, 116, 119, 123, 103,  82,  82,  64,  68,  71,  85,
+                   95, 109, 121, 135, 116, 120, 104,  97,  67,  74,  83,  85,
+                  119, 119, 132, 156, 148, 135, 116,  92,  73,  90, 102, 100]
+    }
+    Mundo {
+        refacciones: [fx, bd, sl],
+        sel: "FX-10",
+        metodo: Movil,
+        n: 3,
+        alfa10: 3,
+        beta10: 1,
+        ajuste: verdadero,
+        aviso: []
+    }
+
+# ---- datos de la refacción elegida
+
+fn refaccion_de(m: Mundo) -> Lista[Refaccion]
+    efectos: ninguno
+=
+    [r para r en m.refacciones si r.clave == m.sel]
+
+fn demanda_de(m: Mundo) -> Lista[Flotante]
+    efectos: ninguno
+=
+    segun refaccion_de(m)
+        [r] -> r.demanda
+        otro -> []
+
+fn puntos_demanda(d: Lista[Flotante]) -> Lista[Punto]
+    efectos: ninguno
+=
+    [Punto { mes: k + 1, valor: x } para x, k en d]
+
+# ---- los cuatro métodos
+# Cada método da una lista de puntos: los meses <= 36 son el pronóstico a un paso (el ajuste)
+# y los meses 37 a 42 son el pronóstico con toda la historia.
+
+# Demanda de los meses c-n+1 ... c (posiciones c-n ... c-1): la ventana que termina justo antes del mes c+1.
+fn ventana(d: Lista[Flotante], c: Flotante, n: Flotante) -> Lista[Flotante]
+    efectos: ninguno
+=
+    [x para x, j en d si j >= c - n y j < c]
+
+# F(t) = promedio de D(t-n) ... D(t-1), para t > n. Para t > 36 la ventana son los últimos n meses.
+fn movil(d: Lista[Flotante], n: Flotante) -> Lista[Punto]
+    efectos: ninguno
+    requiere: n >= 1
+=
+    [Punto { mes: k + 1, valor: suma(ventana(d, min(k, MESES), n)) / n }
+     para k en rango(TOTAL_MESES)
+     si k >= n]
+
+# F(2) = D(1); F(t+1) = α·D(t) + (1 − α)·F(t). Recibe D(2) ... D(36) y F del mes actual; da los meses 2 ... 37.
+fn ses_desde(ds: Lista[Flotante], a: Flotante, f: Flotante, mes: Flotante) -> Lista[Punto]
+    efectos: ninguno
+=
+    segun ds
+        [] -> [Punto { mes: mes, valor: f }]
+        [x, ...resto] -> [Punto { mes: mes, valor: f }] ++ ses_desde(resto, a, a * x + (1 - a) * f, mes + 1)
+
+# Repite el último punto en los meses siguientes hasta el 42.
+fn extender(pts: Lista[Punto]) -> Lista[Punto]
+    efectos: ninguno
+=
+    segun ultimos(pts, 1)
+        [p] -> pts ++ [Punto { mes: p.mes + h, valor: p.valor } para h en rango(TOTAL_MESES - p.mes + 1) si h >= 1]
+        otro -> pts
+
+fn simple(d: Lista[Flotante], a: Flotante) -> Lista[Punto]
+    efectos: ninguno
+=
+    segun d
+        [] -> []
+        [d1, ...resto] -> extender(ses_desde(resto, a, d1, 2))
+
+# Estados de Holt de los meses 1 ... 36: L(1) = D(1), T(1) = D(2) − D(1), y para t >= 2
+# L(t) = α·D(t) + (1 − α)·(L(t−1) + T(t−1)); T(t) = β·(L(t) − L(t−1)) + (1 − β)·T(t−1).
+fn holt_desde(ds: Lista[Flotante], a: Flotante, b: Flotante, l: Flotante, t: Flotante, mes: Flotante) -> Lista[EstadoHolt]
+    efectos: ninguno
+=
+    este = [EstadoHolt { mes: mes, nivel: l, tend: t }]
+    segun ds
+        [] -> este
+        [x, ...resto] ->
+            l2 = a * x + (1 - a) * (l + t)
+            t2 = b * (l2 - l) + (1 - b) * t
+            este ++ holt_desde(resto, a, b, l2, t2, mes + 1)
+
+fn estados_holt(d: Lista[Flotante], a: Flotante, b: Flotante) -> Lista[EstadoHolt]
+    efectos: ninguno
+=
+    segun d
+        [d1, d2, ...resto] -> holt_desde([d2] ++ resto, a, b, d1, d2 - d1, 1)
+        otro -> []
+
+# A un paso: F(t+1) = L(t) + T(t). Con toda la historia: L(36) + h·T(36).
+fn holt(d: Lista[Flotante], a: Flotante, b: Flotante) -> Lista[Punto]
+    efectos: ninguno
+=
+    estados = estados_holt(d, a, b)
+    ajuste = [Punto { mes: e.mes + 1, valor: e.nivel + e.tend } para e en estados si e.mes < MESES]
+    futuro = segun ultimos(estados, 1)
+        [e] -> [Punto { mes: e.mes + h, valor: e.nivel + h * e.tend } para h en rango(HORIZONTE + 1) si h >= 1]
+        otro -> []
+    ajuste ++ futuro
+
+# F(t) = D(t − 12), para t > 12; en 37 ... 42 es D(25) ... D(30).
+fn estacional(d: Lista[Flotante]) -> Lista[Punto]
+    efectos: ninguno
+=
+    [Punto { mes: k + 13, valor: x } para x, k en d si k + 13 <= TOTAL_MESES]
+
+fn pronosticos(d: Lista[Flotante], metodo: Metodo, n: Flotante, alfa10: Flotante, beta10: Flotante) -> Lista[Punto]
+    efectos: ninguno
+    requiere: n >= 1
+=
+    segun metodo
+        Movil -> movil(d, n)
+        Simple -> simple(d, alfa10 / 10)
+        Holt -> holt(d, alfa10 / 10, beta10 / 10)
+        Estacional -> estacional(d)
+
+fn pron_de(m: Mundo) -> Lista[Punto]
+    efectos: ninguno
+=
+    pronosticos(demanda_de(m), m.metodo, max(m.n, 1), m.alfa10, m.beta10)
+
+fn ajuste_de(pts: Lista[Punto]) -> Lista[Punto]
+    efectos: ninguno
+=
+    [p para p en pts si p.mes <= MESES]
+
+fn futuro_de(pts: Lista[Punto]) -> Lista[Punto]
+    efectos: ninguno
+=
+    [p para p en pts si p.mes > MESES]
+
+fn total_futuro(m: Mundo) -> Flotante
+    efectos: ninguno
+=
+    suma([p.valor para p en futuro_de(pron_de(m))])
+
+# ---- el error en los meses de prueba (31 a 36)
+
+fn pares_prueba(d: Lista[Flotante], pts: Lista[Punto]) -> Lista[Par]
+    efectos: ninguno
+=
+    [Par { mes: p.mes, real: x, pron: p.valor }
+     para p en pts
+     para x, j en d
+     si p.mes == j + 1 y p.mes >= PRUEBA_DESDE y p.mes <= MESES]
+
+fn promedio(xs: Lista[Flotante]) -> Flotante
+    efectos: ninguno
+=
+    si largo(xs) == 0 entonces 0 sino suma(xs) / largo(xs)
+
+fn medidas(d: Lista[Flotante], pts: Lista[Punto]) -> Medidas
+    efectos: ninguno
+=
+    ps = pares_prueba(d, pts)
+    mape = promedio([(si q.real == 0 entonces 0 sino abs(q.real - q.pron) / q.real) para q en ps]) * 100
+    mae = promedio([abs(q.real - q.pron) para q en ps])
+    sesgo = promedio([q.pron - q.real para q en ps])
+    Medidas { mape: mape, mae: mae, sesgo: sesgo }
+
+fn medidas_de(m: Mundo) -> Medidas
+    efectos: ninguno
+=
+    medidas(demanda_de(m), pron_de(m))
+
+# ---- el mejor método
+
+fn candidato(d: Lista[Flotante], metodo: Metodo, n: Flotante, alfa10: Flotante, beta10: Flotante) -> Candidato
+    efectos: ninguno
+    requiere: n >= 1
+=
+    Candidato {
+        metodo: metodo,
+        n: n,
+        alfa10: alfa10,
+        beta10: beta10,
+        mape: medidas(d, pronosticos(d, metodo, n, alfa10, beta10)).mape
+    }
+
+# En el orden del desempate: móvil por n, simple por α, Holt por α y luego β, estacional.
+# Los parámetros que un método no usa se quedan como estaban.
+fn candidatos(m: Mundo) -> Lista[Candidato]
+    efectos: ninguno
+=
+    d = demanda_de(m)
+    decimas = [k + D_MIN para k en rango(D_MAX - D_MIN + 1)]
+    moviles = [candidato(d, Movil, k + N_MIN, m.alfa10, m.beta10) para k en rango(N_MAX - N_MIN + 1)]
+    simples = [candidato(d, Simple, max(m.n, 1), a, m.beta10) para a en decimas]
+    holts = [candidato(d, Holt, max(m.n, 1), a, b) para a en decimas para b en decimas]
+    moviles ++ simples ++ holts ++ [candidato(d, Estacional, max(m.n, 1), m.alfa10, m.beta10)]
+
+fn mejor(m: Mundo) -> Mundo
+    efectos: ninguno
+=
+    cs = candidatos(m)
+    menor = menor_de([c.mape para c en cs], 0)
+    segun [c para c en cs si c.mape == menor]
+        [] -> m con { aviso: [] }
+        [c, ..._] -> m con { metodo: c.metodo, n: c.n, alfa10: c.alfa10, beta10: c.beta10, aviso: [] }
+
+# ---- parámetros
+
+fn usa(metodo: Metodo, p: Param) -> Bool
+    efectos: ninguno
+=
+    segun metodo
+        Movil -> p == N
+        Simple -> p == Alfa
+        Holt -> p == Alfa o p == Beta
+        Estacional -> falso
+
+fn valor_param(m: Mundo, p: Param) -> Flotante
+    efectos: ninguno
+=
+    segun p
+        N -> m.n
+        Alfa -> m.alfa10
+        Beta -> m.beta10
+
+fn minimo(p: Param) -> Flotante
+    efectos: ninguno
+=
+    segun p
+        N -> N_MIN
+        Alfa | Beta -> D_MIN
+
+fn maximo(p: Param) -> Flotante
+    efectos: ninguno
+=
+    segun p
+        N -> N_MAX
+        Alfa | Beta -> D_MAX
+
+fn nombre_param(p: Param) -> Texto
+    efectos: ninguno
+=
+    segun p
+        N -> "n"
+        Alfa -> "α"
+        Beta -> "β"
+
+# El valor que se ve: n tal cual; α y β en décimas.
+fn texto_param(p: Param, v: Flotante) -> Texto
+    efectos: ninguno
+=
+    segun p
+        N -> texto(v)
+        Alfa | Beta -> texto(v / 10)
+
+fn poner(m: Mundo, p: Param, v: Flotante) -> Mundo
+    efectos: ninguno
+=
+    segun p
+        N -> m con { n: v, aviso: [] }
+        Alfa -> m con { alfa10: v, aviso: [] }
+        Beta -> m con { beta10: v, aviso: [] }
+
+# Un botón en su límite no cambia nada: solo deja el aviso. Un parámetro que el método no usa no se mueve.
+fn mover(m: Mundo, p: Param, paso: Flotante) -> Mundo
+    efectos: ninguno
+=
+    nuevo = valor_param(m, p) + paso
+    si no usa(m.metodo, p)
+        m
+    sino si nuevo > maximo(p)
+        m con { aviso: [nombre_param(p) ++ " ya está en su máximo (" ++ texto_param(p, maximo(p))
+                        ++ "): el botón + no hace nada"] }
+    sino si nuevo < minimo(p)
+        m con { aviso: [nombre_param(p) ++ " ya está en su mínimo (" ++ texto_param(p, minimo(p))
+                        ++ "): el botón − no hace nada"] }
+    sino
+        poner(m, p, nuevo)
+
+fn actualizar(m: Mundo, e: Evento) -> Mundo
+    efectos: ninguno
+=
+    segun e
+        Elegir(clave) -> si alguna([r.clave == clave para r en m.refacciones]) entonces m con { sel: clave, aviso: [] } sino m
+        Usar(metodo) -> m con { metodo: metodo, aviso: [] }
+        Subir(p) -> mover(m, p, 1)
+        Bajar(p) -> mover(m, p, -1)
+        PedirMejor -> mejor(m)
+        CambiarAjuste -> m con { ajuste: no m.ajuste, aviso: [] }
+        CerrarAviso -> m con { aviso: [] }
+
+# ---- textos
+
+fn nombre_metodo(metodo: Metodo) -> Texto
+    efectos: ninguno
+=
+    segun metodo
+        Movil -> "Promedio móvil"
+        Simple -> "Suavizamiento simple"
+        Holt -> "Holt"
+        Estacional -> "Estacional ingenuo"
+
+fn texto_metodo(m: Mundo) -> Texto
+    efectos: ninguno
+=
+    segun m.metodo
+        Movil -> "Promedio móvil n " ++ texto(m.n)
+        Simple -> "Suavizamiento simple α " ++ texto(m.alfa10 / 10)
+        Holt -> "Holt α " ++ texto(m.alfa10 / 10) ++ " β " ++ texto(m.beta10 / 10)
+        Estacional -> "Estacional ingenuo"
+
+# Un número con exactamente un decimal: 12 da "12.0".
+fn un_decimal(x: Flotante) -> Texto
+    efectos: ninguno
+=
+    r = redondear(abs(x), 1)
+    base = si r == piso(r) entonces texto(r) ++ ".0" sino texto(r)
+    si x < 0 y r > 0 entonces "-" ++ base sino base
+
+# Con signo: "+3.2", "-1.5"; el cero va sin signo, "0.0".
+fn con_signo(x: Flotante) -> Texto
+    efectos: ninguno
+=
+    si x > 0 y redondear(x, 1) > 0 entonces "+" ++ un_decimal(x) sino un_decimal(x)
+
+fn entero(x: Flotante) -> Texto
+    efectos: ninguno
+=
+    texto(redondear(x, 0))
+
+fn nombre_mes(t: Flotante) -> Texto
+    efectos: ninguno
+=
+    anio = piso((t - 1) / 12)
+    corto = segun t - 1 - 12 * anio
+        0 -> "ene"
+        1 -> "feb"
+        2 -> "mar"
+        3 -> "abr"
+        4 -> "may"
+        5 -> "jun"
+        6 -> "jul"
+        7 -> "ago"
+        8 -> "sep"
+        9 -> "oct"
+        10 -> "nov"
+        otro -> "dic"
+    corto ++ " " ++ texto(2024 + anio)
+
+# ---- la gráfica: escalas
+
+fn valores_dibujados(m: Mundo) -> Lista[Flotante]
+    efectos: ninguno
+=
+    pts = pron_de(m)
+    vistos = si m.ajuste entonces ajuste_de(pts) sino []
+    demanda_de(m) ++ [p.valor para p en vistos] ++ [p.valor para p en futuro_de(pts)]
+
+# El menor múltiplo de 50 que sea >= 1.1 veces el mayor valor. Se calcula como 11·x / 500 porque en flotante
+# 1.1 · 1500 da 1650.0000000000002 y el tope subiría a 1700 en vez de 1650.
+fn tope(m: Mundo) -> Flotante
+    efectos: ninguno
+    asegura: resultado >= 50
+=
+    mx = mayor_de(valores_dibujados(m), 0)
+    max(techo((11 * mx) / 500) * 50, 50)
+
+fn paso_x() -> Flotante
+    efectos: ninguno
+=
+    (GX1 - GX0) / TOTAL_MESES
+
+# El centro del mes t: cada mes ocupa una columna del mismo ancho.
+fn px(t: Flotante) -> Flotante
+    efectos: ninguno
+=
+    GX0 + (t - 0.5) * paso_x()
+
+# Un valor fuera de 0 ... tope (Holt puede dar negativos) se dibuja en el borde.
+fn py(v: Flotante, tp: Flotante) -> Flotante
+    efectos: ninguno
+    requiere: tp > 0
+=
+    GY1 - acotar(v, 0, tp) / tp * (GY1 - GY0)
+
+# ---- lo que se dibuja
+
+fn dibujar(m: Mundo) -> Lista[Figura]
+    efectos: ninguno
+=
+    [Rect(0, 0, ANCHO, ALTO, FONDO)] ++ encabezado(m) ++ avisos(m) ++ controles(m) ++ grafica(m) ++ tabla(m)
+
+fn encabezado(m: Mundo) -> Lista[Figura]
+    efectos: ninguno
+=
+    med = medidas_de(m)
+    nombre = segun refaccion_de(m)
+        [r] -> r.clave ++ " · " ++ r.nombre
+        otro -> m.sel
+    franja = [
+        Rect(0, 0, ANCHO, 84, OSCURO),
+        Rect(0, 84, ANCHO, 4, ACENTO),
+        Etiqueta(24, 28, "PRONÓSTICO DE DEMANDA · ALMACÉN DE REFACCIONES · datos inventados", 12, 700, ACENTO),
+        Etiqueta(24, 54, nombre, 16, 700, BLANCO),
+        Etiqueta(24, 74, texto_metodo(m), 12, 400, GRIS_CLARO)
+    ]
+    indicadores = (indicador(560, "MAPE (jul a dic 2026)", un_decimal(med.mape) ++ "%", ACENTO)
+                   ++ indicador(720, "MAE (piezas)", un_decimal(med.mae), ACENTO)
+                   ++ indicador(840, "sesgo (piezas)", con_signo(med.sesgo), ACENTO)
+                   ++ indicador(970, "total ene a jun 2027 (piezas)", entero(total_futuro(m)), COLOR_PRONOSTICO))
+    franja ++ indicadores
+
+# El valor va antes que su nombre: así se leen juntos.
+fn indicador(x: Flotante, nombre: Texto, valor: Texto, color: Texto) -> Lista[Figura]
+    efectos: ninguno
+=
+    [Etiqueta(x, 40, valor, 22, 700, BLANCO),
+     Rect(x, 48, 26, 3, color),
+     Etiqueta(x, 66, nombre, 11, 400, GRIS_CLARO)]
+
+fn boton(x: Flotante, y0: Flotante, w: Flotante, h: Flotante, rotulo: Texto, ev: Evento, fondo: Texto, color: Texto) -> Lista[Figura]
+    efectos: ninguno
+=
+    [Caja(x, y0, w, h, 6, fondo),
+     Letrero(x + w / 2, y0 + h / 2 + 4, rotulo, 12, color),
+     Zona(x, y0, w, h, ev)]
+
+fn opcion(x: Flotante, y0: Flotante, w: Flotante, rotulo: Texto, ev: Evento, elegida: Bool) -> Lista[Figura]
+    efectos: ninguno
+=
+    si elegida entonces boton(x, y0, w, 30, rotulo, ev, OSCURO, BLANCO) sino boton(x, y0, w, 30, rotulo, ev, BOTON, TINTA)
+
+fn avisos(m: Mundo) -> Lista[Figura]
+    efectos: ninguno
+=
+    aplanar([[Caja(20, 94, 1200, 28, 6, ROJO_SUAVE),
+              Etiqueta(34, 113, t, 12, 600, ROJO),
+              Etiqueta(1160, 113, "cerrar ×", 11, 600, ROJO),
+              Zona(20, 94, 1200, 28, CerrarAviso)]
+             para t en m.aviso])
+
+fn controles(m: Mundo) -> Lista[Figura]
+    efectos: ninguno
+=
+    x = PANEL_X + 16
+    w = PANEL_ANCHO - 32
+    marco = [Caja(PANEL_X, PANEL_Y, PANEL_ANCHO, 650, 10, BLANCO),
+             Etiqueta(x, PANEL_Y + 24, "REFACCIÓN", 11, 700, GRIS)]
+    refs = aplanar([opcion(x, PANEL_Y + 34 + k * 36, w, r.clave ++ " · " ++ r.nombre, Elegir(r.clave), r.clave == m.sel)
+                    para r, k en m.refacciones])
+    metodos = ([Etiqueta(x, PANEL_Y + 162, "MÉTODO", 11, 700, GRIS)]
+               ++ aplanar([opcion(x, PANEL_Y + 172 + k * 36, w, nombre_metodo(mt), Usar(mt), mt == m.metodo)
+                           para mt, k en [Movil, Simple, Holt, Estacional]]))
+    usados = [p para p en [N, Alfa, Beta] si usa(m.metodo, p)]
+    sin_param = si usados == [] entonces [Etiqueta(x, PANEL_Y + 360, "este método no tiene parámetros", 12, 400, GRIS)] sino []
+    params = ([Etiqueta(x, PANEL_Y + 334, "PARÁMETROS", 11, 700, GRIS)]
+              ++ sin_param
+              ++ aplanar([fila_param(m, p, x, PANEL_Y + 346 + k * 40) para p, k en usados]))
+    acciones = (boton(x, PANEL_Y + 450, w, 34, "Mejor método (menor MAPE)", PedirMejor, ACENTO, TINTA)
+                ++ boton(x, PANEL_Y + 494, w, 34,
+                         (si m.ajuste entonces "Ocultar ajuste histórico" sino "Mostrar ajuste histórico"),
+                         CambiarAjuste, BOTON, TINTA))
+    nota = [Etiqueta(x, PANEL_Y + 560, "Error: pronósticos a un paso", 11, 400, GRIS),
+            Etiqueta(x, PANEL_Y + 578, "de los meses de prueba 31 a 36", 11, 400, GRIS),
+            Etiqueta(x, PANEL_Y + 596, "(jul a dic 2026).", 11, 400, GRIS)]
+    marco ++ refs ++ metodos ++ params ++ acciones ++ nota
+
+fn fila_param(m: Mundo, p: Param, x: Flotante, y0: Flotante) -> Lista[Figura]
+    efectos: ninguno
+=
+    ([Etiqueta(x, y0 + 22, nombre_param(p), 14, 700, TINTA),
+      Letrero(x + 124, y0 + 22, texto_param(p, valor_param(m, p)), 14, TINTA)]
+     ++ boton(x + 40, y0 + 2, 34, 30, "−", Bajar(p), BOTON, TINTA)
+     ++ boton(x + 174, y0 + 2, 34, 30, "+", Subir(p), BOTON, TINTA))
+
+fn grafica(m: Mundo) -> Lista[Figura]
+    efectos: ninguno
+=
+    tp = tope(m)
+    d = demanda_de(m)
+    dem = puntos_demanda(d)
+    pts = pron_de(m)
+    marco = [Caja(GRAF_X, PANEL_Y, GRAF_ANCHO, 430, 10, BLANCO),
+             Etiqueta(GRAF_X + 16, PANEL_Y + 24, "DEMANDA MENSUAL (piezas)", 11, 700, GRIS)]
+    franjas = [Rect(px(PRUEBA_DESDE) - paso_x() / 2, GY0, 6 * paso_x(), GY1 - GY0, FRANJA_PRUEBA),
+               Rect(px(MESES + 1) - paso_x() / 2, GY0, HORIZONTE * paso_x(), GY1 - GY0, FRANJA_PRONOSTICO),
+               Letrero(px(33.5), GY0 + 14, "prueba", 10, GRIS),
+               Letrero(px(39.5), GY0 + 14, "pronóstico", 10, GRIS)]
+    guias = aplanar([guia(tp * k / 4, tp) para k en rango(5)])
+    eje_x = [Linea(GX0, GY1, GX1, GY1, 1, GRIS)] ++ aplanar([marca_enero(t) para t en [1, 13, 25, 37]])
+    ajuste = si m.ajuste entonces segmentos(ajuste_de(pts), tp, COLOR_AJUSTE, 2) sino []
+    futuro = segmentos([p para p en dem si p.mes == MESES] ++ futuro_de(pts), tp, COLOR_PRONOSTICO, 2)
+    real = segmentos(dem, tp, COLOR_DEMANDA, 2) ++ [Circulo(px(p.mes), py(p.valor, tp), 3, COLOR_DEMANDA) para p en dem]
+    marco ++ franjas ++ guias ++ eje_x ++ ajuste ++ real ++ futuro ++ leyenda()
+
+fn guia(v: Flotante, tp: Flotante) -> Lista[Figura]
+    efectos: ninguno
+    requiere: tp > 0
+=
+    [Linea(GX0, py(v, tp), GX1, py(v, tp), 1, GUIA), Etiqueta(GX0 - 46, py(v, tp) + 4, texto(v), 10, 400, GRIS)]
+
+fn marca_enero(t: Flotante) -> Lista[Figura]
+    efectos: ninguno
+=
+    [Linea(px(t), GY1, px(t), GY1 + 6, 1, GRIS), Letrero(px(t), GY1 + 20, nombre_mes(t), 10, GRIS)]
+
+# Une cada punto con el siguiente.
+fn segmentos(pts: Lista[Punto], tp: Flotante, color: Texto, grosor: Flotante) -> Lista[Figura]
+    efectos: ninguno
+    requiere: tp > 0
+=
+    segun pts
+        [a, b, ...resto] -> [Linea(px(a.mes), py(a.valor, tp), px(b.mes), py(b.valor, tp), grosor, color)] ++ segmentos([b] ++ resto, tp, color, grosor)
+        otro -> []
+
+fn leyenda() -> Lista[Figura]
+    efectos: ninguno
+=
+    y0 = PANEL_Y + 20
+    [Rect(700, y0 - 2, 18, 4, COLOR_DEMANDA),    Etiqueta(724, y0 + 4, "demanda real", 11, 400, GRIS),
+     Rect(820, y0 - 2, 18, 4, COLOR_AJUSTE),     Etiqueta(844, y0 + 4, "ajuste a un paso", 11, 400, GRIS),
+     Rect(960, y0 - 2, 18, 4, COLOR_PRONOSTICO), Etiqueta(984, y0 + 4, "pronóstico 37 a 42", 11, 400, GRIS)]
+
+# ---- la tabla de los meses 31 a 42
+
+fn tabla(m: Mundo) -> Lista[Figura]
+    efectos: ninguno
+=
+    x = GRAF_X + 16
+    marco = [Caja(GRAF_X, TABLA_Y, GRAF_ANCHO, 208, 10, BLANCO),
+             Etiqueta(x, TABLA_Y + 24, "MESES DE PRUEBA Y DE PRONÓSTICO", 11, 700, GRIS),
+             Etiqueta(x, TABLA_Y + 60, "Mes", 12, 700, TINTA),
+             Etiqueta(x, TABLA_Y + 94, "Demanda real", 12, 400, GRIS),
+             Etiqueta(x, TABLA_Y + 128, "Pronóstico", 12, 400, GRIS),
+             Etiqueta(x, TABLA_Y + 162, "Error absoluto", 12, 400, GRIS)]
+    marco ++ aplanar([columna(m, PRUEBA_DESDE + k, TABLA_X0 + k * TABLA_PASO) para k en rango(12)])
+
+fn columna(m: Mundo, t: Flotante, x: Flotante) -> Lista[Figura]
+    efectos: ninguno
+=
+    d = demanda_de(m)
+    reales = [v para v, j en d si j + 1 == t]
+    prons = [p.valor para p en pron_de(m) si p.mes == t]
+    fondo = si t > MESES entonces [Rect(x - TABLA_PASO / 2 + 2, TABLA_Y + 40, TABLA_PASO - 4, 150, FRANJA_PRONOSTICO)] sino [Rect(x - TABLA_PASO / 2 + 2, TABLA_Y + 40, TABLA_PASO - 4, 150, FRANJA_PRUEBA)]
+    mes = [Letrero(x, TABLA_Y + 60, nombre_mes(t), 11, TINTA)]
+    real = [Letrero(x, TABLA_Y + 94, entero(v), 12, COLOR_DEMANDA) para v en reales]
+    pron = [Letrero(x, TABLA_Y + 128, entero(f), 12, COLOR_PRONOSTICO) para f en prons]
+    err = [Letrero(x, TABLA_Y + 162, un_decimal(abs(v - f)), 12, TINTA) para v en reales para f en prons]
+    fondo ++ mes ++ real ++ pron ++ err
+
+# ================================================================ propiedades
+# Las funciones r_* son un cálculo propio, escrito aparte de la herramienta a partir de la especificación:
+# toman el mes t con primeros/ultimos en vez de recorrer la lista con posición, y avanzan mes por mes.
+
+fn correr(m: Mundo, pasos: Lista[Evento]) -> Mundo
+    efectos: ninguno
+=
+    segun pasos
+        [] -> m
+        [paso, ...resto] -> correr(actualizar(m, paso), resto)
+
+tipo RNivel = { l: Flotante, tr: Flotante }
+
+tipo Seg = { x1: Flotante, y1: Flotante, x2: Flotante, y2: Flotante }
+
+fn r_dem(m: Mundo) -> Lista[Flotante]
+    efectos: ninguno
+=
+    aplanar([r.demanda para r en m.refacciones si r.clave == m.sel])
+
+# D(t), o 0 si el mes no existe.
+fn r_D(d: Lista[Flotante], t: Flotante) -> Flotante
+    efectos: ninguno
+=
+    si t < 1 o t > largo(d)
+        0
+    sino
+        segun ultimos(primeros(d, t), 1)
+            [x] -> x
+            otro -> 0
+
+fn r_mov(d: Lista[Flotante], n: Flotante, t: Flotante) -> Lista[Flotante]
+    efectos: ninguno
+=
+    si t <= n o t > 42 o n < 1 entonces [] sino [suma(ultimos(primeros(d, min(t, 37) - 1), n)) / n]
+
+# [F(2), ..., F(t)] del suavizamiento simple, mes por mes.
+fn r_ses_lista(d: Lista[Flotante], a: Flotante, t: Flotante) -> Lista[Flotante]
+    efectos: ninguno
+=
+    si t <= 2
+        [r_D(d, 1)]
+    sino
+        antes = r_ses_lista(d, a, t - 1)
+        segun ultimos(antes, 1)
+            [f] -> antes ++ [a * r_D(d, t - 1) + (1 - a) * f]
+            otro -> antes
+
+fn r_ses(d: Lista[Flotante], a: Flotante, t: Flotante) -> Lista[Flotante]
+    efectos: ninguno
+=
+    si t < 2 o t > 42 entonces [] sino ultimos(r_ses_lista(d, a, min(t, 37)), 1)
+
+# [(L(1), T(1)), ..., (L(t), T(t))] de Holt.
+fn r_lt_lista(d: Lista[Flotante], a: Flotante, b: Flotante, t: Flotante) -> Lista[RNivel]
+    efectos: ninguno
+=
+    si t <= 1
+        [RNivel { l: r_D(d, 1), tr: r_D(d, 2) - r_D(d, 1) }]
+    sino
+        antes = r_lt_lista(d, a, b, t - 1)
+        segun ultimos(antes, 1)
+            [q] ->
+                l = a * r_D(d, t) + (1 - a) * (q.l + q.tr)
+                antes ++ [RNivel { l: l, tr: b * (l - q.l) + (1 - b) * q.tr }]
+            otro -> antes
+
+fn r_holt(d: Lista[Flotante], a: Flotante, b: Flotante, t: Flotante) -> Lista[Flotante]
+    efectos: ninguno
+=
+    si t < 2 o t > 42
+        []
+    sino si t <= 37
+        [q.l + q.tr para q en ultimos(r_lt_lista(d, a, b, t - 1), 1)]
+    sino
+        [q.l + (t - 36) * q.tr para q en ultimos(r_lt_lista(d, a, b, 36), 1)]
+
+fn r_est(d: Lista[Flotante], t: Flotante) -> Lista[Flotante]
+    efectos: ninguno
+=
+    si t > 12 y t <= 42 entonces [r_D(d, t - 12)] sino []
+
+fn r_pron(d: Lista[Flotante], metodo: Metodo, n: Flotante, a10: Flotante, b10: Flotante, t: Flotante) -> Lista[Flotante]
+    efectos: ninguno
+=
+    segun metodo
+        Movil -> r_mov(d, n, t)
+        Simple -> r_ses(d, a10 / 10, t)
+        Holt -> r_holt(d, a10 / 10, b10 / 10, t)
+        Estacional -> r_est(d, t)
+
+fn r_meses() -> Lista[Flotante]
+    efectos: ninguno
+=
+    [k + 1 para k en rango(42)]
+
+fn r_prueba() -> Lista[Flotante]
+    efectos: ninguno
+=
+    [31, 32, 33, 34, 35, 36]
+
+# Los seis pronósticos de los meses 31 a 36, calculando una sola vez la serie de Holt o del simple.
+fn r_f_prueba(d: Lista[Flotante], metodo: Metodo, n: Flotante, a10: Flotante, b10: Flotante) -> Lista[Flotante]
+    efectos: ninguno
+=
+    segun metodo
+        Movil -> aplanar([r_mov(d, n, t) para t en r_prueba()])
+        Simple -> [f para f, k en r_ses_lista(d, a10 / 10, 36) si k + 2 >= 31]
+        Holt -> [q.l + q.tr para q, k en r_lt_lista(d, a10 / 10, b10 / 10, 35) si k + 2 >= 31]
+        Estacional -> aplanar([r_est(d, t) para t en r_prueba()])
+
+fn r_medidas(d: Lista[Flotante], metodo: Metodo, n: Flotante, a10: Flotante, b10: Flotante) -> Medidas
+    efectos: ninguno
+=
+    ps = [Par { mes: t, real: r_D(d, t), pron: f } para t, i en r_prueba() para f, j en r_f_prueba(d, metodo, n, a10, b10) si i == j]
+    k = largo(ps)
+    si k == 0
+        Medidas { mape: 0, mae: 0, sesgo: 0 }
+    sino
+        Medidas { mape: suma([abs(q.real - q.pron) / q.real para q en ps]) / k * 100, mae: suma([abs(q.real - q.pron) para q en ps]) / k, sesgo: suma([q.pron - q.real para q en ps]) / k }
+
+fn r_med(m: Mundo) -> Medidas
+    efectos: ninguno
+=
+    r_medidas(r_dem(m), m.metodo, m.n, m.alfa10, m.beta10)
+
+fn cerca(a: Flotante, b: Flotante) -> Bool
+    efectos: ninguno
+=
+    abs(a - b) <= 0.000001 * max(1, abs(b))
+
+fn iguales(xs: Lista[Flotante], ys: Lista[Flotante]) -> Bool
+    efectos: ninguno
+=
+    largo(xs) == largo(ys) y todas([cerca(x, yv) para x, i en xs para yv, j en ys si i == j])
+
+fn valores_mes(pts: Lista[Punto], t: Flotante) -> Lista[Flotante]
+    efectos: ninguno
+=
+    [p.valor para p en pts si p.mes == t]
+
+# La herramienta da, mes por mes, lo mismo que el cálculo propio, y ningún mes fuera de 1 ... 42.
+fn coincide(m: Mundo) -> Bool
+    efectos: ninguno
+=
+    pts = pron_de(m)
+    d = r_dem(m)
+    todas([iguales(valores_mes(pts, t), r_pron(d, m.metodo, m.n, m.alfa10, m.beta10, t)) para t en r_meses()]) y [p para p en pts si p.mes < 1 o p.mes > 42] == []
+
+# Un decimal, armado con la parte entera y la décima.
+fn r_un_decimal(x: Flotante) -> Texto
+    efectos: ninguno
+=
+    r = redondear(abs(x), 1)
+    cuerpo = texto(piso(r)) ++ "." ++ texto(redondear((r - piso(r)) * 10, 0))
+    si r == 0 entonces "0.0" sino si x < 0 entonces "-" ++ cuerpo sino cuerpo
+
+fn r_signo(x: Flotante) -> Texto
+    efectos: ninguno
+=
+    si redondear(abs(x), 1) == 0 entonces "0.0" sino si x > 0 entonces "+" ++ r_un_decimal(x) sino r_un_decimal(x)
+
+fn r_metodo_texto(m: Mundo) -> Texto
+    efectos: ninguno
+=
+    segun m.metodo
+        Movil -> "Promedio móvil n " ++ texto(m.n)
+        Simple -> "Suavizamiento simple α 0." ++ texto(m.alfa10)
+        Holt -> "Holt α 0." ++ texto(m.alfa10) ++ " β 0." ++ texto(m.beta10)
+        Estacional -> "Estacional ingenuo"
+
+# Dos textos seguidos en la pantalla: un valor y su nombre.
+fn junto(ts: Lista[Texto], a: Texto, b: Texto) -> Bool
+    efectos: ninguno
+=
+    alguna([t == a y ultimos(primeros(ts, k + 2), 1) == [b] para t, k en ts])
+
+fn con_demanda(m: Mundo, d: Lista[Flotante]) -> Mundo
+    efectos: ninguno
+=
+    m con { refacciones: [r con { demanda: d } para r en m.refacciones] }
+
+fn con_ref(clave: Texto, metodo: Metodo, n: Flotante, a10: Flotante, b10: Flotante) -> Mundo
+    efectos: ninguno
+=
+    mundo_inicial() con { sel: clave, metodo: metodo, n: n, alfa10: a10, beta10: b10 }
+
+fn r_todos_metodos() -> Lista[Metodo]
+    efectos: ninguno
+=
+    [Movil, Simple, Holt, Estacional]
+
+# ---- el mejor método, con el cálculo propio
+
+fn r_candidatos(m: Mundo) -> Lista[Candidato]
+    efectos: ninguno
+=
+    d = r_dem(m)
+    ds = [1, 2, 3, 4, 5, 6, 7, 8, 9]
+    movs = [Candidato { metodo: Movil, n: n, alfa10: 0, beta10: 0, mape: r_medidas(d, Movil, n, 0, 0).mape } para n en [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]]
+    sims = [Candidato { metodo: Simple, n: 0, alfa10: a, beta10: 0, mape: r_medidas(d, Simple, 0, a, 0).mape } para a en ds]
+    hols = [Candidato { metodo: Holt, n: 0, alfa10: a, beta10: b, mape: r_medidas(d, Holt, 0, a, b).mape } para a en ds para b en ds]
+    movs ++ sims ++ hols ++ [Candidato { metodo: Estacional, n: 0, alfa10: 0, beta10: 0, mape: r_medidas(d, Estacional, 0, 0, 0).mape }]
+
+# El candidato describe la configuración del mundo, mirando solo los parámetros que su método usa.
+fn describe(c: Candidato, m: Mundo) -> Bool
+    efectos: ninguno
+=
+    segun c.metodo
+        Movil -> m.metodo == Movil y m.n == c.n
+        Simple -> m.metodo == Simple y m.alfa10 == c.alfa10
+        Holt -> m.metodo == Holt y m.alfa10 == c.alfa10 y m.beta10 == c.beta10
+        Estacional -> m.metodo == Estacional
+
+# ---- figuras
+
+fn seg_de(f: Figura, c: Texto) -> Lista[Seg]
+    efectos: ninguno
+=
+    segun f
+        Linea(a, b, a2, b2, g, col) -> si col == c entonces [Seg { x1: a, y1: b, x2: a2, y2: b2 }] sino []
+        Circulo(a, b, rad, col) -> si col == c entonces [Seg { x1: a, y1: b, x2: a, y2: b }] sino []
+        Rect(..) | Letrero(..) | Etiqueta(..) | Caja(..) | Zona(..) -> []
+
+fn lineas(fs: Lista[Figura], c: Texto) -> Lista[Seg]
+    efectos: ninguno
+=
+    [s para s en aplanar([seg_de(f, c) para f en fs]) si s.x1 != s.x2 o s.y1 != s.y2]
+
+fn circulos(fs: Lista[Figura], c: Texto) -> Lista[Seg]
+    efectos: ninguno
+=
+    [s para s en aplanar([seg_de(f, c) para f en fs]) si s.x1 == s.x2 y s.y1 == s.y2]
+
+fn r_x(t: Flotante) -> Flotante
+    efectos: ninguno
+=
+    390 + (t - 0.5) * (806 / 42)
+
+fn r_y(v: Flotante, tp: Flotante) -> Flotante
+    efectos: ninguno
+=
+    508 - (min(max(v, 0), tp) / tp) * 322
+
+fn r_dibujados(m: Mundo) -> Lista[Flotante]
+    efectos: ninguno
+=
+    d = r_dem(m)
+    vistos = si m.ajuste entonces [k + 2 para k en rango(35)] sino []
+    d ++ aplanar([r_pron(d, m.metodo, m.n, m.alfa10, m.beta10, t) para t en vistos ++ [37, 38, 39, 40, 41, 42]])
+
+fn r_tope(m: Mundo) -> Flotante
+    efectos: ninguno
+=
+    mx = mayor_de(r_dibujados(m), 0)
+    menor_de([k * 50 para k en rango(400) si k >= 1 y k * 500 >= 11 * mx], 0)
+
+fn r_nombre_mes(t: Flotante) -> Texto
+    efectos: ninguno
+=
+    segun ultimos(primeros(["jul 2026", "ago 2026", "sep 2026", "oct 2026", "nov 2026", "dic 2026", "ene 2027", "feb 2027", "mar 2027", "abr 2027", "may 2027", "jun 2027"], t - 30), 1)
+        [s] -> s
+        otro -> "?"
+
+fn textos_columna(m: Mundo, t: Flotante) -> Lista[Texto]
+    efectos: ninguno
+=
+    textos_en(columna(m, t, 0))
+
+fn franja_de(f: Figura) -> Lista[Flotante]
+    efectos: ninguno
+=
+    segun f
+        Rect(a, b, w, h, col) -> si (col == "#fbf0d9" o col == "#e2f3e8") y cerca(w, 6 * 806 / 42) entonces [a] sino []
+        Linea(..) | Circulo(..) | Letrero(..) | Etiqueta(..) | Caja(..) | Zona(..) -> []
+
+fn fila_esperada(m: Mundo, d: Lista[Flotante], t: Flotante) -> Lista[Texto]
+    efectos: ninguno
+=
+    fs = r_pron(d, m.metodo, m.n, m.alfa10, m.beta10, t)
+    pron = [texto(redondear(f, 0)) para f en fs]
+    si t <= 36
+        [r_nombre_mes(t), texto(r_D(d, t))] ++ pron ++ [r_un_decimal(abs(r_D(d, t) - f)) para f en fs]
+    sino
+        [r_nombre_mes(t)] ++ pron
+
+# ================================================================ estado y botones
+
+propiedad "estado inicial: FX-10, promedio móvil, n 3, α 0.3, β 0.1, ajuste visible, sin aviso"
+    para todo k: Flotante
+        m = mundo_inicial()
+        m.sel == "FX-10" y m.metodo == Movil y m.n == 3 y m.alfa10 == 3 y m.beta10 == 1 y m.ajuste y m.aviso == [] y [r.clave para r en m.refacciones] == ["FX-10", "BD-22", "SL-05"] y todas([largo(r.demanda) == 36 para r en m.refacciones])
+
+propiedad "los parámetros nunca salen de sus rangos: n de 2 a 12, α y β de 0.1 a 0.9, en pasos enteros"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        m.n >= 2 y m.n <= 12 y m.n == piso(m.n) y m.alfa10 >= 1 y m.alfa10 <= 9 y m.alfa10 == piso(m.alfa10) y m.beta10 >= 1 y m.beta10 <= 9 y m.beta10 == piso(m.beta10)
+
+propiedad "n sube y baja de 1 en 1 entre 2 y 12; en el límite no cambia nada y deja un aviso"
+    para todo r: Recorrido, nn: Flotante entre 2 y 12
+        m = correr(mundo_inicial(), r) con { metodo: Movil, n: piso(nn) }
+        sube = actualizar(m, Subir(N))
+        baja = actualizar(m, Bajar(N))
+        bien_sube = (m.n < 12 y sube == m con { n: m.n + 1, aviso: [] }) o (m.n == 12 y sube == m con { aviso: sube.aviso } y largo(sube.aviso) == 1 y todas([incluye(t, "máximo (12)") para t en sube.aviso]))
+        bien_baja = (m.n > 2 y baja == m con { n: m.n - 1, aviso: [] }) o (m.n == 2 y baja == m con { aviso: baja.aviso } y largo(baja.aviso) == 1 y todas([incluye(t, "mínimo (2)") para t en baja.aviso]))
+        bien_sube y bien_baja
+
+propiedad "α sube y baja de 0.1 en 0.1 entre 0.1 y 0.9; en el límite avisa y no cambia"
+    para todo r: Recorrido, a: Flotante entre 1 y 9, metodo: Metodo
+        m = correr(mundo_inicial(), r) con { metodo: (si metodo == Holt entonces Holt sino Simple), alfa10: piso(a) }
+        sube = actualizar(m, Subir(Alfa))
+        baja = actualizar(m, Bajar(Alfa))
+        bien_sube = (m.alfa10 < 9 y sube == m con { alfa10: m.alfa10 + 1, aviso: [] }) o (m.alfa10 == 9 y sube == m con { aviso: sube.aviso } y todas([incluye(t, "máximo (0.9)") para t en sube.aviso]) y sube.aviso != [])
+        bien_baja = (m.alfa10 > 1 y baja == m con { alfa10: m.alfa10 - 1, aviso: [] }) o (m.alfa10 == 1 y baja == m con { aviso: baja.aviso } y todas([incluye(t, "mínimo (0.1)") para t en baja.aviso]) y baja.aviso != [])
+        bien_sube y bien_baja
+
+propiedad "β sube y baja de 0.1 en 0.1 entre 0.1 y 0.9 con Holt; en el límite avisa y no cambia"
+    para todo r: Recorrido, b: Flotante entre 1 y 9
+        m = correr(mundo_inicial(), r) con { metodo: Holt, beta10: piso(b) }
+        sube = actualizar(m, Subir(Beta))
+        baja = actualizar(m, Bajar(Beta))
+        bien_sube = (m.beta10 < 9 y sube == m con { beta10: m.beta10 + 1, aviso: [] }) o (m.beta10 == 9 y sube == m con { aviso: sube.aviso } y todas([incluye(t, "máximo (0.9)") para t en sube.aviso]) y sube.aviso != [])
+        bien_baja = (m.beta10 > 1 y baja == m con { beta10: m.beta10 - 1, aviso: [] }) o (m.beta10 == 1 y baja == m con { aviso: baja.aviso } y todas([incluye(t, "mínimo (0.1)") para t en baja.aviso]) y baja.aviso != [])
+        bien_sube y bien_baja
+
+propiedad "los botones de un parámetro solo se dibujan si el método elegido lo usa"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        zs = zonas_en(dibujar(m))
+        hay = [alguna([z == Subir(p) para z en zs]) y alguna([z == Bajar(p) para z en zs]) para p en [N, Alfa, Beta]]
+        ninguno_hay = [no alguna([z == Subir(p) o z == Bajar(p) para z en zs]) para p en [N, Alfa, Beta]]
+        segun m.metodo
+            Movil -> hay == [verdadero, falso, falso] y ninguno_hay == [falso, verdadero, verdadero]
+            Simple -> hay == [falso, verdadero, falso] y ninguno_hay == [verdadero, falso, verdadero]
+            Holt -> hay == [falso, verdadero, verdadero] y ninguno_hay == [verdadero, falso, falso]
+            Estacional -> ninguno_hay == [verdadero, verdadero, verdadero]
+
+propiedad "un parámetro que el método no usa no cambia con subir o bajar"
+    para todo r: Recorrido, p: Param, sube: Bool
+        m = correr(mundo_inicial(), r)
+        usado = segun m.metodo
+            Movil -> p == N
+            Simple -> p == Alfa
+            Holt -> p != N
+            Estacional -> falso
+        usado o actualizar(m, si sube entonces Subir(p) sino Bajar(p)) == m
+
+propiedad "siempre se puede elegir cada refacción y cada método, pedir el mejor y mostrar u ocultar el ajuste"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        zs = zonas_en(dibujar(m))
+        cuenta = [largo([z para z en zs si z == ev]) para ev en [Elegir("FX-10"), Elegir("BD-22"), Elegir("SL-05"), Usar(Movil), Usar(Simple), Usar(Holt), Usar(Estacional), PedirMejor, CambiarAjuste]]
+        cuenta == [1, 1, 1, 1, 1, 1, 1, 1, 1]
+
+propiedad "cambiar de refacción conserva el método y sus parámetros; elegir un método conserva la refacción y los parámetros"
+    para todo r: Recorrido, clave: Texto, metodo: Metodo
+        m = correr(mundo_inicial(), r)
+        d = actualizar(m, Elegir(clave))
+        existe = alguna([ref.clave == clave para ref en m.refacciones])
+        ((existe y d == m con { sel: clave, aviso: [] }) o (no existe y d == m)) y actualizar(m, Usar(metodo)) == m con { metodo: metodo, aviso: [] }
+
+propiedad "mostrar u ocultar el ajuste solo cambia esa opción, y dos veces deja todo igual"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        d = actualizar(m, CambiarAjuste)
+        d == m con { ajuste: no m.ajuste, aviso: [] } y actualizar(d, CambiarAjuste) == m con { aviso: [] }
+
+propiedad "un aviso nuevo solo sale de un botón en su límite: no cambia nada más, se ve en la pantalla y se puede cerrar"
+    para todo r: Recorrido, e: Evento
+        m = correr(mundo_inicial(), r)
+        d = actualizar(m, e)
+        cerrar = actualizar(m, CerrarAviso) == m con { aviso: [] } y textos_en(avisos(m con { aviso: [] })) == []
+        cerrar y (d.aviso == [] o d == m o ((e es Subir | Bajar) y d == m con { aviso: d.aviso } y todas([alguna([t == a para t en textos_en(dibujar(d))]) para a en d.aviso])))
+
+# ================================================================ los métodos contra el cálculo propio
+
+propiedad "promedio móvil: F(t) = promedio de los n meses anteriores, para t > n; 37 a 42 repiten el promedio de los últimos n"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r) con { metodo: Movil }
+        coincide(m)
+
+propiedad "suavizamiento simple: F(2) = D(1), F(t+1) = α·D(t) + (1 − α)·F(t); 37 a 42 repiten F(37)"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r) con { metodo: Simple }
+        coincide(m)
+
+propiedad "Holt: nivel y tendencia mes por mes; F(t+1) = L(t) + T(t) y F(36 + h) = L(36) + h·T(36)"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r) con { metodo: Holt }
+        coincide(m)
+
+propiedad "estacional ingenuo: F(t) = D(t − 12) para t > 12"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r) con { metodo: Estacional }
+        coincide(m)
+
+propiedad "el ajuste existe justo en los meses que define cada método y el pronóstico en los meses 37 a 42"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        meses = [p.mes para p en pron_de(m)]
+        desde = segun m.metodo
+            Movil -> m.n + 1
+            Simple -> 2
+            Holt -> 2
+            Estacional -> 13
+        meses == [k + desde para k en rango(43 - desde)]
+
+propiedad "a un paso: cambiar la demanda del mes t0 no cambia ningún pronóstico hasta t0 (salvo F(2) de Holt, que vale D(2))"
+    para todo r: Recorrido, t0: Flotante entre 1 y 36, v: Flotante entre 1 y 900
+        m = correr(mundo_inicial(), r)
+        t = piso(t0)
+        d2 = [(si j + 1 == t entonces v sino x) para x, j en r_dem(m)]
+        m2 = con_demanda(m, d2)
+        excepto = si m.metodo == Holt entonces 2 sino 0
+        [p para p en pron_de(m) si p.mes <= t y p.mes != excepto] == [p para p en pron_de(m2) si p.mes <= t y p.mes != excepto]
+
+propiedad "los seis meses de pronóstico: iguales en móvil y simple, una recta en Holt, el año anterior en estacional"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        d = r_dem(m)
+        fut = [p.valor para p en futuro_de(pron_de(m))]
+        segun fut
+            [f1, f2, f3, f4, f5, f6] ->
+                segun m.metodo
+                    Movil | Simple -> fut == [f1, f1, f1, f1, f1, f1]
+                    Holt -> todas([cerca(f - f1, k * (f2 - f1)) para f, k en fut])
+                    Estacional -> fut == [r_D(d, 25), r_D(d, 26), r_D(d, 27), r_D(d, 28), r_D(d, 29), r_D(d, 30)]
+            otro -> falso
+
+propiedad "con demanda constante todos los métodos pronostican esa constante y el error es cero"
+    para todo r: Recorrido, c: Flotante entre 1 y 900, metodo: Metodo
+        m = con_demanda(correr(mundo_inicial(), r) con { metodo: metodo }, [c para k en rango(36)])
+        ts = textos_en(encabezado(m))
+        todas([cerca(p.valor, c) para p en pron_de(m)]) y junto(ts, "0.0%", "MAPE (jul a dic 2026)") y junto(ts, "0.0", "MAE (piezas)") y junto(ts, "0.0", "sesgo (piezas)")
+
+propiedad "con demanda en línea recta, Holt la sigue sin error con cualquier α y β"
+    para todo r: Recorrido, a: Flotante entre 1 y 400, b: Flotante entre 0 y 15
+        m = con_demanda(correr(mundo_inicial(), r) con { metodo: Holt }, [a + b * (k + 1) para k en rango(36)])
+        todas([abs(p.valor - (a + b * p.mes)) <= 0.0001 para p en pron_de(m)]) y medidas_de(m).mae <= 0.0001
+
+# ================================================================ números a mano (calculados aparte)
+
+propiedad "a mano: FX-10 con promedio móvil de 3, F(31) = (493 + 586 + 573) / 3, F(4) = 455 y F(37) a F(42) = (508 + 523 + 490) / 3 = 507"
+    para todo k: Flotante
+        pts = pron_de(con_ref("FX-10", Movil, 3, 3, 1))
+        iguales(valores_mes(pts, 31), [550.6666666667]) y [p.valor para p en futuro_de(pts)] == [507, 507, 507, 507, 507, 507] y valores_mes(pts, 3) == [] y valores_mes(pts, 4) == [455]
+
+propiedad "a mano: BD-22 con suavizamiento simple α 0.3, F(2) = 158, F(3) = 159.2, F(31) = 129.342168, F(42) = 117.324173"
+    para todo k: Flotante
+        pts = pron_de(con_ref("BD-22", Simple, 3, 3, 1))
+        iguales(valores_mes(pts, 2), [158]) y iguales(valores_mes(pts, 3), [159.2]) y todas([abs(f - 129.3421684742) <= 0.000001 para f en valores_mes(pts, 31)]) y todas([abs(f - 117.324173) <= 0.000001 para f en valores_mes(pts, 42)]) y largo(valores_mes(pts, 42)) == 1
+
+propiedad "a mano: SL-05 con Holt α 0.3 β 0.1, F(2) = 104, F(3) = 2·104 − 82 = 126, F(37) = 100.388119 y F(42) = 96.314076"
+    para todo k: Flotante
+        pts = pron_de(con_ref("SL-05", Holt, 3, 3, 1))
+        iguales(valores_mes(pts, 2), [104]) y iguales(valores_mes(pts, 3), [126]) y todas([abs(f - 96.31407601) <= 0.000001 para f en valores_mes(pts, 42)]) y todas([abs(f - 100.388119) <= 0.000001 para f en valores_mes(pts, 37)]) y largo(valores_mes(pts, 37)) == 1
+
+propiedad "a mano: FX-10 estacional, F(13) = 445 y los meses 37 a 42 son 583, 549, 629, 493, 586, 573"
+    para todo k: Flotante
+        pts = pron_de(con_ref("FX-10", Estacional, 3, 3, 1))
+        valores_mes(pts, 13) == [445] y valores_mes(pts, 12) == [] y [p.valor para p en futuro_de(pts)] == [583, 549, 629, 493, 586, 573]
+
+propiedad "a mano: encabezado inicial de FX-10: MAPE 5.1%, MAE 25.4, sesgo +20.0, total 3042"
+    para todo k: Flotante
+        ts = textos_en(encabezado(mundo_inicial()))
+        junto(ts, "5.1%", "MAPE (jul a dic 2026)") y junto(ts, "25.4", "MAE (piezas)") y junto(ts, "+20.0", "sesgo (piezas)") y junto(ts, "3042", "total ene a jun 2027 (piezas)") y alguna([t == "Promedio móvil n 3" para t en ts]) y alguna([t == "FX-10 · Filtro de aceite FX-10" para t en ts])
+
+propiedad "a mano: SL-05 estacional: MAPE 12.6%, MAE 12.2, sesgo -10.5, total 809"
+    para todo k: Flotante
+        ts = textos_en(encabezado(con_ref("SL-05", Estacional, 3, 3, 1)))
+        junto(ts, "12.6%", "MAPE (jul a dic 2026)") y junto(ts, "12.2", "MAE (piezas)") y junto(ts, "-10.5", "sesgo (piezas)") y junto(ts, "809", "total ene a jun 2027 (piezas)")
+
+propiedad "a mano: BD-22 con Holt α 0.3 β 0.1: MAPE 14.5%, MAE 16.7, sesgo +2.8, total 653"
+    para todo k: Flotante
+        ts = textos_en(encabezado(con_ref("BD-22", Holt, 3, 3, 1)))
+        junto(ts, "14.5%", "MAPE (jul a dic 2026)") y junto(ts, "16.7", "MAE (piezas)") y junto(ts, "+2.8", "sesgo (piezas)") y junto(ts, "653", "total ene a jun 2027 (piezas)") y alguna([t == "Holt α 0.3 β 0.1" para t en ts])
+
+propiedad "a mano: el mejor método es simple α 0.1 en FX-10, Holt α 0.1 β 0.2 en BD-22 y estacional en SL-05; con demanda constante todos empatan en 0 y gana móvil n 2"
+    para todo k: Flotante
+        fx = actualizar(mundo_inicial(), PedirMejor)
+        bd = actualizar(mundo_inicial() con { sel: "BD-22" }, PedirMejor)
+        sl = actualizar(mundo_inicial() con { sel: "SL-05" }, PedirMejor)
+        plano = actualizar(con_demanda(mundo_inicial() con { metodo: Holt, n: 7 }, [100 para j en rango(36)]), PedirMejor)
+        plano.metodo == Movil y plano.n == 2 y fx.metodo == Simple y fx.alfa10 == 1 y bd.metodo == Holt y bd.alfa10 == 1 y bd.beta10 == 2 y sl.metodo == Estacional y junto(textos_en(encabezado(fx)), "3.7%", "MAPE (jul a dic 2026)") y junto(textos_en(encabezado(bd)), "12.2%", "MAPE (jul a dic 2026)") y texto_metodo(bd) == "Holt α 0.1 β 0.2"
+
+propiedad "a mano: la tabla inicial dice jul 2026, 520, 551, 30.7 en el mes 31 y ene 2027, 507 en el 37"
+    para todo k: Flotante
+        textos_columna(mundo_inicial(), 31) == ["jul 2026", "520", "551", "30.7"] y textos_columna(mundo_inicial(), 37) == ["ene 2027", "507"]
+
+propiedad "a mano: el eje de FX-10 inicial llega a 700 (629 · 1.1 = 691.9) y el de BD-22 a 200 (163 · 1.1 = 179.3); con demanda constante de 500, a 550, y de 1500, a 1650 (1.1 · 1500 da 1650.0000000000002 en flotante)"
+    para todo k: Flotante
+        g = [t para t en textos_en(grafica(mundo_inicial())) si t == "0" o t == "175" o t == "350" o t == "525" o t == "700"]
+        bd = [t para t en textos_en(grafica(mundo_inicial() con { sel: "BD-22" })) si t == "0" o t == "50" o t == "100" o t == "150" o t == "200"]
+        quinientos = con_demanda(mundo_inicial(), [500 para j en rango(36)])
+        mil_quinientos = con_demanda(mundo_inicial(), [1500 para j en rango(36)])
+        tope(quinientos) == 550 y tope(mil_quinientos) == 1650 y tope(mundo_inicial()) == 700 y g == ["0", "175", "350", "525", "700"] y bd == ["0", "50", "100", "150", "200"]
+
+# ================================================================ el encabezado: un número, una propiedad
+
+propiedad "el encabezado muestra el MAPE de los meses 31 a 36 con un decimal y %"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        junto(textos_en(encabezado(m)), r_un_decimal(r_med(m).mape) ++ "%", "MAPE (jul a dic 2026)")
+
+propiedad "el encabezado muestra el MAE de los meses 31 a 36 con un decimal"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        junto(textos_en(encabezado(m)), r_un_decimal(r_med(m).mae), "MAE (piezas)")
+
+propiedad "el encabezado muestra el sesgo (pronóstico menos real) con un decimal y signo"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        junto(textos_en(encabezado(m)), r_signo(r_med(m).sesgo), "sesgo (piezas)")
+
+propiedad "el encabezado muestra el total pronosticado de los meses 37 a 42 en piezas enteras"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        d = r_dem(m)
+        total = suma(aplanar([r_pron(d, m.metodo, m.n, m.alfa10, m.beta10, t) para t en [37, 38, 39, 40, 41, 42]]))
+        junto(textos_en(encabezado(m)), texto(redondear(total, 0)), "total ene a jun 2027 (piezas)")
+
+propiedad "el encabezado nombra la refacción y el método con sus parámetros"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        nombre = aplanar([[ref.clave ++ " · " ++ ref.nombre] para ref en m.refacciones si ref.clave == m.sel])
+        primeros(textos_en(encabezado(m)), 3) == ["PRONÓSTICO DE DEMANDA · ALMACÉN DE REFACCIONES · datos inventados"] ++ nombre ++ [r_metodo_texto(m)] y largo(nombre) == 1
+
+propiedad "el panel muestra el valor de cada parámetro que el método usa"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        ts = textos_en(controles(m))
+        segun m.metodo
+            Movil -> junto(ts, "n", texto(m.n))
+            Simple -> junto(ts, "α", "0." ++ texto(m.alfa10))
+            Holt -> junto(ts, "α", "0." ++ texto(m.alfa10)) y junto(ts, "β", "0." ++ texto(m.beta10))
+            Estacional -> alguna([t == "este método no tiene parámetros" para t en ts])
+
+# ================================================================ el mejor método
+
+propiedad "el mejor método tiene el menor MAPE de todas las combinaciones; con empate gana la primera en el orden"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        d = actualizar(m, PedirMejor)
+        cs = r_candidatos(m)
+        elegido = r_med(d).mape
+        posicion = [k para c, k en cs si describe(c, d)]
+        segun posicion
+            [k] -> todas([c.mape >= elegido para c en cs]) y todas([c.mape > elegido para c, j en cs si j < k])
+            otro -> falso
+
+propiedad "el mejor método no cambia la refacción, la vista ni los parámetros que no usa, y pedirlo dos veces da lo mismo"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        d = actualizar(m, PedirMejor)
+        quietos = segun d.metodo
+            Movil -> d.alfa10 == m.alfa10 y d.beta10 == m.beta10
+            Simple -> d.n == m.n y d.beta10 == m.beta10
+            Holt -> d.n == m.n
+            Estacional -> d.n == m.n y d.alfa10 == m.alfa10 y d.beta10 == m.beta10
+        quietos y d.sel == m.sel y d.ajuste == m.ajuste y d.aviso == [] y actualizar(d, PedirMejor) == d
+
+# ================================================================ la gráfica
+
+propiedad "el eje vertical llega al menor múltiplo de 50 que es al menos 1.1 veces el mayor valor dibujado"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        tope(m) == r_tope(m)
+
+propiedad "cinco líneas guía igualmente espaciadas de 0 al tope, cada una con su rótulo"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        tp = r_tope(m)
+        guias = lineas(grafica(m), "#dfe3e8")
+        esperadas = [tp * k / 4 para k en rango(5)]
+        ts = textos_en(grafica(m))
+        largo(guias) == 5 y todas([cerca(s.y1, r_y(v, tp)) y s.y1 == s.y2 para s, i en guias para v, j en esperadas si i == j]) y todas([alguna([t == texto(v) para t en ts]) para v en esperadas])
+
+propiedad "la demanda real es una línea con un punto en cada uno de los 36 meses"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        tp = r_tope(m)
+        d = r_dem(m)
+        pts = circulos(grafica(m), "#2f6fb3")
+        largo(pts) == 36 y largo(lineas(grafica(m), "#2f6fb3")) == 35 y todas([cerca(s.x1, r_x(k + 1)) y cerca(s.y1, r_y(x, tp)) para s, i en pts para x, k en d si i == k])
+
+propiedad "el pronóstico es una línea de 6 tramos que empieza en el punto del mes 36 y llega al mes 42"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        tp = r_tope(m)
+        d = r_dem(m)
+        segs = lineas(grafica(m), "#2e8b57")
+        primero = primeros(segs, 1)
+        largo(segs) == 6 y todas([cerca(s.x1, r_x(36)) y cerca(s.y1, r_y(r_D(d, 36), tp)) para s en primero]) y todas([cerca(s.x2, r_x(42)) para s en ultimos(segs, 1)]) y primero != []
+
+propiedad "el ajuste se dibuja como línea solo si se muestra, con un tramo menos que sus meses"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        tramos = largo(lineas(grafica(m), "#e07b26"))
+        meses = largo([p para p en pron_de(m) si p.mes <= 36])
+        (m.ajuste y tramos == meses - 1) o (no m.ajuste y tramos == 0)
+
+propiedad "el eje horizontal marca ene 2024 a ene 2027, las franjas cubren los meses 31 a 36 y 37 a 42, y la leyenda nombra los tres colores"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        fs = grafica(m)
+        ts = textos_en(fs)
+        franjas = aplanar([franja_de(f) para f en fs])
+        eneros = [t para t en ts si empieza_con(t, "ene ")] == ["ene 2024", "ene 2025", "ene 2026", "ene 2027"]
+        eneros y franjas == [r_x(31) - 806 / 84, r_x(37) - 806 / 84] y alguna([t == "demanda real" para t en ts]) y alguna([t == "ajuste a un paso" para t en ts]) y alguna([t == "pronóstico 37 a 42" para t en ts])
+
+
+# ================================================================ la tabla
+
+propiedad "la tabla muestra cada mes 31 a 42: nombre, real (vacía en 37 a 42), pronóstico entero y error absoluto"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        d = r_dem(m)
+        bien = [textos_columna(m, t) == fila_esperada(m, d, t) para t en [31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42]]
+        todas(bien) y largo([t para t en textos_en(tabla(m)) si t == "jul 2026" o t == "jun 2027"]) == 2
+

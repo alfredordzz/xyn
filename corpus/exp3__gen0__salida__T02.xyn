@@ -1,0 +1,35 @@
+# registro: produccion
+# T02. Cobertura de inventario en días. Datos inventados.
+
+tipo ErrorCobertura =
+    | SinDemanda
+
+tipo Inventario = { sku: Texto, existencia: Decimal, demanda_diaria: Decimal }
+
+fn cobertura(i: Inventario) -> Resultado[Decimal, ErrorCobertura]
+    efectos: ninguno
+=
+    si i.demanda_diaria == 0
+        error(SinDemanda)
+    sino
+        ok(i.existencia / i.demanda_diaria)
+
+fn esta_en_riesgo(i: Inventario, minimo_dias: Decimal) -> Bool
+    efectos: ninguno
+=
+    segun cobertura(i)
+        ok(dias) -> dias < minimo_dias
+        error(SinDemanda) -> falso
+
+fn en_riesgo(xs: Lista[Inventario], minimo_dias: Decimal) -> Lista[Texto]
+    efectos: ninguno
+=
+    [x.sku para x en xs si esta_en_riesgo(x, minimo_dias)]
+
+propiedad "sin demanda la cobertura siempre es un error"
+    para todo q: Decimal
+        cobertura(Inventario { sku: "MP-100", existencia: q, demanda_diaria: 0 }) == error(SinDemanda)
+
+propiedad "un artículo sin demanda nunca está en riesgo"
+    para todo q: Decimal, m: Decimal
+        en_riesgo([Inventario { sku: "MP-200", existencia: q, demanda_diaria: 0 }], m) == []

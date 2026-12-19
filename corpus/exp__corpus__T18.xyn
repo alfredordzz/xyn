@@ -1,0 +1,23 @@
+# registro: produccion
+# T18. Citas de recepción en andén. Todos los datos son inventados.
+
+tipo Cita = { proveedor: Texto, hora_inicio: Decimal, duracion: Decimal }
+
+fn termina(c: Cita) -> Decimal
+    efectos: ninguno
+=
+    c.hora_inicio + c.duracion
+
+fn se_traslapan(a: Cita, b: Cita) -> Bool
+    efectos: ninguno
+=
+    a.hora_inicio < termina(b) y b.hora_inicio < termina(a)
+
+fn citas_tarde(xs: Lista[Cita], cierre: Decimal) -> Lista[Texto]
+    efectos: ninguno
+=
+    [c.proveedor para c en xs si termina(c) > cierre]
+
+propiedad "el traslape es simétrico"
+    para todo h1: Decimal, d1: Decimal, h2: Decimal, d2: Decimal
+        se_traslapan(Cita { proveedor: "A", hora_inicio: h1, duracion: d1 }, Cita { proveedor: "B", hora_inicio: h2, duracion: d2 }) == se_traslapan(Cita { proveedor: "B", hora_inicio: h2, duracion: d2 }, Cita { proveedor: "A", hora_inicio: h1, duracion: d1 })

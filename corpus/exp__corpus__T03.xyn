@@ -1,0 +1,30 @@
+# registro: produccion
+# T03. Órdenes vencidas y entrega a tiempo. Todos los datos son inventados.
+
+tipo Orden = { folio: Texto, dia_compromiso: Decimal, dia_entrega: Decimal, cantidad: Decimal }
+
+tipo ErrorOrdenes =
+    | SinOrdenes
+
+fn dias_atraso(ord: Orden) -> Decimal
+    efectos: ninguno
+    asegura: resultado >= 0
+=
+    max(0, ord.dia_entrega - ord.dia_compromiso)
+
+fn vencidas(xs: Lista[Orden]) -> Lista[Texto]
+    efectos: ninguno
+=
+    [x.folio para x en xs si dias_atraso(x) > 0]
+
+fn tasa_a_tiempo(xs: Lista[Orden]) -> Resultado[Decimal, ErrorOrdenes]
+    efectos: ninguno
+=
+    si largo(xs) == 0
+        error(SinOrdenes)
+    sino
+        ok(largo([x para x en xs si dias_atraso(x) == 0]) / largo(xs) * 100)
+
+propiedad "el atraso nunca es negativo"
+    para todo c: Decimal, e: Decimal
+        dias_atraso(Orden { folio: "X", dia_compromiso: c, dia_entrega: e, cantidad: 1 }) >= 0

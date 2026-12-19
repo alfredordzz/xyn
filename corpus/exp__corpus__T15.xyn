@@ -1,0 +1,36 @@
+# registro: produccion
+# T15. Calificación de proveedores. Todos los datos son inventados.
+
+tipo Calificacion =
+    | Confiable
+    | EnObservacion
+    | Critico
+
+tipo Proveedor = { nombre: Texto, a_tiempo: Decimal, calidad: Decimal }
+
+fn calificar(a_tiempo: Decimal, calidad: Decimal) -> Calificacion
+    efectos: ninguno
+=
+    si a_tiempo < 80 o calidad < 80
+        Critico
+    sino si a_tiempo >= 95 y calidad >= 95
+        Confiable
+    sino
+        EnObservacion
+
+fn criticos(xs: Lista[Proveedor]) -> Lista[Texto]
+    efectos: ninguno
+=
+    [p.nombre para p en xs si calificar(p.a_tiempo, p.calidad) == Critico]
+
+fn texto_calificacion(c: Calificacion) -> Texto
+    efectos: ninguno
+=
+    segun c
+        Confiable -> "confiable"
+        EnObservacion -> "en observación"
+        Critico -> "crítico"
+
+propiedad "una calificación baja siempre es crítica"
+    para todo t: Decimal, q: Decimal
+        t >= 80 o calificar(t, q) == Critico

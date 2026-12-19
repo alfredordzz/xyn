@@ -1,0 +1,27 @@
+# registro: produccion
+# T05. Lote económico (EOQ). Datos inventados.
+
+fn eoq(demanda_anual: Decimal, costo_pedido: Decimal, costo_mantener: Decimal) -> Decimal
+    efectos: ninguno
+    requiere: demanda_anual >= 0 y costo_pedido >= 0 y costo_mantener > 0
+    asegura: resultado >= 0
+=
+    raiz(2 * demanda_anual * costo_pedido / costo_mantener)
+
+fn costo_total(demanda_anual: Decimal, costo_pedido: Decimal, costo_mantener: Decimal, cantidad: Decimal) -> Decimal
+    efectos: ninguno
+    requiere: cantidad > 0
+=
+    demanda_anual / cantidad * costo_pedido + cantidad / 2 * costo_mantener
+
+propiedad "el lote económico nunca es negativo"
+    para todo d: Decimal, s: Decimal, h: Decimal
+        d < 0 o s < 0 o h <= 0 o eoq(d, s, h) >= 0
+
+propiedad "sin demanda el lote económico es cero"
+    para todo s: Decimal, h: Decimal
+        s < 0 o h <= 0 o eoq(0, s, h) == 0
+
+propiedad "con costos no negativos el costo total no es negativo"
+    para todo d: Decimal, s: Decimal, h: Decimal, q: Decimal
+        d < 0 o s < 0 o h < 0 o q <= 0 o costo_total(d, s, h, q) >= 0

@@ -1,0 +1,29 @@
+# registro: produccion
+# T13. Error de pronóstico (MAPE). Todos los datos son inventados.
+
+tipo Periodo = { real: Decimal, pronostico: Decimal }
+
+tipo ErrorMape =
+    | RealCero
+    | SinDatos
+
+fn error_pct(p: Periodo) -> Resultado[Decimal, ErrorMape]
+    efectos: ninguno
+=
+    si p.real == 0
+        error(RealCero)
+    sino
+        ok(abs(p.real - p.pronostico) / abs(p.real) * 100)
+
+fn mape(xs: Lista[Periodo]) -> Resultado[Decimal, ErrorMape]
+    efectos: ninguno
+=
+    validos = [p para p en xs si p.real != 0]
+    si largo(validos) == 0
+        error(SinDatos)
+    sino
+        ok(suma([abs(p.real - p.pronostico) / abs(p.real) * 100 para p en validos]) / largo(validos))
+
+propiedad "un pronóstico perfecto no tiene error"
+    para todo r: Decimal
+        r == 0 o error_pct(Periodo { real: r, pronostico: r }) == ok(0)

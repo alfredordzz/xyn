@@ -1,0 +1,1066 @@
+# registro: produccion
+# numeros: flotante
+# Gemelo digital del estado de las máquinas de una planta de maquinado de rines de aluminio, escrito en Xyn.
+# Todos los datos son inventados: planta, máquinas, ciclos, horas y fallas.
+# Dos líneas (A y B) con cinco operaciones cada una. El turno dura 8 horas y se simula hora por hora.
+
+constante ANCHO: Flotante = 1240
+constante ALTO: Flotante = 800
+constante HORAS_TURNO: Flotante = 8
+constante MAX_BITACORA: Flotante = 6
+constante PLANO_X: Flotante = 20
+constante PLANO_Y: Flotante = 130
+constante PLANO_ANCHO: Flotante = 840
+constante PLANO_ALTO: Flotante = 440
+constante MAQ_X: Flotante = 44
+constante MAQ_PASO: Flotante = 166
+constante MAQ_ANCHO: Flotante = 130
+constante MAQ_ALTO: Flotante = 150
+constante LINEA_A_Y: Flotante = 196
+constante LINEA_B_Y: Flotante = 396
+constante PANEL_X: Flotante = 880
+constante PANEL_ANCHO: Flotante = 340
+constante BITACORA_Y: Flotante = 580
+
+constante FONDO: Texto = "#eef0f2"
+constante TINTA: Texto = "#1d232b"
+constante GRIS: Texto = "#66707c"
+constante GRIS_CLARO: Texto = "#b8c0c9"
+constante BLANCO: Texto = "#ffffff"
+constante OSCURO: Texto = "#1f2a36"
+constante ACENTO: Texto = "#e0a526"
+constante VERDE: Texto = "#2e8b57"
+constante VERDE_SUAVE: Texto = "#e2f3e8"
+constante ROJO: Texto = "#c0392b"
+constante ROJO_SUAVE: Texto = "#f9e1de"
+constante AZUL: Texto = "#2f6fb3"
+constante AZUL_SUAVE: Texto = "#e1ecf8"
+constante BOTON: Texto = "#e4e8ec"
+
+tipo Motivo =
+    | FaltaMaterial
+    | CambioHerramienta
+    | FallaMecanica
+    | ProblemaCalidad
+
+tipo Mantto =
+    | Preventivo
+    | Correctivo
+
+tipo EstadoMaq =
+    | Corriendo
+    | Parada(Motivo)
+    | Mantenimiento(Mantto)
+
+tipo Mando =
+    | Arrancar
+    | Parar(Motivo)
+    | Mandar(Mantto)
+    | Terminar
+
+tipo Rechazo =
+    | ArrancarEnMantenimiento
+    | YaEnMantenimiento
+    | SinMantenimiento
+    | PararEnMantenimiento
+    | MismoMotivo
+
+tipo Evento =
+    | Seleccionar(Texto)
+    | Hacer(Texto, Mando)
+    | AvanzarHora
+    | Reiniciar
+    | CerrarAviso
+
+tipo Maquina = {
+    clave: Texto,
+    linea: Texto,
+    op: Texto,
+    nombre: Texto,
+    ciclo_ideal: Flotante,
+    ciclo_real: Flotante,
+    scrap_cada: Flotante,
+    husillo: Flotante,
+    limite: Flotante,
+    estado: EstadoMaq,
+    buenos: Flotante,
+    scrap: Flotante,
+    min_corriendo: Flotante,
+    min_detenida: Flotante
+}
+
+tipo Falla = { hora: Flotante, clave: Texto, motivo: Motivo }
+
+tipo Registro = { numero: Flotante, hora: Flotante, clave: Texto, detalle: Texto }
+
+tipo Mundo = {
+    maquinas: Lista[Maquina],
+    fallas: Lista[Falla],
+    hora: Flotante,
+    seleccion: Texto,
+    bitacora: Lista[Registro],
+    aviso: Lista[Texto],
+    siguiente: Flotante
+}
+
+anfitrion
+    modelo: Mundo
+    evento: Evento
+    inicio: mundo_inicial
+    actualizar: actualizar
+    dibujar: dibujar
+
+# ---- datos de ejemplo, todos inventados
+
+fn maquina(clave: Texto, linea: Texto, op: Texto, nombre: Texto, ideal: Flotante, real: Flotante, cada: Flotante, husillo: Flotante, limite: Flotante) -> Maquina
+    efectos: ninguno
+    requiere: ideal > 0 y real >= ideal y cada >= 2 y husillo >= 0 y limite > 0
+=
+    Maquina {
+        clave: clave, linea: linea, op: op, nombre: nombre,
+        ciclo_ideal: ideal, ciclo_real: real, scrap_cada: cada, husillo: husillo, limite: limite,
+        estado: Corriendo, buenos: 0, scrap: 0, min_corriendo: 0, min_detenida: 0
+    }
+
+fn mundo_inicial() -> Mundo
+    efectos: ninguno
+=
+    # maquina(clave, línea, operación, nombre, ciclo ideal, ciclo real, scrap cada, husillo, límite)
+    linea_a = [
+        maquina("A-OP10", "A", "OP10", "Torno CNC: cara exterior", 95, 102, 15, 120, 250),
+        maquina("A-OP20", "A", "OP20", "Torno CNC: cara interior", 110, 118, 20, 245, 240),
+        maquina("A-OP30", "A", "OP30", "Centro de maquinado: barrenos de birlos y de válvula", 140, 150, 12, 300, 400),
+        maquina("A-OP40", "A", "OP40", "Prueba de fugas", 60, 64, 25, 90, 160),
+        maquina("A-OP50", "A", "OP50", "Balanceo y medición final", 75, 80, 30, 150, 300)
+    ]
+    linea_b = [
+        maquina("B-OP10", "B", "OP10", "Torno CNC: cara exterior", 92, 100, 18, 200, 260),
+        maquina("B-OP20", "B", "OP20", "Torno CNC: cara interior", 105, 112, 16, 80, 240) con { estado: Parada(CambioHerramienta) },
+        maquina("B-OP30", "B", "OP30", "Centro de maquinado: barrenos de birlos y de válvula", 135, 146, 10, 352, 360),
+        maquina("B-OP40", "B", "OP40", "Prueba de fugas", 62, 66, 22, 158, 160),
+        maquina("B-OP50", "B", "OP50", "Balanceo y medición final", 78, 85, 28, 40, 320)
+    ]
+    maquinas = linea_a ++ linea_b
+    fallas = [
+        Falla { hora: 2, clave: "B-OP10", motivo: CambioHerramienta },
+        Falla { hora: 3, clave: "B-OP30", motivo: FallaMecanica },
+        Falla { hora: 5, clave: "A-OP40", motivo: ProblemaCalidad },
+        Falla { hora: 6, clave: "A-OP10", motivo: FaltaMaterial }
+    ]
+    Mundo { maquinas: maquinas, fallas: fallas, hora: 0, seleccion: "A-OP10", bitacora: [], aviso: [], siguiente: 1 }
+
+# ---- reglas: estado, producción y OEE
+
+fn corriendo(x: Maquina) -> Bool
+    efectos: ninguno
+=
+    x.estado == Corriendo
+
+# Mantenimiento vencido: horas de husillo mayores que su límite.
+fn vencida(x: Maquina) -> Bool
+    efectos: ninguno
+=
+    x.husillo > x.limite
+
+fn producidos(x: Maquina) -> Flotante
+    efectos: ninguno
+=
+    x.buenos + x.scrap
+
+fn rines_por_hora(x: Maquina) -> Flotante
+    efectos: ninguno
+    requiere: x.ciclo_real > 0
+=
+    piso(3600 / x.ciclo_real)
+
+fn scrap_de_hora(x: Maquina, hechos: Flotante) -> Flotante
+    efectos: ninguno
+    requiere: x.scrap_cada > 0
+=
+    normal = piso(hechos / x.scrap_cada)
+    si vencida(x) entonces normal * 2 sino normal
+
+# Una hora de una máquina, ya con las fallas aplicadas.
+fn producir(x: Maquina) -> Maquina
+    efectos: ninguno
+    asegura: resultado.min_corriendo + resultado.min_detenida == x.min_corriendo + x.min_detenida + 60
+=
+    si corriendo(x)
+        hechos = rines_por_hora(x)
+        malos = scrap_de_hora(x, hechos)
+        x con {
+            buenos: x.buenos + hechos - malos,
+            scrap: x.scrap + malos,
+            husillo: x.husillo + 1,
+            min_corriendo: x.min_corriendo + 60
+        }
+    sino
+        x con { min_detenida: x.min_detenida + 60 }
+
+fn fallas_de(m: Mundo, x: Maquina) -> Lista[Falla]
+    efectos: ninguno
+=
+    [f para f en m.fallas si f.hora == m.hora y f.clave == x.clave]
+
+# Las fallas programadas se aplican al empezar la hora, solo si la máquina corre.
+fn con_falla(m: Mundo, x: Maquina) -> Maquina
+    efectos: ninguno
+=
+    segun fallas_de(m, x)
+        [] -> x
+        [f, ..._] -> si corriendo(x) entonces x con { estado: Parada(f.motivo) } sino x
+
+fn minutos_turno(m: Mundo) -> Flotante
+    efectos: ninguno
+=
+    m.hora * 60
+
+fn disponibilidad(m: Mundo, x: Maquina) -> Flotante
+    efectos: ninguno
+    asegura: resultado >= 0 y resultado <= 1
+=
+    si m.hora <= 0 entonces 0 sino acotar(x.min_corriendo / minutos_turno(m), 0, 1)
+
+fn rendimiento(m: Mundo, x: Maquina) -> Flotante
+    efectos: ninguno
+    asegura: resultado >= 0
+=
+    si m.hora <= 0 o x.min_corriendo <= 0 entonces 0 sino (producidos(x) * x.ciclo_ideal) / (x.min_corriendo * 60)
+
+fn calidad(m: Mundo, x: Maquina) -> Flotante
+    efectos: ninguno
+    asegura: resultado >= 0 y resultado <= 1
+=
+    si m.hora <= 0 o producidos(x) <= 0 entonces 0 sino x.buenos / producidos(x)
+
+fn oee(m: Mundo, x: Maquina) -> Flotante
+    efectos: ninguno
+=
+    disponibilidad(m, x) * rendimiento(m, x) * calidad(m, x)
+
+fn oee_planta(m: Mundo) -> Flotante
+    efectos: ninguno
+=
+    si largo(m.maquinas) == 0 entonces 0 sino suma([oee(m, x) para x en m.maquinas]) / largo(m.maquinas)
+
+# ---- textos
+
+fn nombre_motivo(mo: Motivo) -> Texto
+    efectos: ninguno
+=
+    segun mo
+        FaltaMaterial -> "falta de material"
+        CambioHerramienta -> "cambio de herramienta"
+        FallaMecanica -> "falla mecánica"
+        ProblemaCalidad -> "problema de calidad"
+
+fn nombre_mantto(t: Mantto) -> Texto
+    efectos: ninguno
+=
+    segun t
+        Preventivo -> "preventivo"
+        Correctivo -> "correctivo"
+
+fn estado_largo(e: EstadoMaq) -> Texto
+    efectos: ninguno
+=
+    segun e
+        Corriendo -> "Corriendo"
+        Parada(mo) -> "Parada: " ++ nombre_motivo(mo)
+        Mantenimiento(t) -> "En mantenimiento " ++ nombre_mantto(t)
+
+fn estado_corto(e: EstadoMaq) -> Texto
+    efectos: ninguno
+=
+    segun e
+        Corriendo -> "CORRIENDO"
+        Parada(_) -> "PARADA"
+        Mantenimiento(_) -> "MANTENIMIENTO"
+
+fn detalle_estado(e: EstadoMaq) -> Lista[Texto]
+    efectos: ninguno
+=
+    segun e
+        Corriendo -> []
+        Parada(mo) -> [nombre_motivo(mo)]
+        Mantenimiento(t) -> [nombre_mantto(t)]
+
+fn color_estado(e: EstadoMaq) -> Texto
+    efectos: ninguno
+=
+    segun e
+        Corriendo -> VERDE
+        Parada(_) -> ROJO
+        Mantenimiento(_) -> AZUL
+
+fn fondo_estado(e: EstadoMaq) -> Texto
+    efectos: ninguno
+=
+    segun e
+        Corriendo -> VERDE_SUAVE
+        Parada(_) -> ROJO_SUAVE
+        Mantenimiento(_) -> AZUL_SUAVE
+
+fn pct(x: Flotante) -> Texto
+    efectos: ninguno
+=
+    texto(redondear(x * 100, 1)) ++ "%"
+
+# Un porcentaje del turno: en la hora 0 no hay datos.
+fn pct_turno(m: Mundo, x: Flotante) -> Texto
+    efectos: ninguno
+=
+    si m.hora <= 0 entonces "sin datos" sino pct(x)
+
+fn texto_rechazo(r: Rechazo) -> Texto
+    efectos: ninguno
+=
+    segun r
+        ArrancarEnMantenimiento -> "está en mantenimiento; termina el mantenimiento para arrancarla"
+        YaEnMantenimiento -> "ya está en mantenimiento"
+        SinMantenimiento -> "no está en mantenimiento; no hay mantenimiento que terminar"
+        PararEnMantenimiento -> "está en mantenimiento; ya está detenida"
+        MismoMotivo -> "ya está parada por ese motivo"
+
+# ---- acciones
+
+fn maquinas_con(m: Mundo, clave: Texto) -> Lista[Maquina]
+    efectos: ninguno
+=
+    [x para x en m.maquinas si x.clave == clave]
+
+fn hacer(m: Mundo, clave: Texto, mando: Mando) -> Mundo
+    efectos: ninguno
+=
+    segun maquinas_con(m, clave)
+        [x] -> mandar(m, x, mando)
+        _ -> m
+
+fn mandar(m: Mundo, x: Maquina, mando: Mando) -> Mundo
+    efectos: ninguno
+=
+    segun mando
+        Arrancar ->
+            segun x.estado
+                Corriendo -> m
+                Parada(_) -> registrar(m, x con { estado: Corriendo }, "arranca")
+                Mantenimiento(_) -> rechazar(m, x, ArrancarEnMantenimiento)
+        Parar(mo) ->
+            segun x.estado
+                Corriendo -> registrar(m, x con { estado: Parada(mo) }, "se para por " ++ nombre_motivo(mo))
+                Parada(actual) ->
+                    si actual == mo
+                        rechazar(m, x, MismoMotivo)
+                    sino
+                        registrar(m, x con { estado: Parada(mo) }, "cambia el motivo de paro a " ++ nombre_motivo(mo))
+                Mantenimiento(_) -> rechazar(m, x, PararEnMantenimiento)
+        Mandar(t) ->
+            segun x.estado
+                Mantenimiento(_) -> rechazar(m, x, YaEnMantenimiento)
+                Corriendo | Parada(_) -> registrar(m, x con { estado: Mantenimiento(t) }, "entra a mantenimiento " ++ nombre_mantto(t))
+        Terminar ->
+            segun x.estado
+                Mantenimiento(t) ->
+                    registrar(m, x con { estado: Corriendo, husillo: 0 },
+                              "termina mantenimiento " ++ nombre_mantto(t) ++ "; husillo en 0 h")
+                Corriendo | Parada(_) -> rechazar(m, x, SinMantenimiento)
+
+# Una acción que no se permite no cambia nada: solo deja el aviso con el motivo.
+fn rechazar(m: Mundo, x: Maquina, r: Rechazo) -> Mundo
+    efectos: ninguno
+=
+    m con { aviso: [x.clave ++ ": " ++ texto_rechazo(r)] }
+
+fn reemplazar(x: Maquina, nueva: Maquina) -> Maquina
+    efectos: ninguno
+=
+    si x.clave == nueva.clave entonces nueva sino x
+
+fn registrar(m: Mundo, nueva: Maquina, detalle: Texto) -> Mundo
+    efectos: ninguno
+=
+    renglon = Registro { numero: m.siguiente, hora: m.hora, clave: nueva.clave, detalle: detalle }
+    m con {
+        maquinas: [reemplazar(x, nueva) para x en m.maquinas],
+        bitacora: [renglon] ++ m.bitacora,
+        aviso: [],
+        siguiente: m.siguiente + 1
+    }
+
+# Un rin está terminado cuando sale bueno de la última operación de su línea (OP50).
+# Las piezas buenas de las otras operaciones siguen en proceso: sumarlas contaría el mismo rin varias veces.
+fn terminados(xs: Lista[Maquina]) -> Flotante
+    efectos: ninguno
+=
+    suma([x.buenos para x en xs si x.op == "OP50"])
+
+fn avanzar(m: Mundo) -> Mundo
+    efectos: ninguno
+=
+    si m.hora >= HORAS_TURNO
+        m con { aviso: ["el turno ya terminó (hora 8 de 8): no se puede avanzar; reinicia el turno"] }
+    sino
+        con_fallas = [con_falla(m, x) para x en m.maquinas]
+        paradas = [x para x en m.maquinas si corriendo(x) y fallas_de(m, x) != []]
+        despues = [producir(x) para x en con_fallas]
+        buenos = terminados(despues) - terminados(m.maquinas)
+        malos = suma([x.scrap para x en despues]) - suma([x.scrap para x en m.maquinas])
+        renglones_falla = [Registro {
+                               numero: m.siguiente + k,
+                               hora: m.hora,
+                               clave: x.clave,
+                               detalle: "falla programada: " ++ estado_largo(con_falla(m, x).estado)
+                           }
+                           para x, k en paradas]
+        n = largo(paradas)
+        renglon_hora = Registro {
+            numero: m.siguiente + n,
+            hora: m.hora,
+            clave: "turno",
+            detalle: "hora " ++ texto(m.hora) ++ " → " ++ texto(m.hora + 1)
+                     ++ ": +" ++ texto(buenos) ++ " rines terminados, +" ++ texto(malos) ++ " scrap"
+        }
+        nuevos = [r para r en [renglon_hora] ++ renglones_falla por -r.numero]
+        m con {
+            maquinas: despues,
+            hora: m.hora + 1,
+            bitacora: nuevos ++ m.bitacora,
+            aviso: [],
+            siguiente: m.siguiente + n + 1
+        }
+
+fn actualizar(m: Mundo, e: Evento) -> Mundo
+    efectos: ninguno
+=
+    segun e
+        Seleccionar(clave) -> m con { seleccion: clave, aviso: [] }
+        Hacer(clave, mando) -> hacer(m, clave, mando)
+        AvanzarHora -> avanzar(m)
+        Reiniciar -> mundo_inicial()
+        CerrarAviso -> m con { aviso: [] }
+
+# ---- lo que se dibuja
+
+fn dibujar(m: Mundo) -> Lista[Figura]
+    efectos: ninguno
+=
+    [Rect(0, 0, ANCHO, ALTO, FONDO)] ++ encabezado(m) ++ avisos(m) ++ plano(m) ++ panel(m) ++ bitacora(m)
+
+fn encabezado(m: Mundo) -> Lista[Figura]
+    efectos: ninguno
+=
+    paradas = largo([x para x en m.maquinas si x.estado es Parada])
+    mantto = largo([x para x en m.maquinas si x.estado es Mantenimiento])
+    vencidas = largo([x para x en m.maquinas si vencida(x)])
+    buenos = terminados(m.maquinas)
+    malos = suma([x.scrap para x en m.maquinas])
+    franja = [
+        Rect(0, 0, ANCHO, 84, OSCURO),
+        Rect(0, 84, ANCHO, 4, ACENTO),
+        Etiqueta(24, 34, "GEMELO DIGITAL · PLANTA DE RINES", 14, 700, ACENTO),
+        Etiqueta(24, 58, "Maquinado de rines de aluminio · datos inventados", 12, 400, GRIS_CLARO)
+    ]
+    indicadores = (indicador(330, "OEE de la planta", pct_turno(m, oee_planta(m)), ACENTO)
+                   ++ indicador(452, "rines terminados", texto(buenos), VERDE)
+                   ++ indicador(548, "scrap", texto(malos), ROJO)
+                   ++ indicador(618, "paradas", texto(paradas), ROJO)
+                   ++ indicador(688, "en mantenimiento", texto(mantto), AZUL)
+                   ++ indicador(796, "mant. vencidos", texto(vencidas), ROJO)
+                   ++ indicador(892, "hora del turno", texto(m.hora) ++ " / 8", BLANCO))
+    botones = (boton(990, 24, 124, 36, "Avanzar 1 hora", AvanzarHora, ACENTO, TINTA)
+               ++ boton(1124, 24, 96, 36, "Reiniciar", Reiniciar, "#3a4654", BLANCO))
+    franja ++ indicadores ++ botones
+
+# El valor va antes que su nombre: así se leen juntos.
+fn indicador(x: Flotante, nombre: Texto, valor: Texto, color: Texto) -> Lista[Figura]
+    efectos: ninguno
+=
+    [Etiqueta(x, 40, valor, 22, 700, BLANCO), Rect(x, 48, 26, 3, color), Etiqueta(x, 66, nombre, 11, 400, GRIS_CLARO)]
+
+fn boton(x: Flotante, y: Flotante, w: Flotante, h: Flotante, rotulo: Texto, ev: Evento, fondo: Texto, color: Texto) -> Lista[Figura]
+    efectos: ninguno
+=
+    [Caja(x, y, w, h, 6, fondo), Letrero(x + w / 2, y + h / 2 + 4, rotulo, 12, color), Zona(x, y, w, h, ev)]
+
+fn avisos(m: Mundo) -> Lista[Figura]
+    efectos: ninguno
+=
+    aplanar([[Caja(20, 94, 1200, 28, 6, ROJO_SUAVE),
+              Etiqueta(34, 113, t, 12, 600, ROJO),
+              Etiqueta(1190, 113, "cerrar ×", 11, 600, ROJO),
+              Zona(20, 94, 1200, 28, CerrarAviso)]
+             para t en m.aviso])
+
+fn plano(m: Mundo) -> Lista[Figura]
+    efectos: ninguno
+=
+    marco = [
+        Caja(PLANO_X, PLANO_Y, PLANO_ANCHO, PLANO_ALTO, 10, BLANCO),
+        Etiqueta(PLANO_X + 16, PLANO_Y + 24, "PLANO DE PLANTA · NAVE DE MAQUINADO", 11, 700, GRIS)
+    ] ++ leyenda()
+    marco ++ linea(m, "A", LINEA_A_Y) ++ linea(m, "B", LINEA_B_Y)
+
+fn leyenda() -> Lista[Figura]
+    efectos: ninguno
+=
+    [
+        Circulo(500, PLANO_Y + 20, 5, VERDE), Etiqueta(510, PLANO_Y + 24, "corriendo", 11, 400, GRIS),
+        Circulo(584, PLANO_Y + 20, 5, ROJO), Etiqueta(594, PLANO_Y + 24, "parada", 11, 400, GRIS),
+        Circulo(652, PLANO_Y + 20, 5, AZUL), Etiqueta(662, PLANO_Y + 24, "mantenimiento", 11, 400, GRIS),
+        Etiqueta(752, PLANO_Y + 24, "⚠ vencido", 11, 700, ROJO)
+    ]
+
+fn linea(m: Mundo, nombre: Texto, y: Flotante) -> Lista[Figura]
+    efectos: ninguno
+=
+    maqs = [x para x en m.maquinas si x.linea == nombre]
+    titulo = [Etiqueta(PLANO_X + 24, y - 12, "LÍNEA " ++ nombre, 12, 700, TINTA)]
+    flechas = aplanar([flecha(MAQ_X + k * MAQ_PASO + MAQ_ANCHO + 4, MAQ_X + (k + 1) * MAQ_PASO - 4, y + MAQ_ALTO / 2)
+                       para x, k en maqs
+                       si k < largo(maqs) - 1])
+    titulo ++ flechas ++ aplanar([tarjeta(m, x, MAQ_X + k * MAQ_PASO, y) para x, k en maqs])
+
+fn flecha(x1: Flotante, x2: Flotante, y: Flotante) -> Lista[Figura]
+    efectos: ninguno
+=
+    [Linea(x1, y, x2, y, 2, GRIS), Linea(x2 - 7, y - 5, x2, y, 2, GRIS), Linea(x2 - 7, y + 5, x2, y, 2, GRIS)]
+
+fn tarjeta(m: Mundo, x: Maquina, px: Flotante, py: Flotante) -> Lista[Figura]
+    efectos: ninguno
+=
+    marco = si m.seleccion == x.clave entonces [Caja(px - 3, py - 3, MAQ_ANCHO + 6, MAQ_ALTO + 6, 10, TINTA)] sino []
+    motivo = [Etiqueta(px + 10, py + 96, t, 10, 400, color_estado(x.estado)) para t en detalle_estado(x.estado)]
+    marca = si vencida(x)
+        [
+            Circulo(px + MAQ_ANCHO - 16, py + 18, 9, ROJO),
+            Letrero(px + MAQ_ANCHO - 16, py + 22, "!", 12, BLANCO),
+            Etiqueta(px + 66, py + 122, "⚠ VENCIDO", 10, 700, ROJO)
+        ]
+    sino
+        []
+    cuerpo = [
+        Caja(px, py, MAQ_ANCHO, MAQ_ALTO, 8, "#f7f8f9"),
+        Etiqueta(px + 10, py + 24, x.clave, 14, 700, TINTA),
+        Etiqueta(px + 10, py + 42, x.op ++ " · " ++ nombre_corto(x.op), 10, 400, GRIS),
+        Caja(px + 10, py + 56, MAQ_ANCHO - 20, 24, 6, color_estado(x.estado)),
+        Letrero(px + MAQ_ANCHO / 2, py + 72, estado_corto(x.estado), 11, BLANCO)
+    ]
+    oee_txt = [
+        Etiqueta(px + 10, py + 122, "OEE", 10, 700, GRIS),
+        Etiqueta(px + 10, py + 140, pct_turno(m, oee(m, x)), 13, 700, TINTA)
+    ]
+    marco ++ cuerpo ++ motivo ++ oee_txt ++ marca ++ [Zona(px, py, MAQ_ANCHO, MAQ_ALTO, Seleccionar(x.clave))]
+
+fn nombre_corto(op: Texto) -> Texto
+    efectos: ninguno
+=
+    segun op
+        "OP10" | "OP20" -> "Torno CNC"
+        "OP30" -> "Centro maq."
+        "OP40" -> "Prueba fugas"
+        "OP50" -> "Balanceo"
+        _ -> op
+
+fn panel(m: Mundo) -> Lista[Figura]
+    efectos: ninguno
+=
+    fondo = [
+        Caja(PANEL_X, PLANO_Y, PANEL_ANCHO, 650, 10, BLANCO),
+        Etiqueta(PANEL_X + 16, PLANO_Y + 24, "MÁQUINA SELECCIONADA", 11, 700, GRIS)
+    ]
+    segun maquinas_con(m, m.seleccion)
+        [x] -> fondo ++ ficha(m, x)
+        _ -> fondo ++ [Etiqueta(PANEL_X + 16, PLANO_Y + 56, "Elige una máquina en el plano", 13, 400, GRIS)]
+
+fn ficha(m: Mundo, x: Maquina) -> Lista[Figura]
+    efectos: ninguno
+=
+    px = PANEL_X + 16
+    y = PLANO_Y + 56
+    husillo_color = si vencida(x) entonces ROJO sino TINTA
+    titulo = [
+        Etiqueta(px, y, x.clave, 20, 700, TINTA),
+        Etiqueta(px + 110, y, "Línea " ++ x.linea ++ " · " ++ x.op, 12, 600, GRIS),
+        Etiqueta(px, y + 20, x.nombre, 11, 400, GRIS),
+        Caja(px, y + 30, PANEL_ANCHO - 32, 26, 6, fondo_estado(x.estado)),
+        Etiqueta(px + 10, y + 48, estado_largo(x.estado), 12, 700, color_estado(x.estado))
+    ]
+    # La fila con k == 4 (horas de husillo) se pinta en rojo si el mantenimiento está vencido.
+    datos = [
+        ["Ciclo ideal", texto(x.ciclo_ideal) ++ " s/rin"],
+        ["Ciclo real", texto(x.ciclo_real) ++ " s/rin"],
+        ["Rines buenos", texto(x.buenos)],
+        ["Scrap", texto(x.scrap)],
+        ["Horas de husillo", texto(x.husillo) ++ " / " ++ texto(x.limite) ++ " h"],
+        ["Disponibilidad", pct_turno(m, disponibilidad(m, x))],
+        ["Rendimiento", pct_turno(m, rendimiento(m, x))],
+        ["Calidad", pct_turno(m, calidad(m, x))],
+        ["OEE", pct_turno(m, oee(m, x))]
+    ]
+    filas = aplanar([dato(px, y + 82 + k * 22, par, (si k == 4 entonces husillo_color sino TINTA)) para par, k en datos])
+    vencido = si vencida(x) entonces [Etiqueta(px, y + 290, "⚠ Mantenimiento preventivo vencido", 11, 700, ROJO)] sino []
+    titulo ++ filas ++ vencido ++ botones_accion(x, px, y + 306)
+
+fn dato(px: Flotante, y: Flotante, par: Lista[Texto], color: Texto) -> Lista[Figura]
+    efectos: ninguno
+=
+    segun par
+        [nombre, valor] -> [Etiqueta(px, y, nombre, 12, 400, GRIS), Etiqueta(px + 170, y, valor, 12, 700, color)]
+        _ -> []
+
+fn botones_accion(x: Maquina, px: Flotante, y: Flotante) -> Lista[Figura]
+    efectos: ninguno
+=
+    w = PANEL_ANCHO - 32
+    mitad = (w - 8) / 2
+    der = px + mitad + 8
+    arrancar = boton(px, y, w, 30, "Arrancar", Hacer(x.clave, Arrancar), VERDE_SUAVE, VERDE)
+    parar = ([Etiqueta(px, y + 52, "PARAR POR", 10, 700, GRIS)]
+             ++ boton(px, y + 60, mitad, 28, "Falta de material", Hacer(x.clave, Parar(FaltaMaterial)), ROJO_SUAVE, ROJO)
+             ++ boton(der, y + 60, mitad, 28, "Cambio de herramienta", Hacer(x.clave, Parar(CambioHerramienta)), ROJO_SUAVE, ROJO)
+             ++ boton(px, y + 94, mitad, 28, "Falla mecánica", Hacer(x.clave, Parar(FallaMecanica)), ROJO_SUAVE, ROJO)
+             ++ boton(der, y + 94, mitad, 28, "Problema de calidad", Hacer(x.clave, Parar(ProblemaCalidad)), ROJO_SUAVE, ROJO))
+    mantto = ([Etiqueta(px, y + 144, "MANTENIMIENTO", 10, 700, GRIS)]
+              ++ boton(px, y + 152, mitad, 28, "Preventivo", Hacer(x.clave, Mandar(Preventivo)), AZUL_SUAVE, AZUL)
+              ++ boton(der, y + 152, mitad, 28, "Correctivo", Hacer(x.clave, Mandar(Correctivo)), AZUL_SUAVE, AZUL)
+              ++ boton(px, y + 186, w, 28, "Terminar mantenimiento", Hacer(x.clave, Terminar), BOTON, TINTA))
+    arrancar ++ parar ++ mantto
+
+fn bitacora(m: Mundo) -> Lista[Figura]
+    efectos: ninguno
+=
+    y0 = BITACORA_Y
+    recientes = primeros(m.bitacora, MAX_BITACORA)
+    vacio = si recientes == [] entonces [Etiqueta(PLANO_X + 16, y0 + 52, "Todavía no hay acciones en este turno", 12, 400, GRIS)] sino []
+    marco = [
+        Caja(PLANO_X, y0, PLANO_ANCHO, 200, 10, BLANCO),
+        Etiqueta(PLANO_X + 16, y0 + 24, "BITÁCORA · más reciente arriba", 11, 700, GRIS)
+    ]
+    marco ++ vacio ++ aplanar([renglon(r, y0 + 52 + k * 24) para r, k en recientes])
+
+fn renglon(r: Registro, y: Flotante) -> Lista[Figura]
+    efectos: ninguno
+=
+    [
+        Etiqueta(PLANO_X + 16, y, "#" ++ texto(r.numero), 11, 700, ACENTO),
+        Etiqueta(PLANO_X + 60, y, "hora " ++ texto(r.hora), 11, 400, GRIS),
+        Etiqueta(PLANO_X + 124, y, r.clave, 11, 700, TINTA),
+        Etiqueta(PLANO_X + 196, y, r.detalle, 11, 400, GRIS)
+    ]
+
+# ================================================================ propiedades
+# Las funciones r_* son un cálculo propio, escrito aparte de la herramienta a partir de la especificación,
+# para comparar contra él y no contra las mismas funciones que se prueban.
+
+fn correr(m: Mundo, pasos: Lista[Evento]) -> Mundo
+    efectos: ninguno
+=
+    segun pasos
+        [] -> m
+        [paso, ...resto] -> correr(actualizar(m, paso), resto)
+
+fn r_maq(m: Mundo, clave: Texto) -> Lista[Maquina]
+    efectos: ninguno
+=
+    [maq para maq en m.maquinas si maq.clave == clave]
+
+fn r_otras(m: Mundo, clave: Texto) -> Lista[Maquina]
+    efectos: ninguno
+=
+    [maq para maq en m.maquinas si maq.clave != clave]
+
+fn r_corre(e: EstadoMaq) -> Bool
+    efectos: ninguno
+=
+    segun e
+        Corriendo -> verdadero
+        Parada(_) -> falso
+        Mantenimiento(_) -> falso
+
+fn r_parada(e: EstadoMaq) -> Bool
+    efectos: ninguno
+=
+    segun e
+        Corriendo -> falso
+        Parada(_) -> verdadero
+        Mantenimiento(_) -> falso
+
+fn r_mantto(e: EstadoMaq) -> Bool
+    efectos: ninguno
+=
+    segun e
+        Corriendo -> falso
+        Parada(_) -> falso
+        Mantenimiento(_) -> verdadero
+
+fn r_estado_al_empezar(m: Mundo, maq: Maquina) -> EstadoMaq
+    efectos: ninguno
+=
+    segun [f.motivo para f en m.fallas si f.hora == m.hora y f.clave == maq.clave]
+        [] -> maq.estado
+        [mo, ..._] -> si r_corre(maq.estado) entonces Parada(mo) sino maq.estado
+
+fn r_hora(m: Mundo, maq: Maquina) -> Maquina
+    efectos: ninguno
+=
+    e0 = r_estado_al_empezar(m, maq)
+    si r_corre(e0)
+        hechos = piso(3600 / maq.ciclo_real)
+        factor = si maq.husillo > maq.limite entonces 2 sino 1
+        malos = piso(hechos / maq.scrap_cada) * factor
+        maq con { estado: e0, buenos: maq.buenos + (hechos - malos), scrap: maq.scrap + malos, husillo: maq.husillo + 1, min_corriendo: maq.min_corriendo + 60 }
+    sino
+        maq con { estado: e0, min_detenida: maq.min_detenida + 60 }
+
+fn r_disp(m: Mundo, maq: Maquina) -> Flotante
+    efectos: ninguno
+=
+    si m.hora < 1 entonces 0 sino maq.min_corriendo / (m.hora * 60)
+
+fn r_rend(m: Mundo, maq: Maquina) -> Flotante
+    efectos: ninguno
+=
+    si m.hora < 1 o maq.min_corriendo == 0 entonces 0 sino ((maq.buenos + maq.scrap) * maq.ciclo_ideal) / (maq.min_corriendo * 60)
+
+fn r_cal(m: Mundo, maq: Maquina) -> Flotante
+    efectos: ninguno
+=
+    si m.hora < 1 o maq.buenos + maq.scrap == 0 entonces 0 sino maq.buenos / (maq.buenos + maq.scrap)
+
+fn r_oee(m: Mundo, maq: Maquina) -> Flotante
+    efectos: ninguno
+=
+    r_disp(m, maq) * r_rend(m, maq) * r_cal(m, maq)
+
+fn r_por_ciento(m: Mundo, v: Flotante) -> Texto
+    efectos: ninguno
+=
+    si m.hora == 0 entonces "sin datos" sino texto(redondear(v * 100, 1)) ++ "%"
+
+# Dos textos seguidos en la pantalla: un valor y su nombre, o un nombre y su valor.
+fn junto(ts: Lista[Texto], a: Texto, b: Texto) -> Bool
+    efectos: ninguno
+=
+    alguna([t == a y ultimos(primeros(ts, k + 2), 1) == [b] para t, k en ts])
+
+fn tarjeta_de(m: Mundo, maq: Maquina) -> Lista[Figura]
+    efectos: ninguno
+=
+    aplanar([tarjeta(m, x, 0, 0) para x en m.maquinas si x.clave == maq.clave])
+
+fn colores_caja(fs: Lista[Figura]) -> Lista[Texto]
+    efectos: ninguno
+=
+    aplanar([color_de_caja(f) para f en fs])
+
+fn color_de_caja(f: Figura) -> Lista[Texto]
+    efectos: ninguno
+=
+    segun f
+        Rect(a, b, w, h, c) -> []
+        Circulo(a, b, r, c) -> []
+        Letrero(a, b, t, s, c) -> []
+        Linea(a, b, a2, b2, g, c) -> []
+        Etiqueta(a, b, t, s, p, c) -> []
+        Caja(a, b, w, h, r, c) -> [c]
+        Zona(a, b, w, h, ev) -> []
+
+fn sin_cambio(a: Mundo, b: Mundo) -> Bool
+    efectos: ninguno
+=
+    a.maquinas == b.maquinas y a.hora == b.hora y a.bitacora == b.bitacora y a.siguiente == b.siguiente y a.fallas == b.fallas
+
+fn panel_de(m: Mundo, clave: Texto) -> Lista[Texto]
+    efectos: ninguno
+=
+    textos_en(panel(m con { seleccion: clave }))
+
+fn r_primer_motivo(motivos: Lista[Motivo], si_vacia: Motivo) -> Motivo
+    efectos: ninguno
+=
+    segun motivos
+        [] -> si_vacia
+        [primero, ..._] -> primero
+
+fn r_color(e: EstadoMaq) -> Texto
+    efectos: ninguno
+=
+    segun e
+        Corriendo -> "#2e8b57"
+        Parada(_) -> "#c0392b"
+        Mantenimiento(_) -> "#2f6fb3"
+
+fn r_texto_estado(e: EstadoMaq) -> Texto
+    efectos: ninguno
+=
+    segun e
+        Corriendo -> "Corriendo"
+        Parada(FaltaMaterial) -> "Parada: falta de material"
+        Parada(CambioHerramienta) -> "Parada: cambio de herramienta"
+        Parada(FallaMecanica) -> "Parada: falla mecánica"
+        Parada(ProblemaCalidad) -> "Parada: problema de calidad"
+        Mantenimiento(Preventivo) -> "En mantenimiento preventivo"
+        Mantenimiento(Correctivo) -> "En mantenimiento correctivo"
+
+fn mandos() -> Lista[Mando]
+    efectos: ninguno
+=
+    [Arrancar, Parar(FaltaMaterial), Parar(CambioHerramienta), Parar(FallaMecanica), Parar(ProblemaCalidad), Mandar(Preventivo), Mandar(Correctivo), Terminar]
+
+# ---- avanzar el tiempo
+
+propiedad "avanzar una hora produce piso(3600 / ciclo real) por máquina corriendo, con su scrap, doble si está vencida"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        d = actualizar(m, AvanzarHora)
+        m.hora >= 8 o d.maquinas == [r_hora(m, maq) para maq en m.maquinas]
+
+propiedad "una falla programada para la hora actual sobre una máquina corriendo la deja sin producir esa hora"
+    para todo r: Recorrido, mo: Motivo, clave: Texto
+        m0 = correr(mundo_inicial(), r)
+        m = m0 con { fallas: m0.fallas ++ [Falla { hora: m0.hora, clave: clave, motivo: mo }] }
+        d = actualizar(m, AvanzarHora)
+        motivos = [f.motivo para f en m.fallas si f.hora == m.hora y f.clave == clave]
+        m.hora >= 8 o [maq para maq en m.maquinas si maq.clave == clave y r_corre(maq.estado) y r_maq(d, clave) != [maq con { estado: Parada(r_primer_motivo(motivos, mo)), min_detenida: maq.min_detenida + 60 }]] == []
+
+propiedad "en la hora 8 ya no se avanza: nada cambia y hay aviso"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        d = actualizar(m, AvanzarHora)
+        (m.hora < 8 y d.hora == m.hora + 1 y d.aviso == []) o (m.hora >= 8 y sin_cambio(m, d) y d.aviso != [])
+
+propiedad "la hora del turno queda entre 0 y 8"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        m.hora >= 0 y m.hora <= 8 y m.hora == piso(m.hora)
+
+propiedad "cada máquina reparte los minutos del turno entre corriendo y detenida"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        [maq para maq en m.maquinas si maq.min_corriendo + maq.min_detenida != m.hora * 60 o maq.min_corriendo < 0 o maq.min_detenida < 0] == []
+
+propiedad "buenos y scrap nunca son negativos y el scrap no pasa de lo producido"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        [maq para maq en m.maquinas si maq.buenos < 0 o maq.scrap < 0 o maq.scrap > maq.buenos + maq.scrap] == []
+
+propiedad "ninguna acción cambia los datos fijos de una máquina: ciclos, scrap normal y límite"
+    para todo r: Recorrido, e: Evento
+        m = correr(mundo_inicial(), r)
+        d = actualizar(m, e)
+        [maq.clave para maq en m.maquinas para x en d.maquinas si maq.clave == x.clave y (maq.ciclo_ideal != x.ciclo_ideal o maq.ciclo_real != x.ciclo_real o maq.scrap_cada != x.scrap_cada o maq.limite != x.limite o maq.linea != x.linea)] == [] y [x.clave para x en d.maquinas] == [x.clave para x en m.maquinas]
+
+propiedad "con un ciclo real cualquiera, una hora produce piso(3600 / ciclo real) y el scrap por su tasa"
+    para todo r: Recorrido, ciclo: Flotante entre 60 y 150, cada: Flotante entre 2 y 60, h: Flotante entre 0 y 500
+        m0 = correr(mundo_inicial(), r)
+        m = m0 con { maquinas: [maq con { ciclo_real: ciclo, ciclo_ideal: ciclo, scrap_cada: cada, husillo: h, limite: 250 } para maq en m0.maquinas] }
+        d = actualizar(m, AvanzarHora)
+        m.hora >= 8 o d.maquinas == [r_hora(m, maq) para maq en m.maquinas]
+
+# ---- acciones del panel
+
+fn rechazado(m: Mundo, clave: Texto, mando: Mando) -> Bool
+    efectos: ninguno
+=
+    d = actualizar(m, Hacer(clave, mando))
+    sin_cambio(m, d) y d.aviso != []
+
+propiedad "a una máquina en mantenimiento no se le puede arrancar, parar ni volver a mandar a mantenimiento: nada cambia y hay aviso"
+    para todo r: Recorrido, mo: Motivo, t: Mantto
+        m = correr(mundo_inicial(), r)
+        [maq para maq en m.maquinas si r_mantto(maq.estado) y no (rechazado(m, maq.clave, Arrancar) y rechazado(m, maq.clave, Parar(mo)) y rechazado(m, maq.clave, Mandar(t)))] == []
+
+propiedad "no se puede terminar un mantenimiento que no existe"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        [maq para maq en m.maquinas si r_mantto(maq.estado) == falso y no (sin_cambio(m, actualizar(m, Hacer(maq.clave, Terminar))) y actualizar(m, Hacer(maq.clave, Terminar)).aviso != [])] == []
+
+propiedad "arrancar una máquina que ya corre no hace nada"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        [maq para maq en m.maquinas si r_corre(maq.estado) y actualizar(m, Hacer(maq.clave, Arrancar)) != m] == []
+
+propiedad "arrancar una máquina parada la deja corriendo y no toca a las demás"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        [maq para maq en m.maquinas si r_parada(maq.estado) y (r_maq(actualizar(m, Hacer(maq.clave, Arrancar)), maq.clave) != [maq con { estado: Corriendo }] o r_otras(actualizar(m, Hacer(maq.clave, Arrancar)), maq.clave) != r_otras(m, maq.clave))] == []
+
+propiedad "parar una máquina que corre la deja parada con ese motivo"
+    para todo r: Recorrido, mo: Motivo
+        m = correr(mundo_inicial(), r)
+        [maq para maq en m.maquinas si r_corre(maq.estado) y (r_maq(actualizar(m, Hacer(maq.clave, Parar(mo))), maq.clave) != [maq con { estado: Parada(mo) }] o r_otras(actualizar(m, Hacer(maq.clave, Parar(mo))), maq.clave) != r_otras(m, maq.clave))] == []
+
+propiedad "a una máquina parada se le cambia el motivo; con el mismo motivo hay aviso y nada cambia"
+    para todo r: Recorrido, mo: Motivo
+        m = correr(mundo_inicial(), r)
+        [maq para maq en m.maquinas si r_parada(maq.estado) y no (si maq.estado == Parada(mo) entonces sin_cambio(m, actualizar(m, Hacer(maq.clave, Parar(mo)))) y actualizar(m, Hacer(maq.clave, Parar(mo))).aviso != [] sino r_maq(actualizar(m, Hacer(maq.clave, Parar(mo))), maq.clave) == [maq con { estado: Parada(mo) }])] == []
+
+propiedad "mandar a mantenimiento una máquina que corre o está parada la deja en ese mantenimiento"
+    para todo r: Recorrido, t: Mantto
+        m = correr(mundo_inicial(), r)
+        [maq para maq en m.maquinas si r_mantto(maq.estado) == falso y r_maq(actualizar(m, Hacer(maq.clave, Mandar(t))), maq.clave) != [maq con { estado: Mantenimiento(t) }]] == []
+
+propiedad "terminar un mantenimiento pone el husillo en 0 y deja la máquina corriendo"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        [maq para maq en m.maquinas si r_mantto(maq.estado) y (r_maq(actualizar(m, Hacer(maq.clave, Terminar)), maq.clave) != [maq con { estado: Corriendo, husillo: 0 }] o r_otras(actualizar(m, Hacer(maq.clave, Terminar)), maq.clave) != r_otras(m, maq.clave))] == []
+
+propiedad "una acción sobre una clave que no existe no cambia nada"
+    para todo r: Recorrido, clave: Texto, mando: Mando
+        m = correr(mundo_inicial(), r)
+        r_maq(m, clave) != [] o actualizar(m, Hacer(clave, mando)) == m
+
+# ---- avisos, bitácora, reiniciar y selección
+
+propiedad "un aviso de acción no permitida no cambia máquinas, hora ni bitácora"
+    para todo r: Recorrido, e: Evento
+        m = correr(mundo_inicial(), r)
+        d = actualizar(m, e)
+        d.aviso == [] o sin_cambio(m, d)
+
+propiedad "toda acción permitida sobre una máquina queda en la bitácora, arriba, con el número siguiente"
+    para todo r: Recorrido, clave: Texto, mando: Mando
+        m = correr(mundo_inicial(), r)
+        d = actualizar(m, Hacer(clave, mando))
+        d.maquinas == m.maquinas o (largo(d.bitacora) == largo(m.bitacora) + 1 y ultimos(d.bitacora, largo(m.bitacora)) == m.bitacora y [b para b en primeros(d.bitacora, 1) si b.numero == m.siguiente y b.clave == clave y b.hora == m.hora] != [] y d.siguiente == m.siguiente + 1)
+
+propiedad "avanzar una hora deja un renglón por la hora y uno por cada falla aplicada"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        d = actualizar(m, AvanzarHora)
+        aplicadas = largo([maq para maq en m.maquinas si r_corre(maq.estado) y alguna([f.hora == m.hora y f.clave == maq.clave para f en m.fallas])])
+        m.hora >= 8 o (largo(d.bitacora) == largo(m.bitacora) + 1 + aplicadas y ultimos(d.bitacora, largo(m.bitacora)) == m.bitacora y d.siguiente == m.siguiente + 1 + aplicadas)
+
+propiedad "los números de la bitácora no se repiten y van del más reciente arriba al más viejo"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        [a para a en m.bitacora para b en m.bitacora si a.numero == b.numero] == m.bitacora y [b para b en m.bitacora por -b.numero] == m.bitacora y [b para b en m.bitacora si b.numero >= m.siguiente] == []
+
+propiedad "la bitácora muestra las últimas 6 acciones, la más reciente arriba"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        ts = textos_en(bitacora(m))
+        esperados = primeros([b para b en m.bitacora por -b.numero], 6)
+        [t para t en ts si empieza_con(t, "#")] == ["#" ++ texto(b.numero) para b en esperados] y todas([junto(ts, b.clave, b.detalle) para b en esperados])
+
+propiedad "reiniciar vuelve todo al estado inicial"
+    para todo r: Recorrido
+        actualizar(correr(mundo_inicial(), r), Reiniciar) == mundo_inicial()
+
+propiedad "seleccionar una máquina solo cambia la selección"
+    para todo r: Recorrido, clave: Texto
+        m = correr(mundo_inicial(), r)
+        actualizar(m, Seleccionar(clave)) == m con { seleccion: clave, aviso: [] }
+
+# ---- encabezado: un número, una propiedad
+
+propiedad "el encabezado muestra el OEE de la planta: promedio del OEE de las diez máquinas"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        junto(textos_en(encabezado(m)), r_por_ciento(m, suma([r_oee(m, maq) para maq en m.maquinas]) / 10), "OEE de la planta")
+
+propiedad "el encabezado muestra los rines terminados del turno: los buenos de OP50"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        junto(textos_en(encabezado(m)), texto(suma([maq.buenos para maq en m.maquinas si maq.op == "OP50"])), "rines terminados")
+
+propiedad "el encabezado muestra el scrap del turno"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        junto(textos_en(encabezado(m)), texto(suma([maq.scrap para maq en m.maquinas])), "scrap")
+
+propiedad "el encabezado cuenta las máquinas paradas"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        junto(textos_en(encabezado(m)), texto(largo([maq para maq en m.maquinas si r_parada(maq.estado)])), "paradas")
+
+propiedad "el encabezado cuenta las máquinas en mantenimiento"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        junto(textos_en(encabezado(m)), texto(largo([maq para maq en m.maquinas si r_mantto(maq.estado)])), "en mantenimiento")
+
+propiedad "el encabezado cuenta los mantenimientos vencidos: horas de husillo mayores que el límite"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        junto(textos_en(encabezado(m)), texto(largo([maq para maq en m.maquinas si maq.husillo > maq.limite])), "mant. vencidos")
+
+propiedad "el encabezado muestra la hora del turno"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        junto(textos_en(encabezado(m)), texto(m.hora) ++ " / 8", "hora del turno")
+
+# ---- el plano
+
+propiedad "cada máquina del plano muestra su clave, su estado con su color y su OEE"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        [maq para maq en m.maquinas si no (todas([incluye(t, maq.clave) para t en primeros([t para t en textos_en(tarjeta_de(m, maq)) si t == maq.clave], 1)]) y largo([t para t en textos_en(tarjeta_de(m, maq)) si t == maq.clave]) == 1 y junto(textos_en(tarjeta_de(m, maq)), "OEE", r_por_ciento(m, r_oee(m, maq))) y largo([c para c en colores_caja(tarjeta_de(m, maq)) si c == r_color(maq.estado)]) == 1 y largo([c para c en colores_caja(tarjeta_de(m, maq)) si c == "#2e8b57" o c == "#c0392b" o c == "#2f6fb3"]) == 1)] == []
+
+propiedad "la marca de mantenimiento vencido aparece justo en las máquinas vencidas"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        [maq para maq en m.maquinas si alguna([incluye(t, "VENCIDO") para t en textos_en(tarjeta_de(m, maq))]) != (maq.husillo > maq.limite)] == []
+
+propiedad "en el plano se puede elegir cada una de las diez máquinas, cinco por línea"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        zs = zonas_en(plano(m))
+        [maq para maq en m.maquinas si largo([z para z en zs si z == Seleccionar(maq.clave)]) != 1] == [] y largo([maq para maq en m.maquinas si maq.linea == "A"]) == 5 y largo([maq para maq en m.maquinas si maq.linea == "B"]) == 5
+
+# ---- el panel: un número, una propiedad
+
+propiedad "el panel muestra el nombre, el estado y el motivo de la máquina"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        [maq para maq en m.maquinas si no (junto(panel_de(m, maq.clave), maq.clave, "Línea " ++ maq.linea ++ " · " ++ maq.op) y junto(panel_de(m, maq.clave), "Línea " ++ maq.linea ++ " · " ++ maq.op, maq.nombre) y alguna([t == r_texto_estado(maq.estado) para t en panel_de(m, maq.clave)]))] == []
+
+propiedad "el panel muestra el ciclo ideal y el real, y el real nunca es menor"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        [maq para maq en m.maquinas si maq.ciclo_real < maq.ciclo_ideal o no junto(panel_de(m, maq.clave), "Ciclo ideal", texto(maq.ciclo_ideal) ++ " s/rin") o no junto(panel_de(m, maq.clave), "Ciclo real", texto(maq.ciclo_real) ++ " s/rin")] == []
+
+propiedad "el panel muestra los rines buenos y el scrap de la máquina"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        [maq para maq en m.maquinas si no junto(panel_de(m, maq.clave), "Rines buenos", texto(maq.buenos)) o no junto(panel_de(m, maq.clave), "Scrap", texto(maq.scrap))] == []
+
+propiedad "el panel muestra las horas de husillo contra su límite"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        [maq para maq en m.maquinas si no junto(panel_de(m, maq.clave), "Horas de husillo", texto(maq.husillo) ++ " / " ++ texto(maq.limite) ++ " h")] == []
+
+propiedad "el panel muestra la disponibilidad: minutos corriendo entre minutos del turno"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        [maq para maq en m.maquinas si no junto(panel_de(m, maq.clave), "Disponibilidad", r_por_ciento(m, r_disp(m, maq)))] == []
+
+propiedad "el panel muestra el rendimiento: producidos por ciclo ideal entre segundos corriendo"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        [maq para maq en m.maquinas si no junto(panel_de(m, maq.clave), "Rendimiento", r_por_ciento(m, r_rend(m, maq)))] == []
+
+propiedad "el panel muestra la calidad: buenos entre producidos"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        [maq para maq en m.maquinas si no junto(panel_de(m, maq.clave), "Calidad", r_por_ciento(m, r_cal(m, maq)))] == []
+
+propiedad "el panel muestra el OEE: disponibilidad por rendimiento por calidad"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        [maq para maq en m.maquinas si no junto(panel_de(m, maq.clave), "OEE", r_por_ciento(m, r_oee(m, maq)))] == []
+
+propiedad "disponibilidad, rendimiento, calidad y OEE quedan entre 0 y 1"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        [maq para maq en m.maquinas si r_disp(m, maq) < 0 o r_disp(m, maq) > 1 o r_rend(m, maq) < 0 o r_rend(m, maq) > 1 o r_cal(m, maq) < 0 o r_cal(m, maq) > 1 o oee(m, maq) < 0 o oee(m, maq) > 1] == []
+
+propiedad "en la hora 0 el panel y el plano dicen sin datos"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        m.hora != 0 o [maq para maq en m.maquinas si largo([t para t en panel_de(m, maq.clave) si t == "sin datos"]) != 4 o no junto(textos_en(tarjeta_de(m, maq)), "OEE", "sin datos")] == []
+
+propiedad "el panel de la máquina elegida ofrece las ocho acciones"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        zs = zonas_en(panel(m))
+        r_maq(m, m.seleccion) == [] o [mando para mando en mandos() si largo([z para z en zs si z == Hacer(m.seleccion, mando)]) != 1] == []

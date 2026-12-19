@@ -1,0 +1,170 @@
+"""Revisa las propiedades de un módulo sobre el JavaScript que corre en la página, no sobre el intérprete.
+
+Cómo funciona:
+1. Traduce el módulo a JavaScript con sus propiedades.
+2. Python arma los valores de las variables que no son recorridos (números, textos, registros...),
+   con el mismo generador del verificador, y los manda a Node.
+3. Node arma los recorridos con clics sobre las zonas que dibuja el JavaScript, corre cada propiedad
+   con sus 300 casos y reporta el primer caso que falla.
+4. Si algo falla, Python repite ese caso en el intérprete. Si el intérprete también falla, simplifica el
+   contraejemplo como siempre; si no, reporta que el intérprete y el navegador no coinciden.
+"""
+import json, os, random, subprocess, sys, tempfile, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import xyn, xyn_js
+
+ARNES = r'''
+const fs = require("fs");
+const datos = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+function rng(semilla) { let a = semilla >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const azar = rng(datos.semilla);
+const A = Xyn.anfitrion;
+function largoAlAzar() { return Math.min(Math.floor(-Math.log(1 - azar()) * 20), 80); }
+let ultimo = [];
+function recorrido() {
+  // clics al azar sobre las zonas que se ven; prefiere los que llevan a un estado nuevo
+  let m = A.inicio(); const vistos = [m]; const clics = []; ultimo = clics;
+  const largo = largoAlAzar();
+  for (let k = 0; k < largo; k++) {
+    const zonas = A.dibujar(m).filter(f => f.c === "Zona").map(f => f.a[4]);
+    if (zonas.length === 0) break;
+    let e = null, sig = null;
+    for (let i = 0; i < 4; i++) {
+      e = zonas[Math.floor(azar() * zonas.length)];
+      ultimo = clics.concat([e]);
+      sig = A.actualizar(m, e);
+      if (!vistos.some(v => __igual(v, sig))) break;
+    }
+    clics.push(e); m = sig; vistos.push(m);
+  }
+  return clics;
+}
+const recorridos = new Map();
+const salida = [];
+const t0 = Date.now();
+Xyn.propiedades.forEach((p, k) => {
+  const plan = datos.propiedades[k];
+  let falla = null;
+  for (let i = 0; i < datos.casos; i++) {
+    const args = [];
+    let roto = null;
+    for (let j = 0; j < plan.vars.length; j++) {
+      const v = plan.vars[j];
+      if (v.recorrido) {
+        const clave = i + ":" + v.cual;
+        if (!recorridos.has(clave)) {
+          try { recorridos.set(clave, recorrido()); } catch (x) { roto = { clics: ultimo, motivo: String(x.message || x) }; break; }
+        }
+        args.push(recorridos.get(clave));
+      } else {
+        args.push(plan.valores[i][j]);
+      }
+    }
+    if (roto) { falla = { caso: i, roto }; break; }
+    let ok;
+    try { ok = p.f(...args); } catch (x) { ok = false; }
+    if (!ok) { falla = { caso: i, args }; break; }
+  }
+  salida.push({ texto: p.texto, falla });
+});
+fs.writeFileSync(process.argv[3], JSON.stringify({ resultados: salida, ms: Date.now() - t0 }));
+'''
+
+
+def plano(v):
+    if isinstance(v, xyn.Ctor):
+        return v.nombre if not v.args else {'c': v.nombre, 'a': [plano(x) for x in v.args]}
+    if isinstance(v, list):
+        return [plano(x) for x in v]
+    if isinstance(v, dict):
+        return {k: plano(x) for k, x in v.items()}
+    if isinstance(v, xyn.Res):
+        return {'ok': v.ok, 'v': plano(v.valor)}
+    if isinstance(v, bool):
+        return v
+    if isinstance(v, (int, float)):
+        return float(v)
+    return v
+
+
+def desplano(v, t, gen):
+    """Del valor de JavaScript al del intérprete, guiándose por el tipo."""
+    n = t[0]
+    if n == 'Recorrido':
+        return desplano(v, ('Lista', gen.evento()), gen)
+    if n in ('Flotante', 'N', 'Decimal', 'Rango'):
+        return float(v)
+    if n in ('Texto', 'Bool'):
+        return v
+    if n == 'Lista':
+        return [desplano(x, t[1], gen) for x in v]
+    if n in gen.registros:
+        return {cn: desplano(v[cn], ct, gen) for cn, ct in gen.registros[n]}
+    if n in gen.tipos:
+        ctors, args = gen.tipos[n]
+        if isinstance(v, str):
+            return xyn.Ctor(v)
+        a = dict(zip(ctors, args))[v['c']]
+        return xyn.Ctor(v['c'], [desplano(x, at, gen) for x, at in zip(v['a'], a)])
+    if n == 'Resultado':
+        return xyn.Res(v['ok'], desplano(v['v'], t[1] if v['ok'] else t[2], gen))
+    return v
+
+
+def revisar(fuente, casos=300, semilla=2026, locale='es'):
+    decl = xyn.compilar(fuente, locale)[0]
+    js = xyn_js.compilar_js(decl, propiedades=True)
+    rng = random.Random(semilla)
+    gen = xyn.Generador(decl, rng)
+    props = [d for d in decl if d[0] == 'propiedad']
+    plan = []
+    for d in props:
+        vars_ = d[2]
+        orden_r = {}
+        vs = []
+        for v, t in vars_:
+            if t == ('Recorrido',):
+                orden_r[v] = len(orden_r)
+                vs.append({'recorrido': True, 'cual': orden_r[v]})
+            else:
+                vs.append({'recorrido': False})
+        valores = [[None if t == ('Recorrido',) else plano(gen.valor(t)) for v, t in vars_] for _ in range(casos)]
+        plan.append({'vars': vs, 'valores': valores})
+    with tempfile.TemporaryDirectory() as tmp:
+        ruta_js, ruta_in, ruta_out = (os.path.join(tmp, x) for x in ('v.js', 'in.json', 'out.json'))
+        open(ruta_js, 'w').write(js + '\n' + ARNES)
+        json.dump({'semilla': semilla, 'casos': casos, 'propiedades': plan}, open(ruta_in, 'w'))
+        t0 = time.time()
+        subprocess.run(['node', '--stack-size=8000', ruta_js, ruta_in, ruta_out], check=True)
+        res = json.load(open(ruta_out))
+        segundos_node = time.time() - t0
+    it = xyn.Interprete(decl, [])
+    gen.it = it
+    out = []
+    for d, r in zip(props, res['resultados']):
+        _, texto, vars_, e, n = d
+        f = r['falla']
+        if f is None:
+            out.append((texto, None, None))
+            continue
+        if 'roto' in f:
+            clics = desplano(f['roto']['clics'], ('Recorrido',), gen)
+            clics, motivo = xyn.encoger_recorrido_roto(it, gen, clics, f['roto']['motivo'])
+            out.append((texto, {'recorrido': xyn.fmt_tipado(clics, ('Recorrido',), gen) + ' · ' + motivo}, 'coinciden'))
+            continue
+        env = {v: desplano(a, t, gen) for (v, t), a in zip(vars_, f['args'])}
+        if xyn.pasa(it, e, env):
+            out.append((texto, {v: str(f['args'][k])[:300] for k, (v, _) in enumerate(vars_)}, 'NO COINCIDEN: el intérprete acepta este caso'))
+            continue
+        peq = xyn.encoger(it, e, env, dict(vars_), gen)
+        out.append((texto, {v: xyn.fmt_tipado(peq[v], t, gen) if t[0] not in ('Decimal', 'Flotante', 'N', 'Rango') else peq[v] for v, t in vars_}, 'coinciden'))
+    return out, res['ms'] / 1000, segundos_node
+
+
+if __name__ == '__main__':
+    t = time.time()
+    out, s_props, s_node = revisar(open(sys.argv[1]).read(), casos=int(sys.argv[2]) if len(sys.argv) > 2 else 300)
+    fallan = [o for o in out if o[1]]
+    for texto, f, acuerdo in fallan:
+        print('FALLA', texto, '|', acuerdo, '|', f)
+    print(f'{len(out)} propiedades, {len(out) - len(fallan)} pasan · propiedades en Node {s_props:.1f} s · total {time.time() - t:.1f} s')

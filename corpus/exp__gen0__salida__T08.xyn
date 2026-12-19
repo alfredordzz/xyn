@@ -1,0 +1,35 @@
+# registro: produccion
+# T08. Nivel de surtido (fill rate). Datos inventados.
+
+tipo LineaPedido = { sku: Texto, pedida: Decimal, surtida: Decimal }
+
+tipo ErrorSurtido =
+    | SinPedido
+
+fn surtido(l: LineaPedido) -> Decimal
+    efectos: ninguno
+    asegura: resultado <= l.pedida
+=
+    min(l.surtida, l.pedida)
+
+fn fill_rate(xs: Lista[LineaPedido]) -> Resultado[Decimal, ErrorSurtido]
+    efectos: ninguno
+=
+    total_pedido = suma([l.pedida para l en xs])
+    si total_pedido == 0
+        error(SinPedido)
+    sino
+        total_surtido = suma([surtido(l) para l en xs])
+        ok(total_surtido / total_pedido * 100)
+
+propiedad "lo surtido nunca supera lo pedido"
+    para todo p: Decimal, s: Decimal
+        surtido(LineaPedido { sku: "S1", pedida: p, surtida: s }) <= p
+
+propiedad "sin nada pedido el fill rate es un error"
+    para todo s: Decimal
+        fill_rate([LineaPedido { sku: "S1", pedida: 0, surtida: s }]) == error(SinPedido)
+
+propiedad "surtir exactamente lo pedido da 100"
+    para todo p: Decimal
+        p == 0 o fill_rate([LineaPedido { sku: "S1", pedida: p, surtida: p }]) == ok(100)

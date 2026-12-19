@@ -1,0 +1,24 @@
+
+# ---- pruebas del evaluador
+fn sn__(b: Bool) -> Texto
+    efectos: ninguno
+=
+    si b
+        "si"
+    sino
+        "no"
+
+fn prueba_1__() -> Nada
+    efectos: escribe
+=
+    mostrar(texto(suavizar(100, 120, 0.3)))
+
+fn prueba_2__() -> Nada
+    efectos: escribe
+=
+    mostrar(texto(suavizar_dos(100, 120, 90, 0.5)))
+
+fn prueba_3__() -> Nada
+    efectos: escribe
+=
+    mostrar(texto(suavizar(100, 120, 1.5)))

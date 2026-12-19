@@ -1,0 +1,84 @@
+# registro: produccion
+# Una calculadora sencilla en Xyn. Todos los números de ejemplo son inventados.
+
+tipo ErrorCalc =
+    | DivisionEntreCero
+    | RaizDeNegativo
+
+tipo Operacion =
+    | Suma
+    | Resta
+    | Multiplicacion
+    | Division
+
+fn calcular(op: Operacion, a: Decimal, b: Decimal) -> Resultado[Decimal, ErrorCalc]
+    efectos: ninguno
+=
+    segun op
+        Suma -> ok(a + b)
+        Resta -> ok(a - b)
+        Multiplicacion -> ok(a * b)
+        Division -> dividir(a, b)
+
+fn dividir(a: Decimal, b: Decimal) -> Resultado[Decimal, ErrorCalc]
+    efectos: ninguno
+=
+    si b == 0
+        error(DivisionEntreCero)
+    sino
+        ok(a / b)
+
+fn raiz_cuadrada(x: Decimal) -> Resultado[Decimal, ErrorCalc]
+    efectos: ninguno
+    asegura: resultado >= 0
+=
+    si x < 0
+        error(RaizDeNegativo)
+    sino
+        ok(raiz(x))
+
+fn porcentaje(parte: Decimal, total: Decimal) -> Resultado[Decimal, ErrorCalc]
+    efectos: ninguno
+    requiere: total != 0
+=
+    cociente = dividir(parte, total)?
+    ok(cociente * 100)
+
+fn ida_y_vuelta(a: Decimal, b: Decimal) -> Resultado[Decimal, ErrorCalc]
+    efectos: ninguno
+=
+    q = dividir(a, b)?
+    ok(q * b)
+
+fn describir(r: Resultado[Decimal, ErrorCalc]) -> Texto
+    efectos: ninguno
+=
+    segun r
+        ok(v) -> "= " ++ texto(v)
+        error(DivisionEntreCero) -> "error: división entre cero"
+        error(RaizDeNegativo) -> "error: raíz de un número negativo"
+
+fn principal() -> Nada
+    efectos: escribe
+=
+    mostrar("12 + 30 " ++ describir(calcular(Suma, 12, 30)))
+    mostrar("7.5 - 10 " ++ describir(calcular(Resta, 7.5, 10)))
+    mostrar("1.2 * 3 " ++ describir(calcular(Multiplicacion, 1.2, 3)))
+    mostrar("1 / 8 " ++ describir(calcular(Division, 1, 8)))
+    mostrar("1 / 3 " ++ describir(calcular(Division, 1, 3)))
+    mostrar("5 / 0 " ++ describir(calcular(Division, 5, 0)))
+    mostrar("raíz de 2 " ++ describir(raiz_cuadrada(2)))
+    mostrar("raíz de -9 " ++ describir(raiz_cuadrada(-9)))
+    mostrar("45 de 180 en porcentaje " ++ describir(porcentaje(45, 180)))
+
+propiedad "la suma es conmutativa"
+    para todo a: Decimal, b: Decimal
+        calcular(Suma, a, b) == calcular(Suma, b, a)
+
+propiedad "dividir entre cero siempre es un error"
+    para todo a: Decimal
+        dividir(a, 0) == error(DivisionEntreCero)
+
+propiedad "la raíz nunca es negativa"
+    para todo x: Decimal
+        x < 0 o raiz_cuadrada(x) != error(RaizDeNegativo)

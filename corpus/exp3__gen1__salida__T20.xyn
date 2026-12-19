@@ -1,0 +1,45 @@
+# registro: produccion
+# T20. Faltantes y nivel de servicio. Datos inventados.
+
+tipo ErrorServicio =
+    | SinDemanda
+
+tipo Semana = { numero: Decimal, demanda: Decimal, disponible: Decimal }
+
+fn faltante(s: Semana) -> Decimal
+    efectos: ninguno
+    asegura: resultado >= 0
+=
+    max(s.demanda - s.disponible, 0)
+
+fn semanas_con_faltante(xs: Lista[Semana]) -> Decimal
+    efectos: ninguno
+    asegura: resultado >= 0
+=
+    largo([x.numero para x en xs si faltante(x) > 0])
+
+fn unidades_perdidas(xs: Lista[Semana]) -> Decimal
+    efectos: ninguno
+=
+    suma([faltante(x) para x en xs])
+
+fn nivel_servicio(xs: Lista[Semana]) -> Resultado[Decimal, ErrorServicio]
+    efectos: ninguno
+=
+    demanda_total = suma([x.demanda para x en xs])
+    si demanda_total == 0
+        error(SinDemanda)
+    sino
+        ok((1 - unidades_perdidas(xs) / demanda_total) * 100)
+
+propiedad "el faltante nunca es negativo"
+    para todo d: Decimal, q: Decimal
+        faltante(Semana { numero: 1, demanda: d, disponible: q }) >= 0
+
+propiedad "con disponible suficiente no hay faltante"
+    para todo d: Decimal
+        semanas_con_faltante([Semana { numero: 2, demanda: d, disponible: d }]) == 0
+
+propiedad "sin demanda el nivel de servicio es un error"
+    para todo q: Decimal
+        nivel_servicio([Semana { numero: 3, demanda: 0, disponible: q }]) == error(SinDemanda)

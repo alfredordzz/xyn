@@ -1,0 +1,32 @@
+
+# ---- pruebas del evaluador
+fn sn__(b: Bool) -> Texto
+    efectos: ninguno
+=
+    si b
+        "si"
+    sino
+        "no"
+
+fn prueba_1__() -> Nada
+    efectos: escribe
+=
+    mostrar(texto(costo_mantener(Lote { sku: "L1", cantidad: 500, costo_unitario: 12, dias_almacen: 30 }, 0.0008)))
+
+fn prueba_2__() -> Nada
+    efectos: escribe
+=
+    xs = [Lote { sku: "L1", cantidad: 500, costo_unitario: 12, dias_almacen: 30 }, Lote { sku: "L2", cantidad: 80, costo_unitario: 250, dias_almacen: 10 }, Lote { sku: "L3", cantidad: 1000, costo_unitario: 2.5, dias_almacen: 90 }]
+    mostrar(texto(costo_total(xs, 0.0008)))
+
+fn prueba_3__() -> Nada
+    efectos: escribe
+=
+    xs = [Lote { sku: "L1", cantidad: 500, costo_unitario: 12, dias_almacen: 30 }, Lote { sku: "L2", cantidad: 80, costo_unitario: 250, dias_almacen: 10 }, Lote { sku: "L3", cantidad: 1000, costo_unitario: 2.5, dias_almacen: 90 }]
+    mostrar(sn__(lotes_caros(xs, 0.0008, 150) == ["L2", "L3"]))
+
+fn prueba_4__() -> Nada
+    efectos: escribe
+=
+    xs = [Lote { sku: "L1", cantidad: 500, costo_unitario: 12, dias_almacen: 30 }, Lote { sku: "L2", cantidad: 80, costo_unitario: 250, dias_almacen: 10 }, Lote { sku: "L3", cantidad: 1000, costo_unitario: 2.5, dias_almacen: 90 }]
+    mostrar(texto(costo_total(xs, -0.1)))

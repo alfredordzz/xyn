@@ -1,0 +1,33 @@
+# registro: produccion
+# C5. Órdenes de producción. Todos los datos son inventados.
+
+tipo OrdenProduccion = { folio: Texto, atraso: Decimal, urgente: Bool, liberada: Bool }
+
+tipo Prioridad =
+    | Critica
+    | Normal
+    | Espera
+
+fn prioridad(o: OrdenProduccion) -> Prioridad
+    efectos: ninguno
+=
+    si no o.liberada
+        Espera
+    sino si o.urgente o o.atraso > 3
+        Critica
+    sino
+        Normal
+
+fn criticas(ordenes: Lista[OrdenProduccion]) -> Lista[Texto]
+    efectos: ninguno
+=
+    [o.folio para o en ordenes si prioridad(o) == Critica]
+
+fn en_espera(ordenes: Lista[OrdenProduccion]) -> Decimal
+    efectos: ninguno
+=
+    largo([o para o en ordenes si no o.liberada])
+
+propiedad "una orden no liberada siempre espera"
+    para todo a: Decimal
+        prioridad(OrdenProduccion { folio: "X", atraso: a, urgente: verdadero, liberada: falso }) == Espera

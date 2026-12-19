@@ -1,0 +1,42 @@
+
+# ---- pruebas del evaluador
+fn sn__(b: Bool) -> Texto
+    efectos: ninguno
+=
+    si b
+        "si"
+    sino
+        "no"
+
+fn val__(r: Resultado[Decimal, ErrorYarda]) -> Texto
+    efectos: ninguno
+=
+    segun r
+        ok(v) -> texto(v)
+        error(x) -> "error"
+
+fn prueba_1__() -> Nada
+    efectos: escribe
+=
+    mostrar(texto(disponibles(Yarda { nombre: "A", cajones: 25, ocupados: 10 })))
+
+fn prueba_2__() -> Nada
+    efectos: escribe
+=
+    mostrar(val__(ocupacion(Yarda { nombre: "A", cajones: 25, ocupados: 10 })))
+
+fn prueba_3__() -> Nada
+    efectos: escribe
+=
+    mostrar(val__(ocupacion(Yarda { nombre: "A", cajones: 12, ocupados: 15 })))
+
+fn prueba_4__() -> Nada
+    efectos: escribe
+=
+    mostrar(sn__(ocupacion(Yarda { nombre: "A", cajones: 0, ocupados: 3 }) == error(SinCajones)))
+
+fn prueba_5__() -> Nada
+    efectos: escribe
+=
+    xs = [Yarda { nombre: "Patio Norte", cajones: 40, ocupados: 40 }, Yarda { nombre: "Patio Sur", cajones: 25, ocupados: 10 }, Yarda { nombre: "Patio Oriente", cajones: 0, ocupados: 0 }, Yarda { nombre: "Patio Poniente", cajones: 12, ocupados: 15 }]
+    mostrar(sn__(yardas_llenas(xs) == ["Patio Norte", "Patio Poniente"]))

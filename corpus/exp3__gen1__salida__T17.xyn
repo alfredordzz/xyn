@@ -1,0 +1,35 @@
+# registro: produccion
+# T17. Rotación y días de inventario. Datos inventados.
+
+tipo ErrorRotacion =
+    | InventarioCero
+    | RotacionCero
+
+fn rotacion(costo_ventas: Decimal, inventario_promedio: Decimal) -> Resultado[Decimal, ErrorRotacion]
+    efectos: ninguno
+=
+    si inventario_promedio == 0
+        error(InventarioCero)
+    sino
+        ok(costo_ventas / inventario_promedio)
+
+fn dias_inventario(costo_ventas: Decimal, inventario_promedio: Decimal) -> Resultado[Decimal, ErrorRotacion]
+    efectos: ninguno
+=
+    r = rotacion(costo_ventas, inventario_promedio)?
+    si r == 0
+        error(RotacionCero)
+    sino
+        ok(365 / r)
+
+propiedad "con inventario cero la rotación es un error"
+    para todo c: Decimal
+        rotacion(c, 0) == error(InventarioCero)
+
+propiedad "con inventario cero los días de inventario dan el mismo error"
+    para todo c: Decimal
+        dias_inventario(c, 0) == error(InventarioCero)
+
+propiedad "sin costo de ventas la rotación es cero"
+    para todo i: Decimal
+        i == 0 o dias_inventario(0, i) == error(RotacionCero)

@@ -1,0 +1,35 @@
+
+# ---- pruebas del evaluador
+fn sn__(b: Bool) -> Texto
+    efectos: ninguno
+=
+    si b
+        "si"
+    sino
+        "no"
+
+fn prueba_1__() -> Nada
+    efectos: escribe
+=
+    mostrar(texto(tarimas_necesarias(1300, 240)))
+
+fn prueba_2__() -> Nada
+    efectos: escribe
+=
+    mostrar(texto(camiones(29, 26)))
+
+fn prueba_3__() -> Nada
+    efectos: escribe
+=
+    mostrar(texto(camiones(26, 26)))
+
+fn prueba_4__() -> Nada
+    efectos: escribe
+=
+    xs = [Carga { destino: "Saltillo", piezas: 1300 }, Carga { destino: "Laredo", piezas: 480 }, Carga { destino: "Querétaro", piezas: 0 }]
+    mostrar(texto(total_tarimas(xs, 240)))
+
+fn prueba_5__() -> Nada
+    efectos: escribe
+=
+    mostrar(texto(tarimas_necesarias(10, 0)))

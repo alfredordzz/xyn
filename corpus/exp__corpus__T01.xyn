@@ -1,0 +1,20 @@
+# registro: produccion
+# T01. Inventario de seguridad y punto de reorden. Todos los datos son inventados.
+
+fn inventario_seguridad(z: Decimal, desviacion_diaria: Decimal, dias_entrega: Decimal) -> Decimal
+    efectos: ninguno
+    requiere: z >= 0 y desviacion_diaria >= 0 y dias_entrega >= 0
+    asegura: resultado >= 0
+=
+    z * desviacion_diaria * raiz(dias_entrega)
+
+fn punto_reorden(demanda_diaria: Decimal, dias_entrega: Decimal, seguridad: Decimal) -> Decimal
+    efectos: ninguno
+    requiere: demanda_diaria >= 0 y dias_entrega >= 0 y seguridad >= 0
+    asegura: resultado >= seguridad
+=
+    demanda_diaria * dias_entrega + seguridad
+
+propiedad "el inventario de seguridad nunca es negativo"
+    para todo z: Decimal, d: Decimal, t: Decimal
+        z < 0 o d < 0 o t < 0 o inventario_seguridad(z, d, t) >= 0

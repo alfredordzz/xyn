@@ -1,0 +1,36 @@
+
+# ---- pruebas del evaluador
+fn sn__(b: Bool) -> Texto
+    efectos: ninguno
+=
+    si b
+        "si"
+    sino
+        "no"
+
+fn val__(r: Resultado[Decimal, ErrorPronostico]) -> Texto
+    efectos: ninguno
+=
+    segun r
+        ok(v) -> texto(v)
+        error(x) -> "error"
+
+fn prueba_1__() -> Nada
+    efectos: escribe
+=
+    mostrar(val__(promedio_movil([100, 120, 110, 130, 140], 3)))
+
+fn prueba_2__() -> Nada
+    efectos: escribe
+=
+    mostrar(val__(promedio_movil([100, 120, 110, 130, 140], 5)))
+
+fn prueba_3__() -> Nada
+    efectos: escribe
+=
+    mostrar(sn__(promedio_movil([100, 120], 3) == error(HistoriaCorta)))
+
+fn prueba_4__() -> Nada
+    efectos: escribe
+=
+    mostrar(sn__(promedio_movil([100, 120], 0) == error(PeriodoInvalido)))

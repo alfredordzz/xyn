@@ -1,0 +1,42 @@
+# registro: produccion
+# T03. Órdenes vencidas y entrega a tiempo. Datos inventados.
+
+tipo Orden = { folio: Texto, dia_compromiso: Decimal, dia_entrega: Decimal, cantidad: Decimal }
+
+tipo ErrorOrdenes =
+    | SinOrdenes
+
+fn dias_atraso(orden: Orden) -> Decimal
+    efectos: ninguno
+    asegura: resultado >= 0
+=
+    max(0, orden.dia_entrega - orden.dia_compromiso)
+
+fn vencidas(xs: Lista[Orden]) -> Lista[Texto]
+    efectos: ninguno
+=
+    [x.folio para x en xs si dias_atraso(x) > 0]
+
+fn tasa_a_tiempo(xs: Lista[Orden]) -> Resultado[Decimal, ErrorOrdenes]
+    efectos: ninguno
+=
+    si largo(xs) == 0
+        error(SinOrdenes)
+    sino
+        ok(largo([x.folio para x en xs si dias_atraso(x) == 0]) / largo(xs) * 100)
+
+propiedad "el atraso nunca es negativo"
+    para todo c: Decimal, e: Decimal, q: Decimal
+        dias_atraso(Orden { folio: "O1", dia_compromiso: c, dia_entrega: e, cantidad: q }) >= 0
+
+propiedad "una lista vacía es un error"
+    para todo x: Decimal
+        tasa_a_tiempo([]) == error(SinOrdenes)
+
+propiedad "una orden entregada a tiempo da 100 por ciento y no está vencida"
+    para todo c: Decimal, q: Decimal
+        tasa_a_tiempo([Orden { folio: "O1", dia_compromiso: c, dia_entrega: c, cantidad: q }]) == ok(100) y vencidas([Orden { folio: "O1", dia_compromiso: c, dia_entrega: c, cantidad: q }]) == []
+
+propiedad "una orden entregada tarde está vencida"
+    para todo c: Decimal, d: Decimal, q: Decimal
+        d <= 0 o vencidas([Orden { folio: "O1", dia_compromiso: c, dia_entrega: c + d, cantidad: q }]) == ["O1"]

@@ -1,0 +1,78 @@
+# registro: produccion
+# Ejemplo: costo de fletes. Todos los datos son inventados.
+
+constante CARGO_MINIMO: Decimal = 350
+
+tipo Transporte =
+    | Terrestre
+    | Aereo
+    | Paqueteria(Decimal)
+
+tipo ErrorFlete =
+    | SinPeso
+    | DestinoDesconocido
+
+tipo Envio = { guia: Texto, destino: Texto, kilos: Decimal, transporte: Transporte }
+
+fn tarifa_por_kilo(t: Transporte) -> Decimal
+    efectos: ninguno
+    asegura: resultado > 0
+=
+    segun t
+        Terrestre -> 4.5
+        Aereo -> 18
+        Paqueteria(tarifa) -> tarifa
+
+fn distancia(destino: Texto) -> Resultado[Decimal, ErrorFlete]
+    efectos: ninguno
+=
+    si destino == "Saltillo"
+        ok(90)
+    sino si destino == "Laredo"
+        ok(230)
+    sino
+        error(DestinoDesconocido)
+
+fn costo(e: Envio) -> Resultado[Decimal, ErrorFlete]
+    efectos: ninguno
+=
+    si e.kilos <= 0
+        error(SinPeso)
+    sino
+        km = distancia(e.destino)?
+        base = e.kilos * tarifa_por_kilo(e.transporte) * km / 100
+        ok(max(CARGO_MINIMO, redondear(base, 2)))
+
+fn kilos_aereos(xs: Lista[Envio]) -> Decimal
+    efectos: ninguno
+    asegura: resultado >= 0
+=
+    suma([e.kilos para e en xs si e.transporte == Aereo y e.kilos > 0])
+
+fn guias_pesadas(xs: Lista[Envio], limite: Decimal) -> Lista[Texto]
+    efectos: ninguno
+=
+    [e.guia para e en xs si e.kilos > limite]
+
+fn describir(r: Resultado[Decimal, ErrorFlete]) -> Texto
+    efectos: ninguno
+=
+    segun r
+        ok(v) -> "$" ++ texto(v)
+        error(SinPeso) -> "el envío no tiene peso"
+        error(DestinoDesconocido) -> "no hay tarifa para ese destino"
+
+fn con_mas_peso(e: Envio, extra: Decimal) -> Envio
+    efectos: ninguno
+    requiere: extra >= 0
+    asegura: resultado.kilos >= e.kilos
+=
+    e con { kilos: e.kilos + extra }
+
+propiedad "un envío sin peso siempre es un error"
+    para todo k: Decimal
+        k > 0 o costo(Envio { guia: "G0", destino: "Saltillo", kilos: k, transporte: Terrestre }) == error(SinPeso)
+
+propiedad "nunca se cobra menos que el cargo mínimo"
+    para todo k: Decimal
+        k <= 0 o no (costo(Envio { guia: "G0", destino: "Laredo", kilos: k, transporte: Aereo }) == ok(CARGO_MINIMO - 1))

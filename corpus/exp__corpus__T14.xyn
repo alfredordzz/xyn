@@ -1,0 +1,26 @@
+# registro: produccion
+# T14. Costo de mantener inventario. Todos los datos son inventados.
+
+tipo Lote = { sku: Texto, cantidad: Decimal, costo_unitario: Decimal, dias_almacen: Decimal }
+
+fn costo_mantener(l: Lote, tasa_diaria: Decimal) -> Decimal
+    efectos: ninguno
+    requiere: tasa_diaria >= 0
+=
+    l.cantidad * l.costo_unitario * tasa_diaria * l.dias_almacen
+
+fn costo_total(xs: Lista[Lote], tasa_diaria: Decimal) -> Decimal
+    efectos: ninguno
+    requiere: tasa_diaria >= 0
+=
+    suma([costo_mantener(l, tasa_diaria) para l en xs])
+
+fn lotes_caros(xs: Lista[Lote], tasa_diaria: Decimal, limite: Decimal) -> Lista[Texto]
+    efectos: ninguno
+    requiere: tasa_diaria >= 0
+=
+    [l.sku para l en xs si costo_mantener(l, tasa_diaria) > limite]
+
+propiedad "sin tasa no hay costo"
+    para todo c: Decimal, u: Decimal, d: Decimal
+        costo_mantener(Lote { sku: "X", cantidad: c, costo_unitario: u, dias_almacen: d }, 0) == 0

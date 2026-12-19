@@ -1,0 +1,181 @@
+# registro: produccion
+# Pong en Xyn. Toda la lógica del juego es pura: no dibuja ni lee el teclado.
+# Dibujar y leer las teclas le toca a la página que lo aloja.
+
+constante ANCHO: Decimal = 800
+constante ALTO: Decimal = 500
+constante PALETA: Decimal = 90
+constante GROSOR: Decimal = 12
+constante MARGEN: Decimal = 24
+constante RADIO: Decimal = 8
+constante PASO_PALETA: Decimal = 7
+constante PASO_CPU: Decimal = 5
+constante VEL_INICIAL: Decimal = 5
+constante VEL_MAXIMA: Decimal = 13
+constante PUNTOS_PARA_GANAR: Decimal = 7
+
+tipo Mando =
+    | Arriba
+    | Abajo
+    | Quieto
+
+tipo Pelota = { x: Decimal, y: Decimal, vx: Decimal, vy: Decimal }
+
+tipo Juego = { pelota: Pelota, izq: Decimal, der: Decimal, puntos_izq: Decimal, puntos_der: Decimal, saque: Decimal }
+
+# ---- inicio
+
+fn juego_inicial() -> Juego
+    efectos: ninguno
+=
+    Juego { pelota: pelota_al_centro(1, 2), izq: (ALTO - PALETA) / 2, der: (ALTO - PALETA) / 2, puntos_izq: 0, puntos_der: 0, saque: 60 }
+
+fn pelota_al_centro(direccion: Decimal, vy: Decimal) -> Pelota
+    efectos: ninguno
+    requiere: direccion == 1 o direccion == -1
+=
+    Pelota { x: ANCHO / 2, y: ALTO / 2, vx: VEL_INICIAL * direccion, vy: vy }
+
+# ---- paletas
+
+fn mover_paleta(pos: Decimal, m: Mando, vel: Decimal) -> Decimal
+    efectos: ninguno
+    asegura: resultado >= 0 y resultado <= ALTO - PALETA
+=
+    segun m
+        Arriba -> acotar(pos - vel, 0, ALTO - PALETA)
+        Abajo -> acotar(pos + vel, 0, ALTO - PALETA)
+        Quieto -> acotar(pos, 0, ALTO - PALETA)
+
+fn golpea(p: Pelota, paleta_y: Decimal) -> Bool
+    efectos: ninguno
+=
+    p.y + RADIO >= paleta_y y p.y - RADIO <= paleta_y + PALETA
+
+fn efecto_de_golpe(p: Pelota, paleta_y: Decimal) -> Decimal
+    efectos: ninguno
+    asegura: abs(resultado) <= 6
+=
+    acotar((p.y - (paleta_y + PALETA / 2)) * 0.12, -6, 6)
+
+# ---- pelota
+
+fn rebotar_bordes(p: Pelota) -> Pelota
+    efectos: ninguno
+    asegura: resultado.y >= RADIO y resultado.y <= ALTO - RADIO
+=
+    si p.y < RADIO
+        p con { y: acotar(2 * RADIO - p.y, RADIO, ALTO - RADIO), vy: abs(p.vy) }
+    sino
+        si p.y > ALTO - RADIO
+            p con { y: acotar(2 * (ALTO - RADIO) - p.y, RADIO, ALTO - RADIO), vy: -abs(p.vy) }
+        sino
+            p
+
+fn rebotar_paletas(p: Pelota, izq: Decimal, der: Decimal) -> Pelota
+    efectos: ninguno
+=
+    si p.vx < 0 y p.x - RADIO <= MARGEN + GROSOR y p.x + RADIO >= MARGEN y golpea(p, izq)
+        p con { x: MARGEN + GROSOR + RADIO, vx: min(abs(p.vx) * 1.06, VEL_MAXIMA), vy: efecto_de_golpe(p, izq) }
+    sino
+        si p.vx > 0 y p.x + RADIO >= ANCHO - MARGEN - GROSOR y p.x - RADIO <= ANCHO - MARGEN y golpea(p, der)
+            p con { x: ANCHO - MARGEN - GROSOR - RADIO, vx: -min(abs(p.vx) * 1.06, VEL_MAXIMA), vy: efecto_de_golpe(p, der) }
+        sino
+            p
+
+# ---- marcador
+
+fn anotar_izquierda(j: Juego) -> Juego
+    efectos: ninguno
+    asegura: resultado.puntos_izq == j.puntos_izq + 1
+=
+    j con { puntos_izq: j.puntos_izq + 1, pelota: pelota_al_centro(-1, 3), saque: 45 }
+
+fn anotar_derecha(j: Juego) -> Juego
+    efectos: ninguno
+    asegura: resultado.puntos_der == j.puntos_der + 1
+=
+    j con { puntos_der: j.puntos_der + 1, pelota: pelota_al_centro(1, -3), saque: 45 }
+
+fn terminado(j: Juego) -> Bool
+    efectos: ninguno
+=
+    j.puntos_izq >= PUNTOS_PARA_GANAR o j.puntos_der >= PUNTOS_PARA_GANAR
+
+# ---- un cuadro del juego
+
+fn avanzar(j: Juego) -> Juego
+    efectos: ninguno
+=
+    p = j.pelota
+    movida = p con { x: p.x + p.vx, y: p.y + p.vy }
+    nueva = rebotar_paletas(rebotar_bordes(movida), j.izq, j.der)
+    si nueva.x < 0
+        anotar_derecha(j)
+    sino
+        si nueva.x > ANCHO
+            anotar_izquierda(j)
+        sino
+            j con { pelota: nueva }
+
+fn paso(j: Juego, mi: Mando, md: Mando, vel_der: Decimal) -> Juego
+    efectos: ninguno
+=
+    izq = mover_paleta(j.izq, mi, PASO_PALETA)
+    der = mover_paleta(j.der, md, vel_der)
+    si terminado(j)
+        j con { izq: izq, der: der }
+    sino
+        si j.saque > 0
+            j con { izq: izq, der: der, saque: j.saque - 1 }
+        sino
+            avanzar(j con { izq: izq, der: der })
+
+# ---- la computadora
+
+fn mando_cpu(j: Juego) -> Mando
+    efectos: ninguno
+=
+    seguir_a(j.der + PALETA / 2, objetivo_cpu(j))
+
+fn objetivo_cpu(j: Juego) -> Decimal
+    efectos: ninguno
+=
+    si j.pelota.vx > 0 y j.pelota.x > ANCHO * 0.45
+        j.pelota.y
+    sino
+        ALTO / 2
+
+fn seguir_a(centro: Decimal, objetivo: Decimal) -> Mando
+    efectos: ninguno
+=
+    si objetivo < centro - 16
+        Arriba
+    sino
+        si objetivo > centro + 16
+            Abajo
+        sino
+            Quieto
+
+# ---- propiedades
+
+fn dentro_vertical(p: Pelota) -> Bool
+    efectos: ninguno
+=
+    p.y >= RADIO y p.y <= ALTO - RADIO
+
+propiedad "la paleta nunca sale del campo"
+    para todo pos: Decimal
+        mover_paleta(pos, Arriba, PASO_PALETA) >= 0 y mover_paleta(pos, Abajo, PASO_PALETA) <= ALTO - PALETA
+
+propiedad "después de rebotar en los bordes, la pelota queda dentro"
+    para todo px: Decimal, py: Decimal, vx: Decimal, vy: Decimal
+        dentro_vertical(rebotar_bordes(Pelota { x: px, y: py, vx: vx, vy: vy }))
+
+propiedad "la pelota nunca pasa de la velocidad máxima al rebotar en una paleta"
+    para todo px: Decimal, py: Decimal, vx: Decimal, vy: Decimal, izq: Decimal
+        abs(rebotar_paletas(Pelota { x: px, y: py, vx: acotar(vx, -VEL_MAXIMA, VEL_MAXIMA), vy: vy }, izq, izq).vx) <= VEL_MAXIMA
+
+propiedad "anotar suma exactamente un punto"
+    para todo a: Decimal
+        anotar_izquierda(juego_inicial() con { puntos_izq: a }).puntos_izq == a + 1

@@ -24,7 +24,7 @@ CANON = ['tipo', 'fn', 'efectos', 'requiere', 'asegura', 'segun', 'si', 'sino',
          'textos_en', 'zonas_en', 'todas', 'alguna', 'entre', 'primeros', 'incluye', 'empieza_con', 'termina_con', 'por', 'menor_de', 'mayor_de', 'entonces', 'es',
          'mayusculas', 'palabras', 'juntar', 'cuando', 'buscar', 'casi_igual',
          'vale', 'dias', 'desde', 'al', 'aunque', 'vencido', 'Vigente', 'Vencido',
-         'medido', 'reportado', 'supuesto']
+         'medido', 'reportado', 'supuesto', 'como', 'reloj']
 ES = {w: w for w in CANON}
 DE = {'tipo': 'typ', 'fn': 'fn', 'efectos': 'effekte', 'requiere': 'erfordert',
       'asegura': 'sichert', 'segun': 'gemäß', 'si': 'wenn', 'sino': 'sonst',
@@ -47,7 +47,7 @@ DE = {'tipo': 'typ', 'fn': 'fn', 'efectos': 'effekte', 'requiere': 'erfordert',
       'por': 'nach', 'menor_de': 'kleinstes_von', 'mayor_de': 'größtes_von', 'entonces': 'dann', 'es': 'ist',
       'mayusculas': 'großbuchstaben', 'palabras': 'wörter', 'juntar': 'verbinde', 'cuando': 'falls', 'buscar': 'suche', 'casi_igual': 'fast_gleich',
       'vale': 'gilt', 'dias': 'tage', 'desde': 'ab', 'al': 'am', 'aunque': 'obwohl', 'vencido': 'abgelaufen', 'Vigente': 'Gueltig', 'Vencido': 'Abgelaufen',
-      'medido': 'gemessen', 'reportado': 'gemeldet', 'supuesto': 'angenommen'}
+      'medido': 'gemessen', 'reportado': 'gemeldet', 'supuesto': 'angenommen', 'como': 'als', 'reloj': 'uhr'}
 LOCALES = {'es': ES, 'de': DE}
 KEYWORDS = {'tipo', 'fn', 'efectos', 'requiere', 'asegura', 'segun', 'si', 'sino',
             'propiedad', 'para', 'todo', 'y', 'o', 'no', 'verdadero', 'falso',
@@ -216,7 +216,13 @@ class P:
             if self.es('kw', 'tipo'):
                 self.vigencias_pend = []
                 self.origenes_pend = []
+                self.relojes_pend = []
+                self.ctor_marcas_pend = []
                 decl.append(self.tipo())
+                if self.relojes_pend:
+                    decl.append(('reloj_campos', decl[-1][1], tuple(self.relojes_pend), decl[-1][-1]))
+                if self.ctor_marcas_pend:
+                    decl.append(('origen_ctor', decl[-1][1], tuple(self.ctor_marcas_pend), decl[-1][-2]))
                 if self.vigencias_pend:
                     decl.append(('vigencia', decl[-1][1], tuple(self.vigencias_pend), decl[-1][-1]))
                 if self.origenes_pend:
@@ -268,6 +274,9 @@ class P:
                 self.i += 1
                 while not self.es('op', ')'):
                     ts.append(self.tipo_expr())
+                    o = self.origen_opcional()
+                    if o is not None and hasattr(self, 'ctor_marcas_pend'):
+                        self.ctor_marcas_pend.append((ctors[-1], len(ts) - 1, o))
                     if self.es('op', ','):
                         self.i += 1
                 self.tomar('op', ')')
@@ -301,6 +310,11 @@ class P:
             o = self.origen_opcional()
             if o is not None and hasattr(self, 'origenes_pend'):
                 self.origenes_pend.append((cn, o))
+            if self.ver()[0] == 'name' and self.ver()[1] == 'reloj':
+                # «hoy: Flotante reloj»: el día del modelo; «segun ... al m.hoy» puede abrir datos con él
+                self.i += 1
+                if hasattr(self, 'relojes_pend'):
+                    self.relojes_pend.append(cn)
             # «demanda: Flotante vale 30 dias desde calculada»: el dato vence a los 30 días de su fecha
             if self.ver()[0] == 'name' and self.ver()[1] == 'vale':
                 n = self.ver()[2]; self.i += 1
@@ -638,10 +652,20 @@ class P:
 
     def comp(self):
         e = self.concat()
-        if (e[0] == 'campo' and self.ver()[0] == 'name' and self.ver()[1] == 'al' and self.ver(1)[0] == 'name'
-                and self.ver(2)[0] == 'name' and self.ver(2)[1] == 'es'):
+        hoy = None
+        if e[0] == 'campo' and self.ver()[0] == 'name' and self.ver()[1] == 'al':
+            guarda = self.i
+            n = self.ver()[2]; self.i += 1
+            try:
+                hoy = self.postfijo()
+            except ErrorCompilacion:
+                hoy = None
+            if not (hoy is not None and self.ver()[0] == 'name' and self.ver()[1] == 'es'):
+                self.i = guarda; hoy = None
+            else:
+                self.i += 1
+        if hoy is not None:
             # «m.demanda al HOY es Vencido»: pregunta si el dato venció, sin abrirlo
-            n = self.ver()[2]; hoy = ('var', self.ver(1)[1]); self.i += 3
             pats = [self.patron()]
             while self.es('op', '|'):
                 self.i += 1; pats.append(self.patron())
@@ -709,6 +733,10 @@ class P:
                     self.i += 2; e = e + ('libre',)
             elif self.es('kw', 'con'):
                 self.i += 1; e = ('con', e, self.campos_valor(), n)
+            elif (self.ver()[0] == 'name' and self.ver()[1] == 'como' and self.ver(1)[0] == 'name'
+                    and self.ver(1)[1] in ('medido', 'reportado', 'supuesto')):
+                # «l.reportada como medido»: cambia el origen de un número a la vista (al recibir y contar)
+                self.i += 2; e = ('como', e, self.t[self.i - 1][1], n)
             elif self.es('op', '['):
                 raise ErrorCompilacion(f'línea {n}: Xyn no tiene índices de lista (xs[i]); usa ultimos(xs, n), largo, suma o un recorrido [... para x en xs]')
             else:
@@ -954,9 +982,9 @@ class Verificador:
         self.inferidos = {}
         self.ef_inferidos = {}
         self.dinamicos = []
+        self.reg_de = {}
+        self.relojes = {c for d in decl if d[0] == 'reloj_campos' for c in d[2]}
         self.revisar_hoy(decl)
-        for n, msg in analizar_origenes(decl, self.vig):
-            self.err(n, msg)
 
     def revisar_hoy(self, decl):
         # «segun x.dato al HOY»: HOY tiene que ser una constante del programa, no un nombre local que la tape:
@@ -984,8 +1012,9 @@ class Verificador:
             for x in nodos(d):
                 if x and x[0] == 'vigencia_segun':
                     hoy = x[3]
-                    if not (hoy[0] == 'var' and hoy[1] in self.consts and hoy[1] not in locales):
-                        self.err(x[6], 'la fecha de «segun ... al» tiene que ser una constante del programa (como HOY), y ningún nombre local puede taparla: con otra fecha cualquier dato pasaría por vigente')
+                    es_reloj = hoy[0] == 'campo' and len(hoy) < 5 and hoy[2] in self.relojes and hoy[1][:1] == ('var',)
+                    if not (es_reloj or (hoy[0] == 'var' and hoy[1] in self.consts and hoy[1] not in locales)):
+                        self.err(x[6], 'la fecha de «segun ... al» tiene que ser una constante del programa (como HOY) o un campo declarado «reloj» (como m.hoy), y ningún nombre local puede taparla: con otra fecha cualquier dato pasaría por vigente')
 
     def err(self, n, msg):
         self.errores.append(f'línea {n}: {msg}')
@@ -1046,6 +1075,8 @@ class Verificador:
                 t, _ = self.expr(d[3], env, None)
                 if not compatible(t, BOOL):
                     self.err(d[4], f'la propiedad «{d[1]}» debe ser Bool y es {nombre_tipo(t)}')
+        for n, msg in analizar_origenes(decl, self.vig, self.reg_de):
+            self.err(n, msg)
         if self.errores:
             raise ErrorCompilacion('\n'.join(self.errores))
         return self.revisiones
@@ -1123,6 +1154,11 @@ class Verificador:
         if k in ('ok', 'error'):
             t, ef = self.expr(e[1], env, ret)
             return (('Resultado', t, COMODIN) if k == 'ok' else ('Resultado', COMODIN, t)), ef
+        if k == 'como':
+            t, ef = self.expr(e[1], env, ret)
+            if not self.numerico(t):
+                self.err(e[3], f'«como {e[2]}» cambia el origen de un número, y esto es {nombre_tipo(t)}')
+            return t, ef
         if k == 'neg':
             t, ef = self.expr(e[1], env, ret)
             if not self.numerico(t):
@@ -1325,6 +1361,7 @@ class Verificador:
             if e[2] not in self.registros[t[0]]:
                 self.err(e[3], f'{t[0]} no tiene el campo «{e[2]}»')
                 return COMODIN, ef
+            self.reg_de[id(e)] = t[0]
             if e[2] in self.vig and self.vig[e[2]][0] == t[0] and len(e) < 5:
                 self.err(e[3], f'«{e[2]}» de {t[0]} vale {texto_expr(self.vig[e[2]][1])} días desde «{self.vig[e[2]][2]}»: ábrelo con «segun x.{e[2]} al hoy», con los casos Vigente(d) y Vencido(d, dias), o léelo a la vista con «x.{e[2]} aunque vencido»')
             return self.registros[t[0]][e[2]], ef
@@ -1334,6 +1371,7 @@ class Verificador:
                 if t not in (None, COMODIN):
                     self.err(e[3], f'«con» solo actualiza registros, no {nombre_tipo(t)}')
                 return COMODIN, ef
+            self.reg_de[id(e)] = t[0]
             cambiados = {cn for cn, _ in e[2]}
             for campo, (reg, _, fecha) in self.vig.items():
                 if reg == t[0] and fecha in cambiados and campo not in cambiados:
@@ -1787,6 +1825,8 @@ class Interprete:
             return Res(True, self.ev(e[1], env))
         if k == 'error':
             return Res(False, self.ev(e[1], env))
+        if k == 'como':
+            return self.ev(e[1], env)
         if k == 'neg':
             return -self.ev(e[1], env)
         if k == 'no':
@@ -1921,6 +1961,8 @@ def texto_expr(e):
         return f'{texto_expr(e[1])}.{e[2]}'
     if k == 'neg':
         return f'-{texto_expr(e[1])}'
+    if k == 'como':
+        return f'{texto_expr(e[1])} como {e[2]}'
     return '…'
 
 
@@ -2426,16 +2468,59 @@ def nombres_patron(p):
     return out
 
 
-def analizar_origenes(decl, vig):
+def analizar_origenes(decl, vig, reg_de=None):
     """El origen de cada número: medido < reportado < supuesto < vencido. Un cálculo toma el más débil de lo que usa.
     Un campo marcado dice el origen de lo que se lee y es el máximo de lo que se escribe; un parámetro o un resultado
     marcados son el máximo que aceptan. Lo que se lee con «aunque vencido» o en la rama Vencido es vencido.
     Da la lista de errores (línea, mensaje)."""
-    campos = {}
+    reg_de = reg_de or {}
+    por_reg = {}
     for d in decl:
         if d[0] == 'origen_campos':
             for c, o in d[2]:
-                campos[c] = max(campos.get(c, 0), NIVEL[o])
+                por_reg[(d[1], c)] = NIVEL[o]
+    def marca_campo(reg, c):
+        # el origen de un campo es el de su registro; si no se sabe el registro, el menos firme de los que se llaman así
+        if reg is not None:
+            return por_reg.get((reg, c))
+        vs = [v for (r, cc), v in por_reg.items() if cc == c]
+        return max(vs) if vs else None
+    relojes = {c for d in decl if d[0] == 'reloj_campos' for c in d[2]}
+    def valor_const(x):
+        if x[:1] == ('num',):
+            return float(x[1])
+        if x[:1] == ('neg',) and x[1][:1] == ('num',):
+            return -float(x[1][1])
+        return None
+    consts = {d[1]: valor_const(d[3]) for d in decl if d[0] == 'const'}
+    ctor_marcas = {}
+    for d in decl:
+        if d[0] == 'origen_ctor':
+            for ctor, i, o in d[2]:
+                ctor_marcas.setdefault(ctor, {})[i] = NIVEL[o]
+    def ligar_patron(env2, pat, oe):
+        # los datos marcados de un caso toman su marca; los demás nombres, el origen del valor
+        if isinstance(pat, tuple) and pat and pat[0] == 'ctor' and pat[1] in ctor_marcas:
+            for i, sp in enumerate(pat[2]):
+                if i in ctor_marcas[pat[1]] and isinstance(sp, tuple) and sp[:1] == ('nombre',):
+                    if sp[1] != '_':
+                        env2[sp[1]] = (ctor_marcas[pat[1]][i], frozenset())
+                else:
+                    ligar_patron(env2, sp, oe)
+            return
+        for x in nombres_patron(pat):
+            if isinstance(x, str) and x != '_':
+                env2[x] = oe
+    def reloj_valido(ce, cn, nuevo):
+        # un reloj solo avanza: x.hoy, x.hoy + n con n >= 0, o una constante o número en un registro nuevo
+        if nuevo and (ce[:1] == ('num',) or (ce[:1] == ('var',) and ce[1] in consts)):
+            return True
+        if ce[:1] == ('campo',) and ce[2] == cn:
+            return True
+        if ce[:1] == ('bin',) and ce[1] == '+' and ce[2][:1] == ('campo',) and ce[2][2] == cn:
+            d = ce[3]
+            return (d[:1] == ('num',) and float(d[1]) >= 0) or (d[:1] == ('var',) and d[1] in consts and consts[d[1]] is not None and consts[d[1]] >= 0)
+        return False
     fns = {d[1]: d for d in decl if d[0] == 'fn'}
     marcas = {d[1]: (dict(d[2]), d[3]) for d in decl if d[0] == 'origen_fn'}
     registros = {d[1] for d in decl if d[0] == 'registro'}
@@ -2444,6 +2529,16 @@ def analizar_origenes(decl, vig):
         return not (t and (t[0] in registros or (t[0] == 'Lista' and len(t) > 1 and t[1] and t[1][0] in registros)))
     # resumen de cada función: (nivel propio, parámetros cuyo origen pasa al resultado)
     resumen = {n: (0, frozenset()) for n in fns}
+    limites = {n: {} for n in fns}      # función -> parámetro -> el origen más débil que acepta, por lo que hace con él
+    actual = [None]
+    def anotar_limite(oc, tope):
+        f = actual[0]
+        if f is None:
+            return
+        for x in oc[1]:
+            if not x.startswith('@') and x in {pn for pn, _ in fns[f][2]}:
+                if tope < limites[f].get(x, NIVEL['vencido']):
+                    limites[f][x] = tope
     errores = []
     def unir(*os):
         return (max([o[0] for o in os] + [0]), frozenset().union(*[o[1] for o in os]))
@@ -2461,13 +2556,17 @@ def analizar_origenes(decl, vig):
             base = 0
             if len(e) > 4 and e[4] == 'libre' and e[2] in vig:
                 return (NIVEL['vencido'], frozenset(['@' + e[2]]))
-            else:
-                base = campos.get(e[2], 0)
+            base = marca_campo(reg_de.get(id(e)), e[2]) or 0
             return (base, frozenset())
+        if k == 'como':
+            o = origen(e[1], env, revisar)
+            if revisar and o[0] == NIVEL['vencido']:
+                errores.append((e[3], f'«como {e[2]}» no puede tomar un dato vencido: un dato vencido no se vuelve firme por decirlo, hay que recalcularlo'))
+            return (NIVEL[e[2]], frozenset(x for x in o[1] if x.startswith('@')))
         if k == 'vigencia_segun':
             _, obj, campo, hoy, (nv, cv), (nd, cd), n = e
             marca = frozenset(['@' + campo])
-            env1 = dict(env); env1[nv[0]] = (campos.get(campo, 0), marca)
+            env1 = dict(env); env1[nv[0]] = (marca_campo(vig[campo][0] if campo in vig else None, campo) or 0, marca)
             env2 = dict(env); env2[nd[0]] = (NIVEL['vencido'], marca); env2[nd[1]] = (NIVEL['vencido'], marca)
             return unir(origen(cv, env1, revisar), origen(cd, env2, revisar))
         if k == 'bloque':
@@ -2482,22 +2581,33 @@ def analizar_origenes(decl, vig):
             pares = e[2]
             if k == 'con':
                 origen(e[1], env, revisar)
+            if True:
                 nombres = {cn for cn, _ in pares}
                 for cn, ce in pares:
                     if revisar and cn in vig and vig[cn][2] in nombres and '@' + cn in origen(ce, env, False)[1]:
                         errores.append((e[-1] if isinstance(e[-1], int) else 0,
-                                        f'«con» pone fecha nueva a «{cn}» con un valor sacado del mismo «{cn}»: eso le alarga la vida sin volver a calcularlo'))
+                                        f'{"«con»" if k == "con" else "un registro nuevo"} pone fecha nueva a «{cn}» con un valor sacado del mismo «{cn}»: eso le alarga la vida sin volver a calcularlo'))
+            reg = e[1] if k == 'rec' else reg_de.get(id(e))
             for cn, ce in pares:
                 oc = origen(ce, env, revisar)
-                tope = campos.get(cn)
+                tope = marca_campo(reg, cn)
+                if not revisar:
+                    anotar_limite(oc, tope if tope is not None else 0)
+                if revisar and cn in relojes and not reloj_valido(ce, cn, k == 'rec'):
+                    errores.append((e[-1] if isinstance(e[-1], int) else 0,
+                                    f'«{cn}» es un reloj: solo avanza, con «x.{cn} + n» (n un número o constante que no sea negativo), o empieza con una constante en un registro nuevo'))
                 if revisar and tope is None and oc[0] == NIVEL['vencido']:
                     errores.append((e[-1] if isinstance(e[-1], int) else 0,
                                     f'el campo «{cn}» no tiene marca y recibe un dato vencido: al leerlo se perdería la marca; '
                                     f'si de verdad guarda un dato vencido, escríbelo en el tipo («{cn}: Flotante vencido»)'))
+                elif revisar and tope is None and oc[0] > 0:
+                    errores.append((e[-1] if isinstance(e[-1], int) else 0,
+                                    f'el campo «{cn}» no tiene marca y recibe un dato {ORIGENES[oc[0]]}: al leerlo saldría medido; '
+                                    f'márcalo en el tipo (escribe «{ORIGENES[oc[0]]}» después del tipo de «{cn}»), o si de verdad se contó, escribe «... como medido»'))
                 elif revisar and tope is not None and oc[0] > tope:
                     errores.append((e[-1] if isinstance(e[-1], int) else 0,
                                     f'el campo «{cn}» acepta datos hasta {ORIGENES[tope]}, y recibe uno {ORIGENES[oc[0]]}: '
-                                    + ('sale de un dato vencido' if oc[0] == NIVEL['vencido'] else 'marca a mano su origen si de verdad lo es')))
+                                    + ('sale de un dato vencido' if oc[0] == NIVEL['vencido'] else f'si de verdad se contó, escribe «... como {ORIGENES[tope]}»')))
             return (0, frozenset())
         if k == 'llamada':
             nombre, args = e[1], e[2]
@@ -2509,9 +2619,20 @@ def analizar_origenes(decl, vig):
                     if revisar and pn in topes and oa[0] > NIVEL[topes[pn]]:
                         errores.append((e[-1] if isinstance(e[-1], int) else 0,
                                         f'«{nombre}» acepta en «{pn}» datos hasta {topes[pn]}, y recibe uno {ORIGENES[oa[0]]}'))
+                    elif revisar and pn not in topes and pn in limites[nombre] and oa[0] > limites[nombre][pn]:
+                        errores.append((e[-1] if isinstance(e[-1], int) else 0,
+                                        f'«{nombre}» guarda «{pn}» en un campo que acepta hasta {ORIGENES[limites[nombre][pn]]}, y recibe uno {ORIGENES[oa[0]]}: marca el parámetro o el campo'))
+                    if not revisar and pn in limites[nombre]:
+                        anotar_limite(oa, limites[nombre][pn])
                 nivel, pasan = resumen[nombre]
                 usados = [oa for (pn, _), oa in zip(f[2], oargs) if pn in pasan]
                 return unir((nivel, frozenset(x for x in pasan if x.startswith('@'))), *usados)
+            if nombre in ctor_marcas:
+                for i, oa in enumerate(oargs):
+                    tope = ctor_marcas[nombre].get(i)
+                    if revisar and tope is not None and oa[0] > tope:
+                        errores.append((e[-1] if isinstance(e[-1], int) else 0,
+                                        f'el dato {i + 1} de «{nombre}» acepta hasta {ORIGENES[tope]}, y recibe uno {ORIGENES[oa[0]]}'))
             return unir(*oargs)
         def ligar(env2, nombres, o):
             for x in nombres:
@@ -2534,7 +2655,7 @@ def analizar_origenes(decl, vig):
         if k == 'pcomp':
             primero, pat, fuente, filtro = e[1:5]
             of = origen(fuente, env, revisar)
-            env2 = dict(env); ligar(env2, nombres_patron(pat), of)
+            env2 = dict(env); ligar_patron(env2, pat, of)
             return unir(origen(primero, env2, revisar), origen(filtro, env2, revisar) if filtro else (0, frozenset()))
         if k == 'par':
             primero, var, fuente, pos, fuente2, filtro = e[1:7]
@@ -2544,7 +2665,7 @@ def analizar_origenes(decl, vig):
         if k == 'segun':
             oe = origen(e[1], env, revisar); os_ = [oe]
             for caso in e[2]:
-                env2 = dict(env); ligar(env2, nombres_patron(caso[0]), oe)
+                env2 = dict(env); ligar_patron(env2, caso[0], oe)
                 os_ += [origen(x, env2, revisar) for x in caso[1:] if isinstance(x, tuple)]
             return unir(*os_)
         return unir(*[origen(x, env, revisar) for x in e[1:] if isinstance(x, tuple)])
@@ -2553,8 +2674,10 @@ def analizar_origenes(decl, vig):
         cambio = False
         for n, f in fns.items():
             env = {pn: ((0, frozenset([pn])) if fluye(pt) else (0, frozenset())) for pn, pt in f[2]}
+            antes = dict(limites[n]); actual[0] = n
             o = origen(f[7], env, False)
-            if o != resumen[n]:
+            actual[0] = None
+            if o != resumen[n] or limites[n] != antes:
                 resumen[n] = o; cambio = True
         if not cambio:
             break
@@ -2567,8 +2690,9 @@ def analizar_origenes(decl, vig):
             errores.append((f[-1], f'«{n}» promete datos hasta {tope_ret}, y su resultado es {ORIGENES[o[0]]}'))
     for d in decl:
         if d[0] in ('propiedad', 'busqueda'):
+            # las propiedades arman datos de prueba a mano: no se les revisan los topes
             env = {v: (0, frozenset()) for v, _ in d[2]}
-            origen(d[3], env, True)
+            origen(d[3], env, False)
     fechas = {}
     def juntar_fechas(e):
         if isinstance(e, tuple):

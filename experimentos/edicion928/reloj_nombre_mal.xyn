@@ -1,0 +1,48 @@
+# registro: produccion
+# numeros: flotante
+constante VIG: Flotante = 10
+tipo Comp = { parte: Texto, a_mano: Flotante medido vale VIG dias desde contado, contado: Flotante }
+tipo Lleg = { parte: Texto, cantidad: Flotante reportado }
+tipo Orden = { cantidad: Flotante medido }
+tipo Mundo = { hoy: Flotante reloj, cs: Lista[Comp], ls: Lista[Lleg] }
+tipo Estado =
+    | Lista
+    | Faltan(Texto, Flotante reportado)
+
+fn libre(m: Mundo, c: Comp) -> Flotante medido
+    efectos: ninguno
+=
+    segun c.a_mano al m.hoy
+        Vigente(q) -> q
+        Vencido(..) -> 0
+
+fn recibir(m: Mundo, l: Lleg) -> Comp
+    efectos: ninguno
+=
+    Comp { parte: l.parte, a_mano: l.cantidad como medido, contado: m.hoy + 1 }
+
+fn avanzar(m: Mundo) -> Mundo
+    efectos: ninguno
+=
+    nuevo = m.hoy - 1
+    m con { hoy: nuevo }
+
+fn orden(o: Orden) -> Flotante medido
+    efectos: ninguno
+=
+    o.cantidad
+
+fn estado(m: Mundo) -> Estado
+    efectos: ninguno
+=
+    Faltan("X", suma([l.cantidad para l en m.ls]))
+
+fn faltante(e: Estado) -> Flotante reportado
+    efectos: ninguno
+=
+    segun e
+        Lista -> 0
+        Faltan(_, q) -> q
+
+propiedad "avanza"
+    avanzar(Mundo { hoy: 1, cs: [], ls: [] }).hoy == 2

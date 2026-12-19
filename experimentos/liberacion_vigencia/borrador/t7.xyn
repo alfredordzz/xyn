@@ -1,0 +1,26 @@
+# registro: produccion
+# numeros: flotante
+
+tipo Uso = { parte: Texto, por_pieza: Flotante }
+tipo L = { parte: Texto, cantidad: Flotante reportado, dia: Flotante }
+tipo M = { usos: Lista[Uso], ls: Lista[L], k: Flotante }
+
+fn a(m: M) -> Flotante medido
+    efectos: ninguno
+=
+    m.k
+
+fn b(m: M) -> Flotante medido
+    efectos: ninguno
+=
+    suma([u.por_pieza para u en m.usos])
+
+fn c(m: M) -> Lista[Uso]
+    efectos: ninguno
+=
+    [Uso { parte: l.parte, por_pieza: l.cantidad } para l en m.ls]
+
+fn d(m: M) -> Flotante medido
+    efectos: ninguno
+=
+    suma([u.por_pieza para u en c(m)])

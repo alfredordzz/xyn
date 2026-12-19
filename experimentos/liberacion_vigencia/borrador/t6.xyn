@@ -1,0 +1,26 @@
+# registro: produccion
+# numeros: flotante
+
+constante HOY: Flotante = 0
+constante VIGENCIA_CONTEO: Flotante = 10
+
+tipo C = { parte: Texto, a_mano: Flotante medido vale VIGENCIA_CONTEO dias desde contado, contado: Flotante }
+tipo L = { parte: Texto, cantidad: Flotante reportado, dia: Flotante }
+tipo Recibo = { parte: Texto, contada: Flotante }
+
+fn consumir(c: C, n: Flotante) -> C
+    efectos: ninguno
+=
+    segun c.a_mano al HOY
+        Vigente(d) -> c con { a_mano: d - n }
+        Vencido(..) -> c
+
+fn recibo(l: L) -> Recibo
+    efectos: ninguno
+=
+    Recibo { parte: l.parte, contada: l.cantidad }
+
+fn nuevo(r: Recibo) -> C
+    efectos: ninguno
+=
+    C { parte: r.parte, a_mano: r.contada, contado: HOY }

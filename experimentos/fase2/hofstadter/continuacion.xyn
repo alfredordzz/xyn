@@ -1,0 +1,78 @@
+# registro: produccion
+# numeros: flotante
+# Una regla del propio Xyn escrita en Xyn: cuándo una línea sigue en la de abajo.
+# La regla de la guía: una línea sigue si queda un paréntesis, corchete o llave abierto,
+# o si termina en uno de los operadores ++ + - * / == != < > <= >=.
+# pruebas: lineas_que_siguen, lineas_que_siguen_con_y_o, lineas_que_siguen_con_y_o_operador
+
+tipo Tok = { texto: Texto, linea: Flotante }
+
+constante OPERADORES: Lista[Texto] = ["++", "+", "-", "*", "/", "==", "!=", "<", ">", "<=", ">="]
+
+fn cambio(t: Tok) -> Flotante
+    efectos: ninguno
+=
+    segun t.texto
+        "(" | "[" | "{" -> 1
+        ")" | "]" | "}" -> -1
+        _ -> 0
+
+# Cada token con los paréntesis que quedan abiertos después de él (un recorrido que acumula).
+tipo Anotado = { tok: Tok, abiertos: Flotante }
+
+fn anotar(toks: Lista[Tok]) -> Lista[Anotado]
+    efectos: ninguno
+=
+    estados = [s = 0, s + cambio(t) para t en toks]
+    [Anotado { tok: t, abiertos: s } para t, s en toks, ultimos(estados, largo(toks))]
+
+# El último token de cada línea: el que va antes de un token de otra línea, y el último de todos.
+fn finales(an: Lista[Anotado]) -> Lista[Anotado]
+    efectos: ninguno
+=
+    siguientes = ultimos(an, max(largo(an) - 1, 0))
+    [a para a, b en an, siguientes si a.tok.linea != b.tok.linea] ++ ultimos(an, 1)
+
+fn termina_en(t: Tok, ops: Lista[Texto]) -> Bool
+    efectos: ninguno
+=
+    alguna([t.texto == o para o en ops])
+
+fn siguen(toks: Lista[Tok], ops: Lista[Texto]) -> Lista[Flotante]
+    efectos: ninguno
+=
+    [f.tok.linea para f en finales(anotar(toks)) si f.abiertos > 0 o termina_en(f.tok, ops)]
+
+fn lineas_que_siguen(toks: Lista[Tok]) -> Lista[Flotante]
+    efectos: ninguno
+=
+    siguen(toks, OPERADORES)
+
+# La regla que pidieron cinco de nueve agentes del piloto: que «y» y «o» también continúen la línea.
+fn lineas_que_siguen_con_y_o(toks: Lista[Tok]) -> Lista[Flotante]
+    efectos: ninguno
+=
+    siguen(toks, OPERADORES ++ ["y", "o"])
+
+# Versión refinada: «y» u «o» al final siguen solo si funcionan como operador: hay algo antes en la misma
+# línea y ese algo no es «.», «->» ni «=» (así «j.pelota.y», «-> o» y una línea con solo «o» no siguen).
+fn como_operador(an: Lista[Anotado]) -> Lista[Flotante]
+    efectos: ninguno
+=
+    previos = [a para a, b en an, ultimos(an, max(largo(an) - 1, 0)) si a.tok.linea == b.tok.linea y (b.tok.texto == "y" o b.tok.texto == "o") y a.tok.texto != "." y a.tok.texto != "->" y a.tok.texto != "="]
+    [a.tok.linea para a en previos]
+
+fn lineas_que_siguen_con_y_o_operador(toks: Lista[Tok]) -> Lista[Flotante]
+    efectos: ninguno
+=
+    an = anotar(toks)
+    finales_y_o = [f.tok.linea para f en finales(an) si termina_en(f.tok, ["y", "o"])]
+    candidatas = [l para l en finales_y_o si alguna([l == c para c en como_operador(an)])]
+    [x para x en siguen(toks, OPERADORES) ++ candidatas por x]
+
+propiedad "una línea con un paréntesis abierto sigue"
+    lineas_que_siguen([Tok { texto: "x", linea: 1 }, Tok { texto: "(", linea: 1 }, Tok { texto: ")", linea: 2 }]) == [1]
+
+propiedad "una línea que termina en ++ sigue; una que termina en y, no"
+    toks = [Tok { texto: "a", linea: 1 }, Tok { texto: "++", linea: 1 }, Tok { texto: "b", linea: 2 }, Tok { texto: "y", linea: 2 }, Tok { texto: "c", linea: 3 }]
+    lineas_que_siguen(toks) == [1] y lineas_que_siguen_con_y_o(toks) == [1, 2]

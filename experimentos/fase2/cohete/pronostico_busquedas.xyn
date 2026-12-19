@@ -1,0 +1,22 @@
+fn o_serie(clave: Texto) -> Lista[Flotante]
+    efectos: ninguno
+=
+    aplanar([r.demanda para r en refacciones_base() si r.clave == clave])
+
+buscar "α del suavizamiento simple con MAPE menor a 5 % en FX-10"
+    con a: Flotante entre 1 y 9
+        d = o_serie("FX-10")
+        medidas(d, pronosticos(d, Simple, 3, a, 1)).mape < 5
+
+buscar "n del promedio móvil con MAPE menor a 10 % en las tres refacciones"
+    con n: Flotante entre 2 y 12
+        todas([medidas(o_serie(c), pronosticos(o_serie(c), Movil, n, 3, 1)).mape < 10 para c en ["FX-10", "BD-22", "SL-05"]])
+
+buscar "Holt con MAPE menor a 12.5 % en BD-22"
+    con a: Flotante entre 1 y 9, b: Flotante entre 1 y 9
+        d = o_serie("BD-22")
+        medidas(d, pronosticos(d, Holt, 3, a, b)).mape < 12.5
+
+buscar "una serie de 36 meses en que el promedio móvil de 3 tenga sesgo positivo y MAPE menor a 2 %"
+    con d: Lista[Flotante]
+        largo(d) == 36 y medidas(d, pronosticos(d, Movil, 3, 3, 1)).sesgo > 0 y medidas(d, pronosticos(d, Movil, 3, 3, 1)).mape < 2

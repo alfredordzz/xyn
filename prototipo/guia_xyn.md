@@ -1,4 +1,4 @@
-# Guía de Xyn · edición 9.20
+# Guía de Xyn · edición 9.21
 
 Xyn es un lenguaje experimental. Sus programas se revisan antes de correr: el verificador comprueba tipos, efectos, casos completos y contratos, y prueba las propiedades con miles de casos al azar. Esta guía describe todo lo que necesitas para escribir programas en Xyn.
 
@@ -248,7 +248,18 @@ Si la propiedad falla, el contraejemplo es la lista más corta de clics que toda
 - Lo que la herramienta muestra en un número también es una regla: un indicador como «órdenes con faltante» o «tarimas por salir» decide lo que hace quien la usa. Escribe una propiedad para cada indicador, igual que para el reparto o las existencias.
 - Compara contra un cálculo propio, no contra la función que pruebas: si la propiedad usa la misma función, un error en ella rompe los dos lados por igual y la propiedad sigue pasando.
 
-## Pruebas escritas aparte
+## Búsquedas (forma en prueba)
+
+Una propiedad pide que algo valga siempre; una búsqueda pide valores con los que algo se cumple. Se escribe como una propiedad, con `buscar` y `con` en lugar de `propiedad` y `para todo`:
+
+    buscar "α del suavizamiento simple con MAPE menor a 5 % en FX-10"
+        con a: Flotante entre 1 y 9
+            d = serie("FX-10")
+            medidas(d, pronosticos(d, Simple, 3, a, 1)).mape < 5
+
+`python3 scripts/buscar.py programa.xyn` dice cuántas combinaciones cumplen y la primera. Si todas las variables tienen rango con límites enteros y las combinaciones caben en 20,000, las prueba todas, de menor a mayor, con números enteros; si no, prueba 2,000 valores al azar, que casi nunca encuentran una lista larga con una forma precisa.
+
+
 
 Las propiedades de una herramienta las suele escribir quien la escribe, y pueden compartir sus errores: si la herramienta y la propiedad usan la misma idea equivocada, la propiedad pasa. Por eso una herramienta puede recibir pruebas que escribe otro, sin ver su código.
 

@@ -4,13 +4,13 @@ Xyn es un lenguaje de programación experimental, diseñado como una interlingua
 
 ## Carpeta de trabajo
 
-Estado al 18 de diciembre de 2026: edición 9.19 del prototipo, cinco herramientas, ensayos 2 a 26 y «La lengua común» v14. Todos los datos de las herramientas son inventados.
+Estado al 18 de diciembre de 2026: edición 9.20 del prototipo, cinco herramientas, ensayos 2 a 27 y «La lengua común» v14. Todos los datos de las herramientas son inventados.
 
 ## Qué hay
 
 | Carpeta | Contenido |
 |---|---|
-| `prototipo/` | `xyn.py` (léxico, verificador e intérprete), `xyn_js.py` (traductor a JavaScript), `verificar_js.py` (propiedades sobre el JavaScript) y `guia_xyn.md` (guía 9.19, lo único que lee un agente) |
+| `prototipo/` | `xyn.py` (léxico, verificador e intérprete), `xyn_js.py` (traductor a JavaScript), `verificar_js.py` (propiedades sobre el JavaScript) y `guia_xyn.md` (guía 9.20, lo único que lee un agente) |
 | `herramientas/` | Las cinco herramientas vigentes: `liberacion.xyn` (44 propiedades), `planeador.xyn` (64), `gemelo_rines.xyn` (45), `pronostico_demanda.xyn` (45) y `datos_maestros.xyn` (43) |
 | `herramientas/especificaciones/` | Las especificaciones con que dos agentes nuevos escribieron el gemelo y el pronóstico |
 | `herramientas/referencias/` | Simulaciones de referencia en Python, escritas aparte, para comparar el gemelo y el pronóstico |
@@ -46,7 +46,7 @@ Python 3.11 o más nuevo y Node.js 18 o más nuevo. Las páginas y los ensayos u
 
 ## Siguiente paso
 
-Paso 2 de la hoja de ruta hecho para datos maestros: `herramientas/pruebas_ocultas/` tiene 88 pruebas escritas por un agente que no vio el código, y `scripts/medir_pruebas.py` mide qué errores sembrados atrapan (ocultas 19 de 19 atrapables, propias 18). Lo que sale de ahí para Xyn: propiedades sin «para todo» para casos fijos, y una forma de declarar qué parte de una herramienta pueden usar las pruebas. Pendiente de antes: varios casos en un mismo recorrido (`Linea(..) | Circulo(..)`).
+La edición 9.20 agregó propiedades fijas (sin «para todo») y la interfaz de pruebas: una herramienta declara `# pruebas: f, g` en su cabecera, `scripts/interfaz_pruebas.py` escribe la hoja para quien revisa y `scripts/verificar_pruebas.py` revisa pruebas escritas aparte sin dejarlas usar nada más. Datos maestros y pronóstico tienen pruebas ocultas en `herramientas/pruebas_ocultas/`; `scripts/medir_pruebas.py <herramienta>` mide qué errores sembrados atrapan. Lo que piden ahora los revisores: ver un valor mientras escriben pruebas, rangos para los elementos de una lista en `para todo` y enteros en `entre`. Pendiente de antes: varios casos en un mismo recorrido.
 
 ## Historial
 

@@ -69,7 +69,7 @@ footer{padding:36px 0 48px;color:var(--soft);font-size:14px}
 <section>
   <h2>Lo que revisó el verificador</h2>
   <div class="rejilla">
-    <div class="tarj"><b>758</b><span>líneas de Xyn sin comentarios en la herramienta, con 99 funciones (27 son un cálculo aparte que usan las propiedades), más 280 líneas de reglas escritas como propiedades. La escribió un agente que nunca había visto Xyn, solo con la guía</span></div>
+    <div class="tarj"><b>758</b><span>líneas de Xyn sin comentarios en la herramienta, con 99 funciones (27 son un cálculo aparte que usan las propiedades), más 270 líneas de reglas escritas como propiedades. La escribió un agente que nunca había visto Xyn, solo con la guía</span></div>
     <div class="tarj"><b>43</b><span>propiedades probadas sobre el JavaScript de la página. Todas pasan, y ahora prueban la normalización con textos escritos de otras formas</span></div>
     <div class="tarj"><b>19 de 19</b><span>hallazgos iguales a los de una referencia escrita aparte en Python, en el mismo orden, y el mismo índice de calidad: 25.0 %</span></div>
     <div class="tarj"><b>0</b><span>diferencias entre el intérprete y el navegador en 150 recorridos al azar, con 2,846 clics</span></div>
@@ -105,6 +105,7 @@ footer{padding:36px 0 48px;color:var(--soft);font-size:14px}
 # Revisión de datos maestros de materiales y proveedores, escrita en Xyn.
 # Todos los datos son inventados: claves, descripciones, proveedores y precios.
 # Siete reglas sobre dos tablas; los hallazgos se agrupan por dueño y se pueden marcar como revisados.
+# pruebas: materiales_base, proveedores_base, normalizar, hallazgos_de, indice_de
 # Funciones para comparar con otra implementación: hallazgos() e indice(), sin parámetros (usan los datos de la especificación).
 
 constante ANCHO: Flotante = 1240
@@ -1029,81 +1030,74 @@ fn r_mundo(ms: Lista[Material], ps: Lista[Proveedor]) -> Mundo
 # ================================================================ estado inicial y números a mano
 
 propiedad "estado inicial: todos los dueños y severidades, página 1, nada elegido ni revisado, revisados visibles"
-    para todo k: Flotante
-        m = mundo_inicial()
-        (m.filtro_dueno == "Todos" y m.filtro_sev == "Todas" y m.pagina == 1 y m.elegido == [] y
-         m.revisados == [] y m.ver_revisados y m.aviso == [] y largo(m.materiales) == 24 y largo(m.proveedores) == 8)
+    m = mundo_inicial()
+    (m.filtro_dueno == "Todos" y m.filtro_sev == "Todas" y m.pagina == 1 y m.elegido == [] y
+     m.revisados == [] y m.ver_revisados y m.aviso == [] y largo(m.materiales) == 24 y largo(m.proveedores) == 8)
 
 propiedad "a mano: los 19 hallazgos de la especificación, en el orden de la lista"
-    para todo k: Flotante
-        hallazgos() == [
-            r_h(3, "MAT-1002", "", "MAT-1003", "Alta", "Almacén"),
-            r_h(1, "MAT-1007", "precio", "", "Alta", "Calidad"),
-            r_h(3, "MAT-1007", "", "MAT-1019", "Alta", "Calidad"),
-            r_h(2, "MAT-1014", "proveedor", "", "Alta", "Compras"),
-            r_h(1, "MAT-1015", "proveedor", "", "Alta", "Calidad"),
-            r_h(1, "MAT-1020", "precio", "", "Alta", "Compras"),
-            r_h(4, "MAT-1001", "", "MAT-1010", "Media", "Compras"),
-            r_h(4, "MAT-1004", "", "MAT-1016", "Media", "Planeación"),
-            r_h(6, "MAT-1005", "proveedor", "", "Media", "Planeación"),
-            r_h(1, "MAT-1006", "tiempo de entrega", "", "Media", "Planeación"),
-            r_h(4, "MAT-1006", "", "MAT-1008", "Media", "Planeación"),
-            r_h(1, "MAT-1011", "descripción", "", "Media", "Almacén"),
-            r_h(1, "MAT-1015", "parte del proveedor", "", "Media", "Calidad"),
-            r_h(1, "MAT-1015", "tiempo de entrega", "", "Media", "Calidad"),
-            r_h(1, "MAT-1020", "tiempo de entrega", "", "Media", "Compras"),
-            r_h(1, "MAT-1022", "dueño", "", "Media", "Sin dueño"),
-            r_h(7, "PRV-01", "", "PRV-05", "Media", "Compras"),
-            r_h(5, "MAT-1012", "unidad", "", "Baja", "Almacén"),
-            r_h(5, "MAT-1013", "unidad", "", "Baja", "Almacén"),
-        ]
+    hallazgos() == [
+        r_h(3, "MAT-1002", "", "MAT-1003", "Alta", "Almacén"),
+        r_h(1, "MAT-1007", "precio", "", "Alta", "Calidad"),
+        r_h(3, "MAT-1007", "", "MAT-1019", "Alta", "Calidad"),
+        r_h(2, "MAT-1014", "proveedor", "", "Alta", "Compras"),
+        r_h(1, "MAT-1015", "proveedor", "", "Alta", "Calidad"),
+        r_h(1, "MAT-1020", "precio", "", "Alta", "Compras"),
+        r_h(4, "MAT-1001", "", "MAT-1010", "Media", "Compras"),
+        r_h(4, "MAT-1004", "", "MAT-1016", "Media", "Planeación"),
+        r_h(6, "MAT-1005", "proveedor", "", "Media", "Planeación"),
+        r_h(1, "MAT-1006", "tiempo de entrega", "", "Media", "Planeación"),
+        r_h(4, "MAT-1006", "", "MAT-1008", "Media", "Planeación"),
+        r_h(1, "MAT-1011", "descripción", "", "Media", "Almacén"),
+        r_h(1, "MAT-1015", "parte del proveedor", "", "Media", "Calidad"),
+        r_h(1, "MAT-1015", "tiempo de entrega", "", "Media", "Calidad"),
+        r_h(1, "MAT-1020", "tiempo de entrega", "", "Media", "Compras"),
+        r_h(1, "MAT-1022", "dueño", "", "Media", "Sin dueño"),
+        r_h(7, "PRV-01", "", "PRV-05", "Media", "Compras"),
+        r_h(5, "MAT-1012", "unidad", "", "Baja", "Almacén"),
+        r_h(5, "MAT-1013", "unidad", "", "Baja", "Almacén"),
+    ]
 
 propiedad "a mano: 6 de 24 materiales sin hallazgo (1009, 1017, 1018, 1021, 1023, 1024): índice 25.0"
-    para todo k: Flotante
-        hs = hallazgos()
-        limpios = [mt.clave para mt en materiales_base() si no con_hallazgo(hs, mt.clave)]
-        indice() == 25 y limpios == ["MAT-1009", "MAT-1017", "MAT-1018", "MAT-1021", "MAT-1023", "MAT-1024"]
+    hs = hallazgos()
+    limpios = [mt.clave para mt en materiales_base() si no con_hallazgo(hs, mt.clave)]
+    indice() == 25 y limpios == ["MAT-1009", "MAT-1017", "MAT-1018", "MAT-1021", "MAT-1023", "MAT-1024"]
 
 propiedad "a mano: el encabezado inicial dice 25.0%, 19 hallazgos y pendientes Alta 6, Media 11, Baja 2"
-    para todo k: Flotante
-        ts = textos_en(encabezado(mundo_inicial()))
-        (junto(ts, "25.0%", "índice de calidad") y junto(ts, "19", "hallazgos") y junto(ts, "6", "pendientes Alta") y
-         junto(ts, "11", "pendientes Media") y junto(ts, "2", "pendientes Baja"))
+    ts = textos_en(encabezado(mundo_inicial()))
+    (junto(ts, "25.0%", "índice de calidad") y junto(ts, "19", "hallazgos") y junto(ts, "6", "pendientes Alta") y
+     junto(ts, "11", "pendientes Media") y junto(ts, "2", "pendientes Baja"))
 
 propiedad "a mano: pendientes por dueño: Compras 5, Planeación 4, Almacén 4, Calidad 5, Sin dueño 1"
-    para todo k: Flotante
-        ts = textos_en(filtros(mundo_inicial()))
-        (junto(ts, "Compras", "5") y junto(ts, "Planeación", "4") y junto(ts, "Almacén", "4") y
-         junto(ts, "Calidad", "5") y junto(ts, "Sin dueño", "1") y
-         alguna([t == "A 2 · M 3 · B 0" para t en ts]) y alguna([t == "A 0 · M 4 · B 0" para t en ts]) y
-         alguna([t == "A 1 · M 1 · B 2" para t en ts]) y alguna([t == "A 3 · M 2 · B 0" para t en ts]) y
-         alguna([t == "A 0 · M 1 · B 0" para t en ts]))
+    ts = textos_en(filtros(mundo_inicial()))
+    (junto(ts, "Compras", "5") y junto(ts, "Planeación", "4") y junto(ts, "Almacén", "4") y
+     junto(ts, "Calidad", "5") y junto(ts, "Sin dueño", "1") y
+     alguna([t == "A 2 · M 3 · B 0" para t en ts]) y alguna([t == "A 0 · M 4 · B 0" para t en ts]) y
+     alguna([t == "A 1 · M 1 · B 2" para t en ts]) y alguna([t == "A 3 · M 2 · B 0" para t en ts]) y
+     alguna([t == "A 0 · M 1 · B 0" para t en ts]))
 
 propiedad "a mano: la primera página tiene 14 renglones, la segunda 5, y dice «página 1 de 2»"
-    para todo k: Flotante
-        m = mundo_inicial()
-        m2 = actualizar(m, PaginaSiguiente)
-        (largo(elegibles(m)) == 14 y largo(elegibles(m2)) == 5 y m2.pagina == 2 y
-         alguna([t == "página 1 de 2" para t en textos_en(dibujar(m))]) y
-         alguna([t == "página 2 de 2" para t en textos_en(dibujar(m2))]))
+    m = mundo_inicial()
+    m2 = actualizar(m, PaginaSiguiente)
+    (largo(elegibles(m)) == 14 y largo(elegibles(m2)) == 5 y m2.pagina == 2 y
+     alguna([t == "página 1 de 2" para t en textos_en(dibujar(m))]) y
+     alguna([t == "página 2 de 2" para t en textos_en(dibujar(m2))]))
 
 # CAMBIO (guía 9.18): esta propiedad antes probaba la tabla escrita a mano. Ahora compara contra los
 # textos normalizados escritos a mano, no solo entre sí: así también falla si normalizar deja todo igual.
 # Se agregan las letras con acento (Ó, Í, Á) y un texto que no estaba en la tabla.
 propiedad "a mano: la normalización une las parejas de la especificación y pasa los acentos a mayúscula"
-    para todo k: Flotante
-        (normalizar("Placa de acero A36 1/2 pulg") == "PLACA DE ACERO A36 1/2 PULG" y
-         normalizar("placa de acero a36 1/2 pulg") == "PLACA DE ACERO A36 1/2 PULG" y
-         normalizar("Sello de flecha 45 mm") == "SELLO DE FLECHA 45 MM" y
-         normalizar("Sello de flecha 45  mm") == "SELLO DE FLECHA 45 MM" y
-         normalizar("Pintura epóxica gris") == "PINTURA EPÓXICA GRIS" y
-         normalizar("Pintura epóxica gris ") == "PINTURA EPÓXICA GRIS" y
-         normalizar("Aceros del Norte") == normalizar("aceros del norte") y
-         normalizar("Tornillería Industrial Garza") == "TORNILLERÍA INDUSTRIAL GARZA" y
-         normalizar("Empaques  Linares") == "EMPAQUES LINARES" y
-         normalizar("  tuerca   de  PRUEBA ") == "TUERCA DE PRUEBA" y
-         normalizar("   ") == "" y
-         normalizar("Filtro de aire FA-30") != normalizar("Filtro de aceite FX-10"))
+    (normalizar("Placa de acero A36 1/2 pulg") == "PLACA DE ACERO A36 1/2 PULG" y
+     normalizar("placa de acero a36 1/2 pulg") == "PLACA DE ACERO A36 1/2 PULG" y
+     normalizar("Sello de flecha 45 mm") == "SELLO DE FLECHA 45 MM" y
+     normalizar("Sello de flecha 45  mm") == "SELLO DE FLECHA 45 MM" y
+     normalizar("Pintura epóxica gris") == "PINTURA EPÓXICA GRIS" y
+     normalizar("Pintura epóxica gris ") == "PINTURA EPÓXICA GRIS" y
+     normalizar("Aceros del Norte") == normalizar("aceros del norte") y
+     normalizar("Tornillería Industrial Garza") == "TORNILLERÍA INDUSTRIAL GARZA" y
+     normalizar("Empaques  Linares") == "EMPAQUES LINARES" y
+     normalizar("  tuerca   de  PRUEBA ") == "TUERCA DE PRUEBA" y
+     normalizar("   ") == "" y
+     normalizar("Filtro de aire FA-30") != normalizar("Filtro de aceite FX-10"))
 
 # CAMBIO (guía 9.18): antes decía «o el texto no cambia», porque la tabla dejaba igual cualquier texto que
 # no conocía. Ahora la afirmación vale para todo texto, sin esa salida, y además pide que no quede ninguna
@@ -1156,19 +1150,17 @@ propiedad "regla 4: escribir las descripciones de la especificación de otra for
         r_de_regla(hallazgos_de(cambiados, proveedores_base()), 4) == r_de_regla(hallazgos(), 4)
 
 propiedad "a mano: elegir el duplicado seguro MAT-1007 muestra los dos materiales completos y su estado"
-    para todo k: Flotante
-        h = r_h(3, "MAT-1007", "", "MAT-1019", "Alta", "Calidad")
-        ts = textos_en(panel(actualizar(mundo_inicial(), Elegir(h))))
-        (alguna([t == "Material MAT-1007" para t en ts]) y alguna([t == "Material MAT-1019" para t en ts]) y
-         alguna([t == "Descripción: «Pintura epóxica gris »" para t en ts]) y
-         alguna([t == "Precio: 0 (falta)" para t en ts]) y alguna([t == "Estado: pendiente" para t en ts]))
+    h = r_h(3, "MAT-1007", "", "MAT-1019", "Alta", "Calidad")
+    ts = textos_en(panel(actualizar(mundo_inicial(), Elegir(h))))
+    (alguna([t == "Material MAT-1007" para t en ts]) y alguna([t == "Material MAT-1019" para t en ts]) y
+     alguna([t == "Descripción: «Pintura epóxica gris »" para t en ts]) y
+     alguna([t == "Precio: 0 (falta)" para t en ts]) y alguna([t == "Estado: pendiente" para t en ts]))
 
 propiedad "a mano: elegir el proveedor repetido muestra los dos proveedores"
-    para todo k: Flotante
-        h = r_h(7, "PRV-01", "", "PRV-05", "Media", "Compras")
-        ts = textos_en(panel(actualizar(mundo_inicial(), Elegir(h))))
-        (alguna([t == "Proveedor PRV-01" para t en ts]) y alguna([t == "Nombre: «aceros del norte»" para t en ts]) y
-         alguna([t == "Dueño: Compras" para t en ts]))
+    h = r_h(7, "PRV-01", "", "PRV-05", "Media", "Compras")
+    ts = textos_en(panel(actualizar(mundo_inicial(), Elegir(h))))
+    (alguna([t == "Proveedor PRV-01" para t en ts]) y alguna([t == "Nombre: «aceros del norte»" para t en ts]) y
+     alguna([t == "Dueño: Compras" para t en ts]))
 
 # ================================================================ las reglas contra el cálculo propio
 
@@ -1364,9 +1356,8 @@ propiedad "filtrar cambia el filtro, vuelve a la página 1 y no toca marcas ni e
         bien_d y bien_s
 
 propiedad "a mano: un material con todo vacío da los siete campos, Alta primero y luego en el orden de la especificación"
-    para todo k: Flotante
-        mt = mat("MAT-9000", "", "", "", "", 0, 0, "", "Activo")
-        [h.campo para h en hallazgos_de([mt], [])] == ["proveedor", "precio", "descripción", "unidad", "parte del proveedor", "dueño", "tiempo de entrega"]
+    mt = mat("MAT-9000", "", "", "", "", 0, 0, "", "Activo")
+    [h.campo para h en hallazgos_de([mt], [])] == ["proveedor", "precio", "descripción", "unidad", "parte del proveedor", "dueño", "tiempo de entrega"]
 
 propiedad "regla 1: los campos Media de un material salen en el orden de la especificación, no en orden alfabético"
     para todo a: Bool, b: Bool, c: Bool, d: Bool, e: Bool
@@ -1380,6 +1371,7 @@ propiedad "regla 1: los campos Media de un material salen en el orden de la espe
 # Revisión de datos maestros de materiales y proveedores, escrita en Xyn.
 # Todos los datos son inventados: claves, descripciones, proveedores y precios.
 # Siete reglas sobre dos tablas; los hallazgos se agrupan por dueño y se pueden marcar como revisados.
+# pruebas: materiales_base, proveedores_base, normalizar, hallazgos_de, indice_de
 # Funciones para comparar con otra implementación: hallazgos() e indice(), sin parámetros (usan los datos de la especificación).
 
 konstante ANCHO: Gleitkomma = 1240
@@ -2304,81 +2296,74 @@ fn r_mundo(ms: Liste[Material], ps: Liste[Proveedor]) -> Mundo
 # ================================================================ estado inicial y números a mano
 
 eigenschaft "estado inicial: todos los dueños y severidades, página 1, nada elegido ni revisado, revisados visibles"
-    für alle k: Gleitkomma
-        m = mundo_inicial()
-        (m.filtro_dueno == "Todos" und m.filtro_sev == "Todas" und m.pagina == 1 und m.elegido == [] und
-         m.revisados == [] und m.ver_revisados und m.aviso == [] und länge(m.materiales) == 24 und länge(m.proveedores) == 8)
+    m = mundo_inicial()
+    (m.filtro_dueno == "Todos" und m.filtro_sev == "Todas" und m.pagina == 1 und m.elegido == [] und
+     m.revisados == [] und m.ver_revisados und m.aviso == [] und länge(m.materiales) == 24 und länge(m.proveedores) == 8)
 
 eigenschaft "a mano: los 19 hallazgos de la especificación, en el orden de la lista"
-    für alle k: Gleitkomma
-        hallazgos() == [
-            r_h(3, "MAT-1002", "", "MAT-1003", "Alta", "Almacén"),
-            r_h(1, "MAT-1007", "precio", "", "Alta", "Calidad"),
-            r_h(3, "MAT-1007", "", "MAT-1019", "Alta", "Calidad"),
-            r_h(2, "MAT-1014", "proveedor", "", "Alta", "Compras"),
-            r_h(1, "MAT-1015", "proveedor", "", "Alta", "Calidad"),
-            r_h(1, "MAT-1020", "precio", "", "Alta", "Compras"),
-            r_h(4, "MAT-1001", "", "MAT-1010", "Media", "Compras"),
-            r_h(4, "MAT-1004", "", "MAT-1016", "Media", "Planeación"),
-            r_h(6, "MAT-1005", "proveedor", "", "Media", "Planeación"),
-            r_h(1, "MAT-1006", "tiempo de entrega", "", "Media", "Planeación"),
-            r_h(4, "MAT-1006", "", "MAT-1008", "Media", "Planeación"),
-            r_h(1, "MAT-1011", "descripción", "", "Media", "Almacén"),
-            r_h(1, "MAT-1015", "parte del proveedor", "", "Media", "Calidad"),
-            r_h(1, "MAT-1015", "tiempo de entrega", "", "Media", "Calidad"),
-            r_h(1, "MAT-1020", "tiempo de entrega", "", "Media", "Compras"),
-            r_h(1, "MAT-1022", "dueño", "", "Media", "Sin dueño"),
-            r_h(7, "PRV-01", "", "PRV-05", "Media", "Compras"),
-            r_h(5, "MAT-1012", "unidad", "", "Baja", "Almacén"),
-            r_h(5, "MAT-1013", "unidad", "", "Baja", "Almacén"),
-        ]
+    hallazgos() == [
+        r_h(3, "MAT-1002", "", "MAT-1003", "Alta", "Almacén"),
+        r_h(1, "MAT-1007", "precio", "", "Alta", "Calidad"),
+        r_h(3, "MAT-1007", "", "MAT-1019", "Alta", "Calidad"),
+        r_h(2, "MAT-1014", "proveedor", "", "Alta", "Compras"),
+        r_h(1, "MAT-1015", "proveedor", "", "Alta", "Calidad"),
+        r_h(1, "MAT-1020", "precio", "", "Alta", "Compras"),
+        r_h(4, "MAT-1001", "", "MAT-1010", "Media", "Compras"),
+        r_h(4, "MAT-1004", "", "MAT-1016", "Media", "Planeación"),
+        r_h(6, "MAT-1005", "proveedor", "", "Media", "Planeación"),
+        r_h(1, "MAT-1006", "tiempo de entrega", "", "Media", "Planeación"),
+        r_h(4, "MAT-1006", "", "MAT-1008", "Media", "Planeación"),
+        r_h(1, "MAT-1011", "descripción", "", "Media", "Almacén"),
+        r_h(1, "MAT-1015", "parte del proveedor", "", "Media", "Calidad"),
+        r_h(1, "MAT-1015", "tiempo de entrega", "", "Media", "Calidad"),
+        r_h(1, "MAT-1020", "tiempo de entrega", "", "Media", "Compras"),
+        r_h(1, "MAT-1022", "dueño", "", "Media", "Sin dueño"),
+        r_h(7, "PRV-01", "", "PRV-05", "Media", "Compras"),
+        r_h(5, "MAT-1012", "unidad", "", "Baja", "Almacén"),
+        r_h(5, "MAT-1013", "unidad", "", "Baja", "Almacén"),
+    ]
 
 eigenschaft "a mano: 6 de 24 materiales sin hallazgo (1009, 1017, 1018, 1021, 1023, 1024): índice 25.0"
-    für alle k: Gleitkomma
-        hs = hallazgos()
-        limpios = [mt.clave für mt in materiales_base() wenn nicht con_hallazgo(hs, mt.clave)]
-        indice() == 25 und limpios == ["MAT-1009", "MAT-1017", "MAT-1018", "MAT-1021", "MAT-1023", "MAT-1024"]
+    hs = hallazgos()
+    limpios = [mt.clave für mt in materiales_base() wenn nicht con_hallazgo(hs, mt.clave)]
+    indice() == 25 und limpios == ["MAT-1009", "MAT-1017", "MAT-1018", "MAT-1021", "MAT-1023", "MAT-1024"]
 
 eigenschaft "a mano: el encabezado inicial dice 25.0%, 19 hallazgos y pendientes Alta 6, Media 11, Baja 2"
-    für alle k: Gleitkomma
-        ts = texte_in(encabezado(mundo_inicial()))
-        (junto(ts, "25.0%", "índice de calidad") und junto(ts, "19", "hallazgos") und junto(ts, "6", "pendientes Alta") und
-         junto(ts, "11", "pendientes Media") und junto(ts, "2", "pendientes Baja"))
+    ts = texte_in(encabezado(mundo_inicial()))
+    (junto(ts, "25.0%", "índice de calidad") und junto(ts, "19", "hallazgos") und junto(ts, "6", "pendientes Alta") und
+     junto(ts, "11", "pendientes Media") und junto(ts, "2", "pendientes Baja"))
 
 eigenschaft "a mano: pendientes por dueño: Compras 5, Planeación 4, Almacén 4, Calidad 5, Sin dueño 1"
-    für alle k: Gleitkomma
-        ts = texte_in(filtros(mundo_inicial()))
-        (junto(ts, "Compras", "5") und junto(ts, "Planeación", "4") und junto(ts, "Almacén", "4") und
-         junto(ts, "Calidad", "5") und junto(ts, "Sin dueño", "1") und
-         irgendeine([t == "A 2 · M 3 · B 0" für t in ts]) und irgendeine([t == "A 0 · M 4 · B 0" für t in ts]) und
-         irgendeine([t == "A 1 · M 1 · B 2" für t in ts]) und irgendeine([t == "A 3 · M 2 · B 0" für t in ts]) und
-         irgendeine([t == "A 0 · M 1 · B 0" für t in ts]))
+    ts = texte_in(filtros(mundo_inicial()))
+    (junto(ts, "Compras", "5") und junto(ts, "Planeación", "4") und junto(ts, "Almacén", "4") und
+     junto(ts, "Calidad", "5") und junto(ts, "Sin dueño", "1") und
+     irgendeine([t == "A 2 · M 3 · B 0" für t in ts]) und irgendeine([t == "A 0 · M 4 · B 0" für t in ts]) und
+     irgendeine([t == "A 1 · M 1 · B 2" für t in ts]) und irgendeine([t == "A 3 · M 2 · B 0" für t in ts]) und
+     irgendeine([t == "A 0 · M 1 · B 0" für t in ts]))
 
 eigenschaft "a mano: la primera página tiene 14 renglones, la segunda 5, y dice «página 1 de 2»"
-    für alle k: Gleitkomma
-        m = mundo_inicial()
-        m2 = aktualisieren(m, PaginaSiguiente)
-        (länge(elegibles(m)) == 14 und länge(elegibles(m2)) == 5 und m2.pagina == 2 und
-         irgendeine([t == "página 1 de 2" für t in texte_in(zeichnen(m))]) und
-         irgendeine([t == "página 2 de 2" für t in texte_in(zeichnen(m2))]))
+    m = mundo_inicial()
+    m2 = aktualisieren(m, PaginaSiguiente)
+    (länge(elegibles(m)) == 14 und länge(elegibles(m2)) == 5 und m2.pagina == 2 und
+     irgendeine([t == "página 1 de 2" für t in texte_in(zeichnen(m))]) und
+     irgendeine([t == "página 2 de 2" für t in texte_in(zeichnen(m2))]))
 
 # CAMBIO (guía 9.18): esta propiedad antes probaba la tabla escrita a mano. Ahora compara contra los
 # textos normalizados escritos a mano, no solo entre sí: así también falla si normalizar deja todo igual.
 # Se agregan las letras con acento (Ó, Í, Á) y un texto que no estaba en la tabla.
 eigenschaft "a mano: la normalización une las parejas de la especificación y pasa los acentos a mayúscula"
-    für alle k: Gleitkomma
-        (normalizar("Placa de acero A36 1/2 pulg") == "PLACA DE ACERO A36 1/2 PULG" und
-         normalizar("placa de acero a36 1/2 pulg") == "PLACA DE ACERO A36 1/2 PULG" und
-         normalizar("Sello de flecha 45 mm") == "SELLO DE FLECHA 45 MM" und
-         normalizar("Sello de flecha 45  mm") == "SELLO DE FLECHA 45 MM" und
-         normalizar("Pintura epóxica gris") == "PINTURA EPÓXICA GRIS" und
-         normalizar("Pintura epóxica gris ") == "PINTURA EPÓXICA GRIS" und
-         normalizar("Aceros del Norte") == normalizar("aceros del norte") und
-         normalizar("Tornillería Industrial Garza") == "TORNILLERÍA INDUSTRIAL GARZA" und
-         normalizar("Empaques  Linares") == "EMPAQUES LINARES" und
-         normalizar("  tuerca   de  PRUEBA ") == "TUERCA DE PRUEBA" und
-         normalizar("   ") == "" und
-         normalizar("Filtro de aire FA-30") != normalizar("Filtro de aceite FX-10"))
+    (normalizar("Placa de acero A36 1/2 pulg") == "PLACA DE ACERO A36 1/2 PULG" und
+     normalizar("placa de acero a36 1/2 pulg") == "PLACA DE ACERO A36 1/2 PULG" und
+     normalizar("Sello de flecha 45 mm") == "SELLO DE FLECHA 45 MM" und
+     normalizar("Sello de flecha 45  mm") == "SELLO DE FLECHA 45 MM" und
+     normalizar("Pintura epóxica gris") == "PINTURA EPÓXICA GRIS" und
+     normalizar("Pintura epóxica gris ") == "PINTURA EPÓXICA GRIS" und
+     normalizar("Aceros del Norte") == normalizar("aceros del norte") und
+     normalizar("Tornillería Industrial Garza") == "TORNILLERÍA INDUSTRIAL GARZA" und
+     normalizar("Empaques  Linares") == "EMPAQUES LINARES" und
+     normalizar("  tuerca   de  PRUEBA ") == "TUERCA DE PRUEBA" und
+     normalizar("   ") == "" und
+     normalizar("Filtro de aire FA-30") != normalizar("Filtro de aceite FX-10"))
 
 # CAMBIO (guía 9.18): antes decía «o el texto no cambia», porque la tabla dejaba igual cualquier texto que
 # no conocía. Ahora la afirmación vale para todo texto, sin esa salida, y además pide que no quede ninguna
@@ -2431,19 +2416,17 @@ eigenschaft "regla 4: escribir las descripciones de la especificación de otra f
         r_de_regla(hallazgos_de(cambiados, proveedores_base()), 4) == r_de_regla(hallazgos(), 4)
 
 eigenschaft "a mano: elegir el duplicado seguro MAT-1007 muestra los dos materiales completos y su estado"
-    für alle k: Gleitkomma
-        h = r_h(3, "MAT-1007", "", "MAT-1019", "Alta", "Calidad")
-        ts = texte_in(panel(aktualisieren(mundo_inicial(), Elegir(h))))
-        (irgendeine([t == "Material MAT-1007" für t in ts]) und irgendeine([t == "Material MAT-1019" für t in ts]) und
-         irgendeine([t == "Descripción: «Pintura epóxica gris »" für t in ts]) und
-         irgendeine([t == "Precio: 0 (falta)" für t in ts]) und irgendeine([t == "Estado: pendiente" für t in ts]))
+    h = r_h(3, "MAT-1007", "", "MAT-1019", "Alta", "Calidad")
+    ts = texte_in(panel(aktualisieren(mundo_inicial(), Elegir(h))))
+    (irgendeine([t == "Material MAT-1007" für t in ts]) und irgendeine([t == "Material MAT-1019" für t in ts]) und
+     irgendeine([t == "Descripción: «Pintura epóxica gris »" für t in ts]) und
+     irgendeine([t == "Precio: 0 (falta)" für t in ts]) und irgendeine([t == "Estado: pendiente" für t in ts]))
 
 eigenschaft "a mano: elegir el proveedor repetido muestra los dos proveedores"
-    für alle k: Gleitkomma
-        h = r_h(7, "PRV-01", "", "PRV-05", "Media", "Compras")
-        ts = texte_in(panel(aktualisieren(mundo_inicial(), Elegir(h))))
-        (irgendeine([t == "Proveedor PRV-01" für t in ts]) und irgendeine([t == "Nombre: «aceros del norte»" für t in ts]) und
-         irgendeine([t == "Dueño: Compras" für t in ts]))
+    h = r_h(7, "PRV-01", "", "PRV-05", "Media", "Compras")
+    ts = texte_in(panel(aktualisieren(mundo_inicial(), Elegir(h))))
+    (irgendeine([t == "Proveedor PRV-01" für t in ts]) und irgendeine([t == "Nombre: «aceros del norte»" für t in ts]) und
+     irgendeine([t == "Dueño: Compras" für t in ts]))
 
 # ================================================================ las reglas contra el cálculo propio
 
@@ -2639,9 +2622,8 @@ eigenschaft "filtrar cambia el filtro, vuelve a la página 1 y no toca marcas ni
         bien_d und bien_s
 
 eigenschaft "a mano: un material con todo vacío da los siete campos, Alta primero y luego en el orden de la especificación"
-    für alle k: Gleitkomma
-        mt = mat("MAT-9000", "", "", "", "", 0, 0, "", "Activo")
-        [h.campo für h in hallazgos_de([mt], [])] == ["proveedor", "precio", "descripción", "unidad", "parte del proveedor", "dueño", "tiempo de entrega"]
+    mt = mat("MAT-9000", "", "", "", "", 0, 0, "", "Activo")
+    [h.campo für h in hallazgos_de([mt], [])] == ["proveedor", "precio", "descripción", "unidad", "parte del proveedor", "dueño", "tiempo de entrega"]
 
 eigenschaft "regla 1: los campos Media de un material salen en el orden de la especificación, no en orden alfabético"
     für alle a: Wahrheit, b: Wahrheit, c: Wahrheit, d: Wahrheit, e: Wahrheit
@@ -3185,7 +3167,7 @@ function f_r_mundo(v_ms, v_ps) {
   try { __r = ({...f_mundo_inicial(), materiales: v_ms, proveedores: v_ps}); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { regla7: f_regla7, cerca: f_cerca, r_de_regla: f_r_de_regla, hallazgos_m: f_hallazgos_m, regla5: f_regla5, regla2: f_regla2, existe: f_existe, dueno_de: f_dueno_de, severidades: f_severidades, proveedores_base: f_proveedores_base, mundo_inicial: f_mundo_inicial, ficha_material: f_ficha_material, citado: f_citado, panel: f_panel, filtrar_sev: f_filtrar_sev, regla6: f_regla6, r_palabras: f_r_palabras, r_veces: f_r_veces, r_sev: f_r_sev, r_otras: f_r_otras, numero_o_falta: f_numero_o_falta, r_si: f_r_si, rango_campo: f_rango_campo, r_mundo: f_r_mundo, materiales_base: f_materiales_base, r_pasa: f_r_pasa, fila_resumen: f_fila_resumen, r_mismos: f_r_mismos, regla3: f_regla3, pasa: f_pasa, elegibles: f_elegibles, paginas: f_paginas, indice: f_indice, ficha: f_ficha, ficha_proveedor: f_ficha_proveedor, junto: f_junto, opcion: f_opcion, hallazgo: f_hallazgo, normalizar: f_normalizar, r_todos: f_r_todos, r_indice: f_r_indice, hallazgos_de: f_hallazgos_de, r_esta: f_r_esta, r_seguro: f_r_seguro, indicador: f_indicador, r_cuantos: f_r_cuantos, duplicado_seguro: f_duplicado_seguro, posible_duplicado: f_posible_duplicado, avisar: f_avisar, r_un_decimal: f_r_un_decimal, nombre_regla: f_nombre_regla, panel_hallazgo: f_panel_hallazgo, filtros: f_filtros, duenos: f_duenos, dibujar: f_dibujar, elegir: f_elegir, actualizar: f_actualizar, unidad_valida: f_unidad_valida, cambiar_revisado: f_cambiar_revisado, hallazgos: f_hallazgos, r_pendientes: f_r_pendientes, indice_de: f_indice_de, resumen: f_resumen, un_decimal: f_un_decimal, color_sev: f_color_sev, renglon: f_renglon, r_dueno: f_r_dueno, filtrar_dueno: f_filtrar_dueno, correr: f_correr, revisado: f_revisado, r_vacios: f_r_vacios, contar: f_contar, pendientes: f_pendientes, texto_conteo: f_texto_conteo, avisos: f_avisos, mat: f_mat, r_campo: f_r_campo, renglones: f_renglones, r_normalizado: f_r_normalizado, r_pares: f_r_pares, r_h: f_r_h, regla1: f_regla1, ajustar: f_ajustar, r_repetidos: f_r_repetidos, r_tocado: f_r_tocado, rango_severidad: f_rango_severidad, regla4: f_regla4, visibles: f_visibles, r_codigos: f_r_codigos, revisiones: f_revisiones, r_ordenada: f_r_ordenada, bloqueado: f_bloqueado, detalle: f_detalle, con_hallazgo: f_con_hallazgo, encabezado: f_encabezado, boton: f_boton, texto_filtros: f_texto_filtros, r_en_orden: f_r_en_orden, lista: f_lista, constantes: { ALTO: C_ALTO, LISTA_ANCHO: C_LISTA_ANCHO, ACENTO: C_ACENTO, COLOR_MEDIA: C_COLOR_MEDIA, ELEGIDO: C_ELEGIDO, VERDE: C_VERDE, POR_PAGINA: C_POR_PAGINA, DETALLE_X: C_DETALLE_X, FILTROS_X: C_FILTROS_X, TINTA: C_TINTA, RENGLON_ALTO: C_RENGLON_ALTO, RENGLON_Y: C_RENGLON_Y, GRIS_CLARO: C_GRIS_CLARO, COLOR_ALTA: C_COLOR_ALTA, OSCURO: C_OSCURO, FONDO: C_FONDO, BOTON: C_BOTON, COLOR_BAJA: C_COLOR_BAJA, DETALLE_ANCHO: C_DETALLE_ANCHO, ANCHO: C_ANCHO, LISTA_X: C_LISTA_X, ROJO_SUAVE: C_ROJO_SUAVE, BLANCO: C_BLANCO, FILTROS_ANCHO: C_FILTROS_ANCHO, GRIS: C_GRIS, PANEL_Y: C_PANEL_Y }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
+const Xyn = { hallazgos: f_hallazgos, normalizar: f_normalizar, indice: f_indice, r_otras: f_r_otras, r_todos: f_r_todos, r_dueno: f_r_dueno, elegir: f_elegir, r_tocado: f_r_tocado, hallazgo: f_hallazgo, renglon: f_renglon, detalle: f_detalle, duenos: f_duenos, r_un_decimal: f_r_un_decimal, paginas: f_paginas, ajustar: f_ajustar, encabezado: f_encabezado, r_repetidos: f_r_repetidos, visibles: f_visibles, revisiones: f_revisiones, r_esta: f_r_esta, indice_de: f_indice_de, r_si: f_r_si, ficha_proveedor: f_ficha_proveedor, r_pasa: f_r_pasa, nombre_regla: f_nombre_regla, avisar: f_avisar, r_ordenada: f_r_ordenada, posible_duplicado: f_posible_duplicado, proveedores_base: f_proveedores_base, r_h: f_r_h, filtrar_sev: f_filtrar_sev, pasa: f_pasa, elegibles: f_elegibles, r_palabras: f_r_palabras, citado: f_citado, hallazgos_m: f_hallazgos_m, cerca: f_cerca, rango_severidad: f_rango_severidad, dibujar: f_dibujar, regla7: f_regla7, rango_campo: f_rango_campo, boton: f_boton, panel: f_panel, filtros: f_filtros, correr: f_correr, r_mundo: f_r_mundo, regla2: f_regla2, r_de_regla: f_r_de_regla, revisado: f_revisado, panel_hallazgo: f_panel_hallazgo, r_campo: f_r_campo, mat: f_mat, regla6: f_regla6, r_pares: f_r_pares, actualizar: f_actualizar, r_normalizado: f_r_normalizado, regla4: f_regla4, r_cuantos: f_r_cuantos, r_pendientes: f_r_pendientes, color_sev: f_color_sev, ficha_material: f_ficha_material, numero_o_falta: f_numero_o_falta, pendientes: f_pendientes, filtrar_dueno: f_filtrar_dueno, r_veces: f_r_veces, renglones: f_renglones, texto_conteo: f_texto_conteo, indicador: f_indicador, r_en_orden: f_r_en_orden, un_decimal: f_un_decimal, duplicado_seguro: f_duplicado_seguro, cambiar_revisado: f_cambiar_revisado, ficha: f_ficha, resumen: f_resumen, r_sev: f_r_sev, severidades: f_severidades, contar: f_contar, opcion: f_opcion, regla3: f_regla3, unidad_valida: f_unidad_valida, existe: f_existe, r_mismos: f_r_mismos, texto_filtros: f_texto_filtros, fila_resumen: f_fila_resumen, avisos: f_avisos, materiales_base: f_materiales_base, dueno_de: f_dueno_de, regla5: f_regla5, r_vacios: f_r_vacios, mundo_inicial: f_mundo_inicial, lista: f_lista, regla1: f_regla1, r_codigos: f_r_codigos, r_indice: f_r_indice, con_hallazgo: f_con_hallazgo, r_seguro: f_r_seguro, junto: f_junto, bloqueado: f_bloqueado, hallazgos_de: f_hallazgos_de, constantes: { RENGLON_Y: C_RENGLON_Y, COLOR_ALTA: C_COLOR_ALTA, BLANCO: C_BLANCO, FILTROS_X: C_FILTROS_X, DETALLE_X: C_DETALLE_X, DETALLE_ANCHO: C_DETALLE_ANCHO, GRIS: C_GRIS, TINTA: C_TINTA, FONDO: C_FONDO, ANCHO: C_ANCHO, COLOR_BAJA: C_COLOR_BAJA, ACENTO: C_ACENTO, LISTA_X: C_LISTA_X, COLOR_MEDIA: C_COLOR_MEDIA, FILTROS_ANCHO: C_FILTROS_ANCHO, VERDE: C_VERDE, ROJO_SUAVE: C_ROJO_SUAVE, GRIS_CLARO: C_GRIS_CLARO, LISTA_ANCHO: C_LISTA_ANCHO, POR_PAGINA: C_POR_PAGINA, RENGLON_ALTO: C_RENGLON_ALTO, ELEGIDO: C_ELEGIDO, PANEL_Y: C_PANEL_Y, ALTO: C_ALTO, BOTON: C_BOTON, OSCURO: C_OSCURO }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
 <script id="fuenteHo" type="text/plain">// Anfitrión genérico para módulos de Xyn con interfaz. No sabe nada de embarques:
 // pinta las figuras que devuelve dibujar, entrega como evento el valor que lleva la Zona donde se hizo clic
 // y guarda el modelo en el navegador para que los cambios sobrevivan a una recarga.
@@ -3770,7 +3752,7 @@ function f_r_mundo(v_ms, v_ps) {
   try { __r = ({...f_mundo_inicial(), materiales: v_ms, proveedores: v_ps}); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { regla7: f_regla7, cerca: f_cerca, r_de_regla: f_r_de_regla, hallazgos_m: f_hallazgos_m, regla5: f_regla5, regla2: f_regla2, existe: f_existe, dueno_de: f_dueno_de, severidades: f_severidades, proveedores_base: f_proveedores_base, mundo_inicial: f_mundo_inicial, ficha_material: f_ficha_material, citado: f_citado, panel: f_panel, filtrar_sev: f_filtrar_sev, regla6: f_regla6, r_palabras: f_r_palabras, r_veces: f_r_veces, r_sev: f_r_sev, r_otras: f_r_otras, numero_o_falta: f_numero_o_falta, r_si: f_r_si, rango_campo: f_rango_campo, r_mundo: f_r_mundo, materiales_base: f_materiales_base, r_pasa: f_r_pasa, fila_resumen: f_fila_resumen, r_mismos: f_r_mismos, regla3: f_regla3, pasa: f_pasa, elegibles: f_elegibles, paginas: f_paginas, indice: f_indice, ficha: f_ficha, ficha_proveedor: f_ficha_proveedor, junto: f_junto, opcion: f_opcion, hallazgo: f_hallazgo, normalizar: f_normalizar, r_todos: f_r_todos, r_indice: f_r_indice, hallazgos_de: f_hallazgos_de, r_esta: f_r_esta, r_seguro: f_r_seguro, indicador: f_indicador, r_cuantos: f_r_cuantos, duplicado_seguro: f_duplicado_seguro, posible_duplicado: f_posible_duplicado, avisar: f_avisar, r_un_decimal: f_r_un_decimal, nombre_regla: f_nombre_regla, panel_hallazgo: f_panel_hallazgo, filtros: f_filtros, duenos: f_duenos, dibujar: f_dibujar, elegir: f_elegir, actualizar: f_actualizar, unidad_valida: f_unidad_valida, cambiar_revisado: f_cambiar_revisado, hallazgos: f_hallazgos, r_pendientes: f_r_pendientes, indice_de: f_indice_de, resumen: f_resumen, un_decimal: f_un_decimal, color_sev: f_color_sev, renglon: f_renglon, r_dueno: f_r_dueno, filtrar_dueno: f_filtrar_dueno, correr: f_correr, revisado: f_revisado, r_vacios: f_r_vacios, contar: f_contar, pendientes: f_pendientes, texto_conteo: f_texto_conteo, avisos: f_avisos, mat: f_mat, r_campo: f_r_campo, renglones: f_renglones, r_normalizado: f_r_normalizado, r_pares: f_r_pares, r_h: f_r_h, regla1: f_regla1, ajustar: f_ajustar, r_repetidos: f_r_repetidos, r_tocado: f_r_tocado, rango_severidad: f_rango_severidad, regla4: f_regla4, visibles: f_visibles, r_codigos: f_r_codigos, revisiones: f_revisiones, r_ordenada: f_r_ordenada, bloqueado: f_bloqueado, detalle: f_detalle, con_hallazgo: f_con_hallazgo, encabezado: f_encabezado, boton: f_boton, texto_filtros: f_texto_filtros, r_en_orden: f_r_en_orden, lista: f_lista, constantes: { ALTO: C_ALTO, LISTA_ANCHO: C_LISTA_ANCHO, ACENTO: C_ACENTO, COLOR_MEDIA: C_COLOR_MEDIA, ELEGIDO: C_ELEGIDO, VERDE: C_VERDE, POR_PAGINA: C_POR_PAGINA, DETALLE_X: C_DETALLE_X, FILTROS_X: C_FILTROS_X, TINTA: C_TINTA, RENGLON_ALTO: C_RENGLON_ALTO, RENGLON_Y: C_RENGLON_Y, GRIS_CLARO: C_GRIS_CLARO, COLOR_ALTA: C_COLOR_ALTA, OSCURO: C_OSCURO, FONDO: C_FONDO, BOTON: C_BOTON, COLOR_BAJA: C_COLOR_BAJA, DETALLE_ANCHO: C_DETALLE_ANCHO, ANCHO: C_ANCHO, LISTA_X: C_LISTA_X, ROJO_SUAVE: C_ROJO_SUAVE, BLANCO: C_BLANCO, FILTROS_ANCHO: C_FILTROS_ANCHO, GRIS: C_GRIS, PANEL_Y: C_PANEL_Y }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
+const Xyn = { hallazgos: f_hallazgos, normalizar: f_normalizar, indice: f_indice, r_otras: f_r_otras, r_todos: f_r_todos, r_dueno: f_r_dueno, elegir: f_elegir, r_tocado: f_r_tocado, hallazgo: f_hallazgo, renglon: f_renglon, detalle: f_detalle, duenos: f_duenos, r_un_decimal: f_r_un_decimal, paginas: f_paginas, ajustar: f_ajustar, encabezado: f_encabezado, r_repetidos: f_r_repetidos, visibles: f_visibles, revisiones: f_revisiones, r_esta: f_r_esta, indice_de: f_indice_de, r_si: f_r_si, ficha_proveedor: f_ficha_proveedor, r_pasa: f_r_pasa, nombre_regla: f_nombre_regla, avisar: f_avisar, r_ordenada: f_r_ordenada, posible_duplicado: f_posible_duplicado, proveedores_base: f_proveedores_base, r_h: f_r_h, filtrar_sev: f_filtrar_sev, pasa: f_pasa, elegibles: f_elegibles, r_palabras: f_r_palabras, citado: f_citado, hallazgos_m: f_hallazgos_m, cerca: f_cerca, rango_severidad: f_rango_severidad, dibujar: f_dibujar, regla7: f_regla7, rango_campo: f_rango_campo, boton: f_boton, panel: f_panel, filtros: f_filtros, correr: f_correr, r_mundo: f_r_mundo, regla2: f_regla2, r_de_regla: f_r_de_regla, revisado: f_revisado, panel_hallazgo: f_panel_hallazgo, r_campo: f_r_campo, mat: f_mat, regla6: f_regla6, r_pares: f_r_pares, actualizar: f_actualizar, r_normalizado: f_r_normalizado, regla4: f_regla4, r_cuantos: f_r_cuantos, r_pendientes: f_r_pendientes, color_sev: f_color_sev, ficha_material: f_ficha_material, numero_o_falta: f_numero_o_falta, pendientes: f_pendientes, filtrar_dueno: f_filtrar_dueno, r_veces: f_r_veces, renglones: f_renglones, texto_conteo: f_texto_conteo, indicador: f_indicador, r_en_orden: f_r_en_orden, un_decimal: f_un_decimal, duplicado_seguro: f_duplicado_seguro, cambiar_revisado: f_cambiar_revisado, ficha: f_ficha, resumen: f_resumen, r_sev: f_r_sev, severidades: f_severidades, contar: f_contar, opcion: f_opcion, regla3: f_regla3, unidad_valida: f_unidad_valida, existe: f_existe, r_mismos: f_r_mismos, texto_filtros: f_texto_filtros, fila_resumen: f_fila_resumen, avisos: f_avisos, materiales_base: f_materiales_base, dueno_de: f_dueno_de, regla5: f_regla5, r_vacios: f_r_vacios, mundo_inicial: f_mundo_inicial, lista: f_lista, regla1: f_regla1, r_codigos: f_r_codigos, r_indice: f_r_indice, con_hallazgo: f_con_hallazgo, r_seguro: f_r_seguro, junto: f_junto, bloqueado: f_bloqueado, hallazgos_de: f_hallazgos_de, constantes: { RENGLON_Y: C_RENGLON_Y, COLOR_ALTA: C_COLOR_ALTA, BLANCO: C_BLANCO, FILTROS_X: C_FILTROS_X, DETALLE_X: C_DETALLE_X, DETALLE_ANCHO: C_DETALLE_ANCHO, GRIS: C_GRIS, TINTA: C_TINTA, FONDO: C_FONDO, ANCHO: C_ANCHO, COLOR_BAJA: C_COLOR_BAJA, ACENTO: C_ACENTO, LISTA_X: C_LISTA_X, COLOR_MEDIA: C_COLOR_MEDIA, FILTROS_ANCHO: C_FILTROS_ANCHO, VERDE: C_VERDE, ROJO_SUAVE: C_ROJO_SUAVE, GRIS_CLARO: C_GRIS_CLARO, LISTA_ANCHO: C_LISTA_ANCHO, POR_PAGINA: C_POR_PAGINA, RENGLON_ALTO: C_RENGLON_ALTO, ELEGIDO: C_ELEGIDO, PANEL_Y: C_PANEL_Y, ALTO: C_ALTO, BOTON: C_BOTON, OSCURO: C_OSCURO }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
 </script>
 <script>
 {

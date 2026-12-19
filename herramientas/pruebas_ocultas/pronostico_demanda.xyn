@@ -1,0 +1,613 @@
+# Pruebas escritas aparte para la herramienta de pronóstico de demanda de refacciones.
+# Escritas a partir de la especificación, sin ver el código de la herramienta.
+# Todos los nombres propios empiezan con o_.
+
+# ---------------------------------------------------------------------------
+# Auxiliares: comparación de números y de listas
+# ---------------------------------------------------------------------------
+
+# Cerca en términos relativos al valor esperado (para cálculos con pocos pasos).
+fn o_cerca(a: Flotante, b: Flotante) -> Bool
+    efectos: ninguno
+=
+    abs(a - b) <= 0.000001 * max(1, abs(b))
+
+# Cerca con una escala dada (para series al azar, donde un valor puede quedar cerca de 0).
+fn o_cerca_esc(a: Flotante, b: Flotante, escala: Flotante) -> Bool
+    efectos: ninguno
+=
+    abs(a - b) <= 0.0000001 * max(1, escala)
+
+fn o_escala(d: Lista[Flotante]) -> Flotante
+    efectos: ninguno
+=
+    1 + mayor_de([abs(x) para x en d], 0)
+
+# D(t), con t contado desde 1. Si no existe da 0 (solo se llama con meses que existen).
+fn o_dato(d: Lista[Flotante], t: Flotante) -> Flotante
+    efectos: ninguno
+=
+    segun ultimos(primeros(d, t), 1)
+        [x] -> x
+        otro -> 0
+
+# Los valores que la lista de puntos trae para un mes (debe ser exactamente uno).
+fn o_valores(pts: Lista[Punto], mes: Flotante) -> Lista[Flotante]
+    efectos: ninguno
+=
+    [p.valor para p en pts si p.mes == mes]
+
+# Verdadero si la lista de puntos trae exactamente un valor para el mes y está cerca del esperado.
+fn o_vale(pts: Lista[Punto], mes: Flotante, esperado: Flotante) -> Bool
+    efectos: ninguno
+=
+    segun o_valores(pts, mes)
+        [v] -> o_cerca(v, esperado)
+        otro -> falso
+
+fn o_meses(pts: Lista[Punto]) -> Lista[Flotante]
+    efectos: ninguno
+=
+    [p.mes para p en pts]
+
+# Mismos meses en el mismo orden y valores cercanos.
+fn o_puntos_cerca(a: Lista[Punto], b: Lista[Punto], escala: Flotante) -> Bool
+    efectos: ninguno
+=
+    (largo(a) == largo(b) y
+     todas([p.mes == q.mes y o_cerca_esc(p.valor, q.valor, escala) para p, q en a, b]))
+
+fn o_medidas_cerca(a: Medidas, b: Medidas, escala: Flotante) -> Bool
+    efectos: ninguno
+=
+    (o_cerca_esc(a.mape, b.mape, 100) y
+     o_cerca_esc(a.mae, b.mae, escala) y
+     o_cerca_esc(a.sesgo, b.sesgo, escala))
+
+# Los meses del 1 al 6 sumados a una base: [b+1, ..., b+6].
+fn o_seis(base: Flotante) -> Lista[Flotante]
+    efectos: ninguno
+=
+    [base + h + 1 para h en rango(6)]
+
+# ---------------------------------------------------------------------------
+# Datos de la especificación, copiados a mano
+# ---------------------------------------------------------------------------
+
+fn o_fx10() -> Lista[Flotante]
+    efectos: ninguno
+=
+    [445, 485, 435, 503, 518, 490, 414, 388, 394, 344, 388, 376, 468, 471, 544, 596, 591, 561,
+     441, 475, 417, 388, 448, 496, 583, 549, 629, 493, 586, 573, 520, 538, 474, 508, 523, 490]
+
+fn o_bd22() -> Lista[Flotante]
+    efectos: ninguno
+=
+    [158, 162, 162, 154, 152, 163, 142, 141, 153, 150, 141, 128, 121, 150, 149, 162, 159, 138,
+     136, 133, 130, 133, 143, 134, 135, 131, 127, 127, 125, 130, 136, 108, 103, 116, 142, 100]
+
+fn o_sl05() -> Lista[Flotante]
+    efectos: ninguno
+=
+    [82, 104, 116, 119, 123, 103, 82, 82, 64, 68, 71, 85, 95, 109, 121, 135, 116, 120,
+     104, 97, 67, 74, 83, 85, 119, 119, 132, 156, 148, 135, 116, 92, 73, 90, 102, 100]
+
+fn o_las_tres() -> Lista[Lista[Flotante]]
+    efectos: ninguno
+=
+    [o_fx10(), o_bd22(), o_sl05()]
+
+# Un patrón propio de 36 meses (no es de la especificación) para armar series al azar.
+fn o_patron() -> Lista[Flotante]
+    efectos: ninguno
+=
+    [37, 81, 12, 64, 99, 5, 73, 28, 56, 90, 3, 47, 66, 21, 84, 39, 10, 95,
+     52, 31, 77, 8, 60, 43, 88, 17, 70, 25, 93, 49, 14, 58, 36, 79, 2, 61]
+
+# Una serie de 36 meses positiva: el principio viene de la lista al azar y el resto del patrón escalado.
+fn o_serie(r: Lista[Flotante], escala: Flotante) -> Lista[Flotante]
+    efectos: ninguno
+=
+    primeros([acotar(abs(v), 0, 100000) + 1 para v en r] ++ [x * escala + 1 para x en o_patron()], 36)
+
+# Una serie corta (del largo que traiga la lista al azar), positiva y acotada.
+fn o_corta(r: Lista[Flotante]) -> Lista[Flotante]
+    efectos: ninguno
+=
+    [acotar(abs(v), 0, 100000) + 1 para v en r]
+
+# ---------------------------------------------------------------------------
+# Cálculo propio de los cuatro métodos, según la especificación
+# ---------------------------------------------------------------------------
+
+# Promedio móvil: F(t) = promedio de D(t-n) .. D(t-1), para t > n; y meses N+1 .. N+6 con el promedio de los últimos n.
+fn o_movil(d: Lista[Flotante], n: Flotante) -> Lista[Punto]
+    efectos: ninguno
+=
+    nm = largo(d)
+    unos = [Punto { mes: k + 1, valor: suma(ultimos(primeros(d, k), n)) / n } para k en rango(nm) si k >= n]
+    fin = suma(ultimos(d, n)) / n
+    unos ++ [Punto { mes: m, valor: fin } para m en o_seis(nm)]
+
+# Suavizamiento simple: F(2) = D(1); F(t+1) = α·D(t) + (1 − α)·F(t); meses N+1 .. N+6 con F(N+1).
+fn o_simple(d: Lista[Flotante], a: Flotante) -> Lista[Punto]
+    efectos: ninguno
+=
+    nm = largo(d)
+    segun d
+        [] -> []
+        [d1, ...resto] ->
+            fs = [f = d1, a * x + (1 - a) * f para x en resto]
+            unos = [Punto { mes: k + 2, valor: v } para v, k en fs si k + 2 <= nm]
+            fin = suma(ultimos(fs, 1))
+            unos ++ [Punto { mes: m, valor: fin } para m en o_seis(nm)]
+
+tipo o_Nivel = { l: Flotante, t: Flotante }
+
+fn o_paso_holt(e: o_Nivel, x: Flotante, a: Flotante, b: Flotante) -> o_Nivel
+    efectos: ninguno
+=
+    l2 = a * x + (1 - a) * (e.l + e.t)
+    o_Nivel { l: l2, t: b * (l2 - e.l) + (1 - b) * e.t }
+
+# Holt: L(1) = D(1), T(1) = D(2) − D(1); F(t+1) = L(t) + T(t); meses N+h con L(N) + h·T(N).
+fn o_holt(d: Lista[Flotante], a: Flotante, b: Flotante) -> Lista[Punto]
+    efectos: ninguno
+=
+    nm = largo(d)
+    segun d
+        [] -> []
+        [d1, ...resto] ->
+            segun resto
+                [] -> []
+                [d2, ...resto2] ->
+                    estados = [e = o_Nivel { l: d1, t: d2 - d1 }, o_paso_holt(e, x, a, b) para x en resto]
+                    unos = [Punto { mes: k + 2, valor: e.l + e.t } para e, k en estados si k + 2 <= nm]
+                    futuros = segun ultimos(estados, 1)
+                        [u] -> [Punto { mes: nm + h + 1, valor: u.l + (h + 1) * u.t } para h en rango(6)]
+                        otro -> []
+                    unos ++ futuros
+
+# Estacional ingenuo: F(t) = D(t − 12) para t > 12; meses N+h con D(N + h − 12).
+fn o_estacional(d: Lista[Flotante]) -> Lista[Punto]
+    efectos: ninguno
+=
+    nm = largo(d)
+    unos = [Punto { mes: k + 13, valor: x } para x, k en d si k + 13 <= nm]
+    unos ++ [Punto { mes: m, valor: o_dato(d, m - 12) } para m en o_seis(nm)]
+
+fn o_esperado(d: Lista[Flotante], metodo: Metodo, n: Flotante, alfa10: Flotante, beta10: Flotante) -> Lista[Punto]
+    efectos: ninguno
+=
+    segun metodo
+        Movil -> o_movil(d, n)
+        Simple -> o_simple(d, alfa10 / 10)
+        Holt -> o_holt(d, alfa10 / 10, beta10 / 10)
+        Estacional -> o_estacional(d)
+
+# Solo los pronósticos a un paso (meses dentro de la historia).
+fn o_dentro(pts: Lista[Punto], d: Lista[Flotante]) -> Lista[Punto]
+    efectos: ninguno
+=
+    [p para p en pts si p.mes <= largo(d)]
+
+# ---------------------------------------------------------------------------
+# Cálculo propio de las medidas, según la especificación
+# ---------------------------------------------------------------------------
+
+tipo o_Par = { real: Flotante, f: Flotante }
+
+fn o_medidas(d: Lista[Flotante], pts: Lista[Punto]) -> Medidas
+    efectos: ninguno
+=
+    pares = [o_Par { real: o_dato(d, p.mes), f: p.valor } para p en pts si p.mes >= 31 y p.mes <= 36]
+    m = largo(pares)
+    Medidas {
+        mape: suma([abs(q.real - q.f) / q.real para q en pares]) / m * 100,
+        mae: suma([abs(q.real - q.f) para q en pares]) / m,
+        sesgo: suma([q.f - q.real para q en pares]) / m,
+    }
+
+fn o_metodos() -> Lista[Metodo]
+    efectos: ninguno
+=
+    [Movil, Simple, Holt, Estacional]
+
+# ===========================================================================
+# 1. Datos base
+# ===========================================================================
+
+propiedad "las tres refacciones de la especificación, con clave, nombre y 36 meses de demanda"
+    refacciones_base() == [
+        Refaccion { clave: "FX-10", nombre: "Filtro de aceite FX-10", demanda: o_fx10() },
+        Refaccion { clave: "BD-22", nombre: "Banda de transmisión BD-22", demanda: o_bd22() },
+        Refaccion { clave: "SL-05", nombre: "Sello de flecha SL-05", demanda: o_sl05() },
+    ]
+
+# ===========================================================================
+# 2. Meses en que existe cada método (y orden de los puntos)
+# ===========================================================================
+
+propiedad "promedio móvil n=3: meses 4 a 42, en orden"
+    o_meses(pronosticos(o_fx10(), Movil, 3, 3, 1)) == [k + 4 para k en rango(39)]
+
+propiedad "promedio móvil n=2: meses 3 a 42"
+    o_meses(pronosticos(o_fx10(), Movil, 2, 3, 1)) == [k + 3 para k en rango(40)]
+
+propiedad "promedio móvil n=12: meses 13 a 42"
+    o_meses(pronosticos(o_fx10(), Movil, 12, 3, 1)) == [k + 13 para k en rango(30)]
+
+propiedad "suavizamiento simple: meses 2 a 42"
+    o_meses(pronosticos(o_fx10(), Simple, 3, 3, 1)) == [k + 2 para k en rango(41)]
+
+propiedad "Holt: meses 2 a 42"
+    o_meses(pronosticos(o_fx10(), Holt, 3, 3, 1)) == [k + 2 para k en rango(41)]
+
+propiedad "estacional ingenuo: meses 13 a 42"
+    o_meses(pronosticos(o_fx10(), Estacional, 3, 3, 1)) == [k + 13 para k en rango(30)]
+
+propiedad "promedio móvil: para todo n de 2 a 12, meses n+1 a 42"
+    para todo nr: Flotante entre 2 y 12
+        n = piso(nr)
+        o_meses(pronosticos(o_bd22(), Movil, n, 3, 1)) == [k + n + 1 para k en rango(42 - n)]
+
+propiedad "para todo método y parámetros, con una serie de 36 meses, los meses son los que pide la especificación"
+    para todo r: Lista[Flotante], metodo: Metodo, nr: Flotante entre 2 y 12, ar: Flotante entre 1 y 9, br: Flotante entre 1 y 9
+        d = o_serie(r, 3)
+        n = piso(nr)
+        o_meses(pronosticos(d, metodo, n, piso(ar), piso(br))) == o_meses(o_esperado(d, metodo, n, piso(ar), piso(br)))
+
+# ===========================================================================
+# 3. Fórmulas, con casos fijos calculados a mano
+# ===========================================================================
+
+propiedad "promedio móvil n=3: F(4) = (445+485+435)/3 = 455 y F(36) = (474+508+523)/3 sin redondear"
+    pts = pronosticos(o_fx10(), Movil, 3, 3, 1)
+    o_vale(pts, 4, 455) y o_vale(pts, 36, 1505 / 3) y o_vale(pts, 5, (485 + 435 + 503) / 3)
+
+propiedad "promedio móvil n=2: F(3) = (445+485)/2 = 465"
+    o_vale(pronosticos(o_fx10(), Movil, 2, 3, 1), 3, 465)
+
+propiedad "promedio móvil n=12: F(13) es el promedio de los meses 1 a 12"
+    o_vale(pronosticos(o_fx10(), Movil, 12, 3, 1), 13, 5180 / 12)
+
+propiedad "suavizamiento simple α=0.3: F(2) = D(1) = 445 y F(3) = 0.3·485 + 0.7·445 = 457"
+    pts = pronosticos(o_fx10(), Simple, 3, 3, 1)
+    o_vale(pts, 2, 445) y o_vale(pts, 3, 457) y o_vale(pts, 4, 0.3 * 435 + 0.7 * 457)
+
+propiedad "suavizamiento simple α=0.9: F(3) = 0.9·485 + 0.1·445 = 481"
+    o_vale(pronosticos(o_fx10(), Simple, 3, 9, 1), 3, 481)
+
+propiedad "suavizamiento simple α=0.1: F(3) = 0.1·485 + 0.9·445 = 449"
+    o_vale(pronosticos(o_fx10(), Simple, 3, 1, 1), 3, 449)
+
+propiedad "Holt α=0.3 β=0.1: F(2) = 485, F(3) = 525 y F(4) = 535.3 (calculados a mano)"
+    pts = pronosticos(o_fx10(), Holt, 3, 3, 1)
+    o_vale(pts, 2, 485) y o_vale(pts, 3, 525) y o_vale(pts, 4, 535.3)
+
+propiedad "Holt: F(2) = D(2) y F(3) = 2·D(2) − D(1) para todo α y β (por L(1) = D(1) y T(1) = D(2) − D(1))"
+    para todo r: Lista[Flotante], ar: Flotante entre 1 y 9, br: Flotante entre 1 y 9
+        d = o_serie(r, 5)
+        pts = pronosticos(d, Holt, 3, piso(ar), piso(br))
+        o_vale(pts, 2, o_dato(d, 2)) y o_vale(pts, 3, 2 * o_dato(d, 2) - o_dato(d, 1))
+
+propiedad "Holt α=0.9 β=0.9: F(4) calculado a mano sobre BD-22"
+    # L2 = 162, T2 = 4; L3 = 0.9·162 + 0.1·166 = 162.4; T3 = 0.9·0.4 + 0.1·4 = 0.76; F(4) = 163.16
+    o_vale(pronosticos(o_bd22(), Holt, 3, 9, 9), 4, 163.16)
+
+propiedad "estacional ingenuo: F(13) = D(1), F(36) = D(24)"
+    pts = pronosticos(o_fx10(), Estacional, 3, 3, 1)
+    o_vale(pts, 13, 445) y o_vale(pts, 36, 496) y o_vale(pts, 24, 376)
+
+propiedad "el estacional ingenuo no depende de n, α ni β"
+    para todo nr: Flotante entre 2 y 12, ar: Flotante entre 1 y 9, br: Flotante entre 1 y 9
+        pronosticos(o_sl05(), Estacional, piso(nr), piso(ar), piso(br)) == pronosticos(o_sl05(), Estacional, 3, 3, 1)
+
+propiedad "el suavizamiento simple no depende de n ni β"
+    para todo nr: Flotante entre 2 y 12, br: Flotante entre 1 y 9
+        o_puntos_cerca(pronosticos(o_sl05(), Simple, piso(nr), 4, piso(br)), pronosticos(o_sl05(), Simple, 3, 4, 1), 200)
+
+propiedad "el promedio móvil no depende de α ni β"
+    para todo ar: Flotante entre 1 y 9, br: Flotante entre 1 y 9
+        o_puntos_cerca(pronosticos(o_fx10(), Movil, 5, piso(ar), piso(br)), pronosticos(o_fx10(), Movil, 5, 3, 1), 700)
+
+propiedad "Holt no depende de n"
+    para todo nr: Flotante entre 2 y 12
+        o_puntos_cerca(pronosticos(o_bd22(), Holt, piso(nr), 5, 2), pronosticos(o_bd22(), Holt, 3, 5, 2), 200)
+
+# ===========================================================================
+# 4. Cada método contra el cálculo propio, con los datos de la especificación
+# ===========================================================================
+
+propiedad "los cuatro métodos con los valores iniciales (n=3, α=0.3, β=0.1) en las tres refacciones"
+    todas([o_puntos_cerca(pronosticos(d, metodo, 3, 3, 1), o_esperado(d, metodo, 3, 3, 1), o_escala(d))
+           para d en o_las_tres() para metodo en o_metodos()])
+
+propiedad "promedio móvil con n en los extremos (2 y 12) en las tres refacciones"
+    todas([o_puntos_cerca(pronosticos(d, Movil, n, 3, 1), o_movil(d, n), o_escala(d))
+           para d en o_las_tres() para n en [2, 12]])
+
+propiedad "suavizamiento simple con α en los extremos (0.1 y 0.9) en las tres refacciones"
+    todas([o_puntos_cerca(pronosticos(d, Simple, 3, a10, 1), o_simple(d, a10 / 10), o_escala(d))
+           para d en o_las_tres() para a10 en [1, 9]])
+
+propiedad "Holt con α y β en los extremos (0.1 y 0.9, las cuatro combinaciones) en las tres refacciones"
+    todas([o_puntos_cerca(pronosticos(d, Holt, 3, par.l, par.t), o_holt(d, par.l / 10, par.t / 10), o_escala(d))
+           para d en o_las_tres()
+           para par en [o_Nivel { l: 1, t: 1 }, o_Nivel { l: 1, t: 9 }, o_Nivel { l: 9, t: 1 }, o_Nivel { l: 9, t: 9 }]])
+
+propiedad "para todo n, α y β, los cuatro métodos en las tres refacciones coinciden con el cálculo propio"
+    para todo nr: Flotante entre 2 y 12, ar: Flotante entre 1 y 9, br: Flotante entre 1 y 9
+        n = piso(nr)
+        a10 = piso(ar)
+        b10 = piso(br)
+        todas([o_puntos_cerca(pronosticos(d, metodo, n, a10, b10), o_esperado(d, metodo, n, a10, b10), o_escala(d))
+               para d en o_las_tres() para metodo en o_metodos()])
+
+propiedad "para todo serie de 36 meses al azar, método y parámetros, coincide con el cálculo propio"
+    para todo r: Lista[Flotante], esc: Flotante entre 1 y 1000, metodo: Metodo, nr: Flotante entre 2 y 12, ar: Flotante entre 1 y 9, br: Flotante entre 1 y 9
+        d = o_serie(r, esc)
+        n = piso(nr)
+        o_puntos_cerca(pronosticos(d, metodo, n, piso(ar), piso(br)), o_esperado(d, metodo, n, piso(ar), piso(br)), o_escala(d))
+
+# ===========================================================================
+# 5. Meses 37 a 42
+# ===========================================================================
+
+propiedad "FX-10, promedio móvil n=3: los seis meses valen (508+523+490)/3 = 507, total 3042"
+    pts = pronosticos(o_fx10(), Movil, 3, 3, 1)
+    todas([o_vale(pts, m, 507) para m en o_seis(36)]) y o_cerca(suma([p.valor para p en pts si p.mes >= 37]), 3042)
+
+propiedad "BD-22, promedio móvil n=12: los seis meses valen el promedio de los meses 25 a 36"
+    pts = pronosticos(o_bd22(), Movil, 12, 3, 1)
+    todas([o_vale(pts, m, 1480 / 12) para m en o_seis(36)])
+
+propiedad "FX-10, suavizamiento simple α=0.3: los seis meses valen F(37) = 510.61007180433"
+    pts = pronosticos(o_fx10(), Simple, 3, 3, 1)
+    todas([o_vale(pts, m, 510.6100718043312) para m en o_seis(36)])
+
+propiedad "BD-22, suavizamiento simple α=0.1 y α=0.9: F(37) calculado aparte"
+    (todas([o_vale(pronosticos(o_bd22(), Simple, 3, 1, 1), m, 127.12456239996781) para m en o_seis(36)]) y
+     todas([o_vale(pronosticos(o_bd22(), Simple, 3, 9, 1), m, 103.9277735204398) para m en o_seis(36)]))
+
+propiedad "FX-10, Holt α=0.3 β=0.1: L(36) + h·T(36) con L(36) = 517.68180528829, T(36) = −0.04458941791"
+    pts = pronosticos(o_fx10(), Holt, 3, 3, 1)
+    (o_vale(pts, 37, 517.6372158703791) y o_vale(pts, 38, 517.5926264524646) y
+     o_vale(pts, 42, 517.414268780807))
+
+propiedad "BD-22, Holt α=0.9 β=0.9: la recta sigue aunque baje de cero (L(36) + h·T(36), sin recortar)"
+    pts = pronosticos(o_bd22(), Holt, 3, 9, 9)
+    (o_vale(pts, 37, 78.75056223693876) y o_vale(pts, 39, 23.250930189144274) y
+     o_vale(pts, 40, -4.498885834752972) y o_vale(pts, 42, -59.99851788254747))
+
+propiedad "FX-10, estacional ingenuo: meses 37 a 42 = D(25) .. D(30) = 583, 549, 629, 493, 586, 573"
+    pts = pronosticos(o_fx10(), Estacional, 3, 3, 1)
+    [p.valor para p en pts si p.mes >= 37] == [583, 549, 629, 493, 586, 573]
+
+
+fn o_total(pts: Lista[Punto]) -> Flotante
+    efectos: ninguno
+=
+    suma([p.valor para p en pts si p.mes >= 37 y p.mes <= 42])
+
+propiedad "totales de los meses 37 a 42 calculados aparte con los valores iniciales"
+    # FX-10: móvil 3042, estacional 3413; BD-22: móvil 716, Holt 653.42795062...; SL-05: estacional 809, simple 601.59060539...
+    (o_cerca(o_total(pronosticos(o_fx10(), Movil, 3, 3, 1)), 3042) y
+     o_cerca(o_total(pronosticos(o_fx10(), Estacional, 3, 3, 1)), 3413) y
+     o_cerca(o_total(pronosticos(o_bd22(), Movil, 3, 3, 1)), 716) y
+     o_cerca(o_total(pronosticos(o_bd22(), Holt, 3, 3, 1)), 653.4279506216927) y
+     o_cerca(o_total(pronosticos(o_sl05(), Estacional, 3, 3, 1)), 809) y
+     o_cerca(o_total(pronosticos(o_sl05(), Simple, 3, 3, 1)), 601.5906053996384))
+
+propiedad "promedio móvil: los meses 37 a 42 son el promedio de los últimos n meses, para todo n y serie"
+    para todo r: Lista[Flotante], nr: Flotante entre 2 y 12
+        d = o_serie(r, 7)
+        n = piso(nr)
+        pts = pronosticos(d, Movil, n, 3, 1)
+        todas([o_vale(pts, m, suma(ultimos(d, n)) / n) para m en o_seis(36)])
+
+propiedad "suavizamiento simple: los meses 37 a 42 valen α·D(36) + (1 − α)·F(36), con el F(36) propio"
+    para todo r: Lista[Flotante], ar: Flotante entre 1 y 9
+        d = o_serie(r, 2)
+        a = piso(ar) / 10
+        f36 = suma([p.valor para p en o_simple(d, a) si p.mes == 36])
+        pts = pronosticos(d, Simple, 3, piso(ar), 1)
+        todas([o_vale(pts, m, a * o_dato(d, 36) + (1 - a) * f36) para m en o_seis(36)])
+
+propiedad "Holt: los meses 37 a 42 forman una recta (la misma diferencia entre meses seguidos)"
+    para todo r: Lista[Flotante], ar: Flotante entre 1 y 9, br: Flotante entre 1 y 9
+        d = o_serie(r, 4)
+        fs = [p.valor para p en pronosticos(d, Holt, 3, piso(ar), piso(br)) si p.mes >= 37]
+        difs = [y2 - y1 para y1, y2 en primeros(fs, 5), ultimos(fs, 5)]
+        largo(fs) == 6 y todas([o_cerca_esc(x, suma(primeros(difs, 1)), o_escala(d)) para x en difs])
+
+propiedad "estacional ingenuo: el mes 36 + h vale D(24 + h), para toda serie"
+    para todo r: Lista[Flotante]
+        d = o_serie(r, 9)
+        pts = pronosticos(d, Estacional, 3, 3, 1)
+        [p.valor para p en pts si p.mes >= 37] == ultimos(primeros(d, 30), 6)
+
+propiedad "el pronóstico a un paso del mes 37 coincide con el primer mes pronosticado (móvil, simple, Holt)"
+    # Para móvil, simple y Holt, la especificación da para h = 1 lo mismo que la fórmula a un paso con t = 37.
+    para todo r: Lista[Flotante], metodo: Metodo, nr: Flotante entre 2 y 12, ar: Flotante entre 1 y 9, br: Flotante entre 1 y 9
+        d = o_serie(r, 6)
+        n = piso(nr)
+        pts = pronosticos(d, metodo, n, piso(ar), piso(br))
+        metodo es Estacional o largo(o_valores(pts, 37)) == 1
+
+# ===========================================================================
+# 6. Series armadas: constantes y tendencias exactas
+# ===========================================================================
+
+propiedad "serie constante: todo método pronostica la constante en todos sus meses"
+    para todo c: Flotante entre 1 y 10000, metodo: Metodo, nr: Flotante entre 2 y 12, ar: Flotante entre 1 y 9, br: Flotante entre 1 y 9
+        d = [c para k en rango(36)]
+        pts = pronosticos(d, metodo, piso(nr), piso(ar), piso(br))
+        largo(pts) > 0 y todas([o_cerca(p.valor, c) para p en pts])
+
+propiedad "serie constante: MAPE, MAE y sesgo valen 0 con todo método"
+    para todo c: Flotante entre 1 y 10000, metodo: Metodo, nr: Flotante entre 2 y 12, ar: Flotante entre 1 y 9, br: Flotante entre 1 y 9
+        d = [c para k en rango(36)]
+        m = medidas(d, pronosticos(d, metodo, piso(nr), piso(ar), piso(br)))
+        o_cerca(m.mape, 0) y o_cerca(m.mae, 0) y o_cerca(m.sesgo, 0)
+
+fn o_recta(a: Flotante, b: Flotante) -> Lista[Flotante]
+    efectos: ninguno
+=
+    [a + b * (k + 1) para k en rango(36)]
+
+propiedad "tendencia exacta D(t) = a + b·t: Holt acierta todos los meses 2 a 36 y sigue la recta en 37 a 42"
+    para todo a: Flotante entre 1 y 1000, b: Flotante entre -10 y 10, ar: Flotante entre 1 y 9, br: Flotante entre 1 y 9
+        d = o_recta(a, b)
+        pts = pronosticos(d, Holt, 3, piso(ar), piso(br))
+        (o_meses(pts) == [k + 2 para k en rango(41)] y
+         todas([o_cerca_esc(p.valor, a + b * p.mes, 1000) para p en pts]))
+
+propiedad "tendencia exacta creciente: Holt tiene MAPE, MAE y sesgo 0"
+    para todo a: Flotante entre 1 y 1000, b: Flotante entre 0 y 10, ar: Flotante entre 1 y 9, br: Flotante entre 1 y 9
+        d = o_recta(a, b)
+        m = medidas(d, pronosticos(d, Holt, 3, piso(ar), piso(br)))
+        o_cerca_esc(m.mape, 0, 100) y o_cerca_esc(m.mae, 0, 1000) y o_cerca_esc(m.sesgo, 0, 1000)
+
+propiedad "tendencia exacta: el promedio móvil va (n+1)/2 meses atrás, F(t) = a + b·(t − (n+1)/2)"
+    para todo a: Flotante entre 1 y 1000, b: Flotante entre -10 y 10, nr: Flotante entre 2 y 12
+        d = o_recta(a, b)
+        n = piso(nr)
+        pts = pronosticos(d, Movil, n, 3, 1)
+        (todas([o_cerca_esc(p.valor, a + b * (p.mes - (n + 1) / 2), 1000) para p en pts si p.mes <= 36]) y
+         todas([o_vale(pts, m, a + b * (36 - (n - 1) / 2)) para m en o_seis(36)]))
+
+propiedad "tendencia exacta creciente: el sesgo del promedio móvil es −b·(n+1)/2 y el MAE b·(n+1)/2"
+    para todo a: Flotante entre 1 y 1000, b: Flotante entre 0 y 10, nr: Flotante entre 2 y 12
+        d = o_recta(a, b)
+        n = piso(nr)
+        m = medidas(d, pronosticos(d, Movil, n, 3, 1))
+        o_cerca_esc(m.sesgo, 0 - b * (n + 1) / 2, 1000) y o_cerca_esc(m.mae, b * (n + 1) / 2, 1000)
+
+propiedad "tendencia exacta: el estacional ingenuo va 12 meses atrás, F(t) = D(t) − 12·b"
+    para todo a: Flotante entre 1 y 1000, b: Flotante entre -10 y 10
+        d = o_recta(a, b)
+        pts = pronosticos(d, Estacional, 3, 3, 1)
+        todas([o_cerca_esc(p.valor, a + b * (p.mes - 12), 1000) para p en pts])
+
+propiedad "tendencia exacta creciente: el sesgo del estacional ingenuo es −12·b"
+    para todo a: Flotante entre 1 y 1000, b: Flotante entre 0 y 10
+        d = o_recta(a, b)
+        m = medidas(d, pronosticos(d, Estacional, 3, 3, 1))
+        o_cerca_esc(m.sesgo, -12 * b, 1000) y o_cerca_esc(m.mae, 12 * b, 1000)
+
+propiedad "escalón: el suavizamiento simple se acerca al nuevo nivel como 1 − (1 − α)^k"
+    # D = 100 en los meses 1 a 30 y 200 en 31 a 36: F(31) = 100, F(32) = 100 + 100·α, F(33) = 100 + 100·(1 − (1 − α)²)
+    para todo ar: Flotante entre 1 y 9
+        a = piso(ar) / 10
+        d = [si k < 30 entonces 100 sino 200 para k en rango(36)]
+        pts = pronosticos(d, Simple, 3, piso(ar), 1)
+        (o_vale(pts, 31, 100) y o_vale(pts, 32, 100 + 100 * a) y
+         o_vale(pts, 33, 100 + 100 * (1 - (1 - a) * (1 - a))))
+
+# ===========================================================================
+# 7. Medidas: MAPE, MAE y sesgo en los meses 31 a 36
+# ===========================================================================
+
+fn o_puntos_con(d: Lista[Flotante], desde: Flotante, hasta: Flotante, error_por_mes: Flotante) -> Lista[Punto]
+    efectos: ninguno
+=
+    [Punto { mes: k + 1, valor: x + error_por_mes } para x, k en d si k + 1 >= desde y k + 1 <= hasta]
+
+propiedad "medidas: pronóstico 10 piezas arriba en 31 a 36 → sesgo +10, MAE 10, MAPE = promedio de 10/D en %"
+    d = o_fx10()
+    m = medidas(d, o_puntos_con(d, 2, 36, 10))
+    mape = (10 / 520 + 10 / 538 + 10 / 474 + 10 / 508 + 10 / 523 + 10 / 490) / 6 * 100
+    o_cerca(m.sesgo, 10) y o_cerca(m.mae, 10) y o_cerca(m.mape, mape)
+
+propiedad "medidas: pronóstico 20 piezas abajo → sesgo −20 (el signo es F − D), MAE 20"
+    d = o_bd22()
+    m = medidas(d, o_puntos_con(d, 2, 36, -20))
+    o_cerca(m.sesgo, -20) y o_cerca(m.mae, 20)
+
+propiedad "medidas: MAPE en porcentaje, D = 100 y F = 110 en todos los meses → MAPE 10"
+    d = [100 para k en rango(36)]
+    m = medidas(d, o_puntos_con(d, 2, 36, 10))
+    o_cerca(m.mape, 10) y o_cerca(m.mae, 10) y o_cerca(m.sesgo, 10)
+
+propiedad "medidas: errores +30 y −30 alternados se anulan en el sesgo pero no en el MAE"
+    d = [200 para k en rango(36)]
+    pts = [Punto { mes: k + 1, valor: si k + 1 == 31 o k + 1 == 33 o k + 1 == 35 entonces 230 sino 170 }
+           para k en rango(36) si k >= 1]
+    m = medidas(d, pts)
+    o_cerca(m.sesgo, 0) y o_cerca(m.mae, 30) y o_cerca(m.mape, 15)
+
+propiedad "medidas: solo cuentan los meses 31 a 36 (los errores enormes en 30 y 37 a 42 no cambian nada)"
+    d = o_sl05()
+    bien = o_puntos_con(d, 2, 36, 5)
+    pts = ([p con { valor: si p.mes == 30 entonces 100000 sino p.valor } para p en bien] ++
+           [Punto { mes: m, valor: 100000 } para m en o_seis(36)])
+    m = medidas(d, pts)
+    o_cerca(m.sesgo, 5) y o_cerca(m.mae, 5) y o_cerca(m.mape, o_medidas(d, bien).mape)
+
+propiedad "medidas: con solo los pronósticos de los meses 31 a 36 da lo mismo que con toda la lista"
+    d = o_sl05()
+    pts = pronosticos(d, Holt, 3, 3, 1)
+    o_medidas_cerca(medidas(d, [p para p en pts si p.mes >= 31 y p.mes <= 36]), medidas(d, pts), o_escala(d))
+
+propiedad "medidas: cada pronóstico se toma por su mes, no por su lugar en la lista (lista al revés)"
+    d = o_fx10()
+    pts = pronosticos(d, Simple, 3, 3, 1)
+    al_reves = [p para p en pts por -p.mes]
+    o_medidas_cerca(medidas(d, al_reves), o_medidas(d, pts), o_escala(d))
+
+fn o_medidas_son(m: Medidas, mape: Flotante, mae: Flotante, sesgo: Flotante) -> Bool
+    efectos: ninguno
+=
+    o_cerca(m.mape, mape) y o_cerca(m.mae, mae) y o_cerca(m.sesgo, sesgo)
+
+propiedad "medidas de la herramienta con los datos de la especificación, calculadas aparte con fracciones exactas"
+    (o_medidas_son(medidas(o_fx10(), pronosticos(o_fx10(), Movil, 3, 3, 1)), 5.108533568455789, 25.444444444444443, 20) y
+     o_medidas_son(medidas(o_fx10(), pronosticos(o_fx10(), Simple, 3, 3, 1)), 5.399895182674316, 26.653418797021953, 24.959590092485374) y
+     o_medidas_son(medidas(o_bd22(), pronosticos(o_bd22(), Holt, 3, 3, 1)), 14.45009984402299, 16.732212745462768, 2.81625654374754) y
+     o_medidas_son(medidas(o_sl05(), pronosticos(o_sl05(), Estacional, 3, 3, 1)), 12.567336172544044, 12.166666666666666, -10.5) y
+     o_medidas_son(medidas(o_sl05(), pronosticos(o_sl05(), Simple, 3, 1, 1)), 17.793741248681087, 14.8721117720331, 13.938644716649693) y
+     o_medidas_son(medidas(o_bd22(), pronosticos(o_bd22(), Holt, 3, 1, 2)), 12.177027407023694, 14.667344064494037, -1.7623250954629766))
+
+propiedad "medidas: para todo serie y pronósticos al azar en los meses 2 a 42, coinciden con el cálculo propio"
+    para todo r: Lista[Flotante], esc: Flotante entre 1 y 1000, errores: Lista[Flotante]
+        d = o_serie(r, esc)
+        ruido = primeros(o_corta(errores) ++ o_patron() ++ o_patron(), 41)
+        pts = [Punto { mes: k + 2, valor: e - 50 } para e, k en ruido]
+        o_medidas_cerca(medidas(d, pts), o_medidas(d, pts), o_escala(d) + 100000)
+
+propiedad "medidas: para todo serie, método y parámetros, las medidas de los pronósticos de la herramienta"
+    para todo r: Lista[Flotante], esc: Flotante entre 1 y 1000, metodo: Metodo, nr: Flotante entre 2 y 12, ar: Flotante entre 1 y 9, br: Flotante entre 1 y 9
+        d = o_serie(r, esc)
+        n = piso(nr)
+        pts = pronosticos(d, metodo, n, piso(ar), piso(br))
+        o_medidas_cerca(medidas(d, pts), o_medidas(d, o_esperado(d, metodo, n, piso(ar), piso(br))), o_escala(d))
+
+propiedad "medidas: MAE ≥ |sesgo| y MAE ≥ 0, MAPE ≥ 0, para todo método"
+    para todo r: Lista[Flotante], metodo: Metodo, nr: Flotante entre 2 y 12, ar: Flotante entre 1 y 9, br: Flotante entre 1 y 9
+        d = o_serie(r, 11)
+        m = medidas(d, pronosticos(d, metodo, piso(nr), piso(ar), piso(br)))
+        m.mae + 0.000001 >= abs(m.sesgo) y m.mape >= 0
+
+# ===========================================================================
+# 8. Series cortas: las fórmulas a un paso valen mes por mes, sin importar el largo
+# ===========================================================================
+
+propiedad "serie corta al azar (2 a 36 meses): los pronósticos a un paso dentro de la historia siguen las fórmulas"
+    para todo r: Lista[Flotante], metodo: Metodo, nr: Flotante entre 2 y 12, ar: Flotante entre 1 y 9, br: Flotante entre 1 y 9
+        d = o_corta(r)
+        n = piso(nr)
+        (largo(d) < 2 o largo(d) > 36 o
+         o_puntos_cerca(o_dentro(pronosticos(d, metodo, n, piso(ar), piso(br)), d),
+                        o_dentro(o_esperado(d, metodo, n, piso(ar), piso(br)), d), o_escala(d)))
+
+propiedad "serie de 4 meses [10, 20, 40, 30]: a un paso, móvil n=2, simple α=0.5, Holt α=0.5 β=0.5"
+    d = [10, 20, 40, 30]
+    pm = pronosticos(d, Movil, 2, 5, 5)
+    ps = pronosticos(d, Simple, 2, 5, 5)
+    ph = pronosticos(d, Holt, 2, 5, 5)
+    # móvil: F(3) = 15, F(4) = 30. simple: F(2) = 10, F(3) = 15, F(4) = 27.5.
+    # Holt: L1 = 10, T1 = 10; F(2) = 20; L2 = 20, T2 = 10, F(3) = 30; L3 = 0.5·40 + 0.5·30 = 35, T3 = 0.5·15 + 0.5·10 = 12.5, F(4) = 47.5
+    (o_vale(pm, 3, 15) y o_vale(pm, 4, 30) y largo(o_valores(pm, 2)) == 0 y
+     o_vale(ps, 2, 10) y o_vale(ps, 3, 15) y o_vale(ps, 4, 27.5) y
+     o_vale(ph, 2, 20) y o_vale(ph, 3, 30) y o_vale(ph, 4, 47.5))

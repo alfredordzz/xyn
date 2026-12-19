@@ -12,7 +12,7 @@ except Exception as e:
 else:
     print(f'compila: {len(rev)} funciones revisadas')
     out, s, _ = verificar_js.revisar(src)
-    fallan = [o for o in out if o[1]]
+    fallan = [o for o in out if o[1] is not None]
     for texto, f, acuerdo in fallan:
         print(f'FALLA «{texto}»')
         for k, v in f.items():

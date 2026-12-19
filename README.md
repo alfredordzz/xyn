@@ -4,7 +4,7 @@ Xyn es un lenguaje de programación experimental, diseñado como una interlingua
 
 ## Carpeta de trabajo
 
-Estado al 18 de diciembre de 2026: edición 9.19 del prototipo, cinco herramientas, ensayos 2 a 25 y «La lengua común» v14. Todos los datos de las herramientas son inventados.
+Estado al 18 de diciembre de 2026: edición 9.19 del prototipo, cinco herramientas, ensayos 2 a 26 y «La lengua común» v14. Todos los datos de las herramientas son inventados.
 
 ## Qué hay
 
@@ -46,7 +46,7 @@ Python 3.11 o más nuevo y Node.js 18 o más nuevo. Las páginas y los ensayos u
 
 ## Siguiente paso
 
-La edición 9.19 agregó el recorrido con un caso (`[h para Elegir(h) en zonas]`). Las herramientas no lo necesitaban; las ayudas de sus propiedades sí, y se cambiaron comparando cada lectura de pantalla contra la anterior. Lo que piden ahora los agentes: varios casos en un mismo recorrido (`Linea(..) | Circulo(..)`). Después sigue el paso 2 de `documentos/referencia/hoja_de_ruta.md` (en el PR #3): pruebas ocultas escritas por otro agente.
+Paso 2 de la hoja de ruta hecho para datos maestros: `herramientas/pruebas_ocultas/` tiene 88 pruebas escritas por un agente que no vio el código, y `scripts/medir_pruebas.py` mide qué errores sembrados atrapan (ocultas 19 de 19 atrapables, propias 18). Lo que sale de ahí para Xyn: propiedades sin «para todo» para casos fijos, y una forma de declarar qué parte de una herramienta pueden usar las pruebas. Pendiente de antes: varios casos en un mismo recorrido (`Linea(..) | Circulo(..)`).
 
 ## Historial
 

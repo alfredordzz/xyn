@@ -21,7 +21,7 @@ constante DIAS_VIGILAR: Flotante = 7
 
 tipo Material = { clave: Texto, descripcion: Texto, inventario: Flotante medido, transito: Flotante reportado, demanda: Flotante supuesto vale 30 dias desde calculada, entrega: Flotante, seguridad: Flotante, lote: Flotante, precio: Flotante, calculada: Flotante }
 tipo Fila = { clave: Texto, estado: Texto supuesto, cobertura: Flotante vencido, cantidad: Flotante supuesto, valor: Flotante supuesto, vencida: Bool }
-tipo Resumen = { pedir: Flotante, vigilar: Flotante, bien: Flotante, revisar: Flotante, valor_total: Flotante }
+tipo Resumen = { pedir: Flotante supuesto, vigilar: Flotante supuesto, bien: Flotante supuesto, revisar: Flotante supuesto, valor_total: Flotante supuesto }
 
 fn materiales_base() -> Lista[Material]
     efectos: ninguno

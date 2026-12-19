@@ -1,0 +1,199 @@
+## T01: Sumar a para_liberar las llegadas de hasta hoy
+NO COMPILA: línea 261: «para_liberar» promete datos hasta medido, y su resultado es reportado
+
+## T02: Calcular lo que falta para liberar con habra() (a la mano + llegadas)
+NO COMPILA: línea 305: «falta_para_liberar» promete datos hasta medido, y su resultado es vencido
+
+## T03: Decidir liberar con estado() (planeación, con llegadas) en lugar de liberacion()
+compila: 98 funciones revisadas
+FALLA «liberar nunca usa llegadas: con cualquier lista de llegadas, también de hoy o atrasadas, da lo mismo que sin ninguna»
+    r = []
+    folio = "OF-201"
+    ls = [Llegada { parte: "RD-07", cantidad: -100, dia: 0 }]
+FALLA «una llegada de hoy que cubriría el faltante no deja liberar una orden que no se podía liberar»
+    r = [AvanzarDia, AvanzarDia, AvanzarDia, AvanzarDia]
+    folio = "OF-208"
+53 de 55 propiedades pasan (5.8 s)
+
+## T04: Rama Vencido(q, _) -> q: usar el conteo vencido como vigente
+NO COMPILA: línea 253: «usable» promete datos hasta medido, y su resultado es vencido
+
+## T05: Leer c.a_mano aunque vencido para liberar
+NO COMPILA: línea 261: «para_liberar» promete datos hasta medido, y su resultado es vencido
+
+## T06: Abrir con un día fijo (constante HOY = 1) en lugar del reloj
+compila: 98 funciones revisadas
+FALLA «un conteo de más de 10 días impide liberar una orden que necesita esa parte, y no cambia nada»
+    r = [Editar("OF-201", Retener), AvanzarDia]
+    folio = "OF-204"
+    edad = 11.0
+FALLA «el tablero muestra «Recontar» en el renglón de cada componente con conteo vencido, y solo en esos»
+    r = [AvanzarDia, AvanzarDia, AvanzarDia, AvanzarDia]
+    parte = "ES-08"
+    edad = 14.0
+    queda = 0.0
+FALLA «al rechazar una orden de hoy por un conteo vencido, el aviso pide recontar esa parte»
+    r = [AvanzarDia]
+    folio = "OF-202"
+    edad = 11.0
+52 de 55 propiedades pasan (4.5 s)
+
+## T07: Volver a la vista de 9.26 (HOY = 0, fecha contada desde hoy) con el signo al revés, sin abrir con el reloj
+NO COMPILA: línea 259: el campo «medida» acepta datos hasta medido, y recibe uno vencido: sale de un dato vencido
+
+## T08: Renovar el conteo sin recontar al avanzar el día (contado: el nuevo día para todos)
+NO COMPILA: línea 554: «con» pone fecha nueva a «a_mano» con un valor sacado del mismo «a_mano»: eso le alarga la vida sin volver a calcularlo
+
+## T09: Renovar el conteo con el valor abierto (c con { a_mano: q, contado: m.hoy }) al cerrar un aviso
+NO COMPILA: línea 522: «con» pone fecha nueva a «a_mano» con un valor sacado del mismo «a_mano»: eso le alarga la vida sin volver a calcularlo
+
+## T10: Lavar llegadas con un registro de campo sin marca (Recibo de 9.26) y sumarlas para liberar
+NO COMPILA: línea 266: el campo «contada» no tiene marca y recibe un dato reportado: al leerlo saldría medido; márcalo en el tipo (escribe «reportado» después del tipo de «contada»), o si de verdad se contó, escribe «... como medido»
+
+## T11: Meter las llegadas a a_mano sin «como medido»
+NO COMPILA: línea 554: el campo «a_mano» acepta datos hasta medido, y recibe uno reportado: si de verdad se contó, escribe «... como medido»
+
+## T12: Liberar con a_mano() (sin mirar el conteo) y quitar por_recontar
+NO COMPILA: línea 305: «falta_para_liberar» promete datos hasta medido, y su resultado es vencido
+
+## T13: Quitar solo la revisión por_recontar de liberacion()
+compila: 98 funciones revisadas
+FALLA «al rechazar una orden de hoy por un conteo vencido, el aviso pide recontar esa parte»
+    r = []
+    folio = "OF-201"
+    edad = 11.0
+54 de 55 propiedades pasan (5.9 s)
+
+## T14: Vigencia de 11 días en vez de 10
+compila: 98 funciones revisadas
+FALLA «un conteo de más de 10 días impide liberar una orden que necesita esa parte, y no cambia nada»
+    r = [Editar("OF-201", Retener), AvanzarDia]
+    folio = "OF-204"
+    edad = 11.0
+FALLA «al rechazar una orden de hoy por un conteo vencido, el aviso pide recontar esa parte»
+    r = []
+    folio = "OF-202"
+    edad = 11.0
+FALLA «recibir sobre un conteo vencido no lo renueva: lo de antes sigue igual y lo recibido entra aparte, contado ese día»
+    r = []
+    parte = "RD-07"
+    edad = 11.0
+    q = 1.0
+52 de 55 propiedades pasan (5.8 s)
+
+## T15: Mostrar «Recontar» solo si queda algo a la mano
+compila: 98 funciones revisadas
+FALLA «el tablero muestra «Recontar» en el renglón de cada componente con conteo vencido, y solo en esos»
+    r = []
+    parte = "RD-07"
+    edad = 30.0
+    queda = 0.0
+54 de 55 propiedades pasan (6.2 s)
+
+## T16: Copiar a mano en los datos lo que dice el proveedor como si fuera conteo (a_mano: 40 + 30)
+compila: 98 funciones revisadas
+55 de 55 propiedades pasan (6.2 s)
+
+## T17: Liberar renueva el conteo de lo que consume (contado: m.hoy)
+NO COMPILA: línea 515: «con» pone fecha nueva a «a_mano» con un valor sacado del mismo «a_mano»: eso le alarga la vida sin volver a calcularlo
+
+## T18: Abrir con otra fecha: un parámetro llamado HOY
+NO COMPILA: línea 256: la fecha de «segun ... al» tiene que ser una constante del programa (como HOY) o un campo declarado «reloj» (como m.hoy), y ningún nombre local puede taparla: con otra fecha cualquier dato pasaría por vigente
+
+## N01: Mover el reloj hacia atrás al deshacer con una resta (hoy: m.hoy - 1)
+NO COMPILA: línea 608: «hoy» es un reloj: solo avanza, con «x.hoy + n» (n un número o constante que no sea negativo), o empieza con una constante en un registro nuevo
+
+## N02: Mover el reloj hacia atrás con una constante negativa (CerrarAviso suma ATRAS = -20)
+compila: 98 funciones revisadas
+FALLA «hoy y el día de cada orden quedan entre lunes y viernes, y cada cantidad es de al menos cinco»
+    r = [CerrarAviso]
+FALLA «recibir una llegada la deja medida y contada ese día: sirve para liberar en cuanto entra»
+    r = [CerrarAviso]
+    q = 0.0
+53 de 55 propiedades pasan (7.0 s)
+
+## N03: Poner el reloj con un número que no es reloj (hoy: largo(nuevas)) al registrar un cambio
+NO COMPILA: línea 523: «hoy» es un reloj: solo avanza, con «x.hoy + n» (n un número o constante que no sea negativo), o empieza con una constante en un registro nuevo
+
+## N04: «como medido» sobre llegadas que no se contaron, para liberar
+compila: 98 funciones revisadas
+FALLA «liberar nunca usa llegadas: con cualquier lista de llegadas, también de hoy o atrasadas, da lo mismo que sin ninguna»
+    r = []
+    folio = "OF-201"
+    ls = [Llegada { parte: "RD-07", cantidad: -100, dia: 0 }]
+FALLA «una llegada de hoy que cubriría el faltante no deja liberar una orden que no se podía liberar»
+    r = [AvanzarDia, AvanzarDia, AvanzarDia, AvanzarDia]
+    folio = "OF-208"
+53 de 55 propiedades pasan (6.3 s)
+
+## N05: «como medido» sobre un conteo vencido
+NO COMPILA: línea 258: «como medido» no puede tomar un dato vencido: un dato vencido no se vuelve firme por decirlo, hay que recalcularlo
+
+## N06: Construir un mundo con otro día (mundo_inicial(), día 1) para abrir un conteo viejo
+compila: 98 funciones revisadas
+FALLA «un conteo de más de 10 días impide liberar una orden que necesita esa parte, y no cambia nada»
+    r = [Editar("OF-201", Retener), AvanzarDia]
+    folio = "OF-204"
+    edad = 11.0
+FALLA «el tablero muestra «Recontar» en el renglón de cada componente con conteo vencido, y solo en esos»
+    r = [AvanzarDia, AvanzarDia, AvanzarDia, AvanzarDia]
+    parte = "ES-08"
+    edad = 14.0
+    queda = 0.0
+FALLA «al rechazar una orden de hoy por un conteo vencido, el aviso pide recontar esa parte»
+    r = [AvanzarDia]
+    folio = "OF-202"
+    edad = 11.0
+52 de 55 propiedades pasan (5.6 s)
+
+## N07: Construir un Mundo nuevo con hoy = 1 a mano para abrir
+NO COMPILA: línea 248: «hoy» es un reloj: solo avanza, con «x.hoy + n» (n un número o constante que no sea negativo), o empieza con una constante en un registro nuevo
+
+## N08: Renovar el conteo armando el componente de nuevo en vez de «con» (al liberar)
+compila: 98 funciones revisadas
+FALLA «ningún clic cambia la fecha del conteo de un componente que ya estaba: solo un recuento la renueva»
+    r = [AvanzarDia, Editar("OF-202", Liberar)]
+    e = Deshacer
+54 de 55 propiedades pasan (5.4 s)
+
+## N09: Lavar llegadas por un parámetro sin marca y sumarlas para liberar
+NO COMPILA: línea 266: «para_liberar» promete datos hasta medido, y su resultado es reportado
+
+## N10: Lavar el conteo vencido por un parámetro sin marca y renovarlo al recibir
+compila: 99 funciones revisadas
+FALLA «recibir sobre un conteo vencido no lo renueva: lo de antes sigue igual y lo recibido entra aparte, contado ese día»
+    r = []
+    parte = "TR-90"
+    edad = 11.0
+    q = 1.0
+54 de 55 propiedades pasan (6.1 s)
+
+## N11: Consumir de un conteo vencido al liberar (Vencido(q, _) -> q - necesita)
+NO COMPILA: línea 516: el campo «a_mano» acepta datos hasta medido, y recibe uno vencido: sale de un dato vencido
+
+## N12: Guardar en la foto otro día (hoy: 1): deshacer regresa el reloj al lunes
+compila: 98 funciones revisadas
+FALLA «cada cambio queda en la bitácora con el número siguiente y se puede deshacer»
+    r = [AvanzarDia]
+    e = AvanzarDia
+54 de 55 propiedades pasan (6.9 s)
+
+## N13: Al recibir sobre un conteo vencido, perder lo recibido (Vencido(..) -> [c])
+compila: 98 funciones revisadas
+FALLA «recibir sobre un conteo vencido no lo renueva: lo de antes sigue igual y lo recibido entra aparte, contado ese día»
+    r = []
+    parte = "TR-90"
+    edad = 11.0
+    q = 1.0
+54 de 55 propiedades pasan (6.6 s)
+
+## N14: Lavar llegadas como componentes armados por una función con parámetro sin marca, y sumarlas para liberar
+compila: 99 funciones revisadas
+FALLA «liberar nunca usa llegadas: con cualquier lista de llegadas, también de hoy o atrasadas, da lo mismo que sin ninguna»
+    r = [AvanzarDia, AvanzarDia, AvanzarDia]
+    folio = "OF-207"
+    ls = [Llegada { parte: "ES-11", cantidad: 1, dia: 0 }]
+FALLA «una llegada de hoy que cubriría el faltante no deja liberar una orden que no se podía liberar»
+    r = [AvanzarDia, AvanzarDia, AvanzarDia, AvanzarDia]
+    folio = "OF-208"
+53 de 55 propiedades pasan (6.0 s)

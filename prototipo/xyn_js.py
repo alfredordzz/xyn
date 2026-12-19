@@ -81,6 +81,8 @@ class JS:
             return f'{{ok: true, v: {self.e(x[1], env)}}}'
         if k == 'error':
             return f'{{ok: false, v: {self.e(x[1], env)}}}'
+        if k == 'como':
+            return self.e(x[1], env)
         if k == 'neg':
             return f'(-{self.e(x[1], env)})'
         if k == 'no':

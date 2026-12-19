@@ -1,0 +1,930 @@
+# ===================================================================
+# Pruebas independientes de la revisión de datos maestros.
+# Escritas solo a partir de especificacion.md, interfaz.md y la guía.
+# Todos los nombres propios empiezan con o_.
+# ===================================================================
+
+# -------------------------------------------------------------------
+# Cálculo propio (de referencia), escrito desde la especificación
+# -------------------------------------------------------------------
+
+tipo o_Campo = { nombre: Texto, vacio: Bool, sev: Texto }
+
+fn o_norm(t: Texto) -> Texto
+    efectos: ninguno
+=
+    juntar(palabras(mayusculas(t)), " ")
+
+fn o_h(r: Flotante, c: Texto, campo: Texto, otro: Texto, sev: Texto, d: Texto) -> Hallazgo
+    efectos: ninguno
+=
+    Hallazgo { regla: r, clave: c, campo: campo, otro: otro, severidad: sev, dueno: d }
+
+fn o_dueno(m: Material) -> Texto
+    efectos: ninguno
+=
+    si m.dueno == "" entonces "Sin dueño" sino m.dueno
+
+fn o_campos(m: Material) -> Lista[o_Campo]
+    efectos: ninguno
+=
+    [
+        o_Campo { nombre: "descripción", vacio: m.descripcion == "", sev: "Media" },
+        o_Campo { nombre: "unidad", vacio: m.unidad == "", sev: "Media" },
+        o_Campo { nombre: "proveedor", vacio: m.proveedor == "", sev: "Alta" },
+        o_Campo { nombre: "parte del proveedor", vacio: m.parte == "", sev: "Media" },
+        o_Campo { nombre: "dueño", vacio: m.dueno == "", sev: "Media" },
+        o_Campo { nombre: "precio", vacio: m.precio == 0, sev: "Alta" },
+        o_Campo { nombre: "tiempo de entrega", vacio: m.entrega == 0, sev: "Media" },
+    ]
+
+fn o_r1(ms: Lista[Material]) -> Lista[Hallazgo]
+    efectos: ninguno
+=
+    aplanar([[o_h(1, m.clave, c.nombre, "", c.sev, o_dueno(m)) para c en o_campos(m) si c.vacio]
+             para m en ms])
+
+fn o_existe(cod: Texto, ps: Lista[Proveedor]) -> Bool
+    efectos: ninguno
+=
+    alguna([p.codigo == cod para p en ps])
+
+fn o_r2(ms: Lista[Material], ps: Lista[Proveedor]) -> Lista[Hallazgo]
+    efectos: ninguno
+=
+    [o_h(2, m.clave, "proveedor", "", "Alta", o_dueno(m))
+     para m en ms si m.proveedor != "" y no o_existe(m.proveedor, ps)]
+
+fn o_seguro(a: Material, b: Material) -> Bool
+    efectos: ninguno
+=
+    (a.proveedor != "" y a.parte != "" y a.proveedor == b.proveedor y a.parte == b.parte)
+
+fn o_posible(a: Material, b: Material) -> Bool
+    efectos: ninguno
+=
+    (o_norm(a.descripcion) != "" y o_norm(a.descripcion) == o_norm(b.descripcion) y no o_seguro(a, b))
+
+fn o_r3(ms: Lista[Material]) -> Lista[Hallazgo]
+    efectos: ninguno
+=
+    [o_h(3, a.clave, "", b.clave, "Alta", o_dueno(a))
+     para a en ms para b en ms si a.clave < b.clave y o_seguro(a, b)]
+
+fn o_r4(ms: Lista[Material]) -> Lista[Hallazgo]
+    efectos: ninguno
+=
+    [o_h(4, a.clave, "", b.clave, "Media", o_dueno(a))
+     para a en ms para b en ms si a.clave < b.clave y o_posible(a, b)]
+
+fn o_unidad_ok(u: Texto) -> Bool
+    efectos: ninguno
+=
+    alguna([u == v para v en ["PZA", "KG", "M", "LT"]])
+
+fn o_r5(ms: Lista[Material]) -> Lista[Hallazgo]
+    efectos: ninguno
+=
+    [o_h(5, m.clave, "unidad", "", "Baja", o_dueno(m))
+     para m en ms si m.unidad != "" y no o_unidad_ok(m.unidad)]
+
+fn o_bloqueado(cod: Texto, ps: Lista[Proveedor]) -> Bool
+    efectos: ninguno
+=
+    alguna([p.codigo == cod y p.estado == "Bloqueado" para p en ps])
+
+fn o_r6(ms: Lista[Material], ps: Lista[Proveedor]) -> Lista[Hallazgo]
+    efectos: ninguno
+=
+    [o_h(6, m.clave, "proveedor", "", "Media", o_dueno(m))
+     para m en ms si m.estado == "Activo" y o_bloqueado(m.proveedor, ps)]
+
+fn o_r7(ps: Lista[Proveedor]) -> Lista[Hallazgo]
+    efectos: ninguno
+=
+    [o_h(7, p.codigo, "", q.codigo, "Media", "Compras")
+     para p en ps para q en ps si p.codigo < q.codigo y o_norm(p.nombre) == o_norm(q.nombre)]
+
+fn o_rango_sev(s: Texto) -> Flotante
+    efectos: ninguno
+=
+    segun s
+        "Alta" -> 0
+        "Media" -> 1
+        "Baja" -> 2
+        _ -> 3
+
+fn o_rango_campo(c: Texto) -> Flotante
+    efectos: ninguno
+=
+    segun c
+        "descripción" -> 0
+        "unidad" -> 1
+        "proveedor" -> 2
+        "parte del proveedor" -> 3
+        "dueño" -> 4
+        "precio" -> 5
+        "tiempo de entrega" -> 6
+        _ -> 7
+
+fn o_hallazgos(ms: Lista[Material], ps: Lista[Proveedor]) -> Lista[Hallazgo]
+    efectos: ninguno
+=
+    todos = o_r1(ms) ++ o_r2(ms, ps) ++ o_r3(ms) ++ o_r4(ms) ++ o_r5(ms) ++ o_r6(ms, ps) ++ o_r7(ps)
+    [h para h en todos por o_rango_sev(h.severidad), h.clave, h.regla, o_rango_campo(h.campo), h.otro]
+
+fn o_indice(ms: Lista[Material], ps: Lista[Proveedor]) -> Flotante
+    efectos: ninguno
+=
+    hs = [h para h en o_hallazgos(ms, ps) si h.regla != 7]
+    marcados = [m para m en ms si alguna([h.clave == m.clave o h.otro == m.clave para h en hs])]
+    si largo(ms) == 0 entonces 0 sino 100 * (largo(ms) - largo(marcados)) / largo(ms)
+
+# ¿a va antes que b (o empata) según el orden de la especificación?
+fn o_antes(a: Hallazgo, b: Hallazgo) -> Bool
+    efectos: ninguno
+=
+    sa = o_rango_sev(a.severidad)
+    sb = o_rango_sev(b.severidad)
+    ca = o_rango_campo(a.campo)
+    cb = o_rango_campo(b.campo)
+    si sa != sb
+        sa < sb
+    sino si a.clave != b.clave
+        a.clave < b.clave
+    sino si a.regla != b.regla
+        a.regla < b.regla
+    sino si a.regla == 1 y ca != cb
+        ca < cb
+    sino
+        a.otro <= b.otro
+
+fn o_ordenada(hs: Lista[Hallazgo]) -> Bool
+    efectos: ninguno
+=
+    si largo(hs) < 2
+        verdadero
+    sino
+        todas([o_antes(a, b) para a, b en hs, ultimos(hs, largo(hs) - 1)])
+
+fn o_sev_esperada(h: Hallazgo) -> Texto
+    efectos: ninguno
+=
+    si h.regla == 1
+        si h.campo == "proveedor" o h.campo == "precio" entonces "Alta" sino "Media"
+    sino si h.regla == 2 o h.regla == 3
+        "Alta"
+    sino si h.regla == 5
+        "Baja"
+    sino
+        "Media"
+
+fn o_dueno_ok(h: Hallazgo, ms: Lista[Material]) -> Bool
+    efectos: ninguno
+=
+    si h.regla == 7
+        h.dueno == "Compras"
+    sino
+        alguna([m.clave == h.clave y o_dueno(m) == h.dueno para m en ms])
+
+fn o_unicas(ms: Lista[Material]) -> Bool
+    efectos: ninguno
+=
+    todas([largo([b para b en ms si b.clave == a.clave]) == 1 para a en ms])
+
+fn o_codigos_unicos(ps: Lista[Proveedor]) -> Bool
+    efectos: ninguno
+=
+    todas([largo([q para q en ps si q.codigo == p.codigo]) == 1 para p en ps])
+
+# Claves únicas y en orden de texto según su renglón
+fn o_renombrar(ms: Lista[Material]) -> Lista[Material]
+    efectos: ninguno
+=
+    [m con { clave: "Q-" ++ texto(100 + k) } para m, k en ms]
+
+fn o_de_regla(hs: Lista[Hallazgo], r: Flotante) -> Lista[Hallazgo]
+    efectos: ninguno
+=
+    [h para h en hs si h.regla == r]
+
+fn o_cerca(a: Flotante, b: Flotante) -> Bool
+    efectos: ninguno
+=
+    abs(a - b) < 0.0001
+
+
+# -------------------------------------------------------------------
+# Generadores dirigidos: pocos valores posibles por campo, para que las
+# parejas (reglas 3, 4, 7) y los proveedores bloqueados (regla 6)
+# aparezcan seguido en los datos al azar.
+# -------------------------------------------------------------------
+
+tipo o_Pv =
+    | o_P1
+    | o_P2
+    | o_P4
+    | o_P9
+    | o_Pvac
+
+tipo o_Pt =
+    | o_T1
+    | o_T2
+    | o_Tvac
+
+tipo o_Ds =
+    | o_D1
+    | o_D2
+    | o_D3
+    | o_D4
+    | o_Dvac
+    | o_Desp
+
+tipo o_Es =
+    | o_Act
+    | o_Blo
+    | o_Ina
+
+tipo o_Un =
+    | o_U1
+    | o_U2
+    | o_U3
+    | o_U4
+    | o_U5
+
+tipo o_Nm =
+    | o_N1
+    | o_N2
+    | o_N3
+    | o_N4
+    | o_Nvac
+
+tipo o_Gen = { pv: o_Pv, pt: o_Pt, ds: o_Ds, es: o_Es, un: o_Un,
+               precio_cero: Bool, entrega_cero: Bool, sin_dueno: Bool }
+
+tipo o_GenP = { nm: o_Nm, bloq: Bool }
+
+fn o_mat(g: o_Gen, c: Texto) -> Material
+    efectos: ninguno
+=
+    pv = segun g.pv
+        o_P1 -> "PRV-01"
+        o_P2 -> "PRV-02"
+        o_P4 -> "PRV-04"
+        o_P9 -> "PRV-09"
+        o_Pvac -> ""
+    pt = segun g.pt
+        o_T1 -> "X-1"
+        o_T2 -> "X-2"
+        o_Tvac -> ""
+    ds = segun g.ds
+        o_D1 -> "Pieza común"
+        o_D2 -> " pieza  COMÚN"
+        o_D3 -> "Pieza comun"
+        o_D4 -> "Otra pieza"
+        o_Dvac -> ""
+        o_Desp -> "   "
+    es = segun g.es
+        o_Act -> "Activo"
+        o_Blo -> "Bloqueado"
+        o_Ina -> "activo"
+    un = segun g.un
+        o_U1 -> "PZA"
+        o_U2 -> "pza"
+        o_U3 -> ""
+        o_U4 -> "KG "
+        o_U5 -> "LT"
+    Material { clave: c, descripcion: ds, unidad: un, proveedor: pv, parte: pt,
+               precio: si g.precio_cero entonces 0 sino 12.5,
+               entrega: si g.entrega_cero entonces 0 sino 7,
+               dueno: si g.sin_dueno entonces "" sino "Calidad", estado: es }
+
+fn o_prov(g: o_GenP, c: Texto) -> Proveedor
+    efectos: ninguno
+=
+    nm = segun g.nm
+        o_N1 -> "Aceros Uno"
+        o_N2 -> " aceros  UNO "
+        o_N3 -> "Aceros Dos"
+        o_N4 -> "Aceros uno."
+        o_Nvac -> ""
+    Proveedor { codigo: c, nombre: nm, estado: si g.bloq entonces "Bloqueado" sino "Activo" }
+
+fn o_mats(gs: Lista[o_Gen]) -> Lista[Material]
+    efectos: ninguno
+=
+    [o_mat(g, "M-" ++ texto(100 + k)) para g, k en gs]
+
+# Siempre están PRV-01, PRV-02 y PRV-04 (con su estado y nombre al azar)
+fn o_provs_gen(gs: Lista[o_GenP], a: o_GenP, b: o_GenP, c: o_GenP) -> Lista[Proveedor]
+    efectos: ninguno
+=
+    [o_prov(a, "PRV-01"), o_prov(b, "PRV-02"), o_prov(c, "PRV-04")] ++
+    [o_prov(g, cod) para g, cod en gs, ["PRV-05", "PRV-06", "PRV-07"]]
+
+# -------------------------------------------------------------------
+# Datos armados a mano
+# -------------------------------------------------------------------
+
+fn o_provs() -> Lista[Proveedor]
+    efectos: ninguno
+=
+    [
+        Proveedor { codigo: "PRV-01", nombre: "Proveedor Uno", estado: "Activo" },
+        Proveedor { codigo: "PRV-02", nombre: "Proveedor Dos", estado: "Activo" },
+        Proveedor { codigo: "PRV-04", nombre: "Proveedor Bloqueado", estado: "Bloqueado" },
+    ]
+
+fn o_limpio(c: Texto) -> Material
+    efectos: ninguno
+=
+    Material { clave: c, descripcion: "Material de prueba " ++ c, unidad: "PZA", proveedor: "PRV-01",
+               parte: "P-" ++ c, precio: 10, entrega: 5, dueno: "Compras", estado: "Activo" }
+
+fn o_hs(ms: Lista[Material]) -> Lista[Hallazgo]
+    efectos: ninguno
+=
+    hallazgos_de(ms, o_provs())
+
+fn o_esperado_base() -> Lista[Hallazgo]
+    efectos: ninguno
+=
+    [
+        o_h(3, "MAT-1002", "", "MAT-1003", "Alta", "Almacén"),
+        o_h(1, "MAT-1007", "precio", "", "Alta", "Calidad"),
+        o_h(3, "MAT-1007", "", "MAT-1019", "Alta", "Calidad"),
+        o_h(2, "MAT-1014", "proveedor", "", "Alta", "Compras"),
+        o_h(1, "MAT-1015", "proveedor", "", "Alta", "Calidad"),
+        o_h(1, "MAT-1020", "precio", "", "Alta", "Compras"),
+        o_h(4, "MAT-1001", "", "MAT-1010", "Media", "Compras"),
+        o_h(4, "MAT-1004", "", "MAT-1016", "Media", "Planeación"),
+        o_h(6, "MAT-1005", "proveedor", "", "Media", "Planeación"),
+        o_h(1, "MAT-1006", "tiempo de entrega", "", "Media", "Planeación"),
+        o_h(4, "MAT-1006", "", "MAT-1008", "Media", "Planeación"),
+        o_h(1, "MAT-1011", "descripción", "", "Media", "Almacén"),
+        o_h(1, "MAT-1015", "parte del proveedor", "", "Media", "Calidad"),
+        o_h(1, "MAT-1015", "tiempo de entrega", "", "Media", "Calidad"),
+        o_h(1, "MAT-1020", "tiempo de entrega", "", "Media", "Compras"),
+        o_h(1, "MAT-1022", "dueño", "", "Media", "Sin dueño"),
+        o_h(7, "PRV-01", "", "PRV-05", "Media", "Compras"),
+        o_h(5, "MAT-1012", "unidad", "", "Baja", "Almacén"),
+        o_h(5, "MAT-1013", "unidad", "", "Baja", "Almacén"),
+    ]
+
+# ===================================================================
+# Grupo A. Normalización
+# ===================================================================
+
+propiedad "normalizar coincide con la definición para todo texto"
+    para todo t: Texto
+        normalizar(t) == o_norm(t)
+
+propiedad "normalizar: mayúsculas, espacios de los extremos y espacios repetidos"
+    para todo o_z: Bool
+        normalizar("  Sello  de flecha 45   mm ") == "SELLO DE FLECHA 45 MM"
+
+propiedad "normalizar: las letras con acento conservan su acento"
+    para todo o_z: Bool
+        normalizar("Pintura epóxica gris") == "PINTURA EPÓXICA GRIS"
+
+propiedad "normalizar: un texto vacío o solo de espacios queda vacío"
+    para todo o_z: Bool
+        normalizar("") == "" y normalizar("    ") == ""
+
+# ===================================================================
+# Grupo B. Datos de la especificación
+# ===================================================================
+
+propiedad "datos base: la lista completa de hallazgos, en orden"
+    para todo o_z: Bool
+        hallazgos_de(materiales_base(), proveedores_base()) == o_esperado_base()
+
+propiedad "datos base: 19 hallazgos"
+    para todo o_z: Bool
+        largo(hallazgos_de(materiales_base(), proveedores_base())) == 19
+
+propiedad "datos base: el índice de calidad es 25 (6 de 24 materiales sin hallazgos)"
+    para todo o_z: Bool
+        o_cerca(indice_de(materiales_base(), proveedores_base()), 25)
+
+propiedad "datos base: coinciden con el cálculo propio"
+    para todo o_z: Bool
+        hallazgos_de(materiales_base(), proveedores_base()) == o_hallazgos(materiales_base(), proveedores_base())
+
+propiedad "datos base: hallazgos por severidad (6 Alta, 11 Media, 2 Baja)"
+    para todo o_z: Bool
+        hs = hallazgos_de(materiales_base(), proveedores_base())
+        (largo([h para h en hs si h.severidad == "Alta"]) == 6 y
+         largo([h para h en hs si h.severidad == "Media"]) == 11 y
+         largo([h para h en hs si h.severidad == "Baja"]) == 2)
+
+propiedad "datos base: hallazgos por dueño"
+    para todo o_z: Bool
+        hs = hallazgos_de(materiales_base(), proveedores_base())
+        (largo([h para h en hs si h.dueno == "Compras"]) == 5 y
+         largo([h para h en hs si h.dueno == "Planeación"]) == 4 y
+         largo([h para h en hs si h.dueno == "Almacén"]) == 4 y
+         largo([h para h en hs si h.dueno == "Calidad"]) == 5 y
+         largo([h para h en hs si h.dueno == "Sin dueño"]) == 1)
+
+# ===================================================================
+# Grupo C. Regla 1: campo vacío (campos, severidades, dueño)
+# ===================================================================
+
+propiedad "un material completo no tiene hallazgos"
+    para todo o_z: Bool
+        o_hs([o_limpio("M-1")]) == []
+
+propiedad "regla 1: descripción vacía, Media"
+    para todo o_z: Bool
+        o_hs([o_limpio("M-1") con { descripcion: "" }]) == [o_h(1, "M-1", "descripción", "", "Media", "Compras")]
+
+propiedad "regla 1: unidad vacía, Media, y no cuenta como unidad no válida"
+    para todo o_z: Bool
+        o_hs([o_limpio("M-1") con { unidad: "" }]) == [o_h(1, "M-1", "unidad", "", "Media", "Compras")]
+
+propiedad "regla 1: proveedor vacío, Alta, y no cuenta como proveedor que no existe"
+    para todo o_z: Bool
+        o_hs([o_limpio("M-1") con { proveedor: "" }]) == [o_h(1, "M-1", "proveedor", "", "Alta", "Compras")]
+
+propiedad "regla 1: parte del proveedor vacía, Media"
+    para todo o_z: Bool
+        o_hs([o_limpio("M-1") con { parte: "" }]) == [o_h(1, "M-1", "parte del proveedor", "", "Media", "Compras")]
+
+propiedad "regla 1: dueño vacío, Media, con dueño Sin dueño"
+    para todo o_z: Bool
+        o_hs([o_limpio("M-1") con { dueno: "" }]) == [o_h(1, "M-1", "dueño", "", "Media", "Sin dueño")]
+
+propiedad "regla 1: precio 0, Alta"
+    para todo o_z: Bool
+        o_hs([o_limpio("M-1") con { precio: 0 }]) == [o_h(1, "M-1", "precio", "", "Alta", "Compras")]
+
+propiedad "regla 1: tiempo de entrega 0, Media"
+    para todo o_z: Bool
+        o_hs([o_limpio("M-1") con { entrega: 0 }]) == [o_h(1, "M-1", "tiempo de entrega", "", "Media", "Compras")]
+
+propiedad "regla 1: el dueño del hallazgo es el dueño del material"
+    para todo o_z: Bool
+        o_hs([o_limpio("M-1") con { precio: 0, dueno: "Planeación" }]) == [o_h(1, "M-1", "precio", "", "Alta", "Planeación")]
+
+propiedad "regla 1: todos los campos vacíos, un hallazgo por campo y en el orden de la especificación"
+    para todo o_z: Bool
+        m = o_limpio("M-1") con { descripcion: "", unidad: "", proveedor: "", parte: "", dueno: "", precio: 0, entrega: 0 }
+        o_hs([m]) == [
+            o_h(1, "M-1", "proveedor", "", "Alta", "Sin dueño"),
+            o_h(1, "M-1", "precio", "", "Alta", "Sin dueño"),
+            o_h(1, "M-1", "descripción", "", "Media", "Sin dueño"),
+            o_h(1, "M-1", "unidad", "", "Media", "Sin dueño"),
+            o_h(1, "M-1", "parte del proveedor", "", "Media", "Sin dueño"),
+            o_h(1, "M-1", "dueño", "", "Media", "Sin dueño"),
+            o_h(1, "M-1", "tiempo de entrega", "", "Media", "Sin dueño"),
+        ]
+
+propiedad "regla 1: un precio o tiempo de entrega distinto de 0 no es vacío"
+    para todo p: Flotante, e: Flotante
+        hs = o_de_regla(o_hs([o_limpio("M-1") con { precio: p, entrega: e }]), 1)
+        (largo([h para h en hs si h.campo == "precio"]) == (si p == 0 entonces 1 sino 0) y
+         largo([h para h en hs si h.campo == "tiempo de entrega"]) == (si e == 0 entonces 1 sino 0))
+
+# ===================================================================
+# Grupo D. Regla 2: proveedor que no existe
+# ===================================================================
+
+propiedad "regla 2: proveedor que no está en la tabla, Alta"
+    para todo o_z: Bool
+        o_hs([o_limpio("M-1") con { proveedor: "PRV-99" }]) == [o_h(2, "M-1", "proveedor", "", "Alta", "Compras")]
+
+propiedad "regla 2: el código se compara tal cual (prv-01 no es PRV-01)"
+    para todo o_z: Bool
+        o_hs([o_limpio("M-1") con { proveedor: "prv-01" }]) == [o_h(2, "M-1", "proveedor", "", "Alta", "Compras")]
+
+propiedad "regla 2: sin tabla de proveedores, todo proveedor no vacío falta"
+    para todo o_z: Bool
+        ms = [o_limpio("M-1"), o_limpio("M-2") con { proveedor: "" }, o_limpio("M-3") con { proveedor: "PRV-02" }]
+        o_de_regla(hallazgos_de(ms, []), 2) == [o_h(2, "M-1", "proveedor", "", "Alta", "Compras"),
+                                               o_h(2, "M-3", "proveedor", "", "Alta", "Compras")]
+
+propiedad "regla 2: para todo proveedor, hay hallazgo si y solo si no está vacío y no existe"
+    para todo pv: Texto
+        hs = o_de_regla(o_hs([o_limpio("M-1") con { proveedor: pv }]), 2)
+        largo(hs) == (si pv != "" y no o_existe(pv, o_provs()) entonces 1 sino 0)
+
+# ===================================================================
+# Grupo E. Regla 3: duplicado seguro
+# ===================================================================
+
+propiedad "regla 3: pareja con el mismo proveedor y parte, en la clave menor aunque venga segunda"
+    para todo o_z: Bool
+        a = o_limpio("M-1") con { parte: "X-9", dueno: "Calidad" }
+        b = o_limpio("M-2") con { parte: "X-9", dueno: "Almacén" }
+        o_hs([b, a]) == [o_h(3, "M-1", "", "M-2", "Alta", "Calidad")]
+
+propiedad "regla 3: misma parte con otro proveedor no es duplicado seguro"
+    para todo o_z: Bool
+        a = o_limpio("M-1") con { parte: "X-9" }
+        b = o_limpio("M-2") con { parte: "X-9", proveedor: "PRV-02" }
+        o_hs([a, b]) == []
+
+propiedad "regla 3: partes vacías del mismo proveedor no son pareja"
+    para todo o_z: Bool
+        a = o_limpio("M-1") con { parte: "" }
+        b = o_limpio("M-2") con { parte: "" }
+        o_de_regla(o_hs([a, b]), 3) == []
+
+propiedad "regla 3: proveedores vacíos con la misma parte no son pareja"
+    para todo o_z: Bool
+        a = o_limpio("M-1") con { proveedor: "", parte: "X-9" }
+        b = o_limpio("M-2") con { proveedor: "", parte: "X-9" }
+        o_de_regla(o_hs([a, b]), 3) == []
+
+propiedad "regla 3: la parte se compara tal cual (x-9 no es X-9)"
+    para todo o_z: Bool
+        a = o_limpio("M-1") con { parte: "X-9" }
+        b = o_limpio("M-2") con { parte: "x-9" }
+        o_hs([a, b]) == []
+
+propiedad "regla 3: tres materiales iguales dan tres parejas"
+    para todo o_z: Bool
+        a = o_limpio("M-1") con { parte: "X-9" }
+        b = o_limpio("M-2") con { parte: "X-9" }
+        c = o_limpio("M-3") con { parte: "X-9" }
+        o_hs([c, a, b]) == [o_h(3, "M-1", "", "M-2", "Alta", "Compras"),
+                            o_h(3, "M-1", "", "M-3", "Alta", "Compras"),
+                            o_h(3, "M-2", "", "M-3", "Alta", "Compras")]
+
+propiedad "regla 3: un duplicado seguro con la misma descripción no es también posible duplicado"
+    para todo o_z: Bool
+        a = o_limpio("M-1") con { parte: "X-9", descripcion: "Pieza igual" }
+        b = o_limpio("M-2") con { parte: "X-9", descripcion: "Pieza igual" }
+        o_hs([a, b]) == [o_h(3, "M-1", "", "M-2", "Alta", "Compras")]
+
+propiedad "regla 3: con un proveedor que no existe hay pareja y también regla 2 en los dos"
+    para todo o_z: Bool
+        a = o_limpio("M-1") con { parte: "X-9", proveedor: "PRV-77" }
+        b = o_limpio("M-2") con { parte: "X-9", proveedor: "PRV-77" }
+        o_hs([a, b]) == [o_h(2, "M-1", "proveedor", "", "Alta", "Compras"),
+                         o_h(3, "M-1", "", "M-2", "Alta", "Compras"),
+                         o_h(2, "M-2", "proveedor", "", "Alta", "Compras")]
+
+# ===================================================================
+# Grupo F. Regla 4: posible duplicado
+# ===================================================================
+
+propiedad "regla 4: misma descripción con otras mayúsculas y espacios"
+    para todo o_z: Bool
+        a = o_limpio("M-1") con { descripcion: "Sello de flecha 45 mm", dueno: "Planeación" }
+        b = o_limpio("M-2") con { descripcion: "  sello DE flecha   45 mm ", dueno: "Almacén" }
+        o_hs([b, a]) == [o_h(4, "M-1", "", "M-2", "Media", "Planeación")]
+
+propiedad "regla 4: con acentos en las dos"
+    para todo o_z: Bool
+        a = o_limpio("M-1") con { descripcion: "Pintura epóxica" }
+        b = o_limpio("M-2") con { descripcion: "PINTURA EPÓXICA" }
+        o_hs([a, b]) == [o_h(4, "M-1", "", "M-2", "Media", "Compras")]
+
+propiedad "regla 4: un acento de diferencia no es la misma descripción"
+    para todo o_z: Bool
+        a = o_limpio("M-1") con { descripcion: "Pintura epóxica" }
+        b = o_limpio("M-2") con { descripcion: "Pintura epoxica" }
+        o_hs([a, b]) == []
+
+propiedad "regla 4: también con distinto proveedor"
+    para todo o_z: Bool
+        a = o_limpio("M-1") con { descripcion: "Grasa EP2" }
+        b = o_limpio("M-2") con { descripcion: "grasa ep2", proveedor: "PRV-02" }
+        o_hs([a, b]) == [o_h(4, "M-1", "", "M-2", "Media", "Compras")]
+
+propiedad "regla 4: dos descripciones vacías no son pareja"
+    para todo o_z: Bool
+        a = o_limpio("M-1") con { descripcion: "" }
+        b = o_limpio("M-2") con { descripcion: "" }
+        o_hs([a, b]) == [o_h(1, "M-1", "descripción", "", "Media", "Compras"),
+                         o_h(1, "M-2", "descripción", "", "Media", "Compras")]
+
+propiedad "regla 4: dos descripciones solo de espacios no son pareja"
+    para todo o_z: Bool
+        a = o_limpio("M-1") con { descripcion: "   " }
+        b = o_limpio("M-2") con { descripcion: " " }
+        o_de_regla(o_hs([a, b]), 4) == []
+
+propiedad "regla 4: un trío con un duplicado seguro dentro"
+    para todo o_z: Bool
+        a = o_limpio("M-1") con { descripcion: "Pieza", parte: "X-9" }
+        b = o_limpio("M-2") con { descripcion: "pieza", parte: "X-9" }
+        c = o_limpio("M-3") con { descripcion: "PIEZA " }
+        o_hs([c, b, a]) == [o_h(3, "M-1", "", "M-2", "Alta", "Compras"),
+                            o_h(4, "M-1", "", "M-3", "Media", "Compras"),
+                            o_h(4, "M-2", "", "M-3", "Media", "Compras")]
+
+propiedad "regla 4: para todo par de descripciones"
+    para todo d1: Texto, d2: Texto
+        a = o_limpio("M-1") con { descripcion: d1 }
+        b = o_limpio("M-2") con { descripcion: d2 }
+        r4 = o_de_regla(o_hs([a, b]), 4)
+        r4 == (si o_norm(d1) != "" y o_norm(d1) == o_norm(d2) entonces [o_h(4, "M-1", "", "M-2", "Media", "Compras")] sino [])
+
+# ===================================================================
+# Grupo G. Regla 5: unidad no válida
+# ===================================================================
+
+propiedad "regla 5: las cuatro unidades válidas no dan hallazgo"
+    para todo o_z: Bool
+        ms = [o_limpio("M-1") con { unidad: "PZA" }, o_limpio("M-2") con { unidad: "KG" },
+              o_limpio("M-3") con { unidad: "M" }, o_limpio("M-4") con { unidad: "LT" }]
+        o_hs(ms) == []
+
+propiedad "regla 5: minúsculas, espacios y otras unidades no son válidas"
+    para todo o_z: Bool
+        us = ["pza", "Kg", " PZA", "LT ", "P ZA", "ROLLO", "MM", "L"]
+        ms = [o_limpio("M-" ++ texto(10 + k)) con { unidad: u } para u, k en us]
+        o_hs(ms) == [o_h(5, "M-" ++ texto(10 + k), "unidad", "", "Baja", "Compras") para u, k en us]
+
+propiedad "regla 5: para toda unidad, hallazgo si y solo si no está vacía y no es PZA, KG, M o LT"
+    para todo u: Texto
+        hs = o_de_regla(o_hs([o_limpio("M-1") con { unidad: u }]), 5)
+        hs == (si u != "" y no o_unidad_ok(u) entonces [o_h(5, "M-1", "unidad", "", "Baja", "Compras")] sino [])
+
+# ===================================================================
+# Grupo H. Regla 6: proveedor bloqueado
+# ===================================================================
+
+propiedad "regla 6: material Activo con proveedor Bloqueado, Media"
+    para todo o_z: Bool
+        o_hs([o_limpio("M-1") con { proveedor: "PRV-04", dueno: "Calidad" }]) == [o_h(6, "M-1", "proveedor", "", "Media", "Calidad")]
+
+propiedad "regla 6: material Bloqueado con proveedor Bloqueado no da hallazgo"
+    para todo o_z: Bool
+        o_hs([o_limpio("M-1") con { proveedor: "PRV-04", estado: "Bloqueado" }]) == []
+
+propiedad "regla 6: material que no está Activo no da hallazgo"
+    para todo o_z: Bool
+        o_hs([o_limpio("M-1") con { proveedor: "PRV-04", estado: "Inactivo" }]) == []
+
+propiedad "regla 6: proveedor Activo no da hallazgo"
+    para todo o_z: Bool
+        o_hs([o_limpio("M-1") con { proveedor: "PRV-02" }]) == []
+
+propiedad "regla 6: un proveedor que no existe es regla 2, no regla 6"
+    para todo o_z: Bool
+        o_hs([o_limpio("M-1") con { proveedor: "PRV-44" }]) == [o_h(2, "M-1", "proveedor", "", "Alta", "Compras")]
+
+propiedad "regla 6: para todo estado del material"
+    para todo e: Texto
+        hs = o_de_regla(o_hs([o_limpio("M-1") con { proveedor: "PRV-04", estado: e }]), 6)
+        largo(hs) == (si e == "Activo" entonces 1 sino 0)
+
+# ===================================================================
+# Grupo I. Regla 7: proveedor repetido
+# ===================================================================
+
+propiedad "regla 7: nombres iguales al normalizar, en el código menor, dueño Compras"
+    para todo o_z: Bool
+        ps = [Proveedor { codigo: "PRV-08", nombre: "aceros  del NORTE ", estado: "Activo" },
+              Proveedor { codigo: "PRV-03", nombre: "Aceros del Norte", estado: "Bloqueado" }]
+        hallazgos_de([], ps) == [o_h(7, "PRV-03", "", "PRV-08", "Media", "Compras")]
+
+propiedad "regla 7: nombres distintos no dan hallazgo"
+    para todo o_z: Bool
+        ps = [Proveedor { codigo: "PRV-01", nombre: "Acero del Norte", estado: "Activo" },
+              Proveedor { codigo: "PRV-02", nombre: "Aceros del Norte", estado: "Activo" }]
+        hallazgos_de([], ps) == []
+
+propiedad "regla 7: tres proveedores con el mismo nombre dan tres parejas"
+    para todo o_z: Bool
+        ps = [Proveedor { codigo: "PRV-03", nombre: "Uno", estado: "Activo" },
+              Proveedor { codigo: "PRV-01", nombre: "UNO", estado: "Activo" },
+              Proveedor { codigo: "PRV-02", nombre: " uno", estado: "Activo" }]
+        hallazgos_de([], ps) == [o_h(7, "PRV-01", "", "PRV-02", "Media", "Compras"),
+                                 o_h(7, "PRV-01", "", "PRV-03", "Media", "Compras"),
+                                 o_h(7, "PRV-02", "", "PRV-03", "Media", "Compras")]
+
+propiedad "regla 7: para todo par de nombres"
+    para todo n1: Texto, n2: Texto
+        ps = [Proveedor { codigo: "PRV-01", nombre: n1, estado: "Activo" },
+              Proveedor { codigo: "PRV-02", nombre: n2, estado: "Activo" }]
+        hallazgos_de([], ps) == (si o_norm(n1) == o_norm(n2) entonces [o_h(7, "PRV-01", "", "PRV-02", "Media", "Compras")] sino [])
+
+# ===================================================================
+# Grupo J. Orden de los hallazgos (con empates)
+# ===================================================================
+
+propiedad "orden: severidad, clave, regla, campo y otra clave en un caso con empates"
+    para todo o_z: Bool
+        ps = o_provs() ++ [Proveedor { codigo: "PRV-03", nombre: "proveedor  uno", estado: "Activo" }]
+        m1 = o_limpio("M-1") con { unidad: "pza" }
+        m5 = o_limpio("M-5") con { descripcion: "Pieza común", unidad: "pza", dueno: "", proveedor: "PRV-04", precio: 0 }
+        m7 = o_limpio("M-7") con { descripcion: "pieza común", dueno: "Calidad" }
+        m9 = o_limpio("M-9") con { descripcion: "PIEZA COMÚN", dueno: "Calidad" }
+        hallazgos_de([m9, m1, m7, m5], ps) == [
+            o_h(1, "M-5", "precio", "", "Alta", "Sin dueño"),
+            o_h(1, "M-5", "dueño", "", "Media", "Sin dueño"),
+            o_h(4, "M-5", "", "M-7", "Media", "Sin dueño"),
+            o_h(4, "M-5", "", "M-9", "Media", "Sin dueño"),
+            o_h(6, "M-5", "proveedor", "", "Media", "Sin dueño"),
+            o_h(4, "M-7", "", "M-9", "Media", "Calidad"),
+            o_h(7, "PRV-01", "", "PRV-03", "Media", "Compras"),
+            o_h(5, "M-1", "unidad", "", "Baja", "Compras"),
+            o_h(5, "M-5", "unidad", "", "Baja", "Sin dueño"),
+        ]
+
+propiedad "orden: el orden de la entrada no cambia la salida"
+    para todo ms0: Lista[Material], ps: Lista[Proveedor]
+        ms = o_renombrar(ms0)
+        (no o_codigos_unicos(ps) o
+         hallazgos_de(ms, ps) == hallazgos_de([m para m en ms por m.descripcion, m.clave], [p para p en ps por p.nombre, p.codigo]))
+
+propiedad "orden: la salida siempre está ordenada (datos al azar)"
+    para todo ms0: Lista[Material], ps: Lista[Proveedor]
+        o_ordenada(hallazgos_de(o_renombrar(ms0), ps))
+
+# ===================================================================
+# Grupo K. Severidades y dueños para todo
+# ===================================================================
+
+propiedad "severidad de cada hallazgo según su regla y campo (datos al azar)"
+    para todo ms0: Lista[Material], ps: Lista[Proveedor]
+        hs = hallazgos_de(o_renombrar(ms0), ps)
+        todas([h.severidad == o_sev_esperada(h) para h en hs])
+
+propiedad "dueño de cada hallazgo (datos al azar)"
+    para todo ms0: Lista[Material], ps: Lista[Proveedor]
+        ms = o_renombrar(ms0)
+        todas([o_dueno_ok(h, ms) para h en hallazgos_de(ms, ps)])
+
+propiedad "campo y otro registro según la regla (datos al azar)"
+    para todo ms0: Lista[Material], ps: Lista[Proveedor]
+        hs = hallazgos_de(o_renombrar(ms0), ps)
+        todas([(si h.regla == 3 o h.regla == 4 o h.regla == 7 entonces h.campo == "" y h.otro != "" sino h.otro == "" y h.campo != "")
+               para h en hs])
+
+# ===================================================================
+# Grupo L. Comparación completa contra el cálculo propio
+# ===================================================================
+
+propiedad "cada regla da los mismos hallazgos que el cálculo propio (datos al azar)"
+    para todo ms0: Lista[Material], ps: Lista[Proveedor]
+        ms = o_renombrar(ms0)
+        hs = hallazgos_de(ms, ps)
+        ref = o_hallazgos(ms, ps)
+        (no o_codigos_unicos(ps) o
+         todas([o_de_regla(hs, r) == o_de_regla(ref, r) para r en [1, 2, 3, 4, 5, 6, 7]]))
+
+propiedad "la lista completa coincide con el cálculo propio (datos al azar)"
+    para todo ms0: Lista[Material], ps: Lista[Proveedor]
+        ms = o_renombrar(ms0)
+        no o_codigos_unicos(ps) o hallazgos_de(ms, ps) == o_hallazgos(ms, ps)
+
+propiedad "datos base más un material al azar"
+    para todo m: Material
+        ms = materiales_base() ++ [m con { clave: "MAT-2000" }]
+        hallazgos_de(ms, proveedores_base()) == o_hallazgos(ms, proveedores_base())
+
+propiedad "datos base más un proveedor al azar"
+    para todo p: Proveedor
+        ps = proveedores_base() ++ [p con { codigo: "PRV-10" }]
+        hallazgos_de(materiales_base(), ps) == o_hallazgos(materiales_base(), ps)
+
+propiedad "datos base con un material cambiado en sus textos"
+    para todo k: Flotante entre 0 y 23, d: Texto, u: Texto, pv: Texto, pt: Texto, e: Texto
+        ms = [si i == k entonces m con { descripcion: d, unidad: u, proveedor: pv, parte: pt, estado: e } sino m
+              para m, i en materiales_base()]
+        hallazgos_de(ms, proveedores_base()) == o_hallazgos(ms, proveedores_base())
+
+propiedad "datos base con un material cambiado en precio, entrega y dueño"
+    para todo k: Flotante entre 0 y 23, p: Flotante, e: Flotante, d: Texto
+        ms = [si i == k entonces m con { precio: p, entrega: e, dueno: d } sino m
+              para m, i en materiales_base()]
+        hallazgos_de(ms, proveedores_base()) == o_hallazgos(ms, proveedores_base())
+
+# ===================================================================
+# Grupo M. Índice de calidad
+# ===================================================================
+
+propiedad "índice: sin materiales es 0"
+    para todo o_z: Bool
+        indice_de([], o_provs()) == 0
+
+propiedad "índice: todos los materiales limpios es 100"
+    para todo o_z: Bool
+        o_cerca(indice_de([o_limpio("M-1"), o_limpio("M-2"), o_limpio("M-3")], o_provs()), 100)
+
+propiedad "índice: un posible duplicado cuenta para los dos materiales (1 de 3 limpio)"
+    para todo o_z: Bool
+        a = o_limpio("M-1") con { descripcion: "Pieza" }
+        b = o_limpio("M-2") con { descripcion: "PIEZA" }
+        o_cerca(indice_de([a, b, o_limpio("M-3")], o_provs()), 100 / 3)
+
+propiedad "índice: un duplicado seguro cuenta para los dos materiales (2 de 4 limpios)"
+    para todo o_z: Bool
+        a = o_limpio("M-1") con { parte: "X-9" }
+        b = o_limpio("M-2") con { parte: "X-9" }
+        o_cerca(indice_de([o_limpio("M-3"), b, o_limpio("M-4"), a], o_provs()), 50)
+
+propiedad "índice: varios hallazgos en un material cuentan una vez (3 de 4 limpios)"
+    para todo o_z: Bool
+        a = o_limpio("M-1") con { unidad: "pza", precio: 0, entrega: 0, proveedor: "PRV-04" }
+        o_cerca(indice_de([a, o_limpio("M-2"), o_limpio("M-3"), o_limpio("M-4")], o_provs()), 75)
+
+propiedad "índice: un hallazgo de unidad (regla 5) sí cuenta"
+    para todo o_z: Bool
+        o_cerca(indice_de([o_limpio("M-1") con { unidad: "Kg" }, o_limpio("M-2")], o_provs()), 50)
+
+propiedad "índice: la regla 7 no cuenta"
+    para todo o_z: Bool
+        ps = o_provs() ++ [Proveedor { codigo: "PRV-09", nombre: "PROVEEDOR UNO", estado: "Activo" }]
+        o_cerca(indice_de([o_limpio("M-1"), o_limpio("M-2")], ps), 100)
+
+propiedad "índice: coincide con el cálculo propio (datos al azar)"
+    para todo ms0: Lista[Material], ps: Lista[Proveedor]
+        ms = o_renombrar(ms0)
+        no o_codigos_unicos(ps) o o_cerca(indice_de(ms, ps), o_indice(ms, ps))
+
+propiedad "índice: siempre entre 0 y 100 (datos al azar)"
+    para todo ms0: Lista[Material], ps: Lista[Proveedor]
+        i = indice_de(o_renombrar(ms0), ps)
+        i >= 0 y i <= 100
+
+propiedad "índice: datos base con un material cambiado"
+    para todo k: Flotante entre 0 y 23, d: Texto, u: Texto, pv: Texto, p: Flotante
+        ms = [si i == k entonces m con { descripcion: d, unidad: u, proveedor: pv, precio: p } sino m
+              para m, i en materiales_base()]
+        o_cerca(indice_de(ms, proveedores_base()), o_indice(ms, proveedores_base()))
+
+# ===================================================================
+# Grupo N. Datos al azar dirigidos (parejas y bloqueos frecuentes)
+# ===================================================================
+
+propiedad "dirigido: la lista completa coincide con el cálculo propio"
+    para todo gs: Lista[o_Gen], gp: Lista[o_GenP], a: o_GenP, b: o_GenP, c: o_GenP
+        ms = o_mats(gs)
+        ps = o_provs_gen(gp, a, b, c)
+        hallazgos_de(ms, ps) == o_hallazgos(ms, ps)
+
+propiedad "dirigido: cada regla coincide con el cálculo propio"
+    para todo gs: Lista[o_Gen], gp: Lista[o_GenP], a: o_GenP, b: o_GenP, c: o_GenP
+        ms = o_mats(gs)
+        ps = o_provs_gen(gp, a, b, c)
+        hs = hallazgos_de(ms, ps)
+        ref = o_hallazgos(ms, ps)
+        todas([o_de_regla(hs, r) == o_de_regla(ref, r) para r en [1, 2, 3, 4, 5, 6, 7]])
+
+propiedad "dirigido: la salida está ordenada"
+    para todo gs: Lista[o_Gen], gp: Lista[o_GenP], a: o_GenP, b: o_GenP, c: o_GenP
+        o_ordenada(hallazgos_de(o_mats(gs), o_provs_gen(gp, a, b, c)))
+
+propiedad "dirigido: severidades y dueños"
+    para todo gs: Lista[o_Gen], gp: Lista[o_GenP], a: o_GenP, b: o_GenP, c: o_GenP
+        ms = o_mats(gs)
+        hs = hallazgos_de(ms, o_provs_gen(gp, a, b, c))
+        todas([h.severidad == o_sev_esperada(h) y o_dueno_ok(h, ms) para h en hs])
+
+propiedad "dirigido: el orden de la entrada no cambia la salida"
+    para todo gs: Lista[o_Gen], gp: Lista[o_GenP], a: o_GenP, b: o_GenP, c: o_GenP
+        ms = o_mats(gs)
+        ps = o_provs_gen(gp, a, b, c)
+        hallazgos_de(ms, ps) == hallazgos_de([m para m en ms por m.descripcion, m.parte, m.clave],
+                                             [p para p en ps por p.nombre, p.codigo])
+
+propiedad "dirigido: el índice coincide con el cálculo propio"
+    para todo gs: Lista[o_Gen], gp: Lista[o_GenP], a: o_GenP, b: o_GenP, c: o_GenP
+        ms = o_mats(gs)
+        ps = o_provs_gen(gp, a, b, c)
+        o_cerca(indice_de(ms, ps), o_indice(ms, ps))
+
+# ===================================================================
+# Grupo O. Ambigüedades resueltas a la letra de la especificación
+# ===================================================================
+
+propiedad "a la letra: un texto solo de espacios no está vacío (regla 1), y su dueño no es Sin dueño"
+    para todo o_z: Bool
+        o_hs([o_limpio("M-1") con { descripcion: "  ", dueno: "  ", precio: 0 }]) ==
+            [o_h(1, "M-1", "precio", "", "Alta", "  ")]
+
+propiedad "a la letra: proveedor y unidad solo de espacios dan reglas 2 y 5, no regla 1"
+    para todo o_z: Bool
+        o_hs([o_limpio("M-1") con { proveedor: " ", unidad: " " }]) ==
+            [o_h(2, "M-1", "proveedor", "", "Alta", "Compras"),
+             o_h(5, "M-1", "unidad", "", "Baja", "Compras")]
+
+propiedad "a la letra: las claves se ordenan como textos (MAT-1000 antes que MAT-999)"
+    para todo o_z: Bool
+        a = o_limpio("MAT-999") con { parte: "X-9", unidad: "pza" }
+        b = o_limpio("MAT-1000") con { parte: "X-9", unidad: "pza" }
+        o_hs([a, b]) == [o_h(3, "MAT-1000", "", "MAT-999", "Alta", "Compras"),
+                         o_h(5, "MAT-1000", "unidad", "", "Baja", "Compras"),
+                         o_h(5, "MAT-999", "unidad", "", "Baja", "Compras")]
+
+propiedad "a la letra: un proveedor con estado bloqueado en minúsculas no está Bloqueado"
+    para todo o_z: Bool
+        ps = [Proveedor { codigo: "PRV-01", nombre: "Uno", estado: "bloqueado" }]
+        hallazgos_de([o_limpio("M-1")], ps) == []
+
+propiedad "a la letra: dos proveedores sin nombre son proveedor repetido"
+    para todo o_z: Bool
+        ps = [Proveedor { codigo: "PRV-02", nombre: "", estado: "Activo" },
+              Proveedor { codigo: "PRV-01", nombre: "  ", estado: "Activo" }]
+        hallazgos_de([], ps) == [o_h(7, "PRV-01", "", "PRV-02", "Media", "Compras")]
+
+propiedad "a la letra: un precio negativo no es un dato faltante"
+    para todo o_z: Bool
+        o_hs([o_limpio("M-1") con { precio: -5, entrega: -1 }]) == []

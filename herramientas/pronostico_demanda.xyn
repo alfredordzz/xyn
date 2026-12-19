@@ -659,7 +659,7 @@ fn columna(m: Mundo, t: Flotante, x: Flotante) -> Lista[Figura]
     d = demanda_de(m)
     reales = [v para v, j en d si j + 1 == t]
     prons = [p.valor para p en pron_de(m) si p.mes == t]
-    fondo = si t > MESES entonces [Rect(x - TABLA_PASO / 2 + 2, TABLA_Y + 40, TABLA_PASO - 4, 150, FRANJA_PRONOSTICO)] sino [Rect(x - TABLA_PASO / 2 + 2, TABLA_Y + 40, TABLA_PASO - 4, 150, FRANJA_PRUEBA)]
+    fondo = [Rect(x - TABLA_PASO / 2 + 2, TABLA_Y + 40, TABLA_PASO - 4, 150, si t > MESES entonces FRANJA_PRONOSTICO sino FRANJA_PRUEBA)]
     mes = [Letrero(x, TABLA_Y + 60, nombre_mes(t), 11, TINTA)]
     real = [Letrero(x, TABLA_Y + 94, entero(v), 12, COLOR_DEMANDA) para v en reales]
     pron = [Letrero(x, TABLA_Y + 128, entero(f), 12, COLOR_PRONOSTICO) para f en prons]
@@ -927,13 +927,6 @@ fn textos_columna(m: Mundo, t: Flotante) -> Lista[Texto]
     efectos: ninguno
 =
     textos_en(columna(m, t, 0))
-
-fn franja_de(f: Figura) -> Lista[Flotante]
-    efectos: ninguno
-=
-    segun f
-        Rect(a, b, w, h, col) -> si (col == "#fbf0d9" o col == "#e2f3e8") y cerca(w, 6 * 806 / 42) entonces [a] sino []
-        Linea(..) | Circulo(..) | Letrero(..) | Etiqueta(..) | Caja(..) | Zona(..) -> []
 
 fn fila_esperada(m: Mundo, d: Lista[Flotante], t: Flotante) -> Lista[Texto]
     efectos: ninguno
@@ -1265,7 +1258,7 @@ propiedad "el eje horizontal marca ene 2024 a ene 2027, las franjas cubren los m
         m = correr(mundo_inicial(), r)
         fs = grafica(m)
         ts = textos_en(fs)
-        franjas = aplanar([franja_de(f) para f en fs])
+        franjas = [a para Rect(a, _, w, _, col) en fs si (col == "#fbf0d9" o col == "#e2f3e8") y cerca(w, 6 * 806 / 42)]
         eneros = [t para t en ts si empieza_con(t, "ene ")] == ["ene 2024", "ene 2025", "ene 2026", "ene 2027"]
         eneros y franjas == [r_x(31) - 806 / 84, r_x(37) - 806 / 84] y alguna([t == "demanda real" para t en ts]) y alguna([t == "ajuste a un paso" para t en ts]) y alguna([t == "pronóstico 37 a 42" para t en ts])
 

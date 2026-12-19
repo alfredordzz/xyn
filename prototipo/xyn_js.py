@@ -107,6 +107,13 @@ class JS:
             r = self.tmp(); env2 = set(env) | {x[1], x[4]}
             return (f'(() => {{ let v_{x[1]} = {self.e(x[2], env)}; const {r} = [v_{x[1]}]; '
                     f'for (const v_{x[4]} of {self.e(x[5], env)}) {{ v_{x[1]} = {self.e(x[3], env2)}; {r}.push(v_{x[1]}); }} return {r}; }})()')
+        if k == 'pcomp':
+            t = self.tmp(); env2 = set(env); binds = []
+            cond = self.patron(x[2], t, env2, binds)
+            ata = ' '.join(f'const v_{nm} = {ex};' for nm, ex in binds)
+            filtro = self.e(x[4], env2) if x[4] is not None else 'true'
+            return (f'({self.e(x[3], env)}).flatMap(({t}) => {{ if (!{cond}) return []; {ata} '
+                    f'return ({filtro}) ? [{self.e(x[1], env2)}] : []; }})')
         if k == 'par':
             b = self.tmp(); env2 = set(env) | {x[2], x[4]}
             cond = self.e(x[6], env2) if x[6] is not None else 'true'

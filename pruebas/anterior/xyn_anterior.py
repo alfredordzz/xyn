@@ -21,7 +21,8 @@ CANON = ['tipo', 'fn', 'efectos', 'requiere', 'asegura', 'segun', 'si', 'sino',
          'anfitrion', 'en', 'Lista', 'largo', 'ultimos', 'rango', 'Figura', 'Rect', 'Circulo',
          'Letrero', 'Linea', 'inicio', 'actualizar', 'dibujar', 'modelo', 'evento',
          'suma', 'techo', 'piso', 'redondear', 'aplanar', 'Etiqueta', 'Caja', 'Zona',
-         'textos_en', 'zonas_en', 'todas', 'alguna', 'entre', 'primeros', 'incluye', 'empieza_con', 'termina_con', 'por', 'menor_de', 'mayor_de', 'entonces', 'es']
+         'textos_en', 'zonas_en', 'todas', 'alguna', 'entre', 'primeros', 'incluye', 'empieza_con', 'termina_con', 'por', 'menor_de', 'mayor_de', 'entonces', 'es',
+         'mayusculas', 'palabras', 'juntar']
 ES = {w: w for w in CANON}
 DE = {'tipo': 'typ', 'fn': 'fn', 'efectos': 'effekte', 'requiere': 'erfordert',
       'asegura': 'sichert', 'segun': 'gemäß', 'si': 'wenn', 'sino': 'sonst',
@@ -41,7 +42,8 @@ DE = {'tipo': 'typ', 'fn': 'fn', 'efectos': 'effekte', 'requiere': 'erfordert',
       'textos_en': 'texte_in', 'zonas_en': 'zonen_in',
       'todas': 'jede', 'alguna': 'irgendeine', 'entre': 'zwischen',
       'primeros': 'erste', 'incluye': 'enthält', 'empieza_con': 'beginnt_mit', 'termina_con': 'endet_mit',
-      'por': 'nach', 'menor_de': 'kleinstes_von', 'mayor_de': 'größtes_von', 'entonces': 'dann', 'es': 'ist'}
+      'por': 'nach', 'menor_de': 'kleinstes_von', 'mayor_de': 'größtes_von', 'entonces': 'dann', 'es': 'ist',
+      'mayusculas': 'großbuchstaben', 'palabras': 'wörter', 'juntar': 'verbinde'}
 LOCALES = {'es': ES, 'de': DE}
 KEYWORDS = {'tipo', 'fn', 'efectos', 'requiere', 'asegura', 'segun', 'si', 'sino',
             'propiedad', 'para', 'todo', 'y', 'o', 'no', 'verdadero', 'falso',
@@ -979,9 +981,16 @@ class Verificador:
                 if not compatible(ta, tb):
                     self.err(n, f'no se puede comparar {nombre_tipo(ta)} con {nombre_tipo(tb)}')
                 return BOOL, ef
+            if ta == TXT or tb == TXT:
+                # textos: se comparan por el orden de sus caracteres, el mismo de `por`
+                for t in (ta, tb):
+                    if t not in (None, COMODIN, TXT):
+                        self.err(n, f'{op} compara dos números o dos textos, y recibió {nombre_tipo(ta)} y {nombre_tipo(tb)}')
+                        break
+                return BOOL, ef
             for t in (ta, tb):
                 if not self.numerico(t):
-                    self.err(n, f'{op} necesita un número y recibió {nombre_tipo(t)}')
+                    self.err(n, f'{op} necesita un número o un texto y recibió {nombre_tipo(t)}')
             self.mezcla(ta, tb, op, n)
             return BOOL, ef
         if k == 'prueba':
@@ -1049,6 +1058,23 @@ class Verificador:
                     if t1 not in (None, COMODIN, self.NUM, DEC, FLO):
                         self.err(n, f'el valor para la lista vacía de «{nombre}» debe ser un número, no {nombre_tipo(t1)}')
                 return self.NUM, ef
+            if nombre in ('mayusculas', 'palabras', 'juntar') and nombre not in self.fns:
+                # textos: mayusculas(t), palabras(t) y juntar(xs, separador)
+                if nombre == 'juntar':
+                    if len(args) != 2:
+                        self.err(n, '«juntar» recibe 2 argumentos: la lista de textos y el texto que va entre ellos')
+                    else:
+                        t0, t1 = tipos_args
+                        if t0 not in (None, COMODIN) and not (t0[0] == 'Lista' and (len(t0) < 2 or t0[1] in (None, COMODIN, TXT))):
+                            self.err(n, f'«juntar» recibe una Lista de textos, no {nombre_tipo(t0)}')
+                        if t1 not in (None, COMODIN, TXT):
+                            self.err(n, f'el separador de «juntar» debe ser un Texto, no {nombre_tipo(t1)}')
+                    return TXT, ef
+                if len(args) != 1:
+                    self.err(n, f'«{nombre}» recibe 1 argumento: un texto')
+                elif tipos_args[0] not in (None, COMODIN, TXT):
+                    self.err(n, f'«{nombre}» recibe un Texto, no {nombre_tipo(tipos_args[0])}')
+                return (('Lista', TXT) if nombre == 'palabras' else TXT), ef
             if nombre in ('incluye', 'empieza_con', 'termina_con') and nombre not in self.fns:
                 # búsqueda dentro de un texto: incluye("OF-201-R", "-R")
                 if len(args) != 2:
@@ -1454,6 +1480,12 @@ class Interprete:
             return max(args[0]) if args[0] else args[1]
         if nombre == 'incluye' and nombre not in self.fns:
             return args[1] in args[0]
+        if nombre == 'mayusculas' and nombre not in self.fns:
+            return args[0].upper()
+        if nombre == 'palabras' and nombre not in self.fns:
+            return [p for p in args[0].split(' ') if p != '']
+        if nombre == 'juntar' and nombre not in self.fns:
+            return args[1].join(args[0])
         if nombre == 'empieza_con' and nombre not in self.fns:
             return args[0].startswith(args[1])
         if nombre == 'termina_con' and nombre not in self.fns:
@@ -1805,6 +1837,11 @@ class Generador:
                 return r.choice(self.dominio)
             if self.textos and x < 0.85:
                 return r.choice(self.textos)
+            base = self.dominio + tuple(self.textos)
+            if base and x < 0.93:
+                # una variante de un texto conocido: otras mayúsculas o espacios de más, para probar reglas que comparan textos
+                t, v = r.choice(base), r.randint(0, 3)
+                return t.upper() if v == 0 else t.lower() if v == 1 else ' ' + t + ' ' if v == 2 else t.replace(' ', '  ')
             return ''.join(r.choice('abcxyz-0123') for _ in range(r.randint(0, 5)))
         if n == 'Bool':
             return r.random() < 0.5

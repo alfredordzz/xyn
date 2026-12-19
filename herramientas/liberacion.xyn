@@ -1261,22 +1261,10 @@ propiedad "los indicadores del encabezado cuentan cada orden pendiente en exacta
         ret = largo([x para x en pend si x.retenida])
         listas + faltan + sin + ret == largo(pend) y largo([t para t en ts si t == texto(faltan)]) >= 1 y largo([t para t en ts si t == texto(ret)]) >= 1
 
-fn fondo_zona(f: Figura) -> Lista[Flotante]
-    efectos: ninguno
-=
-    segun f
-        Rect(a, b, w, h, c) -> []
-        Circulo(a, b, r, c) -> []
-        Letrero(a, b, t, s, c) -> []
-        Linea(a, b, a2, b2, g, c) -> []
-        Etiqueta(a, b, t, s, p, c) -> []
-        Caja(a, b, w, h, r, c) -> []
-        Zona(a, b, w, h, ev) -> [b + h]
-
 propiedad "con más de cinco órdenes en un día, todas las tarjetas caben en la columna"
     para todo r: Recorrido
         m0 = correr(mundo_inicial(), r)
         extra = [orden("OF-9" ++ texto(k), "MT-25", 5, 2, 50 + k) para k en [1, 2, 3, 4, 5]]
         m = m0 con { ordenes: m0.ordenes ++ extra }
         fs = dibujar(m)
-        largo([z para z en zonas_en(fs) si z == Seleccionar("OF-95")]) == 1 y [b para b en aplanar([fondo_zona(f) para f en fs]) si b > TABLERO_Y + 470] == []
+        largo([z para z en zonas_en(fs) si z == Seleccionar("OF-95")]) == 1 y [b para b en [b + h para Zona(_, b, _, h, _) en fs] si b > TABLERO_Y + 470] == []

@@ -69,7 +69,7 @@ footer{padding:36px 0 48px;color:var(--soft);font-size:14px}
 <section>
   <h2>Lo que revisó el verificador</h2>
   <div class="rejilla">
-    <div class="tarj"><b>771</b><span>líneas de Xyn sin comentarios en la herramienta, con 101 funciones (27 son un cálculo aparte que usan las propiedades), más 280 líneas de reglas escritas como propiedades. La escribió un agente que nunca había visto Xyn, solo con la guía</span></div>
+    <div class="tarj"><b>758</b><span>líneas de Xyn sin comentarios en la herramienta, con 99 funciones (27 son un cálculo aparte que usan las propiedades), más 280 líneas de reglas escritas como propiedades. La escribió un agente que nunca había visto Xyn, solo con la guía</span></div>
     <div class="tarj"><b>43</b><span>propiedades probadas sobre el JavaScript de la página. Todas pasan, y ahora prueban la normalización con textos escritos de otras formas</span></div>
     <div class="tarj"><b>19 de 19</b><span>hallazgos iguales a los de una referencia escrita aparte en Python, en el mismo orden, y el mismo índice de calidad: 25.0 %</span></div>
     <div class="tarj"><b>0</b><span>diferencias entre el intérprete y el navegador en 150 recorridos al azar, con 2,846 clics</span></div>
@@ -1015,28 +1015,11 @@ fn r_pasa(m: Mundo, h: Hallazgo) -> Bool
      (m.filtro_sev == "Todas" o m.filtro_sev == h.severidad) y
      (m.ver_revisados o r_veces(h, m.revisados) == 0))
 
-# RODEO (notas.md, punto 4): un «segun» no cabe dentro de un recorrido, y sobre un tipo con casos
-# no hay caso general: hay que nombrar los ocho eventos para sacar el hallazgo de Elegir.
-fn hallazgo_de_zona(z: Evento) -> Lista[Hallazgo]
-    efectos: ninguno
-=
-    segun z
-        Elegir(h) -> [h]
-        FiltrarDueno(_) | FiltrarSeveridad(_) -> []
-        CambiarRevisado | CambiarVerRevisados | PaginaAnterior | PaginaSiguiente | CerrarAviso -> []
-
 # Las zonas de renglón que se dibujan, en orden.
 fn elegibles(m: Mundo) -> Lista[Hallazgo]
     efectos: ninguno
 =
-    aplanar([hallazgo_de_zona(z) para z en zonas_en(dibujar(m))])
-
-fn color_de_etiqueta(f: Figura) -> Lista[Texto]
-    efectos: ninguno
-=
-    segun f
-        Caja(_, _, w, _, _, col) -> si w == 64 entonces [col] sino []
-        Rect(..) | Circulo(..) | Linea(..) | Letrero(..) | Etiqueta(..) | Zona(..) -> []
+    [h para Elegir(h) en zonas_en(dibujar(m))]
 
 fn r_mundo(ms: Lista[Material], ps: Lista[Proveedor]) -> Mundo
     efectos: ninguno
@@ -1342,7 +1325,7 @@ propiedad "siempre se puede filtrar por cada dueño y cada severidad, mostrar u 
 propiedad "cada renglón dibuja su severidad con su color"
     para todo r: Recorrido
         m = correr(mundo_inicial(), r)
-        cajas = aplanar([color_de_etiqueta(f) para f en lista(m)])
+        cajas = [col para Caja(_, _, w, _, _, col) en lista(m) si w == 64]
         cajas == [(si h.severidad == "Alta" entonces "#c0392b" sino si h.severidad == "Media" entonces "#d68910" sino "#2f6fb3") para h en elegibles(m)]
 
 propiedad "una acción que no cambia nada deja un aviso que se ve y se puede cerrar"
@@ -2307,28 +2290,11 @@ fn r_pasa(m: Mundo, h: Hallazgo) -> Wahrheit
      (m.filtro_sev == "Todas" oder m.filtro_sev == h.severidad) und
      (m.ver_revisados oder r_veces(h, m.revisados) == 0))
 
-# RODEO (notas.md, punto 4): un «segun» no cabe dentro de un recorrido, y sobre un tipo con casos
-# no hay caso general: hay que nombrar los ocho eventos para sacar el hallazgo de Elegir.
-fn hallazgo_de_zona(z: Evento) -> Liste[Hallazgo]
-    effekte: keine
-=
-    gemäß z
-        Elegir(h) -> [h]
-        FiltrarDueno(_) | FiltrarSeveridad(_) -> []
-        CambiarRevisado | CambiarVerRevisados | PaginaAnterior | PaginaSiguiente | CerrarAviso -> []
-
 # Las zonas de renglón que se dibujan, en orden.
 fn elegibles(m: Mundo) -> Liste[Hallazgo]
     effekte: keine
 =
-    abflachen([hallazgo_de_zona(z) für z in zonen_in(zeichnen(m))])
-
-fn color_de_etiqueta(f: Figur) -> Liste[Text]
-    effekte: keine
-=
-    gemäß f
-        Kasten(_, _, w, _, _, col) -> wenn w == 64 dann [col] sonst []
-        Rechteck(..) | Kreis(..) | Linie(..) | Schild(..) | Beschriftung(..) | Zone(..) -> []
+    [h für Elegir(h) in zonen_in(zeichnen(m))]
 
 fn r_mundo(ms: Liste[Material], ps: Liste[Proveedor]) -> Mundo
     effekte: keine
@@ -2634,7 +2600,7 @@ eigenschaft "siempre se puede filtrar por cada dueño y cada severidad, mostrar 
 eigenschaft "cada renglón dibuja su severidad con su color"
     für alle r: Recorrido
         m = correr(mundo_inicial(), r)
-        cajas = abflachen([color_de_etiqueta(f) für f in lista(m)])
+        cajas = [col für Kasten(_, _, w, _, _, col) in lista(m) wenn w == 64]
         cajas == [(wenn h.severidad == "Alta" dann "#c0392b" sonst wenn h.severidad == "Media" dann "#d68910" sonst "#2f6fb3") für h in elegibles(m)]
 
 eigenschaft "una acción que no cambia nada deja un aviso que se ve y se puede cerrar"
@@ -3209,19 +3175,9 @@ function f_r_pasa(v_m, v_h) {
   try { __r = (((__igual(v_m.filtro_dueno, "Todos") || __igual(v_m.filtro_dueno, v_h.dueno)) && (__igual(v_m.filtro_sev, "Todas") || __igual(v_m.filtro_sev, v_h.severidad))) && (v_m.ver_revisados || __igual(f_r_veces(v_h, v_m.revisados), 0))); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-function f_hallazgo_de_zona(v_z) {
-  let __r;
-  try { __r = (() => { const __t14 = v_z; if ((__t14 && __t14.c === "Elegir" && true)) { const v_h = __t14.a[0]; return [v_h]; } if (((__t14 && __t14.c === "FiltrarDueno" && true) || (__t14 && __t14.c === "FiltrarSeveridad" && true))) {  return []; } if ((__t14 === "CambiarRevisado" || __t14 === "CambiarVerRevisados" || __t14 === "PaginaAnterior" || __t14 === "PaginaSiguiente" || __t14 === "CerrarAviso")) {  return []; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
-  return __r;
-}
 function f_elegibles(v_m) {
   let __r;
-  try { __r = (((f_dibujar(v_m)).filter((f) => f.c === 'Zona').map((f) => f.a[4])).map((v_z) => f_hallazgo_de_zona(v_z))).flat(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
-  return __r;
-}
-function f_color_de_etiqueta(v_f) {
-  let __r;
-  try { __r = (() => { const __t15 = v_f; if ((__t15 && __t15.c === "Caja" && true && true && true && true && true && true)) { const v_w = __t15.a[2]; const v_col = __t15.a[5]; return (__igual(v_w, 64) ? [v_col] : []); } if (((__t15 === "Rect" || (__t15 && __t15.c === "Rect")) || (__t15 === "Circulo" || (__t15 && __t15.c === "Circulo")) || (__t15 === "Linea" || (__t15 && __t15.c === "Linea")) || (__t15 === "Letrero" || (__t15 && __t15.c === "Letrero")) || (__t15 === "Etiqueta" || (__t15 && __t15.c === "Etiqueta")) || (__t15 === "Zona" || (__t15 && __t15.c === "Zona")))) {  return []; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = ((f_dibujar(v_m)).filter((f) => f.c === 'Zona').map((f) => f.a[4])).flatMap((__t14) => { if (!(__t14 && __t14.c === "Elegir" && true)) return []; const v_h = __t14.a[0]; return (true) ? [v_h] : []; }); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_mundo(v_ms, v_ps) {
@@ -3229,7 +3185,7 @@ function f_r_mundo(v_ms, v_ps) {
   try { __r = ({...f_mundo_inicial(), materiales: v_ms, proveedores: v_ps}); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { pasa: f_pasa, renglon: f_renglon, r_todos: f_r_todos, duenos: f_duenos, r_otras: f_r_otras, opcion: f_opcion, avisos: f_avisos, r_ordenada: f_r_ordenada, regla1: f_regla1, r_un_decimal: f_r_un_decimal, citado: f_citado, color_sev: f_color_sev, nombre_regla: f_nombre_regla, ficha: f_ficha, encabezado: f_encabezado, dibujar: f_dibujar, proveedores_base: f_proveedores_base, ficha_material: f_ficha_material, numero_o_falta: f_numero_o_falta, indicador: f_indicador, regla2: f_regla2, un_decimal: f_un_decimal, resumen: f_resumen, pendientes: f_pendientes, actualizar: f_actualizar, r_indice: f_r_indice, color_de_etiqueta: f_color_de_etiqueta, r_codigos: f_r_codigos, r_si: f_r_si, contar: f_contar, texto_filtros: f_texto_filtros, r_pasa: f_r_pasa, ajustar: f_ajustar, cambiar_revisado: f_cambiar_revisado, hallazgo_de_zona: f_hallazgo_de_zona, r_repetidos: f_r_repetidos, correr: f_correr, r_sev: f_r_sev, elegibles: f_elegibles, cerca: f_cerca, con_hallazgo: f_con_hallazgo, revisiones: f_revisiones, mat: f_mat, regla5: f_regla5, texto_conteo: f_texto_conteo, fila_resumen: f_fila_resumen, r_de_regla: f_r_de_regla, regla7: f_regla7, materiales_base: f_materiales_base, regla4: f_regla4, indice: f_indice, dueno_de: f_dueno_de, detalle: f_detalle, regla3: f_regla3, bloqueado: f_bloqueado, r_cuantos: f_r_cuantos, junto: f_junto, normalizar: f_normalizar, renglones: f_renglones, existe: f_existe, severidades: f_severidades, unidad_valida: f_unidad_valida, avisar: f_avisar, indice_de: f_indice_de, r_esta: f_r_esta, r_mismos: f_r_mismos, r_seguro: f_r_seguro, r_normalizado: f_r_normalizado, panel_hallazgo: f_panel_hallazgo, rango_severidad: f_rango_severidad, paginas: f_paginas, ficha_proveedor: f_ficha_proveedor, hallazgos: f_hallazgos, r_tocado: f_r_tocado, posible_duplicado: f_posible_duplicado, regla6: f_regla6, filtros: f_filtros, r_vacios: f_r_vacios, r_pendientes: f_r_pendientes, r_mundo: f_r_mundo, filtrar_dueno: f_filtrar_dueno, elegir: f_elegir, duplicado_seguro: f_duplicado_seguro, hallazgos_de: f_hallazgos_de, r_h: f_r_h, rango_campo: f_rango_campo, panel: f_panel, r_pares: f_r_pares, r_dueno: f_r_dueno, r_en_orden: f_r_en_orden, r_campo: f_r_campo, r_veces: f_r_veces, boton: f_boton, visibles: f_visibles, filtrar_sev: f_filtrar_sev, hallazgos_m: f_hallazgos_m, r_palabras: f_r_palabras, revisado: f_revisado, lista: f_lista, mundo_inicial: f_mundo_inicial, hallazgo: f_hallazgo, constantes: { COLOR_MEDIA: C_COLOR_MEDIA, BLANCO: C_BLANCO, ELEGIDO: C_ELEGIDO, LISTA_X: C_LISTA_X, BOTON: C_BOTON, TINTA: C_TINTA, GRIS: C_GRIS, FILTROS_ANCHO: C_FILTROS_ANCHO, DETALLE_X: C_DETALLE_X, OSCURO: C_OSCURO, DETALLE_ANCHO: C_DETALLE_ANCHO, ANCHO: C_ANCHO, FONDO: C_FONDO, RENGLON_ALTO: C_RENGLON_ALTO, COLOR_BAJA: C_COLOR_BAJA, ROJO_SUAVE: C_ROJO_SUAVE, PANEL_Y: C_PANEL_Y, ALTO: C_ALTO, VERDE: C_VERDE, RENGLON_Y: C_RENGLON_Y, GRIS_CLARO: C_GRIS_CLARO, FILTROS_X: C_FILTROS_X, POR_PAGINA: C_POR_PAGINA, COLOR_ALTA: C_COLOR_ALTA, ACENTO: C_ACENTO, LISTA_ANCHO: C_LISTA_ANCHO }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
+const Xyn = { regla7: f_regla7, cerca: f_cerca, r_de_regla: f_r_de_regla, hallazgos_m: f_hallazgos_m, regla5: f_regla5, regla2: f_regla2, existe: f_existe, dueno_de: f_dueno_de, severidades: f_severidades, proveedores_base: f_proveedores_base, mundo_inicial: f_mundo_inicial, ficha_material: f_ficha_material, citado: f_citado, panel: f_panel, filtrar_sev: f_filtrar_sev, regla6: f_regla6, r_palabras: f_r_palabras, r_veces: f_r_veces, r_sev: f_r_sev, r_otras: f_r_otras, numero_o_falta: f_numero_o_falta, r_si: f_r_si, rango_campo: f_rango_campo, r_mundo: f_r_mundo, materiales_base: f_materiales_base, r_pasa: f_r_pasa, fila_resumen: f_fila_resumen, r_mismos: f_r_mismos, regla3: f_regla3, pasa: f_pasa, elegibles: f_elegibles, paginas: f_paginas, indice: f_indice, ficha: f_ficha, ficha_proveedor: f_ficha_proveedor, junto: f_junto, opcion: f_opcion, hallazgo: f_hallazgo, normalizar: f_normalizar, r_todos: f_r_todos, r_indice: f_r_indice, hallazgos_de: f_hallazgos_de, r_esta: f_r_esta, r_seguro: f_r_seguro, indicador: f_indicador, r_cuantos: f_r_cuantos, duplicado_seguro: f_duplicado_seguro, posible_duplicado: f_posible_duplicado, avisar: f_avisar, r_un_decimal: f_r_un_decimal, nombre_regla: f_nombre_regla, panel_hallazgo: f_panel_hallazgo, filtros: f_filtros, duenos: f_duenos, dibujar: f_dibujar, elegir: f_elegir, actualizar: f_actualizar, unidad_valida: f_unidad_valida, cambiar_revisado: f_cambiar_revisado, hallazgos: f_hallazgos, r_pendientes: f_r_pendientes, indice_de: f_indice_de, resumen: f_resumen, un_decimal: f_un_decimal, color_sev: f_color_sev, renglon: f_renglon, r_dueno: f_r_dueno, filtrar_dueno: f_filtrar_dueno, correr: f_correr, revisado: f_revisado, r_vacios: f_r_vacios, contar: f_contar, pendientes: f_pendientes, texto_conteo: f_texto_conteo, avisos: f_avisos, mat: f_mat, r_campo: f_r_campo, renglones: f_renglones, r_normalizado: f_r_normalizado, r_pares: f_r_pares, r_h: f_r_h, regla1: f_regla1, ajustar: f_ajustar, r_repetidos: f_r_repetidos, r_tocado: f_r_tocado, rango_severidad: f_rango_severidad, regla4: f_regla4, visibles: f_visibles, r_codigos: f_r_codigos, revisiones: f_revisiones, r_ordenada: f_r_ordenada, bloqueado: f_bloqueado, detalle: f_detalle, con_hallazgo: f_con_hallazgo, encabezado: f_encabezado, boton: f_boton, texto_filtros: f_texto_filtros, r_en_orden: f_r_en_orden, lista: f_lista, constantes: { ALTO: C_ALTO, LISTA_ANCHO: C_LISTA_ANCHO, ACENTO: C_ACENTO, COLOR_MEDIA: C_COLOR_MEDIA, ELEGIDO: C_ELEGIDO, VERDE: C_VERDE, POR_PAGINA: C_POR_PAGINA, DETALLE_X: C_DETALLE_X, FILTROS_X: C_FILTROS_X, TINTA: C_TINTA, RENGLON_ALTO: C_RENGLON_ALTO, RENGLON_Y: C_RENGLON_Y, GRIS_CLARO: C_GRIS_CLARO, COLOR_ALTA: C_COLOR_ALTA, OSCURO: C_OSCURO, FONDO: C_FONDO, BOTON: C_BOTON, COLOR_BAJA: C_COLOR_BAJA, DETALLE_ANCHO: C_DETALLE_ANCHO, ANCHO: C_ANCHO, LISTA_X: C_LISTA_X, ROJO_SUAVE: C_ROJO_SUAVE, BLANCO: C_BLANCO, FILTROS_ANCHO: C_FILTROS_ANCHO, GRIS: C_GRIS, PANEL_Y: C_PANEL_Y }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
 <script id="fuenteHo" type="text/plain">// Anfitrión genérico para módulos de Xyn con interfaz. No sabe nada de embarques:
 // pinta las figuras que devuelve dibujar, entrega como evento el valor que lleva la Zona donde se hizo clic
 // y guarda el modelo en el navegador para que los cambios sobrevivan a una recarga.
@@ -3804,19 +3760,9 @@ function f_r_pasa(v_m, v_h) {
   try { __r = (((__igual(v_m.filtro_dueno, "Todos") || __igual(v_m.filtro_dueno, v_h.dueno)) && (__igual(v_m.filtro_sev, "Todas") || __igual(v_m.filtro_sev, v_h.severidad))) && (v_m.ver_revisados || __igual(f_r_veces(v_h, v_m.revisados), 0))); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-function f_hallazgo_de_zona(v_z) {
-  let __r;
-  try { __r = (() => { const __t14 = v_z; if ((__t14 && __t14.c === "Elegir" && true)) { const v_h = __t14.a[0]; return [v_h]; } if (((__t14 && __t14.c === "FiltrarDueno" && true) || (__t14 && __t14.c === "FiltrarSeveridad" && true))) {  return []; } if ((__t14 === "CambiarRevisado" || __t14 === "CambiarVerRevisados" || __t14 === "PaginaAnterior" || __t14 === "PaginaSiguiente" || __t14 === "CerrarAviso")) {  return []; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
-  return __r;
-}
 function f_elegibles(v_m) {
   let __r;
-  try { __r = (((f_dibujar(v_m)).filter((f) => f.c === 'Zona').map((f) => f.a[4])).map((v_z) => f_hallazgo_de_zona(v_z))).flat(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
-  return __r;
-}
-function f_color_de_etiqueta(v_f) {
-  let __r;
-  try { __r = (() => { const __t15 = v_f; if ((__t15 && __t15.c === "Caja" && true && true && true && true && true && true)) { const v_w = __t15.a[2]; const v_col = __t15.a[5]; return (__igual(v_w, 64) ? [v_col] : []); } if (((__t15 === "Rect" || (__t15 && __t15.c === "Rect")) || (__t15 === "Circulo" || (__t15 && __t15.c === "Circulo")) || (__t15 === "Linea" || (__t15 && __t15.c === "Linea")) || (__t15 === "Letrero" || (__t15 && __t15.c === "Letrero")) || (__t15 === "Etiqueta" || (__t15 && __t15.c === "Etiqueta")) || (__t15 === "Zona" || (__t15 && __t15.c === "Zona")))) {  return []; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = ((f_dibujar(v_m)).filter((f) => f.c === 'Zona').map((f) => f.a[4])).flatMap((__t14) => { if (!(__t14 && __t14.c === "Elegir" && true)) return []; const v_h = __t14.a[0]; return (true) ? [v_h] : []; }); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_mundo(v_ms, v_ps) {
@@ -3824,7 +3770,7 @@ function f_r_mundo(v_ms, v_ps) {
   try { __r = ({...f_mundo_inicial(), materiales: v_ms, proveedores: v_ps}); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { pasa: f_pasa, renglon: f_renglon, r_todos: f_r_todos, duenos: f_duenos, r_otras: f_r_otras, opcion: f_opcion, avisos: f_avisos, r_ordenada: f_r_ordenada, regla1: f_regla1, r_un_decimal: f_r_un_decimal, citado: f_citado, color_sev: f_color_sev, nombre_regla: f_nombre_regla, ficha: f_ficha, encabezado: f_encabezado, dibujar: f_dibujar, proveedores_base: f_proveedores_base, ficha_material: f_ficha_material, numero_o_falta: f_numero_o_falta, indicador: f_indicador, regla2: f_regla2, un_decimal: f_un_decimal, resumen: f_resumen, pendientes: f_pendientes, actualizar: f_actualizar, r_indice: f_r_indice, color_de_etiqueta: f_color_de_etiqueta, r_codigos: f_r_codigos, r_si: f_r_si, contar: f_contar, texto_filtros: f_texto_filtros, r_pasa: f_r_pasa, ajustar: f_ajustar, cambiar_revisado: f_cambiar_revisado, hallazgo_de_zona: f_hallazgo_de_zona, r_repetidos: f_r_repetidos, correr: f_correr, r_sev: f_r_sev, elegibles: f_elegibles, cerca: f_cerca, con_hallazgo: f_con_hallazgo, revisiones: f_revisiones, mat: f_mat, regla5: f_regla5, texto_conteo: f_texto_conteo, fila_resumen: f_fila_resumen, r_de_regla: f_r_de_regla, regla7: f_regla7, materiales_base: f_materiales_base, regla4: f_regla4, indice: f_indice, dueno_de: f_dueno_de, detalle: f_detalle, regla3: f_regla3, bloqueado: f_bloqueado, r_cuantos: f_r_cuantos, junto: f_junto, normalizar: f_normalizar, renglones: f_renglones, existe: f_existe, severidades: f_severidades, unidad_valida: f_unidad_valida, avisar: f_avisar, indice_de: f_indice_de, r_esta: f_r_esta, r_mismos: f_r_mismos, r_seguro: f_r_seguro, r_normalizado: f_r_normalizado, panel_hallazgo: f_panel_hallazgo, rango_severidad: f_rango_severidad, paginas: f_paginas, ficha_proveedor: f_ficha_proveedor, hallazgos: f_hallazgos, r_tocado: f_r_tocado, posible_duplicado: f_posible_duplicado, regla6: f_regla6, filtros: f_filtros, r_vacios: f_r_vacios, r_pendientes: f_r_pendientes, r_mundo: f_r_mundo, filtrar_dueno: f_filtrar_dueno, elegir: f_elegir, duplicado_seguro: f_duplicado_seguro, hallazgos_de: f_hallazgos_de, r_h: f_r_h, rango_campo: f_rango_campo, panel: f_panel, r_pares: f_r_pares, r_dueno: f_r_dueno, r_en_orden: f_r_en_orden, r_campo: f_r_campo, r_veces: f_r_veces, boton: f_boton, visibles: f_visibles, filtrar_sev: f_filtrar_sev, hallazgos_m: f_hallazgos_m, r_palabras: f_r_palabras, revisado: f_revisado, lista: f_lista, mundo_inicial: f_mundo_inicial, hallazgo: f_hallazgo, constantes: { COLOR_MEDIA: C_COLOR_MEDIA, BLANCO: C_BLANCO, ELEGIDO: C_ELEGIDO, LISTA_X: C_LISTA_X, BOTON: C_BOTON, TINTA: C_TINTA, GRIS: C_GRIS, FILTROS_ANCHO: C_FILTROS_ANCHO, DETALLE_X: C_DETALLE_X, OSCURO: C_OSCURO, DETALLE_ANCHO: C_DETALLE_ANCHO, ANCHO: C_ANCHO, FONDO: C_FONDO, RENGLON_ALTO: C_RENGLON_ALTO, COLOR_BAJA: C_COLOR_BAJA, ROJO_SUAVE: C_ROJO_SUAVE, PANEL_Y: C_PANEL_Y, ALTO: C_ALTO, VERDE: C_VERDE, RENGLON_Y: C_RENGLON_Y, GRIS_CLARO: C_GRIS_CLARO, FILTROS_X: C_FILTROS_X, POR_PAGINA: C_POR_PAGINA, COLOR_ALTA: C_COLOR_ALTA, ACENTO: C_ACENTO, LISTA_ANCHO: C_LISTA_ANCHO }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
+const Xyn = { regla7: f_regla7, cerca: f_cerca, r_de_regla: f_r_de_regla, hallazgos_m: f_hallazgos_m, regla5: f_regla5, regla2: f_regla2, existe: f_existe, dueno_de: f_dueno_de, severidades: f_severidades, proveedores_base: f_proveedores_base, mundo_inicial: f_mundo_inicial, ficha_material: f_ficha_material, citado: f_citado, panel: f_panel, filtrar_sev: f_filtrar_sev, regla6: f_regla6, r_palabras: f_r_palabras, r_veces: f_r_veces, r_sev: f_r_sev, r_otras: f_r_otras, numero_o_falta: f_numero_o_falta, r_si: f_r_si, rango_campo: f_rango_campo, r_mundo: f_r_mundo, materiales_base: f_materiales_base, r_pasa: f_r_pasa, fila_resumen: f_fila_resumen, r_mismos: f_r_mismos, regla3: f_regla3, pasa: f_pasa, elegibles: f_elegibles, paginas: f_paginas, indice: f_indice, ficha: f_ficha, ficha_proveedor: f_ficha_proveedor, junto: f_junto, opcion: f_opcion, hallazgo: f_hallazgo, normalizar: f_normalizar, r_todos: f_r_todos, r_indice: f_r_indice, hallazgos_de: f_hallazgos_de, r_esta: f_r_esta, r_seguro: f_r_seguro, indicador: f_indicador, r_cuantos: f_r_cuantos, duplicado_seguro: f_duplicado_seguro, posible_duplicado: f_posible_duplicado, avisar: f_avisar, r_un_decimal: f_r_un_decimal, nombre_regla: f_nombre_regla, panel_hallazgo: f_panel_hallazgo, filtros: f_filtros, duenos: f_duenos, dibujar: f_dibujar, elegir: f_elegir, actualizar: f_actualizar, unidad_valida: f_unidad_valida, cambiar_revisado: f_cambiar_revisado, hallazgos: f_hallazgos, r_pendientes: f_r_pendientes, indice_de: f_indice_de, resumen: f_resumen, un_decimal: f_un_decimal, color_sev: f_color_sev, renglon: f_renglon, r_dueno: f_r_dueno, filtrar_dueno: f_filtrar_dueno, correr: f_correr, revisado: f_revisado, r_vacios: f_r_vacios, contar: f_contar, pendientes: f_pendientes, texto_conteo: f_texto_conteo, avisos: f_avisos, mat: f_mat, r_campo: f_r_campo, renglones: f_renglones, r_normalizado: f_r_normalizado, r_pares: f_r_pares, r_h: f_r_h, regla1: f_regla1, ajustar: f_ajustar, r_repetidos: f_r_repetidos, r_tocado: f_r_tocado, rango_severidad: f_rango_severidad, regla4: f_regla4, visibles: f_visibles, r_codigos: f_r_codigos, revisiones: f_revisiones, r_ordenada: f_r_ordenada, bloqueado: f_bloqueado, detalle: f_detalle, con_hallazgo: f_con_hallazgo, encabezado: f_encabezado, boton: f_boton, texto_filtros: f_texto_filtros, r_en_orden: f_r_en_orden, lista: f_lista, constantes: { ALTO: C_ALTO, LISTA_ANCHO: C_LISTA_ANCHO, ACENTO: C_ACENTO, COLOR_MEDIA: C_COLOR_MEDIA, ELEGIDO: C_ELEGIDO, VERDE: C_VERDE, POR_PAGINA: C_POR_PAGINA, DETALLE_X: C_DETALLE_X, FILTROS_X: C_FILTROS_X, TINTA: C_TINTA, RENGLON_ALTO: C_RENGLON_ALTO, RENGLON_Y: C_RENGLON_Y, GRIS_CLARO: C_GRIS_CLARO, COLOR_ALTA: C_COLOR_ALTA, OSCURO: C_OSCURO, FONDO: C_FONDO, BOTON: C_BOTON, COLOR_BAJA: C_COLOR_BAJA, DETALLE_ANCHO: C_DETALLE_ANCHO, ANCHO: C_ANCHO, LISTA_X: C_LISTA_X, ROJO_SUAVE: C_ROJO_SUAVE, BLANCO: C_BLANCO, FILTROS_ANCHO: C_FILTROS_ANCHO, GRIS: C_GRIS, PANEL_Y: C_PANEL_Y }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
 </script>
 <script>
 {

@@ -20,7 +20,8 @@ Every edition is checked against a 272-program corpus (identical syntax trees) a
 |---|---|---|
 | Seeded bugs, Xyn vs Python, with and without business properties | 12 vs 8 of 24 caught by the language alone; 23 to 24 of 24 with properties, in both languages | essays 3 and 4 |
 | A reviewer that never sees the code writes hidden tests from an interface sheet | 19 of 19 seeded bugs caught, versus 18 for the author's own properties | essay 26 |
-| Agents try to bypass expiry and provenance on a real tool (production release board) | 22 of 32 attempts rejected at compile time, 9 by properties, 1 passes (typing a reported number by hand) | essay 38, `experimentos/edicion927/` |
+| Agents try to bypass expiry and provenance on a real tool (production release board) | 23 of 32 attempts rejected at compile time, 8 by properties, 1 passes (typing a reported number by hand) | essays 38 and 40 |
+| An agent adds the same rule to a second tool (shipment planner) using only the guide | 21 of 29 bypass attempts rejected at compile time, 8 by properties, none pass; but the sample week never lets a count expire | essays 39 and 40 |
 | The same program translated to 10 languages (Python, JavaScript, TypeScript, Java, C, C++, Go, Rust, Ruby, PHP) | Identical output in all 10; the expiry guarantee survives at compile time in at most 6, its derivation-based bypasses in none; Xyn rejects all three | essay 35, `experimentos/traduccion/` |
 | Blind back-translation of a short story through 10 human languages | Content 50 of 50; form 95.5 of 100 | essay 35 |
 
@@ -46,7 +47,7 @@ Estado al 19 de diciembre de 2026: edición 9.29 del prototipo, cinco herramient
 | `corpus/` | 300 programas distintos escritos desde la edición 2 (los duplicados se quitaron); son la base de la regresión |
 | `pruebas/` | `regresion.py` y la versión anterior del intérprete en `anterior/` |
 | `scripts/` | `actualizar_pagina.py`, `verificar_cli.py`, `comparar.py`, `toc.py` y la plantilla de los ensayos en `ensayo/` |
-| `documentos/` | «La lengua común» en PDF y sus fuentes en `lengua_comun/`; los ensayos 2 a 38 en `ensayos/` |
+| `documentos/` | «La lengua común» en PDF y sus fuentes en `lengua_comun/`; los ensayos 2 a 40 en `ensayos/` |
 
 ## Páginas (artefactos)
 

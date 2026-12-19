@@ -100,6 +100,15 @@ class JS:
             return f'f_{x[1]}(' + ', '.join(args) + ')'
         if k == 'lista':
             return '[' + ', '.join(self.e(v, env) for v in x[1]) + ']'
+        if k == 'acum':
+            r = self.tmp(); env2 = set(env) | {x[1], x[4]}
+            return (f'(() => {{ let v_{x[1]} = {self.e(x[2], env)}; const {r} = [v_{x[1]}]; '
+                    f'for (const v_{x[4]} of {self.e(x[5], env)}) {{ v_{x[1]} = {self.e(x[3], env2)}; {r}.push(v_{x[1]}); }} return {r}; }})()')
+        if k == 'par':
+            b = self.tmp(); env2 = set(env) | {x[2], x[4]}
+            cond = self.e(x[6], env2) if x[6] is not None else 'true'
+            return (f'((({b}) => ({self.e(x[3], env)}).slice(0, {b}.length).flatMap((v_{x[2]}, __i) => '
+                    f'{{ const v_{x[4]} = {b}[__i]; return ({cond}) ? [{self.e(x[1], env2)}] : []; }}))({self.e(x[5], env)}))')
         if k == 'comp' and len(x) > 7:
             pos = x[6] if x[6] is not None else '__p'
             env2 = set(env) | {x[2], pos}

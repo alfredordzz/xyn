@@ -1,4 +1,4 @@
-# Guía de Xyn · edición 9.16
+# Guía de Xyn · edición 9.17
 
 Xyn es un lenguaje experimental. Sus programas se revisan antes de correr: el verificador comprueba tipos, efectos, casos completos y contratos, y prueba las propiedades con miles de casos al azar. Esta guía describe todo lo que necesitas para escribir programas en Xyn.
 
@@ -149,6 +149,8 @@ Una función que puede fallar devuelve `Resultado[T, E]`, donde E es un tipo con
 - Recorrido: `[e.kilos para e en envios]` produce una lista nueva.
 - Recorrido con filtro: `[e.guia para e en envios si e.kilos > 100]`.
 - Recorrido con posición: `[o.folio ++ " en el renglón " ++ texto(k) para o, k en ordenes]`. El segundo nombre es la posición del elemento en la lista, contando desde 0, y se puede usar en el filtro. La posición es la de la lista original, aunque el filtro deje fuera elementos. Sirve sobre todo para dibujar: `[Etiqueta(x, y + k * 18, t, 11, 400, GRIS) para t, k en textos]` pone cada texto en su renglón sin una función recursiva.
+- Dos listas a la par: `[r - f para r, f en reales, pronosticos]` recorre las dos listas juntas, el primer elemento de una con el primero de la otra, y así. Puede llevar filtro: `[abs(r - f) / r para r, f en reales, pronosticos si r > 0]`. Avanza hasta la lista más corta. Con una sola lista, el segundo nombre es la posición; con dos listas, es el elemento de la segunda.
+- Recorrido que acumula: `[f = inicio, a * d + (1 - a) * f para d en demanda]` lleva un estado de un elemento al siguiente. Empieza con `f = inicio`, y para cada elemento calcula el siguiente estado a partir del anterior. Da la lista de todos los estados, el inicial incluido, así que tiene un elemento más que la lista que recorre. El estado puede ser un registro, para llevar varios valores a la vez: `[e = Nivel { l: d1, t: d2 - d1 }, Nivel { l: ..., t: ... } para d en resto]`. Sustituye a las funciones recursivas que llevan un valor de un mes al siguiente. No lleva filtro, posición ni `por`.
 - Recorrido ordenado (forma en prueba; se quitará si las herramientas no la usan): `[o para o en ordenes si o.dia == d por o.prioridad, o.folio]` da las órdenes de ese día, de la prioridad menor a la mayor y, con la misma prioridad, por folio. Las claves de `por` son números o textos y van de menor a mayor; para un número de mayor a menor, usa `-clave`. Con claves iguales, se queda el orden de la lista. Primero se filtra y después se ordena. Si el recorrido lleva posición, es la de la lista original; para saber en qué renglón queda cada elemento ya ordenado, guarda la lista ordenada en un nombre y recórrela con posición. `por` no se usa con dos recorridos.
 - Dos recorridos juntan todos los pares, y el filtro ve los dos nombres: `[a.folio para a en ordenes para b en ordenes si a.dia == b.dia y a.folio != b.folio]`.
 - `largo(xs)`: cuántos elementos tiene, como número.
@@ -174,6 +176,8 @@ Un `segun` sobre una lista separa los casos por largo:
 `[]` es la lista vacía, `[x]` o `[x, y]` un largo exacto, y `[x, ...resto]` el primero con lo demás; `resto` puede quedar vacío, así que `[x, ...resto]` también coincide con una lista de un solo elemento. El verificador exige cubrir todos los largos, o terminar con un nombre que tome la lista completa (`otro -> ...`). No hay índices: esta es la forma de sacar un elemento.
 
 ## Funciones de números
+
+Con `# numeros: flotante`, dividir entre cero no detiene el programa: da infinito, o NaN si el numerador también es 0, igual en el intérprete y en el navegador. Un NaN no es igual ni a sí mismo, así que una comparación con él siempre da falso; si un divisor puede ser 0, revísalo antes con un `si`.
 
 `raiz(x)`, `abs(x)`, `min(a, b)`, `max(a, b)`, `acotar(x, minimo, maximo)`, `techo(x)` (redondea hacia arriba al entero), `piso(x)` (hacia abajo), `redondear(x, decimales)`, que redondea la mitad hacia arriba: `redondear(41.25, 1)` da 41.3, igual en el intérprete y en el navegador.
 

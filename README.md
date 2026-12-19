@@ -4,13 +4,13 @@ Xyn es un lenguaje de programación experimental, diseñado como una interlingua
 
 ## Carpeta de trabajo
 
-Estado al 18 de diciembre de 2026: edición 9.16 del prototipo, cuatro herramientas, ensayos 2 a 21 y «La lengua común» v13. Todos los datos de las herramientas son inventados.
+Estado al 18 de diciembre de 2026: edición 9.17 del prototipo, cuatro herramientas, ensayos 2 a 22 y «La lengua común» v13. Todos los datos de las herramientas son inventados.
 
 ## Qué hay
 
 | Carpeta | Contenido |
 |---|---|
-| `prototipo/` | `xyn.py` (léxico, verificador e intérprete), `xyn_js.py` (traductor a JavaScript), `verificar_js.py` (propiedades sobre el JavaScript) y `guia_xyn.md` (guía 9.16, lo único que lee un agente) |
+| `prototipo/` | `xyn.py` (léxico, verificador e intérprete), `xyn_js.py` (traductor a JavaScript), `verificar_js.py` (propiedades sobre el JavaScript) y `guia_xyn.md` (guía 9.17, lo único que lee un agente) |
 | `herramientas/` | Las cuatro herramientas vigentes: `liberacion.xyn` (44 propiedades), `planeador.xyn` (64), `gemelo_rines.xyn` (45) y `pronostico_demanda.xyn` (45) |
 | `herramientas/especificaciones/` | Las especificaciones con que dos agentes nuevos escribieron el gemelo y el pronóstico |
 | `herramientas/referencias/` | Simulaciones de referencia en Python, escritas aparte, para comparar el gemelo y el pronóstico |
@@ -18,7 +18,7 @@ Estado al 18 de diciembre de 2026: edición 9.16 del prototipo, cuatro herramien
 | `corpus/` | 300 programas distintos escritos desde la edición 2 (los duplicados se quitaron); son la base de la regresión |
 | `pruebas/` | `regresion.py` y la versión anterior del intérprete en `anterior/` |
 | `scripts/` | `actualizar_pagina.py`, `verificar_cli.py`, `comparar.py`, `toc.py` y la plantilla de los ensayos en `ensayo/` |
-| `documentos/` | «La lengua común» v13 en PDF y sus fuentes en `lengua_comun/`; los ensayos 2 a 21 en `ensayos/` |
+| `documentos/` | «La lengua común» v13 en PDF y sus fuentes en `lengua_comun/`; los ensayos 2 a 22 en `ensayos/` |
 
 ## Páginas (artefactos)
 
@@ -45,7 +45,7 @@ Python 3.11 o más nuevo y Node.js 18 o más nuevo. Las páginas y los ensayos u
 
 ## Siguiente paso
 
-Lo pendiente desde el ensayo 19: acumular y emparejar listas, lo que le falta a Xyn para series de tiempo (el pronóstico usa funciones recursivas a mano y recorridos dobles, y su revisión tarda más de un minuto).
+La edición 9.17 dio a Xyn lo que le faltaba para series de tiempo (recorrer dos listas a la par y acumular un estado). Lo que piden ahora los agentes es menor: nombrar valores intermedios en el paso de un acumulado y recorrer pares consecutivos. El ensayo 22 propone probar una quinta herramienta distinta, porque cada herramienta nueva ha encontrado defectos del intérprete que las otras no tocaban.
 
 ## Historial
 

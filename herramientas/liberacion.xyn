@@ -609,7 +609,7 @@ fn deshacer(m: Mundo) -> Mundo
                 ordenes: f.ordenes,
                 componentes: f.componentes,
                 llegadas: f.llegadas,
-                hoy: f.hoy,
+                hoy: f.hoy como regreso,
                 fotos: anteriores,
                 cambios: m.cambios ++ [cambio],
                 aviso: [],

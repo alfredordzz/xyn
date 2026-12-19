@@ -1054,6 +1054,7 @@ class Verificador:
             elif d[0] == 'anfitrion':
                 self.anfitrion(dict(d[1]), d[2])
             elif d[0] in ('propiedad', 'busqueda'):
+                self.en_propiedad = True
                 env = dict(self.consts)
                 for v, tv in d[2]:
                     if tv[0] == 'Rango':
@@ -1075,6 +1076,7 @@ class Verificador:
                 t, _ = self.expr(d[3], env, None)
                 if not compatible(t, BOOL):
                     self.err(d[4], f'la propiedad «{d[1]}» debe ser Bool y es {nombre_tipo(t)}')
+                self.en_propiedad = False
         for n, msg in analizar_origenes(decl, self.vig, self.reg_de):
             self.err(n, msg)
         if self.errores:
@@ -1374,7 +1376,7 @@ class Verificador:
             self.reg_de[id(e)] = t[0]
             cambiados = {cn for cn, _ in e[2]}
             for campo, (reg, _, fecha) in self.vig.items():
-                if reg == t[0] and fecha in cambiados and campo not in cambiados:
+                if reg == t[0] and fecha in cambiados and campo not in cambiados and not getattr(self, 'en_propiedad', False):
                     self.err(e[3], f'«con» cambia «{fecha}» sin cambiar «{campo}»: una fecha nueva necesita el dato nuevo que se calculó en ella')
             for cn, ce in e[2]:
                 tc, ec = self.expr(ce, env, ret); ef |= ec
@@ -2511,8 +2513,11 @@ def analizar_origenes(decl, vig, reg_de=None):
         for x in nombres_patron(pat):
             if isinstance(x, str) and x != '_':
                 env2[x] = oe
-    def reloj_valido(ce, cn, nuevo):
+    ligados = [{}]      # nombres intermedios del bloque actual: «nuevo = m.hoy + 1» y luego «hoy: nuevo»
+    def reloj_valido(ce, cn, nuevo, vistos=()):
         # un reloj solo avanza: x.hoy, x.hoy + n con n >= 0, o una constante o número en un registro nuevo
+        if ce[:1] == ('var',) and ce[1] in ligados[-1] and ce[1] not in vistos:
+            return reloj_valido(ligados[-1][ce[1]], cn, nuevo, vistos + (ce[1],))
         if nuevo and (ce[:1] == ('num',) or (ce[:1] == ('var',) and ce[1] in consts)):
             return True
         if ce[:1] == ('campo',) and ce[2] == cn:
@@ -2571,11 +2576,14 @@ def analizar_origenes(decl, vig, reg_de=None):
             return unir(origen(cv, env1, revisar), origen(cd, env2, revisar))
         if k == 'bloque':
             env2 = dict(env); o = (0, frozenset())
+            ligados.append(dict(ligados[-1]))
             for st in e[1]:
                 if st and st[0] == 'asigna':
                     env2[st[1]] = origen(st[2], env2, revisar)
+                    ligados[-1][st[1]] = st[2]
                 else:
                     o = origen(st, env2, revisar)
+            ligados.pop()
             return o
         if k in ('rec', 'con'):
             pares = e[2]
@@ -2698,6 +2706,8 @@ def analizar_origenes(decl, vig, reg_de=None):
         if isinstance(e, tuple):
             if e and e[0] == 'vigencia_segun' and isinstance(e[3], tuple) and e[3][:1] == ('var',):
                 fechas.setdefault(e[3][1], e[-1])
+            elif e and e[0] == 'vigencia_segun' and isinstance(e[3], tuple) and e[3][:1] == ('campo',) and e[3][2] in relojes:
+                fechas.setdefault('el reloj «' + e[3][2] + '»', e[-1])
             for x in e:
                 juntar_fechas(x)
     juntar_fechas(tuple(decl))

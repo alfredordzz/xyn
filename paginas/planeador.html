@@ -69,7 +69,7 @@ footer{padding:36px 0 48px;color:var(--soft);font-size:14px}
 <section>
   <h2>Lo que revisó el verificador</h2>
   <div class="rejilla">
-    <div class="tarj"><b>661</b><span>líneas de Xyn sin comentarios en la herramienta, con 59 funciones, más 633 líneas de reglas escritas como propiedades. El código se simplificó con las ediciones 9.9 a 9.17 sin cambiar un solo dibujo</span></div>
+    <div class="tarj"><b>661</b><span>líneas de Xyn sin comentarios en la herramienta, con 59 funciones, más 626 líneas de reglas escritas como propiedades. El código se simplificó con las ediciones 9.9 a 9.17 sin cambiar un solo dibujo</span></div>
     <div class="tarj"><b>64</b><span>propiedades probadas con 300 casos cada una; 46 recorren la herramienta con clics al azar sobre lo que se ve. Todas pasan</span></div>
     <div class="tarj"><b>19 de 19</b><span>pasos de un escenario en los que el intérprete y el navegador dibujan exactamente las mismas 177 figuras</span></div>
     <div class="tarj"><b>47</b><span>líneas de JavaScript escrito a mano: el anfitrión, que no sabe qué es un embarque</span></div>
@@ -979,8 +979,7 @@ propiedad "una orden aérea sin firmas no está lista"
         q < 0 o estado(mundo_inicial(), orden("SO-9", "C", "KT-115", q, 1, 0, Aereo, verdadero, verdadero)) != Lista
 
 propiedad "deshacer después de cualquier cambio regresa las órdenes"
-    para todo x: Flotante
-        deshacer(actualizar(mundo_inicial(), Editar("SO-4103", CantidadMas))).ordenes == mundo_inicial().ordenes
+    deshacer(actualizar(mundo_inicial(), Editar("SO-4103", CantidadMas))).ordenes == mundo_inicial().ordenes
 
 # ---- reglas del negocio: funciones auxiliares de las propiedades
 # Estas funciones vuelven a escribir cada regla con un cálculo propio, para no comparar
@@ -1499,8 +1498,7 @@ propiedad "las tarimas de una orden son la suma por renglón, redondeada hacia a
         [tarimas(m, od) para od en m.ordenes ++ [x]] == [esperadas_tarimas(m, od) para od en m.ordenes ++ [x]]
 
 propiedad "SO-4103 al inicio ocupa 6 tarimas: 4 de KT-115 y 2 de CP-400"
-    para todo k: Flotante
-        todos([tarimas(mundo_inicial(), od) == 6 para od en con_folio(mundo_inicial(), "SO-4103")]) y largo(con_folio(mundo_inicial(), "SO-4103")) == 1
+    todos([tarimas(mundo_inicial(), od) == 6 para od en con_folio(mundo_inicial(), "SO-4103")]) y largo(con_folio(mundo_inicial(), "SO-4103")) == 1
 
 propiedad "las tarimas del día solo cuentan las órdenes pendientes de ese día"
     para todo r: Recorrido, d: Flotante
@@ -1525,11 +1523,10 @@ propiedad "+ y − de día mueven la orden un día, entre lunes y la próxima se
         todos([chequeo_mover(m, od, DiaMas, 1) y chequeo_mover(m, od, DiaMenos, -1) para od en m.ordenes])
 
 propiedad "un viernes pasa a la próxima semana y de ahí regresa al viernes"
-    para todo k: Flotante
-        m = actualizar(mundo_inicial(), Editar("SO-4109", DiaMas))
-        m2 = actualizar(m, Editar("SO-4109", DiaMas))
-        m3 = actualizar(m, Editar("SO-4109", DiaMenos))
-        [od.dia para od en con_folio(m, "SO-4109")] == [6] y solo_aviso(m, m2) y [od.dia para od en con_folio(m3, "SO-4109")] == [5] y nombre_dia(6) == "Próxima semana"
+    m = actualizar(mundo_inicial(), Editar("SO-4109", DiaMas))
+    m2 = actualizar(m, Editar("SO-4109", DiaMas))
+    m3 = actualizar(m, Editar("SO-4109", DiaMenos))
+    [od.dia para od en con_folio(m, "SO-4109")] == [6] y solo_aviso(m, m2) y [od.dia para od en con_folio(m3, "SO-4109")] == [5] y nombre_dia(6) == "Próxima semana"
 
 propiedad "los botones de cantidad cambian 10 piezas del primer renglón, sin bajar de cero, y no tocan lo demás"
     para todo r: Recorrido
@@ -1652,17 +1649,15 @@ propiedad "deshacer revierte por completo un embarque parcial"
         todos([chequeo_deshacer(m, od, EmbarcarParcial) para od en m.ordenes])
 
 propiedad "al inicio SO-4108 embarca parcialmente las 100 piezas de CP-400 que le quedan y deja 300 en SO-4108-R"
-    para todo k: Flotante
-        m = actualizar(mundo_inicial(), Editar("SO-4108", EmbarcarParcial))
-        sale = con_folio(m, "SO-4108")
-        queda = con_folio(m, "SO-4108-R")
-        [od.renglones para od en sale] == [[Renglon { sku: "CP-400", cantidad: 100 }]] y [od.embarcada para od en sale] == [verdadero] y [od.renglones para od en queda] == [[Renglon { sku: "CP-400", cantidad: 300 }]] y [od.embarcada para od en queda] == [falso] y [od.secuencia para od en queda] == [8.5] y [od.dia para od en queda] == [4] y hay(m, "CP-400") == 1000
+    m = actualizar(mundo_inicial(), Editar("SO-4108", EmbarcarParcial))
+    sale = con_folio(m, "SO-4108")
+    queda = con_folio(m, "SO-4108-R")
+    [od.renglones para od en sale] == [[Renglon { sku: "CP-400", cantidad: 100 }]] y [od.embarcada para od en sale] == [verdadero] y [od.renglones para od en queda] == [[Renglon { sku: "CP-400", cantidad: 300 }]] y [od.embarcada para od en queda] == [falso] y [od.secuencia para od en queda] == [8.5] y [od.dia para od en queda] == [4] y hay(m, "CP-400") == 1000
 
 # Lo que se muestra
 
 propiedad "los días se llaman de lunes a viernes, y el 6 es la próxima semana"
-    para todo k: Flotante
-        [nombre_dia(d) para d en [1, 2, 3, 4, 5, 6]] == ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Próxima semana"]
+    [nombre_dia(d) para d en [1, 2, 3, 4, 5, 6]] == ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Próxima semana"]
 
 propiedad "la tarjeta muestra el primer material, +N si hay más renglones, el total de piezas y el modo"
     para todo r: Recorrido
@@ -1670,8 +1665,7 @@ propiedad "la tarjeta muestra el primer material, +N si hay más renglones, el t
         todos([aparece(dibujar(m), texto_material(od) ++ " · " ++ texto(piezas(od)) ++ " pz · " ++ modo_corto(od.modo)) para od en m.ordenes si od.dia <= 5 y unica(m, od)])
 
 propiedad "al inicio la tarjeta de SO-4103 dice KT-115 +1 · 700 pz · Terr."
-    para todo k: Flotante
-        aparece(dibujar(mundo_inicial()), "KT-115 +1 · 700 pz · Terr.")
+    aparece(dibujar(mundo_inicial()), "KT-115 +1 · 700 pz · Terr.")
 
 propiedad "cada orden tiene una sola zona para seleccionarla: su tarjeta de lunes a viernes, o su ficha en la sección de la próxima semana"
     para todo r: Recorrido
@@ -1703,9 +1697,8 @@ propiedad "el encabezado cuenta las órdenes listas, bloqueadas, embarcadas y la
 # Datos de ejemplo
 
 propiedad "los datos de ejemplo: cada orden con un renglón, salvo SO-4103 con KT-115 600 y CP-400 100"
-    para todo k: Flotante
-        m = mundo_inicial()
-        largo(m.ordenes) == 10 y [od.renglones para od en con_folio(m, "SO-4103")] == [[Renglon { sku: "KT-115", cantidad: 600 }, Renglon { sku: "CP-400", cantidad: 100 }]] y todos([largo(od.renglones) == 1 para od en m.ordenes si od.folio != "SO-4103"]) y todos([no od.embarcada y od.pfa == Pfa { gerente: falso, jefe: falso, director: falso } para od en m.ordenes]) y m.cambios == [] y m.fotos == [] y m.siguiente == 1
+    m = mundo_inicial()
+    largo(m.ordenes) == 10 y [od.renglones para od en con_folio(m, "SO-4103")] == [[Renglon { sku: "KT-115", cantidad: 600 }, Renglon { sku: "CP-400", cantidad: 100 }]] y todos([largo(od.renglones) == 1 para od en m.ordenes si od.folio != "SO-4103"]) y todos([no od.embarcada y od.pfa == Pfa { gerente: falso, jefe: falso, director: falso } para od en m.ordenes]) y m.cambios == [] y m.fotos == [] y m.siguiente == 1
 
 
 # ---------------------------------------------------------------- reglas corregidas en la edición 4
@@ -2538,8 +2531,7 @@ eigenschaft "una orden aérea sin firmas no está lista"
         q < 0 oder estado(mundo_inicial(), orden("SO-9", "C", "KT-115", q, 1, 0, Aereo, wahr, wahr)) != Liste
 
 eigenschaft "deshacer después de cualquier cambio regresa las órdenes"
-    für alle x: Gleitkomma
-        deshacer(aktualisieren(mundo_inicial(), Editar("SO-4103", CantidadMas))).ordenes == mundo_inicial().ordenes
+    deshacer(aktualisieren(mundo_inicial(), Editar("SO-4103", CantidadMas))).ordenes == mundo_inicial().ordenes
 
 # ---- reglas del negocio: funciones auxiliares de las propiedades
 # Estas funciones vuelven a escribir cada regla con un cálculo propio, para no comparar
@@ -3058,8 +3050,7 @@ eigenschaft "las tarimas de una orden son la suma por renglón, redondeada hacia
         [tarimas(m, od) für od in m.ordenes ++ [x]] == [esperadas_tarimas(m, od) für od in m.ordenes ++ [x]]
 
 eigenschaft "SO-4103 al inicio ocupa 6 tarimas: 4 de KT-115 y 2 de CP-400"
-    für alle k: Gleitkomma
-        todos([tarimas(mundo_inicial(), od) == 6 für od in con_folio(mundo_inicial(), "SO-4103")]) und länge(con_folio(mundo_inicial(), "SO-4103")) == 1
+    todos([tarimas(mundo_inicial(), od) == 6 für od in con_folio(mundo_inicial(), "SO-4103")]) und länge(con_folio(mundo_inicial(), "SO-4103")) == 1
 
 eigenschaft "las tarimas del día solo cuentan las órdenes pendientes de ese día"
     für alle r: Recorrido, d: Gleitkomma
@@ -3084,11 +3075,10 @@ eigenschaft "+ y − de día mueven la orden un día, entre lunes y la próxima 
         todos([chequeo_mover(m, od, DiaMas, 1) und chequeo_mover(m, od, DiaMenos, -1) für od in m.ordenes])
 
 eigenschaft "un viernes pasa a la próxima semana y de ahí regresa al viernes"
-    für alle k: Gleitkomma
-        m = aktualisieren(mundo_inicial(), Editar("SO-4109", DiaMas))
-        m2 = aktualisieren(m, Editar("SO-4109", DiaMas))
-        m3 = aktualisieren(m, Editar("SO-4109", DiaMenos))
-        [od.dia für od in con_folio(m, "SO-4109")] == [6] und solo_aviso(m, m2) und [od.dia für od in con_folio(m3, "SO-4109")] == [5] und nombre_dia(6) == "Próxima semana"
+    m = aktualisieren(mundo_inicial(), Editar("SO-4109", DiaMas))
+    m2 = aktualisieren(m, Editar("SO-4109", DiaMas))
+    m3 = aktualisieren(m, Editar("SO-4109", DiaMenos))
+    [od.dia für od in con_folio(m, "SO-4109")] == [6] und solo_aviso(m, m2) und [od.dia für od in con_folio(m3, "SO-4109")] == [5] und nombre_dia(6) == "Próxima semana"
 
 eigenschaft "los botones de cantidad cambian 10 piezas del primer renglón, sin bajar de cero, y no tocan lo demás"
     für alle r: Recorrido
@@ -3211,17 +3201,15 @@ eigenschaft "deshacer revierte por completo un embarque parcial"
         todos([chequeo_deshacer(m, od, EmbarcarParcial) für od in m.ordenes])
 
 eigenschaft "al inicio SO-4108 embarca parcialmente las 100 piezas de CP-400 que le quedan y deja 300 en SO-4108-R"
-    für alle k: Gleitkomma
-        m = aktualisieren(mundo_inicial(), Editar("SO-4108", EmbarcarParcial))
-        sale = con_folio(m, "SO-4108")
-        queda = con_folio(m, "SO-4108-R")
-        [od.renglones für od in sale] == [[Renglon { sku: "CP-400", cantidad: 100 }]] und [od.embarcada für od in sale] == [wahr] und [od.renglones für od in queda] == [[Renglon { sku: "CP-400", cantidad: 300 }]] und [od.embarcada für od in queda] == [falsch] und [od.secuencia für od in queda] == [8.5] und [od.dia für od in queda] == [4] und hay(m, "CP-400") == 1000
+    m = aktualisieren(mundo_inicial(), Editar("SO-4108", EmbarcarParcial))
+    sale = con_folio(m, "SO-4108")
+    queda = con_folio(m, "SO-4108-R")
+    [od.renglones für od in sale] == [[Renglon { sku: "CP-400", cantidad: 100 }]] und [od.embarcada für od in sale] == [wahr] und [od.renglones für od in queda] == [[Renglon { sku: "CP-400", cantidad: 300 }]] und [od.embarcada für od in queda] == [falsch] und [od.secuencia für od in queda] == [8.5] und [od.dia für od in queda] == [4] und hay(m, "CP-400") == 1000
 
 # Lo que se muestra
 
 eigenschaft "los días se llaman de lunes a viernes, y el 6 es la próxima semana"
-    für alle k: Gleitkomma
-        [nombre_dia(d) für d in [1, 2, 3, 4, 5, 6]] == ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Próxima semana"]
+    [nombre_dia(d) für d in [1, 2, 3, 4, 5, 6]] == ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Próxima semana"]
 
 eigenschaft "la tarjeta muestra el primer material, +N si hay más renglones, el total de piezas y el modo"
     für alle r: Recorrido
@@ -3229,8 +3217,7 @@ eigenschaft "la tarjeta muestra el primer material, +N si hay más renglones, el
         todos([aparece(zeichnen(m), texto_material(od) ++ " · " ++ text(piezas(od)) ++ " pz · " ++ modo_corto(od.modo)) für od in m.ordenes wenn od.dia <= 5 und unica(m, od)])
 
 eigenschaft "al inicio la tarjeta de SO-4103 dice KT-115 +1 · 700 pz · Terr."
-    für alle k: Gleitkomma
-        aparece(zeichnen(mundo_inicial()), "KT-115 +1 · 700 pz · Terr.")
+    aparece(zeichnen(mundo_inicial()), "KT-115 +1 · 700 pz · Terr.")
 
 eigenschaft "cada orden tiene una sola zona para seleccionarla: su tarjeta de lunes a viernes, o su ficha en la sección de la próxima semana"
     für alle r: Recorrido
@@ -3262,9 +3249,8 @@ eigenschaft "el encabezado cuenta las órdenes listas, bloqueadas, embarcadas y 
 # Datos de ejemplo
 
 eigenschaft "los datos de ejemplo: cada orden con un renglón, salvo SO-4103 con KT-115 600 y CP-400 100"
-    für alle k: Gleitkomma
-        m = mundo_inicial()
-        länge(m.ordenes) == 10 und [od.renglones für od in con_folio(m, "SO-4103")] == [[Renglon { sku: "KT-115", cantidad: 600 }, Renglon { sku: "CP-400", cantidad: 100 }]] und todos([länge(od.renglones) == 1 für od in m.ordenes wenn od.folio != "SO-4103"]) und todos([nicht od.embarcada und od.pfa == Pfa { gerente: falsch, jefe: falsch, director: falsch } für od in m.ordenes]) und m.cambios == [] und m.fotos == [] und m.siguiente == 1
+    m = mundo_inicial()
+    länge(m.ordenes) == 10 und [od.renglones für od in con_folio(m, "SO-4103")] == [[Renglon { sku: "KT-115", cantidad: 600 }, Renglon { sku: "CP-400", cantidad: 100 }]] und todos([länge(od.renglones) == 1 für od in m.ordenes wenn od.folio != "SO-4103"]) und todos([nicht od.embarcada und od.pfa == Pfa { gerente: falsch, jefe: falsch, director: falsch } für od in m.ordenes]) und m.cambios == [] und m.fotos == [] und m.siguiente == 1
 
 
 # ---------------------------------------------------------------- reglas corregidas en la edición 4
@@ -3957,7 +3943,7 @@ function f_chequeo_no_roba(v_m, v_od, v_accion) {
   try { __r = (() => { let v_despues = f_actualizar(v_m, ({c: "Editar", a: [v_od.folio, v_accion]})); let v_otras = (v_m.ordenes).filter((v_x) => (((!__igual(v_x.folio, v_od.folio)) && (!v_x.embarcada)) && (!f_empata(v_x, v_od)))).map((v_x) => v_x); return ((!f_unica(v_m, v_od)) || f_todos((v_otras).map((v_x) => __igual(f_esperado_faltante(v_despues, v_x), f_esperado_faltante(v_m, v_x))))); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { describir: f_describir, deshacer: f_deshacer, pfa_faltantes: f_pfa_faltantes, chequeo_parcial_existencias: f_chequeo_parcial_existencias, color_estado: f_color_estado, chequeo_parcial_queda: f_chequeo_parcial_queda, aprobaciones_completas: f_aprobaciones_completas, secuencia_resto: f_secuencia_resto, avisos: f_avisos, aplicar_y_anotar: f_aplicar_y_anotar, chequeo_modo: f_chequeo_modo, unica: f_unica, a_mano: f_a_mano, ficha: f_ficha, proxima_semana: f_proxima_semana, texto_material: f_texto_material, aparece: f_aparece, salen_en_orden: f_salen_en_orden, esperado_faltante: f_esperado_faltante, detalle: f_detalle, aprobada: f_aprobada, avisar: f_avisar, esperado_alternar: f_esperado_alternar, tomado_antes: f_tomado_antes, chequeo_parcial_deja_pendiente: f_chequeo_parcial_deja_pendiente, faltan_en_orden: f_faltan_en_orden, chequeo_no_roba: f_chequeo_no_roba, actualizar: f_actualizar, cuenta_falso: f_cuenta_falso, firmas_que_faltan: f_firmas_que_faltan, va_primero: f_va_primero, surtible: f_surtible, columna: f_columna, chequeo_parcial_rechazado: f_chequeo_parcial_rechazado, piezas_por_tarima: f_piezas_por_tarima, enviados_esperados: f_enviados_esperados, alguno: f_alguno, comprometido_antes: f_comprometido_antes, segun_primero: f_segun_primero, chequeo_alternar: f_chequeo_alternar, parcial_procede: f_parcial_procede, ficha_proxima: f_ficha_proxima, fondo_estado: f_fondo_estado, chequeo_otras_intactas: f_chequeo_otras_intactas, pide: f_pide, renglon: f_renglon, pendiente: f_pendiente, chequeo_parcial_sale: f_chequeo_parcial_sale, materiales_unicos: f_materiales_unicos, nombre_dia: f_nombre_dia, descontado: f_descontado, chequeo_embarcar: f_chequeo_embarcar, correr: f_correr, chequeo_aviso_parcial: f_chequeo_aviso_parcial, materiales: f_materiales, aplicar: f_aplicar, orden_libre: f_orden_libre, anotar: f_anotar, hay: f_hay, sin_pfa: f_sin_pfa, cantidad_total: f_cantidad_total, pfa_botones: f_pfa_botones, todos: f_todos, antes_que: f_antes_que, primera_cantidad: f_primera_cantidad, piezas: f_piezas, tarimas_del_dia: f_tarimas_del_dia, por_tarima: f_por_tarima, siguiente_modo: f_siguiente_modo, dibujar: f_dibujar, faltante: f_faltante, tarimas: f_tarimas, corto: f_corto, deshacer_todo: f_deshacer_todo, si_no: f_si_no, texto_de: f_texto_de, chequeo_cantidad: f_chequeo_cantidad, chequeo_deshacer: f_chequeo_deshacer, texto_error: f_texto_error, fila: f_fila, modo_que_sigue: f_modo_que_sigue, chequeo_bitacora: f_chequeo_bitacora, zonas_de: f_zonas_de, solo_aviso: f_solo_aviso, bitacora: f_bitacora, cantidad_tras_ajuste: f_cantidad_tras_ajuste, editar: f_editar, mover: f_mover, descontar: f_descontar, indicador: f_indicador, textos: f_textos, modo_corto: f_modo_corto, puede_salir: f_puede_salir, aviso_parcial: f_aviso_parcial, encabezado: f_encabezado, posicion: f_posicion, disponible_con: f_disponible_con, con_folio: f_con_folio, piezas_de: f_piezas_de, tarjeta: f_tarjeta, chequeo_parcial_conserva: f_chequeo_parcial_conserva, empata: f_empata, quedan_esperados: f_quedan_esperados, embarcar_parcial: f_embarcar_parcial, razon: f_razon, orden: f_orden, mundo_inicial: f_mundo_inicial, nombre_modo: f_nombre_modo, falta_de_material: f_falta_de_material, firmas_completas: f_firmas_completas, chequeo_mover: f_chequeo_mover, registrado: f_registrado, ajustar_cantidad: f_ajustar_cantidad, casilla: f_casilla, es_alternar: f_es_alternar, boton: f_boton, chequeo_embarcada_fija: f_chequeo_embarcada_fija, esperadas_tarimas: f_esperadas_tarimas, estado: f_estado, chequeo_parcial_bitacora: f_chequeo_parcial_bitacora, constantes: { ALTO: C_ALTO, LINEA: C_LINEA, ROJO_SUAVE: C_ROJO_SUAVE, ROJO: C_ROJO, GRIS: C_GRIS, TINTA: C_TINTA, AMBAR: C_AMBAR, TARJETA_ALTO: C_TARJETA_ALTO, ANCHO: C_ANCHO, CAPACIDAD_TARIMAS: C_CAPACIDAD_TARIMAS, FONDO: C_FONDO, COL_PASO: C_COL_PASO, OSCURO: C_OSCURO, BLANCO: C_BLANCO, VERDE_SUAVE: C_VERDE_SUAVE, TABLERO_Y: C_TABLERO_Y, AZUL: C_AZUL, PANEL_ANCHO: C_PANEL_ANCHO, COL_ANCHO: C_COL_ANCHO, TARJETA_PASO: C_TARJETA_PASO, VERDE: C_VERDE, AZUL_SUAVE: C_AZUL_SUAVE, AMBAR_SUAVE: C_AMBAR_SUAVE, PASO_CANTIDAD: C_PASO_CANTIDAD, PANEL_X: C_PANEL_X, COL_X: C_COL_X, ACENTO: C_ACENTO }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
+const Xyn = { chequeo_alternar: f_chequeo_alternar, chequeo_otras_intactas: f_chequeo_otras_intactas, modo_que_sigue: f_modo_que_sigue, proxima_semana: f_proxima_semana, es_alternar: f_es_alternar, estado: f_estado, pfa_botones: f_pfa_botones, mundo_inicial: f_mundo_inicial, siguiente_modo: f_siguiente_modo, descontar: f_descontar, quedan_esperados: f_quedan_esperados, avisos: f_avisos, columna: f_columna, tomado_antes: f_tomado_antes, chequeo_bitacora: f_chequeo_bitacora, texto_material: f_texto_material, secuencia_resto: f_secuencia_resto, chequeo_cantidad: f_chequeo_cantidad, mover: f_mover, materiales: f_materiales, bitacora: f_bitacora, faltante: f_faltante, esperadas_tarimas: f_esperadas_tarimas, faltan_en_orden: f_faltan_en_orden, actualizar: f_actualizar, chequeo_parcial_queda: f_chequeo_parcial_queda, texto_de: f_texto_de, firmas_que_faltan: f_firmas_que_faltan, chequeo_parcial_existencias: f_chequeo_parcial_existencias, aviso_parcial: f_aviso_parcial, todos: f_todos, antes_que: f_antes_que, piezas: f_piezas, ajustar_cantidad: f_ajustar_cantidad, falta_de_material: f_falta_de_material, unica: f_unica, color_estado: f_color_estado, aplicar_y_anotar: f_aplicar_y_anotar, descontado: f_descontado, describir: f_describir, piezas_de: f_piezas_de, comprometido_antes: f_comprometido_antes, editar: f_editar, fondo_estado: f_fondo_estado, sin_pfa: f_sin_pfa, tarjeta: f_tarjeta, indicador: f_indicador, embarcar_parcial: f_embarcar_parcial, pfa_faltantes: f_pfa_faltantes, textos: f_textos, a_mano: f_a_mano, casilla: f_casilla, dibujar: f_dibujar, zonas_de: f_zonas_de, deshacer: f_deshacer, puede_salir: f_puede_salir, parcial_procede: f_parcial_procede, salen_en_orden: f_salen_en_orden, chequeo_no_roba: f_chequeo_no_roba, tarimas: f_tarimas, chequeo_parcial_rechazado: f_chequeo_parcial_rechazado, pide: f_pide, cantidad_total: f_cantidad_total, segun_primero: f_segun_primero, chequeo_parcial_conserva: f_chequeo_parcial_conserva, fila: f_fila, chequeo_modo: f_chequeo_modo, va_primero: f_va_primero, enviados_esperados: f_enviados_esperados, renglon: f_renglon, chequeo_deshacer: f_chequeo_deshacer, modo_corto: f_modo_corto, tarimas_del_dia: f_tarimas_del_dia, orden: f_orden, cuenta_falso: f_cuenta_falso, cantidad_tras_ajuste: f_cantidad_tras_ajuste, chequeo_embarcar: f_chequeo_embarcar, posicion: f_posicion, esperado_faltante: f_esperado_faltante, corto: f_corto, hay: f_hay, pendiente: f_pendiente, aplicar: f_aplicar, anotar: f_anotar, si_no: f_si_no, piezas_por_tarima: f_piezas_por_tarima, avisar: f_avisar, aparece: f_aparece, nombre_modo: f_nombre_modo, razon: f_razon, aprobaciones_completas: f_aprobaciones_completas, chequeo_parcial_bitacora: f_chequeo_parcial_bitacora, ficha_proxima: f_ficha_proxima, chequeo_parcial_deja_pendiente: f_chequeo_parcial_deja_pendiente, alguno: f_alguno, nombre_dia: f_nombre_dia, esperado_alternar: f_esperado_alternar, correr: f_correr, ficha: f_ficha, surtible: f_surtible, registrado: f_registrado, orden_libre: f_orden_libre, chequeo_aviso_parcial: f_chequeo_aviso_parcial, boton: f_boton, empata: f_empata, chequeo_parcial_sale: f_chequeo_parcial_sale, texto_error: f_texto_error, por_tarima: f_por_tarima, firmas_completas: f_firmas_completas, chequeo_embarcada_fija: f_chequeo_embarcada_fija, disponible_con: f_disponible_con, encabezado: f_encabezado, materiales_unicos: f_materiales_unicos, detalle: f_detalle, primera_cantidad: f_primera_cantidad, chequeo_mover: f_chequeo_mover, con_folio: f_con_folio, deshacer_todo: f_deshacer_todo, solo_aviso: f_solo_aviso, aprobada: f_aprobada, constantes: { ACENTO: C_ACENTO, BLANCO: C_BLANCO, COL_X: C_COL_X, VERDE_SUAVE: C_VERDE_SUAVE, ANCHO: C_ANCHO, TINTA: C_TINTA, AZUL: C_AZUL, TARJETA_ALTO: C_TARJETA_ALTO, COL_PASO: C_COL_PASO, ROJO: C_ROJO, PANEL_ANCHO: C_PANEL_ANCHO, LINEA: C_LINEA, GRIS: C_GRIS, AMBAR: C_AMBAR, OSCURO: C_OSCURO, ALTO: C_ALTO, COL_ANCHO: C_COL_ANCHO, CAPACIDAD_TARIMAS: C_CAPACIDAD_TARIMAS, VERDE: C_VERDE, AMBAR_SUAVE: C_AMBAR_SUAVE, AZUL_SUAVE: C_AZUL_SUAVE, TABLERO_Y: C_TABLERO_Y, ROJO_SUAVE: C_ROJO_SUAVE, PANEL_X: C_PANEL_X, TARJETA_PASO: C_TARJETA_PASO, PASO_CANTIDAD: C_PASO_CANTIDAD, FONDO: C_FONDO }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
 <script id="fuenteHo" type="text/plain">// Anfitrión genérico para módulos de Xyn con interfaz. No sabe nada de embarques:
 // pinta las figuras que devuelve dibujar, entrega como evento el valor que lleva la Zona donde se hizo clic
 // y guarda el modelo en el navegador para que los cambios sobrevivan a una recarga.
@@ -4667,7 +4653,7 @@ function f_chequeo_no_roba(v_m, v_od, v_accion) {
   try { __r = (() => { let v_despues = f_actualizar(v_m, ({c: "Editar", a: [v_od.folio, v_accion]})); let v_otras = (v_m.ordenes).filter((v_x) => (((!__igual(v_x.folio, v_od.folio)) && (!v_x.embarcada)) && (!f_empata(v_x, v_od)))).map((v_x) => v_x); return ((!f_unica(v_m, v_od)) || f_todos((v_otras).map((v_x) => __igual(f_esperado_faltante(v_despues, v_x), f_esperado_faltante(v_m, v_x))))); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { describir: f_describir, deshacer: f_deshacer, pfa_faltantes: f_pfa_faltantes, chequeo_parcial_existencias: f_chequeo_parcial_existencias, color_estado: f_color_estado, chequeo_parcial_queda: f_chequeo_parcial_queda, aprobaciones_completas: f_aprobaciones_completas, secuencia_resto: f_secuencia_resto, avisos: f_avisos, aplicar_y_anotar: f_aplicar_y_anotar, chequeo_modo: f_chequeo_modo, unica: f_unica, a_mano: f_a_mano, ficha: f_ficha, proxima_semana: f_proxima_semana, texto_material: f_texto_material, aparece: f_aparece, salen_en_orden: f_salen_en_orden, esperado_faltante: f_esperado_faltante, detalle: f_detalle, aprobada: f_aprobada, avisar: f_avisar, esperado_alternar: f_esperado_alternar, tomado_antes: f_tomado_antes, chequeo_parcial_deja_pendiente: f_chequeo_parcial_deja_pendiente, faltan_en_orden: f_faltan_en_orden, chequeo_no_roba: f_chequeo_no_roba, actualizar: f_actualizar, cuenta_falso: f_cuenta_falso, firmas_que_faltan: f_firmas_que_faltan, va_primero: f_va_primero, surtible: f_surtible, columna: f_columna, chequeo_parcial_rechazado: f_chequeo_parcial_rechazado, piezas_por_tarima: f_piezas_por_tarima, enviados_esperados: f_enviados_esperados, alguno: f_alguno, comprometido_antes: f_comprometido_antes, segun_primero: f_segun_primero, chequeo_alternar: f_chequeo_alternar, parcial_procede: f_parcial_procede, ficha_proxima: f_ficha_proxima, fondo_estado: f_fondo_estado, chequeo_otras_intactas: f_chequeo_otras_intactas, pide: f_pide, renglon: f_renglon, pendiente: f_pendiente, chequeo_parcial_sale: f_chequeo_parcial_sale, materiales_unicos: f_materiales_unicos, nombre_dia: f_nombre_dia, descontado: f_descontado, chequeo_embarcar: f_chequeo_embarcar, correr: f_correr, chequeo_aviso_parcial: f_chequeo_aviso_parcial, materiales: f_materiales, aplicar: f_aplicar, orden_libre: f_orden_libre, anotar: f_anotar, hay: f_hay, sin_pfa: f_sin_pfa, cantidad_total: f_cantidad_total, pfa_botones: f_pfa_botones, todos: f_todos, antes_que: f_antes_que, primera_cantidad: f_primera_cantidad, piezas: f_piezas, tarimas_del_dia: f_tarimas_del_dia, por_tarima: f_por_tarima, siguiente_modo: f_siguiente_modo, dibujar: f_dibujar, faltante: f_faltante, tarimas: f_tarimas, corto: f_corto, deshacer_todo: f_deshacer_todo, si_no: f_si_no, texto_de: f_texto_de, chequeo_cantidad: f_chequeo_cantidad, chequeo_deshacer: f_chequeo_deshacer, texto_error: f_texto_error, fila: f_fila, modo_que_sigue: f_modo_que_sigue, chequeo_bitacora: f_chequeo_bitacora, zonas_de: f_zonas_de, solo_aviso: f_solo_aviso, bitacora: f_bitacora, cantidad_tras_ajuste: f_cantidad_tras_ajuste, editar: f_editar, mover: f_mover, descontar: f_descontar, indicador: f_indicador, textos: f_textos, modo_corto: f_modo_corto, puede_salir: f_puede_salir, aviso_parcial: f_aviso_parcial, encabezado: f_encabezado, posicion: f_posicion, disponible_con: f_disponible_con, con_folio: f_con_folio, piezas_de: f_piezas_de, tarjeta: f_tarjeta, chequeo_parcial_conserva: f_chequeo_parcial_conserva, empata: f_empata, quedan_esperados: f_quedan_esperados, embarcar_parcial: f_embarcar_parcial, razon: f_razon, orden: f_orden, mundo_inicial: f_mundo_inicial, nombre_modo: f_nombre_modo, falta_de_material: f_falta_de_material, firmas_completas: f_firmas_completas, chequeo_mover: f_chequeo_mover, registrado: f_registrado, ajustar_cantidad: f_ajustar_cantidad, casilla: f_casilla, es_alternar: f_es_alternar, boton: f_boton, chequeo_embarcada_fija: f_chequeo_embarcada_fija, esperadas_tarimas: f_esperadas_tarimas, estado: f_estado, chequeo_parcial_bitacora: f_chequeo_parcial_bitacora, constantes: { ALTO: C_ALTO, LINEA: C_LINEA, ROJO_SUAVE: C_ROJO_SUAVE, ROJO: C_ROJO, GRIS: C_GRIS, TINTA: C_TINTA, AMBAR: C_AMBAR, TARJETA_ALTO: C_TARJETA_ALTO, ANCHO: C_ANCHO, CAPACIDAD_TARIMAS: C_CAPACIDAD_TARIMAS, FONDO: C_FONDO, COL_PASO: C_COL_PASO, OSCURO: C_OSCURO, BLANCO: C_BLANCO, VERDE_SUAVE: C_VERDE_SUAVE, TABLERO_Y: C_TABLERO_Y, AZUL: C_AZUL, PANEL_ANCHO: C_PANEL_ANCHO, COL_ANCHO: C_COL_ANCHO, TARJETA_PASO: C_TARJETA_PASO, VERDE: C_VERDE, AZUL_SUAVE: C_AZUL_SUAVE, AMBAR_SUAVE: C_AMBAR_SUAVE, PASO_CANTIDAD: C_PASO_CANTIDAD, PANEL_X: C_PANEL_X, COL_X: C_COL_X, ACENTO: C_ACENTO }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
+const Xyn = { chequeo_alternar: f_chequeo_alternar, chequeo_otras_intactas: f_chequeo_otras_intactas, modo_que_sigue: f_modo_que_sigue, proxima_semana: f_proxima_semana, es_alternar: f_es_alternar, estado: f_estado, pfa_botones: f_pfa_botones, mundo_inicial: f_mundo_inicial, siguiente_modo: f_siguiente_modo, descontar: f_descontar, quedan_esperados: f_quedan_esperados, avisos: f_avisos, columna: f_columna, tomado_antes: f_tomado_antes, chequeo_bitacora: f_chequeo_bitacora, texto_material: f_texto_material, secuencia_resto: f_secuencia_resto, chequeo_cantidad: f_chequeo_cantidad, mover: f_mover, materiales: f_materiales, bitacora: f_bitacora, faltante: f_faltante, esperadas_tarimas: f_esperadas_tarimas, faltan_en_orden: f_faltan_en_orden, actualizar: f_actualizar, chequeo_parcial_queda: f_chequeo_parcial_queda, texto_de: f_texto_de, firmas_que_faltan: f_firmas_que_faltan, chequeo_parcial_existencias: f_chequeo_parcial_existencias, aviso_parcial: f_aviso_parcial, todos: f_todos, antes_que: f_antes_que, piezas: f_piezas, ajustar_cantidad: f_ajustar_cantidad, falta_de_material: f_falta_de_material, unica: f_unica, color_estado: f_color_estado, aplicar_y_anotar: f_aplicar_y_anotar, descontado: f_descontado, describir: f_describir, piezas_de: f_piezas_de, comprometido_antes: f_comprometido_antes, editar: f_editar, fondo_estado: f_fondo_estado, sin_pfa: f_sin_pfa, tarjeta: f_tarjeta, indicador: f_indicador, embarcar_parcial: f_embarcar_parcial, pfa_faltantes: f_pfa_faltantes, textos: f_textos, a_mano: f_a_mano, casilla: f_casilla, dibujar: f_dibujar, zonas_de: f_zonas_de, deshacer: f_deshacer, puede_salir: f_puede_salir, parcial_procede: f_parcial_procede, salen_en_orden: f_salen_en_orden, chequeo_no_roba: f_chequeo_no_roba, tarimas: f_tarimas, chequeo_parcial_rechazado: f_chequeo_parcial_rechazado, pide: f_pide, cantidad_total: f_cantidad_total, segun_primero: f_segun_primero, chequeo_parcial_conserva: f_chequeo_parcial_conserva, fila: f_fila, chequeo_modo: f_chequeo_modo, va_primero: f_va_primero, enviados_esperados: f_enviados_esperados, renglon: f_renglon, chequeo_deshacer: f_chequeo_deshacer, modo_corto: f_modo_corto, tarimas_del_dia: f_tarimas_del_dia, orden: f_orden, cuenta_falso: f_cuenta_falso, cantidad_tras_ajuste: f_cantidad_tras_ajuste, chequeo_embarcar: f_chequeo_embarcar, posicion: f_posicion, esperado_faltante: f_esperado_faltante, corto: f_corto, hay: f_hay, pendiente: f_pendiente, aplicar: f_aplicar, anotar: f_anotar, si_no: f_si_no, piezas_por_tarima: f_piezas_por_tarima, avisar: f_avisar, aparece: f_aparece, nombre_modo: f_nombre_modo, razon: f_razon, aprobaciones_completas: f_aprobaciones_completas, chequeo_parcial_bitacora: f_chequeo_parcial_bitacora, ficha_proxima: f_ficha_proxima, chequeo_parcial_deja_pendiente: f_chequeo_parcial_deja_pendiente, alguno: f_alguno, nombre_dia: f_nombre_dia, esperado_alternar: f_esperado_alternar, correr: f_correr, ficha: f_ficha, surtible: f_surtible, registrado: f_registrado, orden_libre: f_orden_libre, chequeo_aviso_parcial: f_chequeo_aviso_parcial, boton: f_boton, empata: f_empata, chequeo_parcial_sale: f_chequeo_parcial_sale, texto_error: f_texto_error, por_tarima: f_por_tarima, firmas_completas: f_firmas_completas, chequeo_embarcada_fija: f_chequeo_embarcada_fija, disponible_con: f_disponible_con, encabezado: f_encabezado, materiales_unicos: f_materiales_unicos, detalle: f_detalle, primera_cantidad: f_primera_cantidad, chequeo_mover: f_chequeo_mover, con_folio: f_con_folio, deshacer_todo: f_deshacer_todo, solo_aviso: f_solo_aviso, aprobada: f_aprobada, constantes: { ACENTO: C_ACENTO, BLANCO: C_BLANCO, COL_X: C_COL_X, VERDE_SUAVE: C_VERDE_SUAVE, ANCHO: C_ANCHO, TINTA: C_TINTA, AZUL: C_AZUL, TARJETA_ALTO: C_TARJETA_ALTO, COL_PASO: C_COL_PASO, ROJO: C_ROJO, PANEL_ANCHO: C_PANEL_ANCHO, LINEA: C_LINEA, GRIS: C_GRIS, AMBAR: C_AMBAR, OSCURO: C_OSCURO, ALTO: C_ALTO, COL_ANCHO: C_COL_ANCHO, CAPACIDAD_TARIMAS: C_CAPACIDAD_TARIMAS, VERDE: C_VERDE, AMBAR_SUAVE: C_AMBAR_SUAVE, AZUL_SUAVE: C_AZUL_SUAVE, TABLERO_Y: C_TABLERO_Y, ROJO_SUAVE: C_ROJO_SUAVE, PANEL_X: C_PANEL_X, TARJETA_PASO: C_TARJETA_PASO, PASO_CANTIDAD: C_PASO_CANTIDAD, FONDO: C_FONDO }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
 </script>
 <script>
 {

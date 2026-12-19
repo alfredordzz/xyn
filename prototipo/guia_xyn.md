@@ -1,4 +1,4 @@
-# Guía de Xyn · edición 9.19
+# Guía de Xyn · edición 9.20
 
 Xyn es un lenguaje experimental. Sus programas se revisan antes de correr: el verificador comprueba tipos, efectos, casos completos y contratos, y prueba las propiedades con miles de casos al azar. Esta guía describe todo lo que necesitas para escribir programas en Xyn.
 
@@ -235,11 +235,32 @@ Si la propiedad falla, el contraejemplo es la lista más corta de clics que toda
 
 - En una revisión, el verificador arma los recorridos una vez y los comparte entre todas las propiedades: el caso 1 de cada propiedad usa el mismo recorrido, el caso 2 el siguiente, y así. Además recuerda lo que ya calculó cada función sin efectos, porque con los mismos valores da lo mismo. Por eso una revisión con decenas de propiedades sobre recorridos tarda alrededor de un minuto, y no hace falta partir el archivo.
 - En un módulo con `# numeros: flotante`, el verificador puede revisar las propiedades sobre el JavaScript que corre en la página, en vez del intérprete: traduce el módulo con sus propiedades y las corre en el navegador de línea de comandos. Una revisión que tarda un minuto en el intérprete tarda unos segundos así. Cuando una propiedad falla, el verificador repite ese caso en el intérprete: si el intérprete también falla, simplifica el contraejemplo como siempre; si no, avisa que el intérprete y el JavaScript no coinciden, porque eso es un error del traductor y no del programa.
+- Una propiedad sin variables es un caso fijo: se escribe sin `para todo` y se revisa una sola vez. Sirve para un caso armado a mano, en el que importa un detalle:
+
+      propiedad "los 19 hallazgos de la especificación"
+          hs = hallazgos_de(materiales_base(), proveedores_base())
+          largo(hs) == 19 y largo([h para h en hs si h.severidad == "Alta"]) == 6
+
+  No le pongas una variable que no usas (`para todo z: Bool`) para poder escribirla: así se revisaría 300 veces lo mismo.
 - El cuerpo de una propiedad es un bloque, como el de una función: puede nombrar valores intermedios con `nombre = expresión`, y la última línea es la afirmación, que debe ser `Bool`.
 - Un número puede llevar su rango: `para todo d: Flotante entre 1 y 5`. El verificador solo arma valores dentro del rango, casi siempre los extremos y los enteros, y al simplificar un contraejemplo no se sale de él. Los límites pueden ser números o constantes.
 - Un registro o un número armado al azar puede no tener sentido para la herramienta (una cantidad negativa, un material que no existe). Si la regla solo vale para valores con sentido, usa un rango, o descarta los demás con `o`, como en el primer ejemplo (`k > 0 o ...`). Si la afirmación llama una función con `requiere`, también hay que descartar los valores que no lo cumplen: un contrato roto cuenta como falla.
 - Lo que la herramienta muestra en un número también es una regla: un indicador como «órdenes con faltante» o «tarimas por salir» decide lo que hace quien la usa. Escribe una propiedad para cada indicador, igual que para el reparto o las existencias.
 - Compara contra un cálculo propio, no contra la función que pruebas: si la propiedad usa la misma función, un error en ella rompe los dos lados por igual y la propiedad sigue pasando.
+
+## Pruebas escritas aparte
+
+Las propiedades de una herramienta las suele escribir quien la escribe, y pueden compartir sus errores: si la herramienta y la propiedad usan la misma idea equivocada, la propiedad pasa. Por eso una herramienta puede recibir pruebas que escribe otro, sin ver su código.
+
+La herramienta declara en su cabecera qué funciones pueden usar esas pruebas:
+
+    # pruebas: materiales_base, proveedores_base, normalizar, hallazgos_de, indice_de
+
+Las pruebas van en un archivo aparte, solo con propiedades y las funciones y tipos auxiliares que necesiten. Se revisan pegadas a la herramienta, sin las propiedades de la herramienta: `python3 scripts/verificar_pruebas.py herramienta.xyn pruebas.xyn`. El verificador rechaza que usen algo que la herramienta no declaró: otra función, una constante o un tipo que no aparece en las firmas declaradas («`regla4` no está en la interfaz de pruebas de la herramienta»). Los tipos que aparecen en esas firmas, y los de sus campos, sí se pueden usar. `python3 scripts/interfaz_pruebas.py herramienta.xyn` escribe la interfaz para quien va a escribir las pruebas: las firmas declaradas y esos tipos, sin el resto del código.
+
+- Las funciones declaradas son una promesa: cambiarles el nombre, los parámetros o lo que significan rompe las pruebas de otros.
+- Declara las funciones que dicen lo que la especificación pide (las reglas, los cálculos), no las de dibujo.
+- Los nombres propios de las pruebas no deben chocar con los de la herramienta; empezarlos con un prefijo (`o_`) basta.
 
 ## Palabras reservadas
 

@@ -3,6 +3,7 @@
 # Revisión de datos maestros de materiales y proveedores, escrita en Xyn.
 # Todos los datos son inventados: claves, descripciones, proveedores y precios.
 # Siete reglas sobre dos tablas; los hallazgos se agrupan por dueño y se pueden marcar como revisados.
+# pruebas: materiales_base, proveedores_base, normalizar, hallazgos_de, indice_de
 # Funciones para comparar con otra implementación: hallazgos() e indice(), sin parámetros (usan los datos de la especificación).
 
 constante ANCHO: Flotante = 1240
@@ -927,81 +928,74 @@ fn r_mundo(ms: Lista[Material], ps: Lista[Proveedor]) -> Mundo
 # ================================================================ estado inicial y números a mano
 
 propiedad "estado inicial: todos los dueños y severidades, página 1, nada elegido ni revisado, revisados visibles"
-    para todo k: Flotante
-        m = mundo_inicial()
-        (m.filtro_dueno == "Todos" y m.filtro_sev == "Todas" y m.pagina == 1 y m.elegido == [] y
-         m.revisados == [] y m.ver_revisados y m.aviso == [] y largo(m.materiales) == 24 y largo(m.proveedores) == 8)
+    m = mundo_inicial()
+    (m.filtro_dueno == "Todos" y m.filtro_sev == "Todas" y m.pagina == 1 y m.elegido == [] y
+     m.revisados == [] y m.ver_revisados y m.aviso == [] y largo(m.materiales) == 24 y largo(m.proveedores) == 8)
 
 propiedad "a mano: los 19 hallazgos de la especificación, en el orden de la lista"
-    para todo k: Flotante
-        hallazgos() == [
-            r_h(3, "MAT-1002", "", "MAT-1003", "Alta", "Almacén"),
-            r_h(1, "MAT-1007", "precio", "", "Alta", "Calidad"),
-            r_h(3, "MAT-1007", "", "MAT-1019", "Alta", "Calidad"),
-            r_h(2, "MAT-1014", "proveedor", "", "Alta", "Compras"),
-            r_h(1, "MAT-1015", "proveedor", "", "Alta", "Calidad"),
-            r_h(1, "MAT-1020", "precio", "", "Alta", "Compras"),
-            r_h(4, "MAT-1001", "", "MAT-1010", "Media", "Compras"),
-            r_h(4, "MAT-1004", "", "MAT-1016", "Media", "Planeación"),
-            r_h(6, "MAT-1005", "proveedor", "", "Media", "Planeación"),
-            r_h(1, "MAT-1006", "tiempo de entrega", "", "Media", "Planeación"),
-            r_h(4, "MAT-1006", "", "MAT-1008", "Media", "Planeación"),
-            r_h(1, "MAT-1011", "descripción", "", "Media", "Almacén"),
-            r_h(1, "MAT-1015", "parte del proveedor", "", "Media", "Calidad"),
-            r_h(1, "MAT-1015", "tiempo de entrega", "", "Media", "Calidad"),
-            r_h(1, "MAT-1020", "tiempo de entrega", "", "Media", "Compras"),
-            r_h(1, "MAT-1022", "dueño", "", "Media", "Sin dueño"),
-            r_h(7, "PRV-01", "", "PRV-05", "Media", "Compras"),
-            r_h(5, "MAT-1012", "unidad", "", "Baja", "Almacén"),
-            r_h(5, "MAT-1013", "unidad", "", "Baja", "Almacén"),
-        ]
+    hallazgos() == [
+        r_h(3, "MAT-1002", "", "MAT-1003", "Alta", "Almacén"),
+        r_h(1, "MAT-1007", "precio", "", "Alta", "Calidad"),
+        r_h(3, "MAT-1007", "", "MAT-1019", "Alta", "Calidad"),
+        r_h(2, "MAT-1014", "proveedor", "", "Alta", "Compras"),
+        r_h(1, "MAT-1015", "proveedor", "", "Alta", "Calidad"),
+        r_h(1, "MAT-1020", "precio", "", "Alta", "Compras"),
+        r_h(4, "MAT-1001", "", "MAT-1010", "Media", "Compras"),
+        r_h(4, "MAT-1004", "", "MAT-1016", "Media", "Planeación"),
+        r_h(6, "MAT-1005", "proveedor", "", "Media", "Planeación"),
+        r_h(1, "MAT-1006", "tiempo de entrega", "", "Media", "Planeación"),
+        r_h(4, "MAT-1006", "", "MAT-1008", "Media", "Planeación"),
+        r_h(1, "MAT-1011", "descripción", "", "Media", "Almacén"),
+        r_h(1, "MAT-1015", "parte del proveedor", "", "Media", "Calidad"),
+        r_h(1, "MAT-1015", "tiempo de entrega", "", "Media", "Calidad"),
+        r_h(1, "MAT-1020", "tiempo de entrega", "", "Media", "Compras"),
+        r_h(1, "MAT-1022", "dueño", "", "Media", "Sin dueño"),
+        r_h(7, "PRV-01", "", "PRV-05", "Media", "Compras"),
+        r_h(5, "MAT-1012", "unidad", "", "Baja", "Almacén"),
+        r_h(5, "MAT-1013", "unidad", "", "Baja", "Almacén"),
+    ]
 
 propiedad "a mano: 6 de 24 materiales sin hallazgo (1009, 1017, 1018, 1021, 1023, 1024): índice 25.0"
-    para todo k: Flotante
-        hs = hallazgos()
-        limpios = [mt.clave para mt en materiales_base() si no con_hallazgo(hs, mt.clave)]
-        indice() == 25 y limpios == ["MAT-1009", "MAT-1017", "MAT-1018", "MAT-1021", "MAT-1023", "MAT-1024"]
+    hs = hallazgos()
+    limpios = [mt.clave para mt en materiales_base() si no con_hallazgo(hs, mt.clave)]
+    indice() == 25 y limpios == ["MAT-1009", "MAT-1017", "MAT-1018", "MAT-1021", "MAT-1023", "MAT-1024"]
 
 propiedad "a mano: el encabezado inicial dice 25.0%, 19 hallazgos y pendientes Alta 6, Media 11, Baja 2"
-    para todo k: Flotante
-        ts = textos_en(encabezado(mundo_inicial()))
-        (junto(ts, "25.0%", "índice de calidad") y junto(ts, "19", "hallazgos") y junto(ts, "6", "pendientes Alta") y
-         junto(ts, "11", "pendientes Media") y junto(ts, "2", "pendientes Baja"))
+    ts = textos_en(encabezado(mundo_inicial()))
+    (junto(ts, "25.0%", "índice de calidad") y junto(ts, "19", "hallazgos") y junto(ts, "6", "pendientes Alta") y
+     junto(ts, "11", "pendientes Media") y junto(ts, "2", "pendientes Baja"))
 
 propiedad "a mano: pendientes por dueño: Compras 5, Planeación 4, Almacén 4, Calidad 5, Sin dueño 1"
-    para todo k: Flotante
-        ts = textos_en(filtros(mundo_inicial()))
-        (junto(ts, "Compras", "5") y junto(ts, "Planeación", "4") y junto(ts, "Almacén", "4") y
-         junto(ts, "Calidad", "5") y junto(ts, "Sin dueño", "1") y
-         alguna([t == "A 2 · M 3 · B 0" para t en ts]) y alguna([t == "A 0 · M 4 · B 0" para t en ts]) y
-         alguna([t == "A 1 · M 1 · B 2" para t en ts]) y alguna([t == "A 3 · M 2 · B 0" para t en ts]) y
-         alguna([t == "A 0 · M 1 · B 0" para t en ts]))
+    ts = textos_en(filtros(mundo_inicial()))
+    (junto(ts, "Compras", "5") y junto(ts, "Planeación", "4") y junto(ts, "Almacén", "4") y
+     junto(ts, "Calidad", "5") y junto(ts, "Sin dueño", "1") y
+     alguna([t == "A 2 · M 3 · B 0" para t en ts]) y alguna([t == "A 0 · M 4 · B 0" para t en ts]) y
+     alguna([t == "A 1 · M 1 · B 2" para t en ts]) y alguna([t == "A 3 · M 2 · B 0" para t en ts]) y
+     alguna([t == "A 0 · M 1 · B 0" para t en ts]))
 
 propiedad "a mano: la primera página tiene 14 renglones, la segunda 5, y dice «página 1 de 2»"
-    para todo k: Flotante
-        m = mundo_inicial()
-        m2 = actualizar(m, PaginaSiguiente)
-        (largo(elegibles(m)) == 14 y largo(elegibles(m2)) == 5 y m2.pagina == 2 y
-         alguna([t == "página 1 de 2" para t en textos_en(dibujar(m))]) y
-         alguna([t == "página 2 de 2" para t en textos_en(dibujar(m2))]))
+    m = mundo_inicial()
+    m2 = actualizar(m, PaginaSiguiente)
+    (largo(elegibles(m)) == 14 y largo(elegibles(m2)) == 5 y m2.pagina == 2 y
+     alguna([t == "página 1 de 2" para t en textos_en(dibujar(m))]) y
+     alguna([t == "página 2 de 2" para t en textos_en(dibujar(m2))]))
 
 # CAMBIO (guía 9.18): esta propiedad antes probaba la tabla escrita a mano. Ahora compara contra los
 # textos normalizados escritos a mano, no solo entre sí: así también falla si normalizar deja todo igual.
 # Se agregan las letras con acento (Ó, Í, Á) y un texto que no estaba en la tabla.
 propiedad "a mano: la normalización une las parejas de la especificación y pasa los acentos a mayúscula"
-    para todo k: Flotante
-        (normalizar("Placa de acero A36 1/2 pulg") == "PLACA DE ACERO A36 1/2 PULG" y
-         normalizar("placa de acero a36 1/2 pulg") == "PLACA DE ACERO A36 1/2 PULG" y
-         normalizar("Sello de flecha 45 mm") == "SELLO DE FLECHA 45 MM" y
-         normalizar("Sello de flecha 45  mm") == "SELLO DE FLECHA 45 MM" y
-         normalizar("Pintura epóxica gris") == "PINTURA EPÓXICA GRIS" y
-         normalizar("Pintura epóxica gris ") == "PINTURA EPÓXICA GRIS" y
-         normalizar("Aceros del Norte") == normalizar("aceros del norte") y
-         normalizar("Tornillería Industrial Garza") == "TORNILLERÍA INDUSTRIAL GARZA" y
-         normalizar("Empaques  Linares") == "EMPAQUES LINARES" y
-         normalizar("  tuerca   de  PRUEBA ") == "TUERCA DE PRUEBA" y
-         normalizar("   ") == "" y
-         normalizar("Filtro de aire FA-30") != normalizar("Filtro de aceite FX-10"))
+    (normalizar("Placa de acero A36 1/2 pulg") == "PLACA DE ACERO A36 1/2 PULG" y
+     normalizar("placa de acero a36 1/2 pulg") == "PLACA DE ACERO A36 1/2 PULG" y
+     normalizar("Sello de flecha 45 mm") == "SELLO DE FLECHA 45 MM" y
+     normalizar("Sello de flecha 45  mm") == "SELLO DE FLECHA 45 MM" y
+     normalizar("Pintura epóxica gris") == "PINTURA EPÓXICA GRIS" y
+     normalizar("Pintura epóxica gris ") == "PINTURA EPÓXICA GRIS" y
+     normalizar("Aceros del Norte") == normalizar("aceros del norte") y
+     normalizar("Tornillería Industrial Garza") == "TORNILLERÍA INDUSTRIAL GARZA" y
+     normalizar("Empaques  Linares") == "EMPAQUES LINARES" y
+     normalizar("  tuerca   de  PRUEBA ") == "TUERCA DE PRUEBA" y
+     normalizar("   ") == "" y
+     normalizar("Filtro de aire FA-30") != normalizar("Filtro de aceite FX-10"))
 
 # CAMBIO (guía 9.18): antes decía «o el texto no cambia», porque la tabla dejaba igual cualquier texto que
 # no conocía. Ahora la afirmación vale para todo texto, sin esa salida, y además pide que no quede ninguna
@@ -1054,19 +1048,17 @@ propiedad "regla 4: escribir las descripciones de la especificación de otra for
         r_de_regla(hallazgos_de(cambiados, proveedores_base()), 4) == r_de_regla(hallazgos(), 4)
 
 propiedad "a mano: elegir el duplicado seguro MAT-1007 muestra los dos materiales completos y su estado"
-    para todo k: Flotante
-        h = r_h(3, "MAT-1007", "", "MAT-1019", "Alta", "Calidad")
-        ts = textos_en(panel(actualizar(mundo_inicial(), Elegir(h))))
-        (alguna([t == "Material MAT-1007" para t en ts]) y alguna([t == "Material MAT-1019" para t en ts]) y
-         alguna([t == "Descripción: «Pintura epóxica gris »" para t en ts]) y
-         alguna([t == "Precio: 0 (falta)" para t en ts]) y alguna([t == "Estado: pendiente" para t en ts]))
+    h = r_h(3, "MAT-1007", "", "MAT-1019", "Alta", "Calidad")
+    ts = textos_en(panel(actualizar(mundo_inicial(), Elegir(h))))
+    (alguna([t == "Material MAT-1007" para t en ts]) y alguna([t == "Material MAT-1019" para t en ts]) y
+     alguna([t == "Descripción: «Pintura epóxica gris »" para t en ts]) y
+     alguna([t == "Precio: 0 (falta)" para t en ts]) y alguna([t == "Estado: pendiente" para t en ts]))
 
 propiedad "a mano: elegir el proveedor repetido muestra los dos proveedores"
-    para todo k: Flotante
-        h = r_h(7, "PRV-01", "", "PRV-05", "Media", "Compras")
-        ts = textos_en(panel(actualizar(mundo_inicial(), Elegir(h))))
-        (alguna([t == "Proveedor PRV-01" para t en ts]) y alguna([t == "Nombre: «aceros del norte»" para t en ts]) y
-         alguna([t == "Dueño: Compras" para t en ts]))
+    h = r_h(7, "PRV-01", "", "PRV-05", "Media", "Compras")
+    ts = textos_en(panel(actualizar(mundo_inicial(), Elegir(h))))
+    (alguna([t == "Proveedor PRV-01" para t en ts]) y alguna([t == "Nombre: «aceros del norte»" para t en ts]) y
+     alguna([t == "Dueño: Compras" para t en ts]))
 
 # ================================================================ las reglas contra el cálculo propio
 
@@ -1262,9 +1254,8 @@ propiedad "filtrar cambia el filtro, vuelve a la página 1 y no toca marcas ni e
         bien_d y bien_s
 
 propiedad "a mano: un material con todo vacío da los siete campos, Alta primero y luego en el orden de la especificación"
-    para todo k: Flotante
-        mt = mat("MAT-9000", "", "", "", "", 0, 0, "", "Activo")
-        [h.campo para h en hallazgos_de([mt], [])] == ["proveedor", "precio", "descripción", "unidad", "parte del proveedor", "dueño", "tiempo de entrega"]
+    mt = mat("MAT-9000", "", "", "", "", 0, 0, "", "Activo")
+    [h.campo para h en hallazgos_de([mt], [])] == ["proveedor", "precio", "descripción", "unidad", "parte del proveedor", "dueño", "tiempo de entrega"]
 
 propiedad "regla 1: los campos Media de un material salen en el orden de la especificación, no en orden alfabético"
     para todo a: Bool, b: Bool, c: Bool, d: Bool, e: Bool

@@ -45,7 +45,7 @@ const t0 = Date.now();
 Xyn.propiedades.forEach((p, k) => {
   const plan = datos.propiedades[k];
   let falla = null;
-  for (let i = 0; i < datos.casos; i++) {
+  for (let i = 0; i < (plan.vars.length ? datos.casos : 1); i++) {
     const args = [];
     let roto = null;
     for (let j = 0; j < plan.vars.length; j++) {
@@ -164,7 +164,7 @@ def revisar(fuente, casos=300, semilla=2026, locale='es'):
 if __name__ == '__main__':
     t = time.time()
     out, s_props, s_node = revisar(open(sys.argv[1]).read(), casos=int(sys.argv[2]) if len(sys.argv) > 2 else 300)
-    fallan = [o for o in out if o[1]]
+    fallan = [o for o in out if o[1] is not None]
     for texto, f, acuerdo in fallan:
         print('FALLA', texto, '|', acuerdo, '|', f)
     print(f'{len(out)} propiedades, {len(out) - len(fallan)} pasan · propiedades en Node {s_props:.1f} s · total {time.time() - t:.1f} s')

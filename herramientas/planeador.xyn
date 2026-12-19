@@ -798,8 +798,7 @@ propiedad "una orden aérea sin firmas no está lista"
         q < 0 o estado(mundo_inicial(), orden("SO-9", "C", "KT-115", q, 1, 0, Aereo, verdadero, verdadero)) != Lista
 
 propiedad "deshacer después de cualquier cambio regresa las órdenes"
-    para todo x: Flotante
-        deshacer(actualizar(mundo_inicial(), Editar("SO-4103", CantidadMas))).ordenes == mundo_inicial().ordenes
+    deshacer(actualizar(mundo_inicial(), Editar("SO-4103", CantidadMas))).ordenes == mundo_inicial().ordenes
 
 # ---- reglas del negocio: funciones auxiliares de las propiedades
 # Estas funciones vuelven a escribir cada regla con un cálculo propio, para no comparar
@@ -1318,8 +1317,7 @@ propiedad "las tarimas de una orden son la suma por renglón, redondeada hacia a
         [tarimas(m, od) para od en m.ordenes ++ [x]] == [esperadas_tarimas(m, od) para od en m.ordenes ++ [x]]
 
 propiedad "SO-4103 al inicio ocupa 6 tarimas: 4 de KT-115 y 2 de CP-400"
-    para todo k: Flotante
-        todos([tarimas(mundo_inicial(), od) == 6 para od en con_folio(mundo_inicial(), "SO-4103")]) y largo(con_folio(mundo_inicial(), "SO-4103")) == 1
+    todos([tarimas(mundo_inicial(), od) == 6 para od en con_folio(mundo_inicial(), "SO-4103")]) y largo(con_folio(mundo_inicial(), "SO-4103")) == 1
 
 propiedad "las tarimas del día solo cuentan las órdenes pendientes de ese día"
     para todo r: Recorrido, d: Flotante
@@ -1344,11 +1342,10 @@ propiedad "+ y − de día mueven la orden un día, entre lunes y la próxima se
         todos([chequeo_mover(m, od, DiaMas, 1) y chequeo_mover(m, od, DiaMenos, -1) para od en m.ordenes])
 
 propiedad "un viernes pasa a la próxima semana y de ahí regresa al viernes"
-    para todo k: Flotante
-        m = actualizar(mundo_inicial(), Editar("SO-4109", DiaMas))
-        m2 = actualizar(m, Editar("SO-4109", DiaMas))
-        m3 = actualizar(m, Editar("SO-4109", DiaMenos))
-        [od.dia para od en con_folio(m, "SO-4109")] == [6] y solo_aviso(m, m2) y [od.dia para od en con_folio(m3, "SO-4109")] == [5] y nombre_dia(6) == "Próxima semana"
+    m = actualizar(mundo_inicial(), Editar("SO-4109", DiaMas))
+    m2 = actualizar(m, Editar("SO-4109", DiaMas))
+    m3 = actualizar(m, Editar("SO-4109", DiaMenos))
+    [od.dia para od en con_folio(m, "SO-4109")] == [6] y solo_aviso(m, m2) y [od.dia para od en con_folio(m3, "SO-4109")] == [5] y nombre_dia(6) == "Próxima semana"
 
 propiedad "los botones de cantidad cambian 10 piezas del primer renglón, sin bajar de cero, y no tocan lo demás"
     para todo r: Recorrido
@@ -1471,17 +1468,15 @@ propiedad "deshacer revierte por completo un embarque parcial"
         todos([chequeo_deshacer(m, od, EmbarcarParcial) para od en m.ordenes])
 
 propiedad "al inicio SO-4108 embarca parcialmente las 100 piezas de CP-400 que le quedan y deja 300 en SO-4108-R"
-    para todo k: Flotante
-        m = actualizar(mundo_inicial(), Editar("SO-4108", EmbarcarParcial))
-        sale = con_folio(m, "SO-4108")
-        queda = con_folio(m, "SO-4108-R")
-        [od.renglones para od en sale] == [[Renglon { sku: "CP-400", cantidad: 100 }]] y [od.embarcada para od en sale] == [verdadero] y [od.renglones para od en queda] == [[Renglon { sku: "CP-400", cantidad: 300 }]] y [od.embarcada para od en queda] == [falso] y [od.secuencia para od en queda] == [8.5] y [od.dia para od en queda] == [4] y hay(m, "CP-400") == 1000
+    m = actualizar(mundo_inicial(), Editar("SO-4108", EmbarcarParcial))
+    sale = con_folio(m, "SO-4108")
+    queda = con_folio(m, "SO-4108-R")
+    [od.renglones para od en sale] == [[Renglon { sku: "CP-400", cantidad: 100 }]] y [od.embarcada para od en sale] == [verdadero] y [od.renglones para od en queda] == [[Renglon { sku: "CP-400", cantidad: 300 }]] y [od.embarcada para od en queda] == [falso] y [od.secuencia para od en queda] == [8.5] y [od.dia para od en queda] == [4] y hay(m, "CP-400") == 1000
 
 # Lo que se muestra
 
 propiedad "los días se llaman de lunes a viernes, y el 6 es la próxima semana"
-    para todo k: Flotante
-        [nombre_dia(d) para d en [1, 2, 3, 4, 5, 6]] == ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Próxima semana"]
+    [nombre_dia(d) para d en [1, 2, 3, 4, 5, 6]] == ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Próxima semana"]
 
 propiedad "la tarjeta muestra el primer material, +N si hay más renglones, el total de piezas y el modo"
     para todo r: Recorrido
@@ -1489,8 +1484,7 @@ propiedad "la tarjeta muestra el primer material, +N si hay más renglones, el t
         todos([aparece(dibujar(m), texto_material(od) ++ " · " ++ texto(piezas(od)) ++ " pz · " ++ modo_corto(od.modo)) para od en m.ordenes si od.dia <= 5 y unica(m, od)])
 
 propiedad "al inicio la tarjeta de SO-4103 dice KT-115 +1 · 700 pz · Terr."
-    para todo k: Flotante
-        aparece(dibujar(mundo_inicial()), "KT-115 +1 · 700 pz · Terr.")
+    aparece(dibujar(mundo_inicial()), "KT-115 +1 · 700 pz · Terr.")
 
 propiedad "cada orden tiene una sola zona para seleccionarla: su tarjeta de lunes a viernes, o su ficha en la sección de la próxima semana"
     para todo r: Recorrido
@@ -1522,9 +1516,8 @@ propiedad "el encabezado cuenta las órdenes listas, bloqueadas, embarcadas y la
 # Datos de ejemplo
 
 propiedad "los datos de ejemplo: cada orden con un renglón, salvo SO-4103 con KT-115 600 y CP-400 100"
-    para todo k: Flotante
-        m = mundo_inicial()
-        largo(m.ordenes) == 10 y [od.renglones para od en con_folio(m, "SO-4103")] == [[Renglon { sku: "KT-115", cantidad: 600 }, Renglon { sku: "CP-400", cantidad: 100 }]] y todos([largo(od.renglones) == 1 para od en m.ordenes si od.folio != "SO-4103"]) y todos([no od.embarcada y od.pfa == Pfa { gerente: falso, jefe: falso, director: falso } para od en m.ordenes]) y m.cambios == [] y m.fotos == [] y m.siguiente == 1
+    m = mundo_inicial()
+    largo(m.ordenes) == 10 y [od.renglones para od en con_folio(m, "SO-4103")] == [[Renglon { sku: "KT-115", cantidad: 600 }, Renglon { sku: "CP-400", cantidad: 100 }]] y todos([largo(od.renglones) == 1 para od en m.ordenes si od.folio != "SO-4103"]) y todos([no od.embarcada y od.pfa == Pfa { gerente: falso, jefe: falso, director: falso } para od en m.ordenes]) y m.cambios == [] y m.fotos == [] y m.siguiente == 1
 
 
 # ---------------------------------------------------------------- reglas corregidas en la edición 4

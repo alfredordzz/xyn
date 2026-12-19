@@ -2,6 +2,7 @@
 # numeros: flotante
 # Pronóstico de demanda de refacciones, escrito en Xyn.
 # Todos los datos son inventados: refacciones, claves y cantidades.
+# pruebas: refacciones_base, pronosticos, medidas
 # 36 meses de historia (enero 2024 = mes 1 ... diciembre 2026 = mes 36) y 6 meses de pronóstico (37 a 42).
 # α y β se guardan en décimas (1 a 9) para que subir y bajar de 0.1 en 0.1 no acumule error de punto flotante.
 
@@ -136,6 +137,12 @@ fn mundo_inicial() -> Mundo
 
 # ---- datos de la refacción elegida
 
+# Para las pruebas escritas aparte: las tres refacciones de la especificación.
+fn refacciones_base() -> Lista[Refaccion]
+    efectos: ninguno
+=
+    mundo_inicial().refacciones
+
 fn refaccion_de(m: Mundo) -> Lista[Refaccion]
     efectos: ninguno
 =
@@ -223,6 +230,8 @@ fn estacional(d: Lista[Flotante]) -> Lista[Punto]
 =
     [Punto { mes: k + 13, valor: x } para x, k en d si k + 13 <= TOTAL_MESES]
 
+# Los pronósticos a un paso de cada mes en que el método existe (meses 2 a 36) y los de los meses 37 a 42,
+# en orden de mes. α y β van en décimas: alfa10 = 3 es α = 0.3. n solo lo usa el promedio móvil.
 fn pronosticos(d: Lista[Flotante], metodo: Metodo, n: Flotante, alfa10: Flotante, beta10: Flotante) -> Lista[Punto]
     efectos: ninguno
     requiere: n >= 1
@@ -268,6 +277,7 @@ fn promedio(xs: Lista[Flotante]) -> Flotante
 =
     si largo(xs) == 0 entonces 0 sino suma(xs) / largo(xs)
 
+# MAPE (en porcentaje), MAE y sesgo de los pronósticos en los meses de prueba, 31 a 36.
 fn medidas(d: Lista[Flotante], pts: Lista[Punto]) -> Medidas
     efectos: ninguno
 =
@@ -941,9 +951,8 @@ fn fila_esperada(m: Mundo, d: Lista[Flotante], t: Flotante) -> Lista[Texto]
 # ================================================================ estado y botones
 
 propiedad "estado inicial: FX-10, promedio móvil, n 3, α 0.3, β 0.1, ajuste visible, sin aviso"
-    para todo k: Flotante
-        m = mundo_inicial()
-        m.sel == "FX-10" y m.metodo == Movil y m.n == 3 y m.alfa10 == 3 y m.beta10 == 1 y m.ajuste y m.aviso == [] y [r.clave para r en m.refacciones] == ["FX-10", "BD-22", "SL-05"] y todas([largo(r.demanda) == 36 para r en m.refacciones])
+    m = mundo_inicial()
+    m.sel == "FX-10" y m.metodo == Movil y m.n == 3 y m.alfa10 == 3 y m.beta10 == 1 y m.ajuste y m.aviso == [] y [r.clave para r en m.refacciones] == ["FX-10", "BD-22", "SL-05"] y todas([largo(r.demanda) == 36 para r en m.refacciones])
 
 propiedad "los parámetros nunca salen de sus rangos: n de 2 a 12, α y β de 0.1 a 0.9, en pasos enteros"
     para todo r: Recorrido
@@ -1095,59 +1104,49 @@ propiedad "con demanda en línea recta, Holt la sigue sin error con cualquier α
 # ================================================================ números a mano (calculados aparte)
 
 propiedad "a mano: FX-10 con promedio móvil de 3, F(31) = (493 + 586 + 573) / 3, F(4) = 455 y F(37) a F(42) = (508 + 523 + 490) / 3 = 507"
-    para todo k: Flotante
-        pts = pron_de(con_ref("FX-10", Movil, 3, 3, 1))
-        iguales(valores_mes(pts, 31), [550.6666666667]) y [p.valor para p en futuro_de(pts)] == [507, 507, 507, 507, 507, 507] y valores_mes(pts, 3) == [] y valores_mes(pts, 4) == [455]
+    pts = pron_de(con_ref("FX-10", Movil, 3, 3, 1))
+    iguales(valores_mes(pts, 31), [550.6666666667]) y [p.valor para p en futuro_de(pts)] == [507, 507, 507, 507, 507, 507] y valores_mes(pts, 3) == [] y valores_mes(pts, 4) == [455]
 
 propiedad "a mano: BD-22 con suavizamiento simple α 0.3, F(2) = 158, F(3) = 159.2, F(31) = 129.342168, F(42) = 117.324173"
-    para todo k: Flotante
-        pts = pron_de(con_ref("BD-22", Simple, 3, 3, 1))
-        iguales(valores_mes(pts, 2), [158]) y iguales(valores_mes(pts, 3), [159.2]) y todas([abs(f - 129.3421684742) <= 0.000001 para f en valores_mes(pts, 31)]) y todas([abs(f - 117.324173) <= 0.000001 para f en valores_mes(pts, 42)]) y largo(valores_mes(pts, 42)) == 1
+    pts = pron_de(con_ref("BD-22", Simple, 3, 3, 1))
+    iguales(valores_mes(pts, 2), [158]) y iguales(valores_mes(pts, 3), [159.2]) y todas([abs(f - 129.3421684742) <= 0.000001 para f en valores_mes(pts, 31)]) y todas([abs(f - 117.324173) <= 0.000001 para f en valores_mes(pts, 42)]) y largo(valores_mes(pts, 42)) == 1
 
 propiedad "a mano: SL-05 con Holt α 0.3 β 0.1, F(2) = 104, F(3) = 2·104 − 82 = 126, F(37) = 100.388119 y F(42) = 96.314076"
-    para todo k: Flotante
-        pts = pron_de(con_ref("SL-05", Holt, 3, 3, 1))
-        iguales(valores_mes(pts, 2), [104]) y iguales(valores_mes(pts, 3), [126]) y todas([abs(f - 96.31407601) <= 0.000001 para f en valores_mes(pts, 42)]) y todas([abs(f - 100.388119) <= 0.000001 para f en valores_mes(pts, 37)]) y largo(valores_mes(pts, 37)) == 1
+    pts = pron_de(con_ref("SL-05", Holt, 3, 3, 1))
+    iguales(valores_mes(pts, 2), [104]) y iguales(valores_mes(pts, 3), [126]) y todas([abs(f - 96.31407601) <= 0.000001 para f en valores_mes(pts, 42)]) y todas([abs(f - 100.388119) <= 0.000001 para f en valores_mes(pts, 37)]) y largo(valores_mes(pts, 37)) == 1
 
 propiedad "a mano: FX-10 estacional, F(13) = 445 y los meses 37 a 42 son 583, 549, 629, 493, 586, 573"
-    para todo k: Flotante
-        pts = pron_de(con_ref("FX-10", Estacional, 3, 3, 1))
-        valores_mes(pts, 13) == [445] y valores_mes(pts, 12) == [] y [p.valor para p en futuro_de(pts)] == [583, 549, 629, 493, 586, 573]
+    pts = pron_de(con_ref("FX-10", Estacional, 3, 3, 1))
+    valores_mes(pts, 13) == [445] y valores_mes(pts, 12) == [] y [p.valor para p en futuro_de(pts)] == [583, 549, 629, 493, 586, 573]
 
 propiedad "a mano: encabezado inicial de FX-10: MAPE 5.1%, MAE 25.4, sesgo +20.0, total 3042"
-    para todo k: Flotante
-        ts = textos_en(encabezado(mundo_inicial()))
-        junto(ts, "5.1%", "MAPE (jul a dic 2026)") y junto(ts, "25.4", "MAE (piezas)") y junto(ts, "+20.0", "sesgo (piezas)") y junto(ts, "3042", "total ene a jun 2027 (piezas)") y alguna([t == "Promedio móvil n 3" para t en ts]) y alguna([t == "FX-10 · Filtro de aceite FX-10" para t en ts])
+    ts = textos_en(encabezado(mundo_inicial()))
+    junto(ts, "5.1%", "MAPE (jul a dic 2026)") y junto(ts, "25.4", "MAE (piezas)") y junto(ts, "+20.0", "sesgo (piezas)") y junto(ts, "3042", "total ene a jun 2027 (piezas)") y alguna([t == "Promedio móvil n 3" para t en ts]) y alguna([t == "FX-10 · Filtro de aceite FX-10" para t en ts])
 
 propiedad "a mano: SL-05 estacional: MAPE 12.6%, MAE 12.2, sesgo -10.5, total 809"
-    para todo k: Flotante
-        ts = textos_en(encabezado(con_ref("SL-05", Estacional, 3, 3, 1)))
-        junto(ts, "12.6%", "MAPE (jul a dic 2026)") y junto(ts, "12.2", "MAE (piezas)") y junto(ts, "-10.5", "sesgo (piezas)") y junto(ts, "809", "total ene a jun 2027 (piezas)")
+    ts = textos_en(encabezado(con_ref("SL-05", Estacional, 3, 3, 1)))
+    junto(ts, "12.6%", "MAPE (jul a dic 2026)") y junto(ts, "12.2", "MAE (piezas)") y junto(ts, "-10.5", "sesgo (piezas)") y junto(ts, "809", "total ene a jun 2027 (piezas)")
 
 propiedad "a mano: BD-22 con Holt α 0.3 β 0.1: MAPE 14.5%, MAE 16.7, sesgo +2.8, total 653"
-    para todo k: Flotante
-        ts = textos_en(encabezado(con_ref("BD-22", Holt, 3, 3, 1)))
-        junto(ts, "14.5%", "MAPE (jul a dic 2026)") y junto(ts, "16.7", "MAE (piezas)") y junto(ts, "+2.8", "sesgo (piezas)") y junto(ts, "653", "total ene a jun 2027 (piezas)") y alguna([t == "Holt α 0.3 β 0.1" para t en ts])
+    ts = textos_en(encabezado(con_ref("BD-22", Holt, 3, 3, 1)))
+    junto(ts, "14.5%", "MAPE (jul a dic 2026)") y junto(ts, "16.7", "MAE (piezas)") y junto(ts, "+2.8", "sesgo (piezas)") y junto(ts, "653", "total ene a jun 2027 (piezas)") y alguna([t == "Holt α 0.3 β 0.1" para t en ts])
 
 propiedad "a mano: el mejor método es simple α 0.1 en FX-10, Holt α 0.1 β 0.2 en BD-22 y estacional en SL-05; con demanda constante todos empatan en 0 y gana móvil n 2"
-    para todo k: Flotante
-        fx = actualizar(mundo_inicial(), PedirMejor)
-        bd = actualizar(mundo_inicial() con { sel: "BD-22" }, PedirMejor)
-        sl = actualizar(mundo_inicial() con { sel: "SL-05" }, PedirMejor)
-        plano = actualizar(con_demanda(mundo_inicial() con { metodo: Holt, n: 7 }, [100 para j en rango(36)]), PedirMejor)
-        plano.metodo == Movil y plano.n == 2 y fx.metodo == Simple y fx.alfa10 == 1 y bd.metodo == Holt y bd.alfa10 == 1 y bd.beta10 == 2 y sl.metodo == Estacional y junto(textos_en(encabezado(fx)), "3.7%", "MAPE (jul a dic 2026)") y junto(textos_en(encabezado(bd)), "12.2%", "MAPE (jul a dic 2026)") y texto_metodo(bd) == "Holt α 0.1 β 0.2"
+    fx = actualizar(mundo_inicial(), PedirMejor)
+    bd = actualizar(mundo_inicial() con { sel: "BD-22" }, PedirMejor)
+    sl = actualizar(mundo_inicial() con { sel: "SL-05" }, PedirMejor)
+    plano = actualizar(con_demanda(mundo_inicial() con { metodo: Holt, n: 7 }, [100 para j en rango(36)]), PedirMejor)
+    plano.metodo == Movil y plano.n == 2 y fx.metodo == Simple y fx.alfa10 == 1 y bd.metodo == Holt y bd.alfa10 == 1 y bd.beta10 == 2 y sl.metodo == Estacional y junto(textos_en(encabezado(fx)), "3.7%", "MAPE (jul a dic 2026)") y junto(textos_en(encabezado(bd)), "12.2%", "MAPE (jul a dic 2026)") y texto_metodo(bd) == "Holt α 0.1 β 0.2"
 
 propiedad "a mano: la tabla inicial dice jul 2026, 520, 551, 30.7 en el mes 31 y ene 2027, 507 en el 37"
-    para todo k: Flotante
-        textos_columna(mundo_inicial(), 31) == ["jul 2026", "520", "551", "30.7"] y textos_columna(mundo_inicial(), 37) == ["ene 2027", "507"]
+    textos_columna(mundo_inicial(), 31) == ["jul 2026", "520", "551", "30.7"] y textos_columna(mundo_inicial(), 37) == ["ene 2027", "507"]
 
 propiedad "a mano: el eje de FX-10 inicial llega a 700 (629 · 1.1 = 691.9) y el de BD-22 a 200 (163 · 1.1 = 179.3); con demanda constante de 500, a 550, y de 1500, a 1650 (1.1 · 1500 da 1650.0000000000002 en flotante)"
-    para todo k: Flotante
-        g = [t para t en textos_en(grafica(mundo_inicial())) si t == "0" o t == "175" o t == "350" o t == "525" o t == "700"]
-        bd = [t para t en textos_en(grafica(mundo_inicial() con { sel: "BD-22" })) si t == "0" o t == "50" o t == "100" o t == "150" o t == "200"]
-        quinientos = con_demanda(mundo_inicial(), [500 para j en rango(36)])
-        mil_quinientos = con_demanda(mundo_inicial(), [1500 para j en rango(36)])
-        tope(quinientos) == 550 y tope(mil_quinientos) == 1650 y tope(mundo_inicial()) == 700 y g == ["0", "175", "350", "525", "700"] y bd == ["0", "50", "100", "150", "200"]
+    g = [t para t en textos_en(grafica(mundo_inicial())) si t == "0" o t == "175" o t == "350" o t == "525" o t == "700"]
+    bd = [t para t en textos_en(grafica(mundo_inicial() con { sel: "BD-22" })) si t == "0" o t == "50" o t == "100" o t == "150" o t == "200"]
+    quinientos = con_demanda(mundo_inicial(), [500 para j en rango(36)])
+    mil_quinientos = con_demanda(mundo_inicial(), [1500 para j en rango(36)])
+    tope(quinientos) == 550 y tope(mil_quinientos) == 1650 y tope(mundo_inicial()) == 700 y g == ["0", "175", "350", "525", "700"] y bd == ["0", "50", "100", "150", "200"]
 
 # ================================================================ el encabezado: un número, una propiedad
 

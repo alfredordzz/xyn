@@ -625,6 +625,17 @@ class P:
                 self.i += 1
                 return ('acum', estado, inicio, cuerpo, var, fuente, n)
             primero = self.expr()
+            if self.es('kw', 'para') and self.ver(1)[0] == 'name' and self.es('op', '(', 2):
+                # [h para Elegir(h) en zonas]: solo los elementos de ese caso, con sus datos
+                self.i += 1
+                pat = self.patron(); self.tomar('kw', 'en')
+                fuente = self.expr(); filtro = None
+                if self.es('kw', 'si'):
+                    self.i += 1; filtro = self.expr()
+                if not self.es('op', ']'):
+                    raise ErrorCompilacion(f'línea {n}: un recorrido con un caso termina después de su filtro: no lleva «por» ni otro «para»')
+                self.i += 1
+                return ('pcomp', primero, pat, fuente, filtro, n)
             if self.es('kw', 'para'):
                 self.i += 1
                 var, pos = self.var_recorrido(); self.tomar('kw', 'en')
@@ -1174,6 +1185,34 @@ class Verificador:
             if not compatible(ti, tc):
                 self.err(n, f'el estado «{estado}» empieza como {nombre_tipo(ti)} y el paso siguiente da {nombre_tipo(tc)}; deben ser del mismo tipo')
             return ('Lista', unir(ti, tc)), ef | ec
+        if k == 'pcomp':
+            cuerpo, pat, fuente, filtro, n = e[1:6]
+            tf, ef = self.expr(fuente, env, ret)
+            env2 = dict(env)
+            elem = tf[1] if tf and tf[0] == 'Lista' and len(tf) > 1 else COMODIN
+            if tf not in (None, COMODIN) and tf[0] != 'Lista':
+                self.err(n, f'«para ... en» recorre una Lista, no {nombre_tipo(tf)}')
+            elif pat[0] != 'ctor':
+                self.err(n, 'en «para Caso(...) en» va un caso con sus datos entre paréntesis, como Elegir(h)')
+            elif elem not in (None, COMODIN) and pat[1] not in self.tipos.get(elem[0], ()):
+                self.err(n, f'«{pat[1]}» no es un caso de {nombre_tipo(elem)}')
+            else:
+                tipos_a = self.ctor_args.get(pat[1], ())
+                if pat[1] not in self.ctor_tipo:
+                    self.err(n, f'«{pat[1]}» no es un caso de ningún tipo')
+                elif len(tipos_a) != len(pat[2]):
+                    self.err(n, f'«{pat[1]}» lleva {len(tipos_a)} datos y el patrón tiene {len(pat[2])}')
+                for sub, ta in zip(pat[2], tipos_a):
+                    if sub[0] != 'nombre' or sub[1] in self.ctor_tipo:
+                        self.err(n, 'en un recorrido, los datos del caso se toman con nombres o «_»; para elegir por valor usa el filtro «si»')
+                    elif sub[1] != '_':
+                        env2[sub[1]] = ta
+            tc, ec = self.expr(cuerpo, env2, ret)
+            if filtro is not None:
+                tfi, efi = self.expr(filtro, env2, ret); ec |= efi
+                if tfi not in (None, COMODIN) and tfi != ('Bool',):
+                    self.err(n, f'el filtro de «para ... en ... si» debe ser Bool, no {nombre_tipo(tfi)}')
+            return ('Lista', tc), ef | ec
         if k == 'par':
             cuerpo, v1, f1, v2, f2, filtro, n = e[1:8]
             env2 = dict(env); ef = set()
@@ -1575,6 +1614,13 @@ class Interprete:
             s_ = self.ev(e[2], env); salida = [s_]
             for x in self.ev(e[5], env):
                 s_ = self.ev(e[3], {**env, e[1]: s_, e[4]: x}); salida.append(s_)
+            return salida
+        if k == 'pcomp':
+            salida = []
+            for x in self.ev(e[3], env):
+                env2 = dict(env)
+                if self.casa(e[2], x, env2) and (e[4] is None or self.ev(e[4], env2)):
+                    salida.append(self.ev(e[1], env2))
             return salida
         if k == 'par':
             salida = []

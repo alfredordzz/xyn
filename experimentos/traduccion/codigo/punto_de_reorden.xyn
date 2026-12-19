@@ -1,0 +1,261 @@
+# registro: produccion
+# numeros: flotante
+
+# Punto de reorden con demandas que caducan. Datos inventados.
+#
+# Cada número dice de dónde viene: el inventario es medido, el tránsito
+# reportado y la demanda supuesta. Lo leído «aunque vencido» o en la rama
+# Vencido es vencido, y una cuenta toma el origen más débil de lo que usa.
+#
+# La vigencia vive en el dato: el campo demanda vale 30 días desde calculada.
+# m.demanda no se puede leer suelto; se abre con «segun m.demanda al HOY» y el
+# compilador exige atender Vigente y Vencido. La única lectura de una demanda
+# vencida a propósito es la de la cobertura, escrita a la vista con
+# «aunque vencido». Renovar la fecha con «con» sin dar una demanda nueva no
+# compila.
+
+constante HOY: Flotante = 355
+constante SIN_DEMANDA: Flotante = 999
+constante DIAS_MAXIMO: Flotante = 30
+constante DIAS_VIGILAR: Flotante = 7
+
+tipo Material = { clave: Texto, descripcion: Texto, inventario: Flotante medido, transito: Flotante reportado, demanda: Flotante supuesto vale 30 dias desde calculada, entrega: Flotante, seguridad: Flotante, lote: Flotante, precio: Flotante, calculada: Flotante }
+tipo Fila = { clave: Texto, estado: Texto supuesto, cobertura: Flotante vencido, cantidad: Flotante supuesto, valor: Flotante supuesto, vencida: Bool }
+tipo Resumen = { pedir: Flotante, vigilar: Flotante, bien: Flotante, revisar: Flotante, valor_total: Flotante }
+
+fn materiales_base() -> Lista[Material]
+    efectos: ninguno
+=
+    [
+        Material { clave: "RF-101", descripcion: "Rodamiento 6205", inventario: 120, transito: 0, demanda: 8, entrega: 10, seguridad: 5, lote: 50, precio: 92, calculada: 350 },
+        Material { clave: "RF-102", descripcion: "Sello de flecha 45 mm", inventario: 40, transito: 60, demanda: 6, entrega: 14, seguridad: 4, lote: 20, precio: 61, calculada: 320 },
+        Material { clave: "RF-103", descripcion: "Filtro de aceite FX-10", inventario: 300, transito: 0, demanda: 12, entrega: 7, seguridad: 3, lote: 24, precio: 185, calculada: 355 },
+        Material { clave: "RF-104", descripcion: "Banda BD-22", inventario: 15, transito: 0, demanda: 2, entrega: 20, seguridad: 10, lote: 10, precio: 310, calculada: 300 },
+        Material { clave: "RF-105", descripcion: "Tornillo M12 x 40", inventario: 2000, transito: 500, demanda: 150, entrega: 5, seguridad: 2, lote: 500, precio: 4.2, calculada: 352 },
+        Material { clave: "RF-106", descripcion: "Grasa de litio EP2", inventario: 0, transito: 0, demanda: 0, entrega: 12, seguridad: 5, lote: 6, precio: 74, calculada: 340 },
+        Material { clave: "RF-107", descripcion: "Pintura epóxica gris", inventario: 18, transito: 12, demanda: 3, entrega: 12, seguridad: 3, lote: 4, precio: 410, calculada: 290 },
+        Material { clave: "RF-108", descripcion: "Empaque de cartón 40 x 30", inventario: 900, transito: 0, demanda: 60, entrega: 5, seguridad: 2, lote: 100, precio: 12.5, calculada: 349 },
+        Material { clave: "RF-109", descripcion: "Arandela plana 1/2", inventario: 3000, transito: 0, demanda: 40, entrega: 7, seguridad: 3, lote: 1000, precio: 0.6, calculada: 351 },
+        Material { clave: "RF-110", descripcion: "Cinta de empaque", inventario: 55, transito: 30, demanda: 9, entrega: 5, seguridad: 2, lote: 12, precio: 28, calculada: 330 },
+        Material { clave: "RF-111", descripcion: "Solera de acero 2 x 1/4", inventario: 70, transito: 0, demanda: 4, entrega: 15, seguridad: 5, lote: 10, precio: 55, calculada: 310 },
+        Material { clave: "RF-112", descripcion: "Tuerca M12", inventario: 400, transito: 600, demanda: 100, entrega: 5, seguridad: 2, lote: 250, precio: 1.8, calculada: 353 },
+    ]
+
+# ---------------------------------------------------------------------------
+# Vigencia
+# ---------------------------------------------------------------------------
+
+fn vencida(m: Material) -> Bool
+    efectos: ninguno
+=
+    segun m.demanda al HOY
+        Vigente(_) -> falso
+        Vencido(_, _) -> verdadero
+
+# ---------------------------------------------------------------------------
+# Reglas. Las que calculan un pedido reciben la demanda ya abierta (d) y
+# aceptan datos hasta «supuesto»: un número que venga de una demanda vencida,
+# o de algo calculado con ella como la cobertura, no compila al pasarlo.
+# ---------------------------------------------------------------------------
+
+fn posicion(m: Material) -> Flotante
+    efectos: ninguno
+=
+    m.inventario + m.transito
+
+fn reorden_con(m: Material, d: Flotante supuesto) -> Flotante
+    efectos: ninguno
+=
+    d * (m.entrega + m.seguridad)
+
+fn estado_con(m: Material, d: Flotante supuesto) -> Texto
+    efectos: ninguno
+=
+    rop = reorden_con(m, d)
+    si d == 0
+        "Bien"
+    sino si posicion(m) <= rop
+        "Pedir ya"
+    sino si posicion(m) <= rop + d * DIAS_VIGILAR
+        "Vigilar"
+    sino
+        "Bien"
+
+fn redondear_a_lote(x: Flotante, lote: Flotante) -> Flotante
+    efectos: ninguno
+=
+    si lote <= 0 entonces techo(x) sino techo(x / lote) * lote
+
+fn cantidad_con(m: Material, d: Flotante supuesto) -> Flotante
+    efectos: ninguno
+=
+    tope = reorden_con(m, d) + d * DIAS_MAXIMO
+    si estado_con(m, d) == "Pedir ya" entonces redondear_a_lote(tope - posicion(m), m.lote) sino 0
+
+# Con una demanda vencida no hay punto de reorden: da 0.
+fn reorden(m: Material) -> Flotante supuesto
+    efectos: ninguno
+    asegura: resultado == 0 o no vencida(m)
+=
+    segun m.demanda al HOY
+        Vigente(d) -> reorden_con(m, d)
+        Vencido(_, _) -> 0
+
+fn maximo(m: Material) -> Flotante supuesto
+    efectos: ninguno
+    asegura: resultado == 0 o no vencida(m)
+=
+    segun m.demanda al HOY
+        Vigente(d) -> reorden_con(m, d) + d * DIAS_MAXIMO
+        Vencido(_, _) -> 0
+
+# La cobertura se calcula aun con la demanda vencida (y la fila se marca).
+fn cobertura(m: Material) -> Flotante
+    efectos: ninguno
+=
+    d = m.demanda aunque vencido
+    si d == 0 entonces SIN_DEMANDA sino posicion(m) / d
+
+fn estado_de(m: Material) -> Texto supuesto
+    efectos: ninguno
+    asegura: (resultado == "Revisar dato") == vencida(m)
+=
+    segun m.demanda al HOY
+        Vigente(d) -> estado_con(m, d)
+        Vencido(_, _) -> "Revisar dato"
+
+fn cantidad_a_pedir(m: Material) -> Flotante supuesto
+    efectos: ninguno
+    asegura: resultado == 0 o no vencida(m)
+=
+    segun m.demanda al HOY
+        Vigente(d) -> cantidad_con(m, d)
+        Vencido(_, _) -> 0
+
+fn fila_de(m: Material) -> Fila
+    efectos: ninguno
+    asegura: resultado.vencida == vencida(m) y (resultado.cantidad == 0 o no resultado.vencida)
+=
+    q = cantidad_a_pedir(m)
+    Fila {
+        clave: m.clave,
+        estado: estado_de(m),
+        cobertura: cobertura(m),
+        cantidad: q,
+        valor: q * m.precio,
+        vencida: vencida(m),
+    }
+
+fn revision(ms: Lista[Material]) -> Lista[Fila]
+    efectos: ninguno
+    asegura: todas([f.cantidad == 0 y f.valor == 0 para f en resultado si f.vencida])
+=
+    [fila_de(m) para m en ms por cobertura(m), m.clave]
+
+fn contar(fs: Lista[Fila], estado: Texto) -> Flotante
+    efectos: ninguno
+=
+    largo([f para f en fs si f.estado == estado])
+
+fn resumen(ms: Lista[Material]) -> Resumen
+    efectos: ninguno
+=
+    fs = revision(ms)
+    Resumen {
+        pedir: contar(fs, "Pedir ya"),
+        vigilar: contar(fs, "Vigilar"),
+        bien: contar(fs, "Bien"),
+        revisar: contar(fs, "Revisar dato"),
+        valor_total: suma([f.valor para f en fs]),
+    }
+
+# ---------------------------------------------------------------------------
+# Propiedades
+# ---------------------------------------------------------------------------
+
+fn p_mat(inv: Flotante, tr: Flotante, dem: Flotante, ent: Flotante, seg: Flotante, lote: Flotante, dia: Flotante) -> Material
+    efectos: ninguno
+=
+    Material { clave: "P-1", descripcion: "prueba", inventario: inv, transito: tr, demanda: dem, entrega: ent, seguridad: seg, lote: lote, precio: 10, calculada: dia }
+
+fn p_fila(fs: Lista[Fila], clave: Texto) -> Lista[Fila]
+    efectos: ninguno
+=
+    [f para f en fs si f.clave == clave]
+
+propiedad "la caducidad: cuatro demandas vencidas en los datos base"
+    [m.clave para m en materiales_base() si vencida(m)] == ["RF-102", "RF-104", "RF-107", "RF-111"]
+
+propiedad "frontera de vigencia: 325 vale, 324 está vencida"
+    no vencida(p_mat(1, 0, 1, 1, 1, 1, 325)) y vencida(p_mat(1, 0, 1, 1, 1, 1, 324))
+
+propiedad "lo más importante: la cantidad a pedir no depende de una demanda vencida"
+    para todo inv: Flotante entre 0 y 3000, dem: Flotante entre 0 y 200, otra: Flotante entre 0 y 200, ent: Flotante entre 1 y 30, lote: Flotante entre 1 y 500, dia: Flotante entre 1 y 324
+        m = p_mat(inv, 0, dem, ent, 3, lote, dia)
+        cantidad_a_pedir(m) == 0 y cantidad_a_pedir(m con { demanda: otra }) == 0 y estado_de(m con { demanda: otra }) == "Revisar dato"
+
+propiedad "una demanda vencida nunca produce valor de pedido en la revisión ni en el resumen"
+    para todo ms: Lista[Material]
+        fs = revision(ms)
+        r = resumen(ms)
+        vencidos = [m para m en ms si vencida(m)]
+        (todas([f.cantidad == 0 y f.valor == 0 para f en fs si f.vencida]) y
+            r.revisar == largo(vencidos) y
+            casi_igual(r.valor_total, suma([q * m.precio para m, q en ms, [cantidad_a_pedir(x) para x en ms] si no vencida(m)])))
+
+propiedad "cambiar las demandas vencidas no cambia el resumen"
+    para todo ms: Lista[Material], otra: Flotante entre 0 y 500
+        cambiados = [si vencida(m) entonces m con { demanda: otra } sino m para m en ms]
+        a = resumen(ms)
+        b = resumen(cambiados)
+        a.pedir == b.pedir y a.vigilar == b.vigilar y a.revisar == b.revisar y casi_igual(a.valor_total, b.valor_total)
+
+propiedad "punto de reorden y máximo según la regla; 0 con demanda vencida"
+    para todo dem: Flotante entre 0 y 200, ent: Flotante entre 0 y 30, seg: Flotante entre 0 y 15, dia: Flotante entre 1 y 365
+        m = p_mat(10, 0, dem, ent, seg, 1, dia)
+        si dia < 325
+            reorden(m) == 0 y maximo(m) == 0
+        sino
+            reorden(m) == dem * (ent + seg) y maximo(m) == dem * (ent + seg) + dem * 30
+
+propiedad "cobertura: posición entre demanda, 999 sin demanda, también si está vencida"
+    para todo inv: Flotante entre 0 y 3000, tr: Flotante entre 0 y 1000, dem: Flotante entre 0 y 200, dia: Flotante entre 1 y 365
+        m = p_mat(inv, tr, dem, 5, 2, 10, dia)
+        esperada = si dem == 0 entonces 999 sino (inv + tr) / dem
+        cobertura(m) == esperada
+
+propiedad "cantidad para Pedir ya: múltiplo del lote que alcanza el máximo sin pasarse un lote"
+    para todo inv: Flotante entre 0 y 3000, tr: Flotante entre 0 y 1000, dem: Flotante entre 1 y 200, ent: Flotante entre 1 y 30, seg: Flotante entre 0 y 10, lote: Flotante entre 1 y 500, dia: Flotante entre 325 y 365
+        m = p_mat(inv, tr, dem, ent, seg, lote, dia)
+        q = cantidad_a_pedir(m)
+        pos = inv + tr
+        rop = dem * (ent + seg)
+        tope = rop + dem * 30
+        si pos <= rop
+            n = q / lote
+            casi_igual(n, redondear(n, 0)) y pos + q >= tope - 0.000001 * tope y pos + q < tope + lote
+        sino
+            q == 0
+
+propiedad "estado según la regla, contado aparte"
+    para todo inv: Flotante entre 0 y 3000, dem: Flotante entre 0 y 200, ent: Flotante entre 0 y 30, seg: Flotante entre 0 y 10, dia: Flotante entre 1 y 365
+        m = p_mat(inv, 0, dem, ent, seg, 10, dia)
+        rop = dem * (ent + seg)
+        esperado = si dia < 325 entonces "Revisar dato" sino si dem == 0 entonces "Bien" sino si inv <= rop entonces "Pedir ya" sino si inv <= rop + dem * 7 entonces "Vigilar" sino "Bien"
+        estado_de(m) == esperado
+
+propiedad "revisión ordenada por cobertura y luego por clave, una fila por material"
+    para todo ms: Lista[Material]
+        fs = revision(ms)
+        pares = [a.cobertura < b.cobertura o (a.cobertura == b.cobertura y a.clave <= b.clave) para a, b en fs, ultimos(fs, largo(fs) - 1)]
+        largo(fs) == largo(ms) y todas(pares)
+
+propiedad "los datos base, calculados a mano"
+    fs = revision(materiales_base())
+    r = resumen(materiales_base())
+    (p_fila(fs, "RF-101") == [Fila { clave: "RF-101", estado: "Pedir ya", cobertura: 15, cantidad: 250, valor: 23000, vencida: falso }] y
+        p_fila(fs, "RF-102") == [Fila { clave: "RF-102", estado: "Revisar dato", cobertura: 100 / 6, cantidad: 0, valor: 0, vencida: verdadero }] y
+        p_fila(fs, "RF-104") == [Fila { clave: "RF-104", estado: "Revisar dato", cobertura: 7.5, cantidad: 0, valor: 0, vencida: verdadero }] y
+        p_fila(fs, "RF-107") == [Fila { clave: "RF-107", estado: "Revisar dato", cobertura: 10, cantidad: 0, valor: 0, vencida: verdadero }] y
+        p_fila(fs, "RF-111") == [Fila { clave: "RF-111", estado: "Revisar dato", cobertura: 17.5, cantidad: 0, valor: 0, vencida: verdadero }] y
+        r == Resumen { pedir: 1, vigilar: 2, bien: 5, revisar: 4, valor_total: 23000 })

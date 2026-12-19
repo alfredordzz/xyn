@@ -315,7 +315,7 @@ Los orígenes van de más firme a menos: `medido` (se contó), `reportado` (algu
 
 Marca los campos que vienen de fuera y los resultados que alguien va a usar para decidir (una cantidad a pedir, un estado). Un número que nadie reporta ni pasa a otra función marcada no se revisa. Y el origen sigue a los datos, no a la intención: un número escrito a mano (`demanda: 2`) es medido aunque alguien lo haya copiado de un dato vencido; eso lo atrapan las propiedades, no el compilador.
 
-
+## Búsquedas (forma en prueba)
 
 Una propiedad pide que algo valga siempre; una búsqueda pide valores con los que algo se cumple. Se escribe como una propiedad, con `buscar` y `con` en lugar de `propiedad` y `para todo`:
 
@@ -326,7 +326,7 @@ Una propiedad pide que algo valga siempre; una búsqueda pide valores con los qu
 
 `python3 scripts/buscar.py programa.xyn` dice cuántas combinaciones cumplen y la primera. Si todas las variables tienen rango con límites enteros y las combinaciones caben en 20,000, las prueba todas, de menor a mayor, con números enteros; si no, prueba 2,000 valores al azar, que casi nunca encuentran una lista larga con una forma precisa.
 
-
+## Pruebas escritas aparte
 
 Las propiedades de una herramienta las suele escribir quien la escribe, y pueden compartir sus errores: si la herramienta y la propiedad usan la misma idea equivocada, la propiedad pasa. Por eso una herramienta puede recibir pruebas que escribe otro, sin ver su código.
 

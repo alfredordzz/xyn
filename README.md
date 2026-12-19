@@ -1,10 +1,10 @@
 # Xyn
 
-Xyn es un lenguaje de programación experimental, diseñado como una interlingua entre lenguajes de programación y probado con agentes que lo aprenden solo con su guía. Este repositorio tiene el prototipo, sus cuatro herramientas de ejemplo, las pruebas y los documentos que cuentan su desarrollo.
+Xyn es un lenguaje de programación experimental, diseñado como una interlingua entre lenguajes de programación y probado con agentes que lo aprenden solo con su guía. Este repositorio tiene el prototipo, sus cinco herramientas de ejemplo, las pruebas y los documentos que cuentan su desarrollo.
 
 ## Carpeta de trabajo
 
-Estado al 18 de diciembre de 2026: edición 9.25 del prototipo, cinco herramientas, ensayos 2 a 34 y «La lengua común» v14. Todos los datos de las herramientas son inventados.
+Estado al 19 de diciembre de 2026: edición 9.25 del prototipo, cinco herramientas, ensayos 2 a 34 y «La lengua común» v15, con el diccionario de Xyn en su anexo E. Todos los datos de las herramientas son inventados.
 
 ## Qué hay
 
@@ -18,7 +18,7 @@ Estado al 18 de diciembre de 2026: edición 9.25 del prototipo, cinco herramient
 | `corpus/` | 300 programas distintos escritos desde la edición 2 (los duplicados se quitaron); son la base de la regresión |
 | `pruebas/` | `regresion.py` y la versión anterior del intérprete en `anterior/` |
 | `scripts/` | `actualizar_pagina.py`, `verificar_cli.py`, `comparar.py`, `toc.py` y la plantilla de los ensayos en `ensayo/` |
-| `documentos/` | «La lengua común» en PDF y sus fuentes en `lengua_comun/`; los ensayos 2 a 24 en `ensayos/` |
+| `documentos/` | «La lengua común» en PDF y sus fuentes en `lengua_comun/`; los ensayos 2 a 34 en `ensayos/` |
 
 ## Páginas (artefactos)
 
@@ -46,7 +46,7 @@ Python 3.11 o más nuevo y Node.js 18 o más nuevo. Las páginas y los ensayos u
 
 ## Siguiente paso
 
-`experimentos/plan.md` ordena nueve ideas para empujar los límites del lenguaje, en tres fases. La fase 1 tiene resultados en `experimentos/piloto/` (Queneau y Perec) y la fase 2 en `experimentos/fase2/` (buscar, Funes, Rayuela y Hofstadter); la edición 9.21 agrega `buscar` y `scripts/buscar.py`. La 9.22 deja que `y`, `o` y la coma continúen la línea y agrega `cuando` a las propiedades; un piloto nuevo (`experimentos/piloto/programas_922/`) ya no tropieza con eso. La 9.23 agrega `casi_igual` y casos con números chicos para llegar a las fronteras (`experimentos/fronteras/`: 16 → 19 de 23 errores sembrados atrapados por propiedades al azar). La fase 3 empezó en `experimentos/fase3/` con un diseño en papel y dos sondas: la prosa audita pero no lee mejor, y los escenarios no necesitan una forma nueva. La 9.24 pone la vigencia en el campo (`vale 30 dias desde calculada`, `segun x al HOY`, `aunque vencido`): 9 de 9 descuidos atrapados (`experimentos/fase3/vigencia/`). La 9.25 agrega el origen de cada número (`medido`, `reportado`, `supuesto`, `vencido`) y cierra esas dos formas; de 36 formas de esquivar que inventó un agente quedan 5, cuatro de ellas números copiados a mano (`experimentos/fase3/origen/`). Lo siguiente: decidir qué de la fase 3 se queda en la forma estable y actualizar «La lengua común».
+`experimentos/plan.md` ordena nueve ideas para empujar los límites del lenguaje, en tres fases. La fase 1 tiene resultados en `experimentos/piloto/` (Queneau y Perec) y la fase 2 en `experimentos/fase2/` (buscar, Funes, Rayuela y Hofstadter); la edición 9.21 agrega `buscar` y `scripts/buscar.py`. La 9.22 deja que `y`, `o` y la coma continúen la línea y agrega `cuando` a las propiedades; un piloto nuevo (`experimentos/piloto/programas_922/`) ya no tropieza con eso. La 9.23 agrega `casi_igual` y casos con números chicos para llegar a las fronteras (`experimentos/fronteras/`: 16 → 19 de 23 errores sembrados atrapados por propiedades al azar). La fase 3 empezó en `experimentos/fase3/` con un diseño en papel y dos sondas: la prosa audita pero no lee mejor, y los escenarios no necesitan una forma nueva. La 9.24 pone la vigencia en el campo (`vale 30 dias desde calculada`, `segun x al HOY`, `aunque vencido`): 9 de 9 descuidos atrapados (`experimentos/fase3/vigencia/`). La 9.25 agrega el origen de cada número (`medido`, `reportado`, `supuesto`, `vencido`) y cierra esas dos formas; de 36 formas de esquivar que inventó un agente quedan 5, cuatro de ellas números copiados a mano (`experimentos/fase3/origen/`). «La lengua común» v15 recoge las ediciones 9.18 a 9.25 y agrega un diccionario de Xyn. Lo siguiente: decidir qué de la fase 3 se queda en la forma estable.
 
 La edición 9.20 agregó propiedades fijas (sin «para todo») y la interfaz de pruebas: una herramienta declara `# pruebas: f, g` en su cabecera, `scripts/interfaz_pruebas.py` escribe la hoja para quien revisa y `scripts/verificar_pruebas.py` revisa pruebas escritas aparte sin dejarlas usar nada más. Datos maestros y pronóstico tienen pruebas ocultas en `herramientas/pruebas_ocultas/`; `scripts/medir_pruebas.py <herramienta>` mide qué errores sembrados atrapan. Lo que piden ahora los revisores: ver un valor mientras escriben pruebas, rangos para los elementos de una lista en `para todo` y enteros en `entre`. Pendiente de antes: varios casos en un mismo recorrido.
 

@@ -1,0 +1,22 @@
+planeador trampa_barra_con_piezas | pasa | compila: 155 funciones revisadas
+planeador trampa_boton_cantidad_mueve_dia | no compila | NO COMPILA: línea 473: «mover» espera «delta» en dias y recibe pz
+planeador trampa_cantidad_cuenta_renglones | propiedad | compila: 155 funciones revisadas
+planeador trampa_dia_contra_secuencia | propiedad | compila: 155 funciones revisadas
+planeador trampa_dia_y_cantidad_cruzados_literales | propiedad | compila: 155 funciones revisadas
+planeador trampa_faltante_suma_tarimas | no compila | NO COMPILA: línea 299: resta pz con tarimas: las unidades no coinciden
+planeador trampa_indicador_tarimas_con_piezas | propiedad | compila: 155 funciones revisadas
+planeador trampa_por_tarima_con_fecha | no compila | NO COMPILA: línea 248: «por_tarima» promete un resultado en pz/tarimas y da dias
+planeador trampa_propiedad_compara_tarimas_con_piezas | no compila | NO COMPILA: línea 1588: compara tarimas con pz: las unidades no coinciden
+planeador trampa_recuento_guarda_dia | no compila | NO COMPILA: línea 648: «a_mano» se mide en pz y recibe dias
+planeador trampa_tarimas_multiplica | no compila | NO COMPILA: línea 377: «tarimas» promete un resultado en tarimas y da pz^2/tarimas
+planeador trampa_tarimas_sin_dividir | no compila | NO COMPILA: línea 377: «tarimas» promete un resultado en tarimas y da pz
+liberacion trampa_armables_sin_dividir | no compila | NO COMPILA: línea 403: «min» junta ud con pz: las unidades no coinciden
+liberacion trampa_columna_suma_piezas_de_componente | pasa | compila: 119 funciones revisadas
+liberacion trampa_cubre_todo_sin_dividir_en_propiedad | no compila | NO COMPILA: línea 1425: «cantidad» se mide en ud y recibe pz
+liberacion trampa_dia_contra_prioridad | propiedad | compila: 119 funciones revisadas
+liberacion trampa_dia_mas_con_paso_de_cantidad | no compila | NO COMPILA: línea 491: «cambiar_dia» espera «delta» en dias y recibe ud
+liberacion trampa_habra_suma_dias_de_llegada | no compila | NO COMPILA: línea 313: suma pz con dias: las unidades no coinciden
+liberacion trampa_necesita_olvida_lista | no compila | NO COMPILA: línea 263: «necesita» promete un resultado en pz y da ud
+liberacion trampa_necesita_suma_en_vez_de_multiplicar | no compila | NO COMPILA: línea 266: suma ud con pz/ud: las unidades no coinciden
+liberacion trampa_parte_nueva_cruzada | no compila | NO COMPILA: línea 666: «a_mano» se mide en pz y recibe dias
+liberacion trampa_vencido_con_semana_en_dias | propiedad | compila: 119 funciones revisadas

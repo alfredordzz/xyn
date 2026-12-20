@@ -213,7 +213,17 @@ class P:
         decl = []
         self.saltar_nl()
         while not self.es('EOF'):
-            if self.es('kw', 'tipo'):
+            if self.ver()[0] == 'name' and self.ver()[1] == 'unidad' and self.ver(1)[0] == 'name':
+                n = self.ver()[2]; self.i += 1
+                nombres = [self.tomar('name')[1]]
+                while self.es('op', ','):
+                    self.i += 1; nombres.append(self.tomar('name')[1])
+                self.tomar('NL')
+                self.unidades = set(getattr(self, 'unidades', set())) | set(nombres)
+                decl.append(('unidades', tuple(nombres), n))
+            elif self.es('kw', 'tipo'):
+                self.unidades_pend = []
+                self.unidades_ctor_pend = []
                 self.vigencias_pend = []
                 self.origenes_pend = []
                 self.relojes_pend = []
@@ -227,9 +237,17 @@ class P:
                     decl.append(('vigencia', decl[-1][1], tuple(self.vigencias_pend), decl[-1][-1]))
                 if self.origenes_pend:
                     decl.append(('origen_campos', decl[-2 if self.vigencias_pend else -1][1], tuple(self.origenes_pend), decl[-1][-1]))
+                nombre_tipo_dec = next(d for d in reversed(decl) if d[0] in ('registro', 'tipo'))[1]
+                if self.unidades_pend:
+                    decl.append(('unidad_campos', nombre_tipo_dec, tuple(self.unidades_pend)))
+                if self.unidades_ctor_pend:
+                    decl.append(('unidad_ctor', nombre_tipo_dec, tuple(self.unidades_ctor_pend)))
             elif self.es('kw', 'fn'):
                 self.origenes_fn = ({}, None)
+                self.unidades_fn = ({}, None)
                 decl.append(self.fn())
+                if self.unidades_fn[0] or self.unidades_fn[1] is not None:
+                    decl.append(('unidad_fn', decl[-1][1], tuple(self.unidades_fn[0].items()), self.unidades_fn[1]))
                 if self.origenes_fn[0] or self.origenes_fn[1] is not None:
                     decl.append(('origen_fn', decl[-1][1], tuple(self.origenes_fn[0].items()), self.origenes_fn[1], decl[-1][-1]))
             elif self.es('kw', 'propiedad'):
@@ -254,9 +272,13 @@ class P:
             elif self.es('kw', 'constante'):
                 n = self.tomar('kw', 'constante')[2]
                 nombre = self.tomar('name')[1]; self.tomar('op', ':')
-                t = self.tipo_expr(); self.tomar('op', '=')
+                t = self.tipo_expr()
+                u = self.unidad_opcional()
+                self.tomar('op', '=')
                 e = self.expr(); self.tomar('NL')
                 decl.append(('const', nombre, t, e, n))
+                if u is not None:
+                    decl.append(('unidad_const', nombre, u))
             else:
                 tk = self.ver()
                 raise ErrorCompilacion(f'línea {tk[2]}: declaración inesperada {tk[1]!r}')
@@ -280,6 +302,9 @@ class P:
                 self.i += 1
                 while not self.es('op', ')'):
                     ts.append(self.tipo_expr())
+                    u = self.unidad_opcional()
+                    if u is not None and hasattr(self, 'unidades_ctor_pend'):
+                        self.unidades_ctor_pend.append((ctors[-1], len(ts) - 1, u))
                     o = self.origen_opcional()
                     if o is not None and hasattr(self, 'ctor_marcas_pend'):
                         self.ctor_marcas_pend.append((ctors[-1], len(ts) - 1, o))
@@ -299,6 +324,24 @@ class P:
             return tk[1]
         return self.tomar('name')[1]
 
+    def unidad_opcional(self):
+        # «Flotante pz», «Flotante pz/dias»: en qué se mide un número (las unidades se declaran con «unidad»)
+        interna = getattr(self, 'u_interna', None)
+        self.u_interna = None
+        tk = self.ver()
+        if interna is not None and not (tk[0] == 'name' and tk[1] in getattr(self, 'unidades', ())):
+            return interna
+        if tk[0] == 'name' and tk[1] in getattr(self, 'unidades', ()):
+            self.i += 1
+            arriba, abajo = [tk[1]], []
+            while self.es('op', '/') or self.es('op', '*'):
+                sig = self.ver(1)
+                if not (sig[0] == 'name' and sig[1] in self.unidades):
+                    break
+                (abajo if self.ver()[1] == '/' else arriba).append(sig[1]); self.i += 2
+            return u_norm(arriba, abajo)
+        return None
+
     def origen_opcional(self):
         # «Flotante medido», «Flotante reportado», «Flotante supuesto»: de dónde viene un número
         tk = self.ver()
@@ -313,6 +356,9 @@ class P:
         while not self.es('op', '}'):
             cn = self.nombre_campo(); self.tomar('op', ':')
             campos.append((cn, self.tipo_expr()))
+            u = self.unidad_opcional()
+            if u is not None and hasattr(self, 'unidades_pend'):
+                self.unidades_pend.append((cn, u))
             o = self.origen_opcional()
             if o is not None and hasattr(self, 'origenes_pend'):
                 self.origenes_pend.append((cn, o))
@@ -357,6 +403,9 @@ class P:
         if self.es('op', '['):
             self.i += 1
             args = [self.tipo_expr()]
+            u = self.unidad_opcional()
+            if u is not None:
+                self.u_interna = u          # «Lista[Flotante pz]»: la lista se mide en lo que miden sus elementos
             while self.es('op', ','):
                 self.i += 1; args.append(self.tipo_expr())
             self.tomar('op', ']')
@@ -373,6 +422,9 @@ class P:
             pt = None
             if self.es('op', ':'):
                 self.i += 1; pt = self.tipo_expr()
+                u = self.unidad_opcional()
+                if u is not None and hasattr(self, 'unidades_fn'):
+                    self.unidades_fn[0][pn] = u
                 o = self.origen_opcional()
                 if o is not None and hasattr(self, 'origenes_fn'):
                     self.origenes_fn[0][pn] = o
@@ -383,6 +435,9 @@ class P:
         ret = None
         if self.es('op', '->'):
             self.i += 1; ret = self.tipo_expr()
+            u = self.unidad_opcional()
+            if u is not None and hasattr(self, 'unidades_fn'):
+                self.unidades_fn = (self.unidades_fn[0], u)
             o = self.origen_opcional()
             if o is not None and hasattr(self, 'origenes_fn'):
                 self.origenes_fn = (self.origenes_fn[0], o)
@@ -919,6 +974,30 @@ def libres_de(pat, ctores):
     if pat[0] in ('ok', 'error'):
         return libres_de(pat[1], ctores)
     return pat[0] == 'plista'
+# ---------------------------------------------------------------- unidades
+def u_norm(arriba, abajo=()):
+    exp = {}
+    for x in arriba:
+        exp[x] = exp.get(x, 0) + 1
+    for x in abajo:
+        exp[x] = exp.get(x, 0) - 1
+    return tuple(sorted((k, v) for k, v in exp.items() if v))
+
+def u_mul(a, b, signo=1):
+    exp = dict(a)
+    for k, v in b:
+        exp[k] = exp.get(k, 0) + signo * v
+    return tuple(sorted((k, v) for k, v in exp.items() if v))
+
+def u_texto(u):
+    if u is None or u == 'LIT':
+        return 'sin unidad conocida'
+    if u == ():
+        return 'sin unidad'
+    arriba = '·'.join(k if v == 1 else f'{k}^{v}' for k, v in u if v > 0) or '1'
+    abajo = '·'.join(k if v == -1 else f'{k}^{-v}' for k, v in u if v < 0)
+    return arriba + ('/' + abajo if abajo else '')
+
 # efectos que no tocan el exterior pero se declaran: quién dice que contó y quién regresa el día
 MARCAS_COMO = {'medido': 'cuenta', 'regreso': 'regresa'}
 MARCAS = set(MARCAS_COMO.values())
@@ -1095,6 +1174,8 @@ class Verificador:
         for n, msg in analizar_origenes(decl, self.vig, self.reg_de):
             self.err(n, msg)
         self.revisar_marcas(decl)
+        for n, msg in analizar_unidades(decl, self.reg_de):
+            self.err(n, msg)
         if self.errores:
             raise ErrorCompilacion('\n'.join(self.errores))
         return self.revisiones
@@ -2536,6 +2617,244 @@ def nombres_patron(p):
         elif isinstance(x, str) and p[0] == 'plista':
             out.append(x)
     return out
+
+
+def analizar_unidades(decl, reg_de):
+    """Revisa que no se sumen, comparen ni guarden números de unidades distintas (piezas con días, por ejemplo).
+    Un número sin unidad declarada no se revisa: las unidades se pueden ir poniendo de a poco."""
+    errores = []
+    ucampos = {(d[1], cn): u for d in decl if d[0] == 'unidad_campos' for cn, u in d[2]}
+    uctor = {(c, i): u for d in decl if d[0] == 'unidad_ctor' for c, i, u in d[2]}
+    ufn = {d[1]: (dict(d[2]), d[3]) for d in decl if d[0] == 'unidad_fn'}
+    uconst = {d[1]: d[2] for d in decl if d[0] == 'unidad_const'}
+    if not (ucampos or uctor or ufn or uconst):
+        return []
+    fns = {d[1]: d for d in decl if d[0] == 'fn'}
+    vig = {}
+    for d in decl:
+        if d[0] == 'vigencia':
+            for cn, _, fecha, _ in d[2]:
+                vig[(d[1], cn)] = fecha
+    vistos_err = set()
+    def err(n, msg):
+        if (n, msg) not in vistos_err:
+            vistos_err.add((n, msg)); errores.append((n, msg))
+    def conocida(u):
+        return isinstance(u, tuple)
+    def juntar(a, b, n, que):
+        if conocida(a) and conocida(b) and a != b:
+            err(n, f'{que} {u_texto(a)} con {u_texto(b)}: las unidades no coinciden')
+            return a
+        if conocida(a):
+            return a
+        if conocida(b):
+            return b
+        return 'LIT' if a == 'LIT' and b == 'LIT' else None
+    def dim(u):
+        return () if u == 'LIT' else u
+    def mul(a, b, signo):
+        a, b = dim(a), dim(b)
+        if a is None or b is None:
+            return None
+        return u_mul(a, b, signo)
+    def linea(e):
+        return e[-1] if isinstance(e[-1], int) else 0
+    def ligar_pat(env, pat, u):
+        if not isinstance(pat, tuple) or not pat:
+            return
+        if pat[0] == 'nombre':
+            if pat[1] != '_':
+                env[pat[1]] = u
+        elif pat[0] == 'ctor':
+            for i, sp in enumerate(pat[2]):
+                ligar_pat(env, sp, uctor.get((pat[1], i)))
+        elif pat[0] == 'plista':
+            for sp in pat[1]:
+                ligar_pat(env, sp, u)
+            if len(pat) > 2 and isinstance(pat[2], str) and pat[2] != '_':
+                env[pat[2]] = u
+        elif pat[0] == 'alt':
+            for q in pat[1]:
+                ligar_pat(env, q, u)
+    resumen = {}
+    def uni(e, env):
+        if not isinstance(e, tuple) or not e:
+            return None
+        k = e[0]
+        if not isinstance(k, str):
+            for x in e:
+                uni(x, env)
+            return None
+        if k == 'num':
+            return 'LIT'
+        if k in ('str', 'bool'):
+            return None
+        if k == 'var':
+            return env.get(e[1])
+        if k == 'campo':
+            uni(e[1], env)
+            return ucampos.get((reg_de.get(id(e)), e[2]))
+        if k == 'neg':
+            return uni(e[1], env)
+        if k == 'como':
+            return uni(e[1], env)
+        if k == 'bin':
+            op, a, b = e[1], uni(e[2], env), uni(e[3], env)
+            if op in ('+', '-'):
+                return juntar(a, b, e[4], 'suma' if op == '+' else 'resta')
+            if op in ('<', '>', '<=', '>=', '==', '!='):
+                juntar(a, b, e[4], 'compara')
+                return None
+            if op == '*':
+                return mul(a, b, 1)
+            if op == '/':
+                return mul(a, b, -1)
+            return None
+        if k == 'si':
+            uni(e[1], env)
+            return juntar(uni(e[2], env), uni(e[3], env), e[4], 'una rama da')
+        if k == 'vigencia_segun':
+            _, obj, campo, hoy, (nv, cv), (nd, cd), n = e
+            uni(obj, env)
+            reg = reg_de.get(id(obj)) if isinstance(obj, tuple) and obj[:1] == ('campo',) else None
+            uc = None
+            for (r, c), u in ucampos.items():
+                if c == campo and (reg is None or r == reg):
+                    uc = u
+            fecha = next((f for (r, c), f in vig.items() if c == campo), None)
+            uf = next((u for (r, c), u in ucampos.items() if c == fecha), None) if fecha else None
+            uh = uni(hoy, env)
+            juntar(uh, uf, n, '«al» compara el día')
+            env1 = dict(env); env1[nv[0]] = uc
+            env2 = dict(env); env2[nd[0]] = uc
+            if len(nd) > 1:
+                env2[nd[1]] = uf
+            return juntar(uni(cv, env1), uni(cd, env2), n, 'una rama da')
+        if k == 'bloque':
+            env2 = dict(env); u = None
+            for st in e[1]:
+                if st and st[0] == 'asigna':
+                    env2[st[1]] = uni(st[2], env2)
+                else:
+                    u = uni(st, env2)
+            return u
+        if k in ('rec', 'con'):
+            if k == 'con':
+                uni(e[1], env)
+            reg = e[1] if k == 'rec' else reg_de.get(id(e))
+            for cn, ce in e[2]:
+                u = uni(ce, env)
+                esperado = ucampos.get((reg, cn))
+                if conocida(esperado) and conocida(u) and esperado != u:
+                    err(linea(e), f'«{cn}» se mide en {u_texto(esperado)} y recibe {u_texto(u)}')
+            return None
+        if k == 'llamada':
+            nombre, args = e[1], e[2]
+            us = [uni(a, env) for a in args]
+            if nombre in ('min', 'max', 'acotar'):
+                u = None
+                for x in us:
+                    u = juntar(u, x, e[-1], f'«{nombre}» junta')
+                return u
+            if nombre in ('abs', 'techo', 'piso', 'redondear', 'suma', 'primero', 'ultimo', 'menor_de', 'mayor_de'):
+                return us[0] if us else None
+            if nombre in fns:
+                params = fns[nombre][2]
+                decl_u = ufn.get(nombre, ({}, None))
+                for (pn, _), u in zip(params, us):
+                    esperado = decl_u[0].get(pn)
+                    if conocida(esperado) and conocida(u) and esperado != u:
+                        err(e[-1], f'«{nombre}» espera «{pn}» en {u_texto(esperado)} y recibe {u_texto(u)}')
+                if decl_u[1] is not None:
+                    return decl_u[1]
+                return resumen.get(nombre)
+            # constructor de un caso
+            for i, u in enumerate(us):
+                esperado = uctor.get((nombre, i))
+                if conocida(esperado) and conocida(u) and esperado != u:
+                    err(e[-1], f'el dato {i + 1} de «{nombre}» se mide en {u_texto(esperado)} y recibe {u_texto(u)}')
+            return None
+        if k == 'lista':
+            u = None
+            for x in e[1]:
+                u = juntar(u, uni(x, env), linea(e), 'una lista junta')
+            return u
+        if k == 'comp':
+            cuerpo, var, fuente, filtro = e[1], e[2], e[3], e[5]
+            env2 = dict(env); env2[var] = uni(fuente, env)
+            if len(e) > 6 and isinstance(e[6], str):
+                env2[e[6]] = None
+            if filtro:
+                uni(filtro, env2)
+            return uni(cuerpo, env2)
+        if k == 'acum':
+            estado, inicio, cuerpo, var, fuente = e[1:6]
+            env2 = dict(env); env2[var] = uni(fuente, env); env2[estado] = uni(inicio, env)
+            return juntar(env2[estado], uni(cuerpo, env2), e[-1], 'una acumulación junta')
+        if k == 'pcomp':
+            primero, pat, fuente, filtro = e[1:5]
+            env2 = dict(env); ligar_pat(env2, pat, uni(fuente, env))
+            if filtro:
+                uni(filtro, env2)
+            return uni(primero, env2)
+        if k == 'par':
+            primero, var, fuente, pos, fuente2, filtro = e[1:7]
+            env2 = dict(env); env2[var] = uni(fuente, env)
+            if isinstance(pos, str):
+                env2[pos] = None
+            if filtro:
+                uni(filtro, env2)
+            return uni(primero, env2)
+        if k == 'segun':
+            us = uni(e[1], env); u = None
+            for caso in e[2]:
+                env2 = dict(env); ligar_pat(env2, caso[0], us)
+                for x in caso[1:]:
+                    if isinstance(x, tuple):
+                        u = juntar(u, uni(x, env2), e[-1], 'una rama da')
+            return u
+        for x in e[1:]:
+            if isinstance(x, tuple):
+                uni(x, env)
+        return None
+    base = dict(uconst)
+    def env_de(f):
+        env = dict(base)
+        env.update({pn: ufn.get(f[1], ({}, None))[0].get(pn) for pn, _ in f[2]})
+        return env
+    # resúmenes de las funciones sin unidad declarada en su resultado
+    guardado = list(errores)
+    for _ in range(3):
+        for n, f in fns.items():
+            resumen[n] = uni(f[7], env_de(f))
+    errores[:] = guardado; vistos_err.clear()
+    for n, f in fns.items():
+        u = uni(f[7], env_de(f))
+        esperado = ufn.get(n, ({}, None))[1]
+        if conocida(esperado) and conocida(u) and esperado != u:
+            err(f[-1], f'«{n}» promete un resultado en {u_texto(esperado)} y da {u_texto(u)}')
+    # el cuerpo de las propiedades también se revisa: un error de unidades en una prueba la debilita sin avisar
+    for d in decl:
+        if d[0] in ('propiedad', 'busqueda'):
+            uni(d[3], dict(base))
+    # «vale N dias desde fecha»: N se mide en días y la fecha también, si hay unidad «dias»
+    if any(d[0] == 'unidades' and 'dias' in d[1] for d in decl):
+        dias = (('dias', 1),)
+        for d in decl:
+            if d[0] == 'vigencia':
+                for cn, n_dias, fecha, n in d[2]:
+                    u = uni(n_dias, dict(base))
+                    if conocida(u) and u != dias:
+                        err(n, f'«vale ... dias» de «{cn}» se mide en {u_texto(u)}: la vigencia se cuenta en dias')
+                    uf = ucampos.get((d[1], fecha))
+                    if conocida(uf) and uf != dias:
+                        err(n, f'«{fecha}», la fecha de «{cn}», se mide en {u_texto(uf)}: una fecha se cuenta en dias')
+    for d in decl:
+        if d[0] == 'const' and d[1] in uconst:
+            u = uni(d[3], base)
+            if conocida(u) and u != uconst[d[1]]:
+                err(d[-1], f'la constante «{d[1]}» se mide en {u_texto(uconst[d[1]])} y vale {u_texto(u)}')
+    return errores
 
 
 def analizar_origenes(decl, vig, reg_de=None):

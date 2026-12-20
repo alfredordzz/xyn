@@ -24,7 +24,9 @@ constante PANEL_ANCHO: Flotante = 272
 constante PASO_CANTIDAD: Flotante pz = 10
 # Un conteo de almacén vale 7 días; después hay que volver a contar antes de embarcar con él.
 constante VIGENCIA_CONTEO: Flotante dias = 7
-constante ULTIMO_DIA: Flotante dias = 5
+# el lunes de esta semana: los días de la tabla se cuentan desde aquí
+constante PRIMER_DIA: Flotante fecha = 1
+constante ULTIMO_DIA: Flotante fecha = 5
 # El renglón de cada conteo en el encabezado y su botón Recontar; el recuadro del recuento.
 constante CONTEO_X: Flotante = 284
 constante CONTEO_Y: Flotante = 20
@@ -62,7 +64,7 @@ tipo Orden = {
     folio: Texto,
     cliente: Texto,
     renglones: Lista[Renglon],
-    dia: Flotante dias,
+    dia: Flotante fecha,
     secuencia: Flotante,
     modo: Modo,
     ok_cliente: Bool,
@@ -76,7 +78,7 @@ tipo Existencia = {
     sku: Texto,
     descripcion: Texto,
     a_mano: Flotante pz medido vale VIGENCIA_CONTEO dias desde contado,
-    contado: Flotante dias,
+    contado: Flotante fecha,
     por_tarima: Flotante pz/tarimas,
 }
 
@@ -98,7 +100,7 @@ tipo Cambio = { numero: Flotante, folio: Texto, detalle: Texto }
 # El recuadro de un recuento abierto: la parte y la cantidad que se va formando (empieza en 0).
 tipo Recuadro = { sku: Texto, cantidad: Flotante pz }
 
-tipo Foto = { ordenes: Lista[Orden], existencias: Lista[Existencia], hoy: Flotante dias reloj }
+tipo Foto = { ordenes: Lista[Orden], existencias: Lista[Existencia], hoy: Flotante fecha reloj }
 
 tipo Accion =
     | DiaMenos
@@ -127,7 +129,7 @@ tipo Evento =
     | CancelarRecuento
 
 tipo Mundo = {
-    hoy: Flotante dias reloj,
+    hoy: Flotante fecha reloj,
     ordenes: Lista[Orden],
     existencias: Lista[Existencia],
     seleccion: Texto,
@@ -154,7 +156,7 @@ fn sin_pfa() -> Pfa
 =
     Pfa { gerente: falso, jefe: falso, director: falso }
 
-fn orden(folio: Texto, cliente: Texto, sku: Texto, cantidad: Flotante pz, dia: Flotante dias,
+fn orden(folio: Texto, cliente: Texto, sku: Texto, cantidad: Flotante pz, dia: Flotante fecha,
          secuencia: Flotante, modo: Modo, ok_cliente: Bool, ok_comercial: Bool) -> Orden
     efectos: ninguno
     requiere: cantidad >= 0 y dia >= 1 y dia <= 6
@@ -380,13 +382,13 @@ fn tarimas(m: Mundo, o: Orden) -> Flotante tarimas
 =
     suma([techo(max(0, r.cantidad) / por_tarima(m, r.sku)) para r en o.renglones])
 
-fn tarimas_del_dia(m: Mundo, d: Flotante dias) -> Flotante tarimas
+fn tarimas_del_dia(m: Mundo, d: Flotante fecha) -> Flotante tarimas
     efectos: ninguno
     asegura: resultado >= 0
 =
     suma([tarimas(m, o) para o en m.ordenes si o.dia == d y no o.embarcada])
 
-fn nombre_dia(d: Flotante dias) -> Texto
+fn nombre_dia(d: Flotante fecha) -> Texto
     efectos: ninguno
 =
     segun d
@@ -742,7 +744,7 @@ fn conteos(m: Mundo) -> Lista[Figura]
     aplanar([renglon_conteo(m, e, CONTEO_Y + k * CONTEO_PASO) para e, k en m.existencias])
 
 # El día de la semana de un día del plan: 1 a 5 de lunes a viernes, 0 el domingo de antes y 6 el sábado.
-fn dia_semana(d: Flotante dias) -> Texto
+fn dia_semana(d: Flotante fecha) -> Texto
     efectos: ninguno
 =
     segun d
@@ -756,7 +758,7 @@ fn dia_semana(d: Flotante dias) -> Texto
         otro -> "el día " ++ texto(otro)
 
 # Cuándo se contó, legible: los días -6 a -1 son de lunes a sábado de la semana pasada.
-fn cuando_se_conto(c: Flotante dias) -> Texto
+fn cuando_se_conto(c: Flotante fecha) -> Texto
     efectos: ninguno
 =
     si c < 0 y c >= -6 y piso(c) == c
@@ -843,11 +845,11 @@ fn avisos(m: Mundo) -> Lista[Figura]
               Zona(COL_X, 82, ancho, 24, CerrarAviso)]
              para t en m.aviso])
 
-fn columna(m: Mundo, d: Flotante dias) -> Lista[Figura]
+fn columna(m: Mundo, d: Flotante fecha) -> Lista[Figura]
     efectos: ninguno
     requiere: d >= 1 y d <= 5
 =
-    x = COL_X + (d - 1) * COL_PASO
+    x = COL_X + (d - PRIMER_DIA) * COL_PASO
     carga = tarimas_del_dia(m, d)
     ancho_barra = (COL_ANCHO - 24) * min(1, carga / CAPACIDAD_TARIMAS)
     color = si carga > CAPACIDAD_TARIMAS entonces ROJO sino VERDE
@@ -893,7 +895,7 @@ fn posicion(m: Mundo, o: Orden) -> Flotante
 fn tarjeta(m: Mundo, o: Orden) -> Lista[Figura]
     efectos: ninguno
 =
-    x = COL_X + (o.dia - 1) * COL_PASO + 6
+    x = COL_X + (o.dia - PRIMER_DIA) * COL_PASO + 6
     y = TABLERO_Y + 66 + posicion(m, o) * TARJETA_PASO
     e = estado(m, o)
     marco = si m.seleccion == o.folio entonces [Caja(x - 3, y - 3, COL_ANCHO - 6, TARJETA_ALTO + 6, 9, TINTA)] sino []
@@ -1257,7 +1259,7 @@ fn aparece(fs: Lista[Figura], t: Texto) -> Bool
 =
     largo([x para x en textos(fs) si x == t]) > 0
 
-fn orden_libre(folio: Texto, sku: Texto, q: Flotante pz, dia: Flotante dias, secuencia: Flotante) -> Orden
+fn orden_libre(folio: Texto, sku: Texto, q: Flotante pz, dia: Flotante fecha, secuencia: Flotante) -> Orden
     efectos: ninguno
 =
     Orden { folio: folio, cliente: "C", renglones: [Renglon { sku: sku, cantidad: q }], dia: dia, secuencia: secuencia, modo: Terrestre, ok_cliente: verdadero, ok_comercial: verdadero, pfa: Pfa { gerente: falso, jefe: falso, director: falso }, embarcada: falso }
@@ -1923,7 +1925,7 @@ propiedad "solo Avanzar día cambia el día; Deshacer lo regresa al de la foto y
 # Cálculos propios para las propiedades del recuento.
 
 # Cuándo se contó, armado de otra forma que en la herramienta: busca el día en una lista de nombres.
-fn p_cuando(c: Flotante dias) -> Texto
+fn p_cuando(c: Flotante fecha) -> Texto
     efectos: ninguno
 =
     nombres = ["el domingo", "el lunes", "el martes", "el miércoles", "el jueves", "el viernes", "el sábado"]

@@ -25,7 +25,9 @@ constante TABLERO_Y: Flotante = 112
 constante PANEL_X: Flotante = 948
 constante PANEL_ANCHO: Flotante = 272
 constante PASO_CANTIDAD: Flotante ud = 5
-constante ULTIMO_DIA: Flotante dias = 5
+# el lunes de esta semana: los días de la tabla se cuentan desde aquí
+constante PRIMER_DIA: Flotante fecha = 1
+constante ULTIMO_DIA: Flotante fecha = 5
 # Un conteo cíclico vale 10 días; después hay que volver a contar antes de liberar con él.
 constante VIGENCIA_CONTEO: Flotante dias = 10
 # Columnas de la tabla de componentes y de la bitácora (x).
@@ -62,17 +64,17 @@ tipo Componente = {
     parte: Texto,
     descripcion: Texto,
     a_mano: Flotante pz medido vale VIGENCIA_CONTEO dias desde contado,
-    contado: Flotante dias,
+    contado: Flotante fecha,
 }
 
 # Una llegada es lo que el proveedor dice que va a entregar: reportado, no contado.
-tipo Llegada = { parte: Texto, cantidad: Flotante pz reportado, dia: Flotante dias }
+tipo Llegada = { parte: Texto, cantidad: Flotante pz reportado, dia: Flotante fecha }
 
 tipo OrdenFab = {
     folio: Texto,
     producto: Texto,
     cantidad: Flotante ud,
-    dia: Flotante dias,
+    dia: Flotante fecha,
     prioridad: Flotante,
     retenida: Bool,
     liberada: Bool,
@@ -141,14 +143,14 @@ tipo Recuento = { parte: Texto, cantidad: Flotante pz }
 tipo Cambio = { numero: Flotante, folio: Texto, detalle: Texto reportado }
 
 # Deshacer regresa el día de la foto: por eso la foto guarda el día como reloj (ver notas).
-tipo Foto = { ordenes: Lista[OrdenFab], componentes: Lista[Componente], llegadas: Lista[Llegada], hoy: Flotante dias reloj }
+tipo Foto = { ordenes: Lista[OrdenFab], componentes: Lista[Componente], llegadas: Lista[Llegada], hoy: Flotante fecha reloj }
 
 tipo Mundo = {
     productos: Lista[Producto],
     ordenes: Lista[OrdenFab],
     componentes: Lista[Componente],
     llegadas: Lista[Llegada],
-    hoy: Flotante dias reloj,
+    hoy: Flotante fecha reloj,
     seleccion: Texto,
     cambios: Lista[Cambio],
     fotos: Lista[Foto],
@@ -169,7 +171,7 @@ anfitrion
 
 # ---- datos de ejemplo, todos inventados
 
-fn orden(folio: Texto, producto: Texto, cantidad: Flotante ud, dia: Flotante dias, prioridad: Flotante) -> OrdenFab
+fn orden(folio: Texto, producto: Texto, cantidad: Flotante ud, dia: Flotante fecha, prioridad: Flotante) -> OrdenFab
     efectos: ninguno
     requiere: cantidad >= 0 y dia >= 1 y dia <= ULTIMO_DIA
 =
@@ -307,7 +309,7 @@ fn por_recontar(m: Mundo, o: OrdenFab) -> Lista[Texto]
      si necesita(m, o, p) > 0 y alguna([conteo_vencido(m, c) para c en m.componentes si c.parte == p])]
 
 # Lo que habrá de una parte para una orden: lo que hay a la mano más lo que llega hasta su día.
-fn habra(m: Mundo, parte: Texto, dia: Flotante dias) -> Flotante pz vencido
+fn habra(m: Mundo, parte: Texto, dia: Flotante fecha) -> Flotante pz vencido
     efectos: ninguno
 =
     a_mano(m, parte) + suma([l.cantidad para l en m.llegadas si l.parte == parte y l.dia <= dia])
@@ -428,7 +430,7 @@ fn mover(m: Mundo, o: OrdenFab, delta: Flotante dias) -> Resultado[OrdenFab, Err
     sino
         ok(o con { dia: nuevo, prioridad: ultima_prioridad(m, nuevo) + 1 })
 
-fn ultima_prioridad(m: Mundo, dia: Flotante dias) -> Flotante
+fn ultima_prioridad(m: Mundo, dia: Flotante fecha) -> Flotante
     efectos: ninguno
 =
     max(0, mayor_de([x.prioridad para x en m.ordenes si x.dia == dia], 0))
@@ -660,7 +662,7 @@ fn avanzar_dia(m: Mundo) -> Mundo
 # Las partes que llegan y no están en la tabla, una sola vez cada una, con cero a la mano y contadas el día
 # en que llegan. Una parte cuenta solo en su primera aparición: ninguna de las anteriores
 # (primeros(partes, k)) es igual.
-fn partes_nuevas(cs: Lista[Componente], partes: Lista[Texto], dia: Flotante dias) -> Lista[Componente]
+fn partes_nuevas(cs: Lista[Componente], partes: Lista[Texto], dia: Flotante fecha) -> Lista[Componente]
     efectos: ninguno
 =
     [Componente { parte: p, descripcion: "parte nueva", a_mano: 0, contado: dia }
@@ -757,7 +759,7 @@ fn recontado(cs: Lista[Componente], c: Componente, k: Flotante, nuevo: Component
 
 # ---- lo que se dibuja
 
-fn nombre_dia(d: Flotante dias) -> Texto
+fn nombre_dia(d: Flotante fecha) -> Texto
     efectos: ninguno
 =
     segun d
@@ -862,11 +864,11 @@ fn avisos(m: Mundo) -> Lista[Figura]
               Zona(COL_X, 82, 912, 24, CerrarAviso)]
              para t en m.aviso])
 
-fn columna(m: Mundo, d: Flotante dias) -> Lista[Figura]
+fn columna(m: Mundo, d: Flotante fecha) -> Lista[Figura]
     efectos: ninguno
     requiere: d >= 1 y d <= ULTIMO_DIA
 =
-    x = COL_X + (d - 1) * COL_PASO
+    x = COL_X + (d - PRIMER_DIA) * COL_PASO
     fondo = si d < m.hoy entonces "#e4e0d7" sino "#ebe7df"
     marca = si d == m.hoy entonces "hoy" sino ""
     piezas = suma([o.cantidad para o en m.ordenes si o.dia == d y no o.liberada])
@@ -886,7 +888,7 @@ fn posicion(m: Mundo, o: OrdenFab) -> Flotante
 fn tarjeta(m: Mundo, o: OrdenFab) -> Lista[Figura]
     efectos: ninguno
 =
-    x = COL_X + (o.dia - 1) * COL_PASO + 6
+    x = COL_X + (o.dia - PRIMER_DIA) * COL_PASO + 6
     # con más de cinco órdenes en un día, las tarjetas se compactan para caber en la columna
     n = largo([z para z en m.ordenes si z.dia == o.dia])
     compacta = n > 5
@@ -996,12 +998,12 @@ fn componentes_tabla(m: Mundo) -> Lista[Figura]
 # El día de un conteo, legible: el día 1 es el lunes de esta semana, el 0 el domingo anterior, el -6 el lunes
 # de la semana pasada. Los días de esta semana van por su nombre («lunes»); los de la semana pasada, con
 # «pasado» («lunes pasado»), y los anteriores con las semanas («sábado, hace 2 sem.»).
-fn fecha_conteo(d: Flotante dias) -> Texto
+fn fecha_conteo(d: Flotante fecha) -> Texto
     efectos: ninguno
 =
     dia = piso(d)
-    semana = piso((dia - 1) / 7)
-    nombre = segun dia - 1 - 7 * semana
+    semana = piso((dia - PRIMER_DIA) / 7)
+    nombre = segun dia - PRIMER_DIA - 7 * semana
         0 -> "lunes"
         1 -> "martes"
         2 -> "miércoles"
@@ -1153,7 +1155,7 @@ fn r_a_mano(m: Mundo, parte: Texto) -> Flotante pz
 =
     suma([c.a_mano aunque vencido para c en m.componentes si c.parte == parte])
 
-fn r_disponible(m: Mundo, parte: Texto, dia: Flotante dias) -> Flotante pz
+fn r_disponible(m: Mundo, parte: Texto, dia: Flotante fecha) -> Flotante pz
     efectos: ninguno
 =
     r_a_mano(m, parte) + suma([l.cantidad para l en m.llegadas si l.parte == parte y l.dia <= dia])
@@ -1509,7 +1511,7 @@ propiedad "retener quita o pone la retención sin tocar componentes"
 
 # Cuántos renglones nuevos deja recibir en el día dia: uno por cada parte de la tabla que recibe algo y no
 # tiene ningún renglón con conteo vigente ese día (cálculo propio, con la fecha).
-fn r_renglones_nuevos(m: Mundo, dia: Flotante dias) -> Flotante
+fn r_renglones_nuevos(m: Mundo, dia: Flotante fecha) -> Flotante
     efectos: ninguno
 =
     partes = [c.parte para c en m.componentes]

@@ -1012,6 +1012,10 @@ class Verificador:
             for x in nodos(d):
                 if x and x[0] == 'vigencia_segun':
                     hoy = x[3]
+                    # «al m.hoy + n» pregunta por un día que viene (n un número o constante no negativos): es más estricto que hoy
+                    if hoy[0] == 'bin' and hoy[1] == '+' and ((hoy[3][0] == 'num' and float(hoy[3][1]) >= 0) or
+                            (hoy[3][0] == 'var' and hoy[3][1] in self.consts and hoy[3][1] not in locales and not (isinstance(self.consts.get(hoy[3][1]), tuple) and self.consts[hoy[3][1]][:1] == ('neg',)))):
+                        hoy = hoy[2]
                     es_reloj = hoy[0] == 'campo' and len(hoy) < 5 and hoy[2] in self.relojes and hoy[1][:1] == ('var',)
                     if not (es_reloj or (hoy[0] == 'var' and hoy[1] in self.consts and hoy[1] not in locales)):
                         self.err(x[6], 'la fecha de «segun ... al» tiene que ser una constante del programa (como HOY) o un campo declarado «reloj» (como m.hoy), y ningún nombre local puede taparla: con otra fecha cualquier dato pasaría por vigente')
@@ -2626,6 +2630,8 @@ def analizar_origenes(decl, vig, reg_de=None):
             return (NIVEL[e[2]], frozenset(x for x in o[1] if x.startswith('@')))
         if k == 'vigencia_segun':
             _, obj, campo, hoy, (nv, cv), (nd, cd), n = e
+            if isinstance(hoy, tuple) and hoy[:2] == ('bin', '+'):
+                hoy = hoy[2]
             if revisar and isinstance(hoy, tuple) and hoy[:1] == ('campo',) and isinstance(hoy[1], tuple) and hoy[1][:1] == ('var',) and resolver(hoy[1])[:1] == ('rec',):
                 errores.append((n, f'«al» lee el reloj de «{hoy[1][1]}», un registro armado aquí: lee el reloj del modelo que llega como parámetro'))
             marca = frozenset(['@' + campo])
@@ -2656,11 +2662,13 @@ def analizar_origenes(decl, vig, reg_de=None):
                         dv = resolver(valores[vig[cn][2]])
                         fija = dv[:1] == ('num',) or (dv[:1] == ('var',) and dv[1] in consts) or (dv[:1] == ('campo',) and dv[2] == vig[cn][2])
                         cv = resolver(ce)
-                        escrito = cv[:1] == ('num',) or (cv[:1] == ('var',) and cv[1] in consts)
+                        copia = any(isinstance(v, tuple) and v[:1] == ('campo',) and reg_de.get(id(v)) == vig[cn][0] for _, v in pares)
+                        escrito = k == 'rec' and not copia and (cv[:1] == ('num',) or (cv[:1] == ('var',) and cv[1] in consts))
                         if not fija and not escrito and not solo_pruebas[0] and not (cv[:1] == ('como',) and cv[2] == 'medido'):
                             errores.append((e[-1] if isinstance(e[-1], int) else 0,
                                             f'{"«con»" if k == "con" else "un registro nuevo"} pone fecha nueva a «{cn}» con un valor que no se acaba de contar: '
-                                            f'una fecha nueva necesita un conteo nuevo, escrito «... como medido» donde se cuenta'))
+                                            f'una fecha nueva necesita un conteo nuevo, escrito «... como medido» donde se cuenta'
+                                            + ('; un número escrito solo vale en un registro nuevo que no copia otro del mismo tipo' if cv[:1] == ('num',) or (cv[:1] == ('var',) and cv[1] in consts) else '')))
                     if revisar and cn in vig and vig[cn][2] in nombres and '@' + cn in origen(ce, env, False)[1]:
                         errores.append((e[-1] if isinstance(e[-1], int) else 0,
                                         f'{"«con»" if k == "con" else "un registro nuevo"} pone fecha nueva a «{cn}» con un valor sacado del mismo «{cn}»: eso le alarga la vida sin volver a calcularlo'))
@@ -2805,8 +2813,10 @@ def analizar_origenes(decl, vig, reg_de=None):
         if isinstance(e, tuple):
             if e and e[0] == 'vigencia_segun' and isinstance(e[3], tuple) and e[3][:1] == ('var',):
                 fechas.setdefault(e[3][1], e[-1])
-            elif e and e[0] == 'vigencia_segun' and isinstance(e[3], tuple) and e[3][:1] == ('campo',) and e[3][2] in relojes:
-                fechas.setdefault('el reloj «' + str(reg_de.get(id(e[3]), '?')) + '.' + e[3][2] + '»', e[-1])
+            elif e and e[0] == 'vigencia_segun' and isinstance(e[3], tuple) and (e[3][:1] == ('campo',) or (e[3][:2] == ('bin', '+') and e[3][2][:1] == ('campo',))):
+                h = e[3] if e[3][0] == 'campo' else e[3][2]
+                if h[2] in relojes:
+                    fechas.setdefault('el reloj «' + str(reg_de.get(id(h), '?')) + '.' + h[2] + '»', e[-1])
             for x in e:
                 juntar_fechas(x)
     juntar_fechas(tuple(decl))

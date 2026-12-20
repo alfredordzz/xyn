@@ -1,4 +1,4 @@
-# Guía de Xyn · edición 9.31
+# Guía de Xyn · edición 9.32
 
 Xyn es un lenguaje experimental. Sus programas se revisan antes de correr: el verificador comprueba tipos, efectos, casos completos y contratos, y prueba las propiedades con miles de casos al azar. Esta guía describe todo lo que necesitas para escribir programas en Xyn.
 
@@ -283,7 +283,7 @@ En una herramienta con interfaz, el día suele estar en el modelo y avanza con u
         Vigente(q) -> q
         Vencido(_, _) -> 0
 
-Un reloj solo avanza: `con` lo mueve con `m con { hoy: m.hoy + 1 }` (lo que se suma es un número o una constante que no sea negativo; también vale un nombre intermedio, `nuevo = m.hoy + 1` y luego `hoy: nuevo`), y un registro nuevo lo pone con una constante o un número que no sea negativo (`Mundo { hoy: 1, ... }`). Cualquier otra cosa, como `m con { hoy: c.contado }`, no compila. Guardar el día en una foto es copiar un reloj a otro (`Foto { hoy: m.hoy, ... }`, con el campo de la foto también declarado `reloj`). Regresar a ese día es lo único que mueve el reloj hacia atrás, y se escribe a la vista: `m con { hoy: f.hoy como regreso, ... }`. Sin `como regreso`, copiar a un reloj que abre conteos el reloj de otro tipo no compila. `como regreso` solo se puede escribir en un reloj y sobre el reloj de una foto de otro tipo, y solo si ese reloj de la foto se escribe siempre copiando otro reloj (`hoy: m.hoy`): una foto armada con `hoy: 1` no sirve para regresar. Si escribes `como regreso` fuera de Deshacer, el compilador no lo ve: escribe una propiedad que diga qué eventos pueden cambiar el día. `al` lee el reloj del modelo que llega como parámetro (`al m.hoy`), no el de una llamada como `mundo_inicial().hoy` ni el de un registro armado en la misma función (`cal = Calendario { hoy: 1 }`), y todas las aperturas usan el reloj del mismo tipo. Para preguntar por un día que viene se suma al reloj un número o constante no negativos: `e.a_mano al (m.hoy + 1) es Vencido` dice si vence mañana. Restar no compila, porque con un día pasado un dato vencido pasaría por vigente.
+Un reloj solo avanza: `con` lo mueve con `m con { hoy: m.hoy + 1 }` (lo que se suma es un número o una constante que no sea negativo; también vale un nombre intermedio, `nuevo = m.hoy + 1` y luego `hoy: nuevo`), y un registro nuevo lo pone con una constante o un número que no sea negativo (`Mundo { hoy: 1, ... }`). Cualquier otra cosa, como `m con { hoy: c.contado }`, no compila. Guardar el día en una foto es copiar un reloj a otro (`Foto { hoy: m.hoy, ... }`, con el campo de la foto también declarado `reloj`). Regresar a ese día es lo único que mueve el reloj hacia atrás, y se escribe a la vista: `m con { hoy: f.hoy como regreso, ... }`. Sin `como regreso`, copiar a un reloj que abre conteos el reloj de otro tipo no compila. `como regreso` solo se puede escribir en un reloj y sobre el reloj de una foto de otro tipo, y solo si ese reloj de la foto se escribe siempre copiando otro reloj (`hoy: m.hoy`): una foto armada con `hoy: 1` no sirve para regresar. Fuera de los eventos que el anfitrión nombra en `regresa:`, no compila (ver «Quién cuenta y quién regresa el día»). `al` lee el reloj del modelo que llega como parámetro (`al m.hoy`), no el de una llamada como `mundo_inicial().hoy` ni el de un registro armado en la misma función (`cal = Calendario { hoy: 1 }`), y todas las aperturas usan el reloj del mismo tipo. Para preguntar por un día que viene se suma al reloj un número o constante no negativos: `e.a_mano al (m.hoy + 1) es Vencido` dice si vence mañana. Restar no compila, porque con un día pasado un dato vencido pasaría por vigente.
 
 Una fecha nueva necesita un dato nuevo. Si un registro nuevo o un `con` pone en `contado` una fecha que no es una constante ni la misma de antes, el valor del campo con vigencia debe ser un conteo marcado donde se cuenta, o un número escrito solo en un registro nuevo que no copia campos de otro registro del mismo tipo (una parte nueva con `a_mano: 0`, no una parte vieja con su cantidad reemplazada): `Componente { a_mano: l.cantidad como medido, contado: m.hoy + 1 }`. Las funciones que solo usan las propiedades pueden armar datos de prueba con cualquier fecha.
 
@@ -406,6 +406,24 @@ El compilador acepta `o`, `y`, `si` y `no` como nombres, pero junto a los operad
 Cuando algo no compila, el verificador dice qué hacer. Por ejemplo: «`tipo` es palabra reservada y no puede ser nombre; usa otro nombre», «Xyn no tiene índices de lista (xs[i]); usa ultimos(xs, n), largo, suma o un recorrido» y «rango recibe 1 argumento: rango(n) da 0, 1, ..., n-1».
 
 
+## Quién cuenta y quién regresa el día
+
+Dos palabras cambian algo que el resto del programa no puede revisar: `como medido` dice que un número se contó, y `como regreso` regresa un reloj. Por eso son efectos. Una función que escribe `como medido`, o llama a una que lo hace, declara `efectos: cuenta`; con `como regreso`, `efectos: regresa`:
+
+    fn guardar_conteo(m: Mundo) -> Mundo
+        efectos: cuenta
+
+En un módulo con interfaz, el anfitrión dice qué eventos pueden llegar a cada una:
+
+    anfitrion
+        ...
+        cuenta: GuardarConteo, AvanzarDia
+        regresa: Deshacer
+
+`actualizar` puede declarar `efectos: cuenta, regresa`, pero el compilador revisa cada rama de su `segun` sobre el evento: si la rama de `CancelarRecuento` llama a una función con `cuenta`, no compila, aunque la función se llame distinto o la llamada esté escondida en otra. Una rama que atrapa varios eventos (`otro -> ...`) necesita el permiso de todos. Quien llama a `actualizar` (un `correr` de las pruebas, una propiedad) no hereda esos efectos: ya los acotó el anfitrión.
+
+El permiso es por evento, no por función: dentro de una rama permitida, cualquier función con `cuenta` puede usarse. Y dar el permiso a otro evento es escribirlo en el anfitrión, a la vista de quien revisa.
+
 ## Programas con interfaz
 
 Un módulo con interfaz declara su frontera con el anfitrión: un modelo, un tipo de evento y tres funciones puras.
@@ -416,6 +434,8 @@ Un módulo con interfaz declara su frontera con el anfitrión: un modelo, un tip
         inicio: mundo_inicial
         actualizar: actualizar
         dibujar: dibujar
+        cuenta: GuardarConteo        # opcional: los eventos que pueden decir que algo se contó
+        regresa: Deshacer            # opcional: los que pueden regresar el día
 
 `dibujar` devuelve una `Lista[Figura]`. Las figuras son `Rect(x, y, ancho, alto, color)`, `Circulo(x, y, radio, color)`, `Linea(x1, y1, x2, y2, grosor, color)`, `Letrero(x, y, texto, tamaño, color)` (texto centrado), `Etiqueta(x, y, texto, tamaño, peso, color)` (texto a la izquierda), `Caja(x, y, ancho, alto, radio, color)` y `Zona(x, y, ancho, alto, evento)`. Una `Zona` no se ve: lleva un valor del tipo de evento del módulo, y cuando el usuario hace clic sobre ella el anfitrión llama a `actualizar` con ese valor. Así, todo lo que el usuario puede hacer es un caso de `Evento`, y el `segun` de `actualizar` debe cubrirlos todos.
 

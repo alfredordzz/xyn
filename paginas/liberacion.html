@@ -535,6 +535,30 @@ fn ajustar(o: OrdenFab, delta: Flotante) -> OrdenFab
 =
     o con { cantidad: max(PASO_CANTIDAD, o.cantidad + delta) }
 
+# Una orden lista en el plan que hoy no se puede liberar porque una de sus partes tiene el conteo vencido.
+# La tarjeta y el panel lo dicen igual que el botón Liberar.
+fn recontar_antes(m: Mundo, o: OrdenFab, e: Estado) -> Lista[Texto]
+    efectos: ninguno
+=
+    segun e
+        Lista -> si o.dia <= m.hoy y no o.liberada entonces por_recontar(m, o) sino []
+        Liberada -> []
+        Retenida -> []
+        Faltan(_, _) -> []
+        SinLista -> []
+
+fn etiqueta_tarjeta(m: Mundo, o: OrdenFab, e: Estado) -> Texto
+    efectos: ninguno
+=
+    segun recontar_antes(m, o, e)
+        [] -> corto(e)
+        [p, ...resto] -> "RECONTAR"
+
+fn color_tarjeta(m: Mundo, o: OrdenFab, e: Estado) -> Texto
+    efectos: ninguno
+=
+    si recontar_antes(m, o, e) == [] entonces color_estado(e) sino ROJO
+
 fn razon(e: Estado) -> Texto
     efectos: ninguno
 =
@@ -884,7 +908,9 @@ fn encabezado(m: Mundo) -> Lista[Figura]
     efectos: ninguno
 =
     estados = [estado(m, o) para o en m.ordenes si no o.liberada]
-    listas = largo([e para e en estados si e == Lista])
+    # una orden lista en el plan que hoy pide recontar no cuenta como lista
+    por_recontar_hoy = largo([o para o en m.ordenes si no o.liberada y recontar_antes(m, o, estado(m, o)) != []])
+    listas = largo([e para e en estados si e == Lista]) - por_recontar_hoy
     retenidas = largo([e para e en estados si e == Retenida])
     sin_lista = largo([e para e en estados si e == SinLista])
     bloqueadas = largo([e para e en estados si e es Faltan])
@@ -895,7 +921,8 @@ fn encabezado(m: Mundo) -> Lista[Figura]
         Etiqueta(24, 32, "LIBERACIÓN A PISO · HOY " ++ nombre_dia(m.hoy), 13, 700, ACENTO),
         Etiqueta(24, 56, "Planta de ejemplo · datos inventados", 13, 400, "#b9bcc2"),
     ]
-    indicadores = indicador(440, "listas", texto(listas), VERDE) ++
+    indicadores = indicador(340, "por recontar", texto(por_recontar_hoy), ROJO) ++
+                  indicador(440, "listas", texto(listas), VERDE) ++
                   indicador(520, "con faltante", texto(bloqueadas), ROJO) ++
                   indicador(630, "sin lista", texto(sin_lista), GRIS) ++
                   indicador(710, "retenidas", texto(retenidas), AMBAR) ++
@@ -973,9 +1000,9 @@ fn tarjeta(m: Mundo, o: OrdenFab) -> Lista[Figura]
         ]
     cuerpo = [
         Caja(x, y, COL_ANCHO - 12, alto, 8, BLANCO),
-        Caja(x, y, 5, alto, 2, color_estado(e)),
+        Caja(x, y, 5, alto, 2, color_tarjeta(m, o, e)),
         Etiqueta(x + 14, y + min(20, alto - 8), o.folio, 13, 700, TINTA),
-        Etiqueta(x + 84, y + min(20, alto - 8), corto(e), 10, 700, color_estado(e)),
+        Etiqueta(x + 84, y + min(20, alto - 8), etiqueta_tarjeta(m, o, e), 10, 700, color_tarjeta(m, o, e)),
     ]
     marco ++ cuerpo ++ lineas ++ [Zona(x, y, COL_ANCHO - 12, alto, Seleccionar(o.folio))]
 
@@ -1004,8 +1031,9 @@ fn ficha(m: Mundo, o: OrdenFab) -> Lista[Figura]
     cabecera = [
         Etiqueta(x, y + 20, o.folio, 20, 700, TINTA),
         Etiqueta(x, y + 40, titulo, 12, 400, GRIS),
-        Caja(x, y + 50, PANEL_ANCHO - 32, 24, 6, fondo_estado(e)),
-        Etiqueta(x + 10, y + 66, razon(e), 12, 700, color_estado(e)),
+        Caja(x, y + 50, PANEL_ANCHO - 32, 24, 6, si recontar_antes(m, o, e) == [] entonces fondo_estado(e) sino ROJO_SUAVE),
+        Etiqueta(x + 10, y + 66, si recontar_antes(m, o, e) == [] entonces razon(e) sino "lista en el plan; falta recontar",
+                 12, 700, color_tarjeta(m, o, e)),
         Etiqueta(x, y + 92, "Se pueden armar " ++ texto(armables(m, o)) ++ " de " ++ texto(o.cantidad), 12, 600, TINTA),
     ]
     # una orden de hoy o de antes que necesita una parte con conteo vencido no se puede liberar
@@ -2054,6 +2082,15 @@ fn con_cifra(m: Mundo, parte: Texto) -> Mundo
     efectos: ninguno
 =
     m con { componentes: [si c.parte == parte entonces c con { a_mano: 4321 } sino c para c en m.componentes] }
+
+propiedad "una orden de hoy o de antes que su tarjeta da por LISTA se puede liberar, y una que pide recontar no"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todas([
+            alguna([z.folio == o.folio y z.liberada para z en actualizar(m, Editar(o.folio, Liberar)).ordenes])
+                == (etiqueta_tarjeta(m, o, estado(m, o)) == "LISTA")
+            para o en m.ordenes si o.dia <= m.hoy y no o.liberada y no o.retenida
+        ])
 </script>
 <script id="fuenteDe" type="text/plain"># register: produktion
 # numeros: flotante
@@ -2489,6 +2526,30 @@ fn ajustar(o: OrdenFab, delta: Gleitkomma) -> OrdenFab
 =
     o mit { cantidad: max(PASO_CANTIDAD, o.cantidad + delta) }
 
+# Una orden lista en el plan que hoy no se puede liberar porque una de sus partes tiene el conteo vencido.
+# La tarjeta y el panel lo dicen igual que el botón Liberar.
+fn recontar_antes(m: Mundo, o: OrdenFab, e: Estado) -> Liste[Text]
+    effekte: keine
+=
+    gemäß e
+        Liste -> wenn o.dia <= m.hoy und nicht o.liberada dann por_recontar(m, o) sonst []
+        Liberada -> []
+        Retenida -> []
+        Faltan(_, _) -> []
+        SinLista -> []
+
+fn etiqueta_tarjeta(m: Mundo, o: OrdenFab, e: Estado) -> Text
+    effekte: keine
+=
+    gemäß recontar_antes(m, o, e)
+        [] -> corto(e)
+        [p, ...resto] -> "RECONTAR"
+
+fn color_tarjeta(m: Mundo, o: OrdenFab, e: Estado) -> Text
+    effekte: keine
+=
+    wenn recontar_antes(m, o, e) == [] dann color_estado(e) sonst ROJO
+
 fn razon(e: Estado) -> Text
     effekte: keine
 =
@@ -2838,7 +2899,9 @@ fn encabezado(m: Mundo) -> Liste[Figur]
     effekte: keine
 =
     estados = [estado(m, o) für o in m.ordenes wenn nicht o.liberada]
-    listas = länge([e für e in estados wenn e == Liste])
+    # una orden lista en el plan que hoy pide recontar no cuenta como lista
+    por_recontar_hoy = länge([o für o in m.ordenes wenn nicht o.liberada und recontar_antes(m, o, estado(m, o)) != []])
+    listas = länge([e für e in estados wenn e == Liste]) - por_recontar_hoy
     retenidas = länge([e für e in estados wenn e == Retenida])
     sin_lista = länge([e für e in estados wenn e == SinLista])
     bloqueadas = länge([e für e in estados wenn e ist Faltan])
@@ -2849,7 +2912,8 @@ fn encabezado(m: Mundo) -> Liste[Figur]
         Beschriftung(24, 32, "LIBERACIÓN A PISO · HOY " ++ nombre_dia(m.hoy), 13, 700, ACENTO),
         Beschriftung(24, 56, "Planta de ejemplo · datos inventados", 13, 400, "#b9bcc2"),
     ]
-    indicadores = indicador(440, "listas", text(listas), VERDE) ++
+    indicadores = indicador(340, "por recontar", text(por_recontar_hoy), ROJO) ++
+                  indicador(440, "listas", text(listas), VERDE) ++
                   indicador(520, "con faltante", text(bloqueadas), ROJO) ++
                   indicador(630, "sin lista", text(sin_lista), GRIS) ++
                   indicador(710, "retenidas", text(retenidas), AMBAR) ++
@@ -2927,9 +2991,9 @@ fn tarjeta(m: Mundo, o: OrdenFab) -> Liste[Figur]
         ]
     cuerpo = [
         Kasten(x, y, COL_ANCHO - 12, alto, 8, BLANCO),
-        Kasten(x, y, 5, alto, 2, color_estado(e)),
+        Kasten(x, y, 5, alto, 2, color_tarjeta(m, o, e)),
         Beschriftung(x + 14, y + min(20, alto - 8), o.folio, 13, 700, TINTA),
-        Beschriftung(x + 84, y + min(20, alto - 8), corto(e), 10, 700, color_estado(e)),
+        Beschriftung(x + 84, y + min(20, alto - 8), etiqueta_tarjeta(m, o, e), 10, 700, color_tarjeta(m, o, e)),
     ]
     marco ++ cuerpo ++ lineas ++ [Zone(x, y, COL_ANCHO - 12, alto, Seleccionar(o.folio))]
 
@@ -2958,8 +3022,9 @@ fn ficha(m: Mundo, o: OrdenFab) -> Liste[Figur]
     cabecera = [
         Beschriftung(x, y + 20, o.folio, 20, 700, TINTA),
         Beschriftung(x, y + 40, titulo, 12, 400, GRIS),
-        Kasten(x, y + 50, PANEL_ANCHO - 32, 24, 6, fondo_estado(e)),
-        Beschriftung(x + 10, y + 66, razon(e), 12, 700, color_estado(e)),
+        Kasten(x, y + 50, PANEL_ANCHO - 32, 24, 6, wenn recontar_antes(m, o, e) == [] dann fondo_estado(e) sonst ROJO_SUAVE),
+        Beschriftung(x + 10, y + 66, wenn recontar_antes(m, o, e) == [] dann razon(e) sonst "lista en el plan; falta recontar",
+                 12, 700, color_tarjeta(m, o, e)),
         Beschriftung(x, y + 92, "Se pueden armar " ++ text(armables(m, o)) ++ " de " ++ text(o.cantidad), 12, 600, TINTA),
     ]
     # una orden de hoy o de antes que necesita una parte con conteo vencido no se puede liberar
@@ -4008,6 +4073,15 @@ fn con_cifra(m: Mundo, parte: Text) -> Mundo
     effekte: keine
 =
     m mit { componentes: [wenn c.parte == parte dann c mit { a_mano: 4321 } sonst c für c in m.componentes] }
+
+eigenschaft "una orden de hoy o de antes que su tarjeta da por LISTA se puede liberar, y una que pide recontar no"
+    für alle r: Recorrido
+        m = correr(mundo_inicial(), r)
+        jede([
+            irgendeine([z.folio == o.folio und z.liberada für z in aktualisieren(m, Editar(o.folio, Liberar)).ordenes])
+                == (etiqueta_tarjeta(m, o, estado(m, o)) == "LISTA")
+            für o in m.ordenes wenn o.dia <= m.hoy und nicht o.liberada und nicht o.retenida
+        ])
 </script>
 <script id="fuenteJs" type="text/plain">"use strict";
 const __host = { mostrar: (t) => console.log(t) };
@@ -4187,19 +4261,34 @@ function f_ajustar(v_o, v_delta) {
     if (!(__r && __r.ok === false) && !((v_resultado.cantidad >= C_PASO_CANTIDAD))) throw new ContratoRoto("contrato roto: «ajustar» asegura resultado.cantidad >= PASO_CANTIDAD"); }
   return __r;
 }
+function f_recontar_antes(v_m, v_o, v_e) {
+  let __r;
+  try { __r = (() => { const __t6 = v_e; if (__t6 === "Lista") {  return (((v_o.dia <= v_m.hoy) && (!v_o.liberada)) ? f_por_recontar(v_m, v_o) : []); } if (__t6 === "Liberada") {  return []; } if (__t6 === "Retenida") {  return []; } if ((__t6 && __t6.c === "Faltan" && true && true)) {  return []; } if (__t6 === "SinLista") {  return []; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_etiqueta_tarjeta(v_m, v_o, v_e) {
+  let __r;
+  try { __r = (() => { const __t7 = f_recontar_antes(v_m, v_o, v_e); if ((Array.isArray(__t7) && __t7.length === 0)) {  return f_corto(v_e); } if ((Array.isArray(__t7) && __t7.length >= 1 && true)) { const v_p = __t7[0]; const v_resto = __t7.slice(1); return "RECONTAR"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_color_tarjeta(v_m, v_o, v_e) {
+  let __r;
+  try { __r = (__igual(f_recontar_antes(v_m, v_o, v_e), []) ? f_color_estado(v_e) : C_ROJO); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
 function f_razon(v_e) {
   let __r;
-  try { __r = (() => { const __t6 = v_e; if (__t6 === "Liberada") {  return "liberada a piso"; } if (__t6 === "Retenida") {  return "retenida por calidad"; } if (__t6 === "Lista") {  return "lista para liberar"; } if ((__t6 && __t6.c === "Faltan" && true && true)) { const v_parte = __t6.a[0]; const v_n = __t6.a[1]; return __unir(__unir(__unir("faltan ", String(v_n)), " de "), v_parte); } if (__t6 === "SinLista") {  return "el producto no tiene lista de materiales"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t8 = v_e; if (__t8 === "Liberada") {  return "liberada a piso"; } if (__t8 === "Retenida") {  return "retenida por calidad"; } if (__t8 === "Lista") {  return "lista para liberar"; } if ((__t8 && __t8.c === "Faltan" && true && true)) { const v_parte = __t8.a[0]; const v_n = __t8.a[1]; return __unir(__unir(__unir("faltan ", String(v_n)), " de "), v_parte); } if (__t8 === "SinLista") {  return "el producto no tiene lista de materiales"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_editar(v_m, v_folio, v_accion) {
   let __r;
-  try { __r = (() => { const __t7 = (v_m.ordenes).filter((v_o) => __igual(v_o.folio, v_folio)).map((v_o) => v_o); if ((Array.isArray(__t7) && __t7.length === 1 && true)) { const v_o = __t7[0]; return f_editar_orden(v_m, v_o, v_accion); } if (true) {  return v_m; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t9 = (v_m.ordenes).filter((v_o) => __igual(v_o.folio, v_folio)).map((v_o) => v_o); if ((Array.isArray(__t9) && __t9.length === 1 && true)) { const v_o = __t9[0]; return f_editar_orden(v_m, v_o, v_accion); } if (true) {  return v_m; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_editar_orden(v_m, v_o, v_accion) {
   let __r;
-  try { __r = (v_o.liberada ? f_rechazar(v_m, v_o, "YaLiberada") : (() => { const __t8 = v_accion; if (__t8 === "DiaMenos") {  return f_cambiar_dia(v_m, v_o, (-1)); } if (__t8 === "DiaMas") {  return f_cambiar_dia(v_m, v_o, 1); } if (__t8 === "CantidadMenos") {  return ((v_o.cantidad <= C_PASO_CANTIDAD) ? (() => { let v_aviso = __unir(__unir(__unir(v_o.folio, ": la cantidad ya está en el mínimo, "), String(C_PASO_CANTIDAD)), " pz"); return ({...v_m, aviso: [v_aviso]}); })() : (() => { let v_menor = f_ajustar(v_o, (0 - C_PASO_CANTIDAD)); let v_detalle = __unir(__unir(__unir("cantidad ", String(v_o.cantidad)), " → "), String(v_menor.cantidad)); return f_registrar(v_m, v_o.folio, [v_menor], v_m.componentes, v_detalle); })()); } if (__t8 === "CantidadMas") {  return (() => { let v_detalle = __unir(__unir(__unir("cantidad ", String(v_o.cantidad)), " → "), String((v_o.cantidad + C_PASO_CANTIDAD))); return f_registrar(v_m, v_o.folio, [f_ajustar(v_o, C_PASO_CANTIDAD)], v_m.componentes, v_detalle); })(); } if (__t8 === "Subir") {  return f_intercambiar(v_m, v_o, f_vecino_arriba(v_m, v_o)); } if (__t8 === "Bajar") {  return f_intercambiar(v_m, v_o, f_vecino_abajo(v_m, v_o)); } if (__t8 === "Retener") {  return (() => { let v_detalle = (v_o.retenida ? "se quitó la retención" : "retenida por calidad"); return f_registrar(v_m, v_o.folio, [({...v_o, retenida: (!v_o.retenida)})], v_m.componentes, v_detalle); })(); } if (__t8 === "Liberar") {  return f_liberar(v_m, v_o); } throw new Error("segun sin caso"); })()); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (v_o.liberada ? f_rechazar(v_m, v_o, "YaLiberada") : (() => { const __t10 = v_accion; if (__t10 === "DiaMenos") {  return f_cambiar_dia(v_m, v_o, (-1)); } if (__t10 === "DiaMas") {  return f_cambiar_dia(v_m, v_o, 1); } if (__t10 === "CantidadMenos") {  return ((v_o.cantidad <= C_PASO_CANTIDAD) ? (() => { let v_aviso = __unir(__unir(__unir(v_o.folio, ": la cantidad ya está en el mínimo, "), String(C_PASO_CANTIDAD)), " pz"); return ({...v_m, aviso: [v_aviso]}); })() : (() => { let v_menor = f_ajustar(v_o, (0 - C_PASO_CANTIDAD)); let v_detalle = __unir(__unir(__unir("cantidad ", String(v_o.cantidad)), " → "), String(v_menor.cantidad)); return f_registrar(v_m, v_o.folio, [v_menor], v_m.componentes, v_detalle); })()); } if (__t10 === "CantidadMas") {  return (() => { let v_detalle = __unir(__unir(__unir("cantidad ", String(v_o.cantidad)), " → "), String((v_o.cantidad + C_PASO_CANTIDAD))); return f_registrar(v_m, v_o.folio, [f_ajustar(v_o, C_PASO_CANTIDAD)], v_m.componentes, v_detalle); })(); } if (__t10 === "Subir") {  return f_intercambiar(v_m, v_o, f_vecino_arriba(v_m, v_o)); } if (__t10 === "Bajar") {  return f_intercambiar(v_m, v_o, f_vecino_abajo(v_m, v_o)); } if (__t10 === "Retener") {  return (() => { let v_detalle = (v_o.retenida ? "se quitó la retención" : "retenida por calidad"); return f_registrar(v_m, v_o.folio, [({...v_o, retenida: (!v_o.retenida)})], v_m.componentes, v_detalle); })(); } if (__t10 === "Liberar") {  return f_liberar(v_m, v_o); } throw new Error("segun sin caso"); })()); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_cambiar_dia(v_m, v_o, v_delta) {
@@ -4209,7 +4298,7 @@ function f_cambiar_dia(v_m, v_o, v_delta) {
 }
 function f_con_resultado(v_m, v_o, v_r, v_detalle) {
   let __r;
-  try { __r = (() => { const __t9 = v_r; if ((__t9.ok === true && true)) { const v_nueva = __t9.v; return f_registrar(v_m, v_o.folio, [v_nueva], v_m.componentes, v_detalle); } if ((__t9.ok === false && true)) { const v_e = __t9.v; return f_rechazar(v_m, v_o, v_e); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t11 = v_r; if ((__t11.ok === true && true)) { const v_nueva = __t11.v; return f_registrar(v_m, v_o.folio, [v_nueva], v_m.componentes, v_detalle); } if ((__t11.ok === false && true)) { const v_e = __t11.v; return f_rechazar(v_m, v_o, v_e); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_rechazar(v_m, v_o, v_e) {
@@ -4229,12 +4318,12 @@ function f_vecino_abajo(v_m, v_o) {
 }
 function f_intercambiar(v_m, v_o, v_vecino) {
   let __r;
-  try { __r = (() => { const __t10 = v_vecino; if ((Array.isArray(__t10) && __t10.length === 1 && true)) { const v_v = __t10[0]; return f_registrar(v_m, v_o.folio, [({...v_o, prioridad: v_v.prioridad}), ({...v_v, prioridad: v_o.prioridad})], v_m.componentes, __unir("prioridad: cambia de lugar con ", v_v.folio)); } if (true) {  return f_rechazar(v_m, v_o, "NoHayConQuien"); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t12 = v_vecino; if ((Array.isArray(__t12) && __t12.length === 1 && true)) { const v_v = __t12[0]; return f_registrar(v_m, v_o.folio, [({...v_o, prioridad: v_v.prioridad}), ({...v_v, prioridad: v_o.prioridad})], v_m.componentes, __unir("prioridad: cambia de lugar con ", v_v.folio)); } if (true) {  return f_rechazar(v_m, v_o, "NoHayConQuien"); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_liberar(v_m, v_o) {
   let __r;
-  try { __r = (() => { const __t11 = f_liberacion(v_m, v_o); if (__t11 === "Futura") {  return f_rechazar(v_m, v_o, "DiaFuturo"); } if ((__t11 && __t11.c === "NoAplica" && true)) { const v_e = __t11.a[0]; return f_rechazar(v_m, v_o, ({c: "NoEstaLista", a: [f_razon(v_e)]})); } if ((__t11 && __t11.c === "PorRecontar" && true)) { const v_p = __t11.a[0]; return f_rechazar(v_m, v_o, ({c: "Recontar", a: [v_p]})); } if ((__t11 && __t11.c === "FaltaMedido" && true && true)) { const v_p = __t11.a[0]; const v_n = __t11.a[1]; return f_rechazar(v_m, v_o, ({c: "NoEstaLista", a: [f_razon(({c: "Faltan", a: [v_p, v_n]}))]})); } if (__t11 === "Libre") {  return (() => { let v_componentes = (v_m.componentes).map((v_c) => f_consumir(v_m, v_o, v_c)); return f_registrar(v_m, v_o.folio, [({...v_o, liberada: true})], v_componentes, __unir(__unir(__unir("liberada a piso: ", String(v_o.cantidad)), " de "), v_o.producto)); })(); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t13 = f_liberacion(v_m, v_o); if (__t13 === "Futura") {  return f_rechazar(v_m, v_o, "DiaFuturo"); } if ((__t13 && __t13.c === "NoAplica" && true)) { const v_e = __t13.a[0]; return f_rechazar(v_m, v_o, ({c: "NoEstaLista", a: [f_razon(v_e)]})); } if ((__t13 && __t13.c === "PorRecontar" && true)) { const v_p = __t13.a[0]; return f_rechazar(v_m, v_o, ({c: "Recontar", a: [v_p]})); } if ((__t13 && __t13.c === "FaltaMedido" && true && true)) { const v_p = __t13.a[0]; const v_n = __t13.a[1]; return f_rechazar(v_m, v_o, ({c: "NoEstaLista", a: [f_razon(({c: "Faltan", a: [v_p, v_n]}))]})); } if (__t13 === "Libre") {  return (() => { let v_componentes = (v_m.componentes).map((v_c) => f_consumir(v_m, v_o, v_c)); return f_registrar(v_m, v_o.folio, [({...v_o, liberada: true})], v_componentes, __unir(__unir(__unir("liberada a piso: ", String(v_o.cantidad)), " de "), v_o.producto)); })(); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_consumir(v_m, v_o, v_c) {
@@ -4249,7 +4338,7 @@ function f_registrar(v_m, v_folio, v_nuevas, v_componentes, v_detalle) {
 }
 function f_reemplazo(v_x, v_nuevas) {
   let __r;
-  try { __r = (() => { const __t12 = (v_nuevas).filter((v_n) => __igual(v_n.folio, v_x.folio)).map((v_n) => v_n); if ((Array.isArray(__t12) && __t12.length === 1 && true)) { const v_n = __t12[0]; return [v_n]; } if (true) {  return [v_x]; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t14 = (v_nuevas).filter((v_n) => __igual(v_n.folio, v_x.folio)).map((v_n) => v_n); if ((Array.isArray(__t14) && __t14.length === 1 && true)) { const v_n = __t14[0]; return [v_n]; } if (true) {  return [v_x]; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_foto(v_m) {
@@ -4274,17 +4363,17 @@ function f_partes_nuevas(v_cs, v_partes, v_dia) {
 }
 function f_deshacer(v_m) {
   let __r;
-  try { __r = (() => { const __t13 = v_m.fotos; if ((Array.isArray(__t13) && __t13.length === 0)) {  return ({...v_m, aviso: ["no hay cambios que deshacer"]}); } if ((Array.isArray(__t13) && __t13.length >= 1 && true)) { const v_f = __t13[0]; const v_anteriores = __t13.slice(1); return (() => { let v_cambio = ({numero: v_m.siguiente, folio: "", detalle: "se deshizo el último cambio"}); return ({...v_m, ordenes: v_f.ordenes, componentes: v_f.componentes, llegadas: v_f.llegadas, hoy: v_f.hoy, fotos: v_anteriores, cambios: __unir(v_m.cambios, [v_cambio]), aviso: [], siguiente: (v_m.siguiente + 1)}); })(); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t15 = v_m.fotos; if ((Array.isArray(__t15) && __t15.length === 0)) {  return ({...v_m, aviso: ["no hay cambios que deshacer"]}); } if ((Array.isArray(__t15) && __t15.length >= 1 && true)) { const v_f = __t15[0]; const v_anteriores = __t15.slice(1); return (() => { let v_cambio = ({numero: v_m.siguiente, folio: "", detalle: "se deshizo el último cambio"}); return ({...v_m, ordenes: v_f.ordenes, componentes: v_f.componentes, llegadas: v_f.llegadas, hoy: v_f.hoy, fotos: v_anteriores, cambios: __unir(v_m.cambios, [v_cambio]), aviso: [], siguiente: (v_m.siguiente + 1)}); })(); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_actualizar(v_m, v_e) {
   let __r;
-  try { __r = (() => { const __t14 = v_e; if ((__t14 && __t14.c === "Seleccionar" && true)) { const v_folio = __t14.a[0]; return ({...v_m, seleccion: v_folio, aviso: []}); } if ((__t14 && __t14.c === "Editar" && true && true)) { const v_folio = __t14.a[0]; const v_accion = __t14.a[1]; return f_editar(v_m, v_folio, v_accion); } if (__t14 === "AvanzarDia") {  return f_avanzar_dia(v_m); } if (__t14 === "Deshacer") {  return f_deshacer(v_m); } if (__t14 === "Reiniciar") {  return f_mundo_inicial(); } if (__t14 === "CerrarAviso") {  return ({...v_m, aviso: []}); } if ((__t14 && __t14.c === "AbrirRecuento" && true)) { const v_parte = __t14.a[0]; return f_abrir_recuento(v_m, v_parte); } if ((__t14 && __t14.c === "PasoRecuento" && true)) { const v_paso = __t14.a[0]; return ({...v_m, recuento: (v_m.recuento).map((v_r) => ({...v_r, cantidad: Math.max(0, (v_r.cantidad + f_delta_paso(v_paso)))}))}); } if (__t14 === "GuardarConteo") {  return f_guardar_conteo(v_m); } if (__t14 === "CancelarRecuento") {  return ({...v_m, recuento: [], aviso: []}); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t16 = v_e; if ((__t16 && __t16.c === "Seleccionar" && true)) { const v_folio = __t16.a[0]; return ({...v_m, seleccion: v_folio, aviso: []}); } if ((__t16 && __t16.c === "Editar" && true && true)) { const v_folio = __t16.a[0]; const v_accion = __t16.a[1]; return f_editar(v_m, v_folio, v_accion); } if (__t16 === "AvanzarDia") {  return f_avanzar_dia(v_m); } if (__t16 === "Deshacer") {  return f_deshacer(v_m); } if (__t16 === "Reiniciar") {  return f_mundo_inicial(); } if (__t16 === "CerrarAviso") {  return ({...v_m, aviso: []}); } if ((__t16 && __t16.c === "AbrirRecuento" && true)) { const v_parte = __t16.a[0]; return f_abrir_recuento(v_m, v_parte); } if ((__t16 && __t16.c === "PasoRecuento" && true)) { const v_paso = __t16.a[0]; return ({...v_m, recuento: (v_m.recuento).map((v_r) => ({...v_r, cantidad: Math.max(0, (v_r.cantidad + f_delta_paso(v_paso)))}))}); } if (__t16 === "GuardarConteo") {  return f_guardar_conteo(v_m); } if (__t16 === "CancelarRecuento") {  return ({...v_m, recuento: [], aviso: []}); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_delta_paso(v_paso) {
   let __r;
-  try { __r = (() => { const __t15 = v_paso; if (__t15 === "Menos10") {  return (-10); } if (__t15 === "Menos1") {  return (-1); } if (__t15 === "Mas1") {  return 1; } if (__t15 === "Mas10") {  return 10; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t17 = v_paso; if (__t17 === "Menos10") {  return (-10); } if (__t17 === "Menos1") {  return (-1); } if (__t17 === "Mas1") {  return 1; } if (__t17 === "Mas10") {  return 10; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_abrir_recuento(v_m, v_parte) {
@@ -4294,7 +4383,7 @@ function f_abrir_recuento(v_m, v_parte) {
 }
 function f_guardar_conteo(v_m) {
   let __r;
-  try { __r = (() => { const __t16 = v_m.recuento; if ((Array.isArray(__t16) && __t16.length === 0)) {  return ({...v_m, aviso: ["no hay un recuento abierto"]}); } if ((Array.isArray(__t16) && __t16.length >= 1 && true)) { const v_r = __t16[0]; const v__ = __t16.slice(1); return (() => { const __t17 = (v_m.componentes).filter((v_c) => __igual(v_c.parte, v_r.parte)).map((v_c) => v_c); if ((Array.isArray(__t17) && __t17.length === 0)) {  return ({...v_m, recuento: [], aviso: [__unir(__unir("no hay componente ", v_r.parte), " que recontar")]}); } if ((Array.isArray(__t17) && __t17.length >= 1 && true)) { const v_primero = __t17[0]; const v__ = __t17.slice(1); return (() => { let v_nuevo = ({parte: v_r.parte, descripcion: v_primero.descripcion, a_mano: v_r.cantidad, contado: v_m.hoy}); let v_componentes = ((v_m.componentes).flatMap((v_c, v_k) => (true) ? [f_recontado(v_m.componentes, v_c, v_k, v_nuevo)] : [])).flat(); let v_detalle = __unir(__unir(__unir(__unir(__unir("recuento ", v_r.parte), ": "), String(v_r.cantidad)), " pz, contado el "), f_nombre_dia(v_m.hoy)); return ({...f_registrar(v_m, v_r.parte, [], v_componentes, v_detalle), recuento: []}); })(); } throw new Error("segun sin caso"); })(); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t18 = v_m.recuento; if ((Array.isArray(__t18) && __t18.length === 0)) {  return ({...v_m, aviso: ["no hay un recuento abierto"]}); } if ((Array.isArray(__t18) && __t18.length >= 1 && true)) { const v_r = __t18[0]; const v__ = __t18.slice(1); return (() => { const __t19 = (v_m.componentes).filter((v_c) => __igual(v_c.parte, v_r.parte)).map((v_c) => v_c); if ((Array.isArray(__t19) && __t19.length === 0)) {  return ({...v_m, recuento: [], aviso: [__unir(__unir("no hay componente ", v_r.parte), " que recontar")]}); } if ((Array.isArray(__t19) && __t19.length >= 1 && true)) { const v_primero = __t19[0]; const v__ = __t19.slice(1); return (() => { let v_nuevo = ({parte: v_r.parte, descripcion: v_primero.descripcion, a_mano: v_r.cantidad, contado: v_m.hoy}); let v_componentes = ((v_m.componentes).flatMap((v_c, v_k) => (true) ? [f_recontado(v_m.componentes, v_c, v_k, v_nuevo)] : [])).flat(); let v_detalle = __unir(__unir(__unir(__unir(__unir("recuento ", v_r.parte), ": "), String(v_r.cantidad)), " pz, contado el "), f_nombre_dia(v_m.hoy)); return ({...f_registrar(v_m, v_r.parte, [], v_componentes, v_detalle), recuento: []}); })(); } throw new Error("segun sin caso"); })(); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_recontado(v_cs, v_c, v_k, v_nuevo) {
@@ -4304,22 +4393,22 @@ function f_recontado(v_cs, v_c, v_k, v_nuevo) {
 }
 function f_nombre_dia(v_d) {
   let __r;
-  try { __r = (() => { const __t18 = v_d; if ((__t18 === 1)) {  return "Lunes"; } if ((__t18 === 2)) {  return "Martes"; } if ((__t18 === 3)) {  return "Miércoles"; } if ((__t18 === 4)) {  return "Jueves"; } if (true) {  return "Viernes"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t20 = v_d; if ((__t20 === 1)) {  return "Lunes"; } if ((__t20 === 2)) {  return "Martes"; } if ((__t20 === 3)) {  return "Miércoles"; } if ((__t20 === 4)) {  return "Jueves"; } if (true) {  return "Viernes"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_corto(v_e) {
   let __r;
-  try { __r = (() => { const __t19 = v_e; if (__t19 === "Liberada") {  return "LIBERADA"; } if (__t19 === "Retenida") {  return "RETENIDA"; } if (__t19 === "Lista") {  return "LISTA"; } if ((__t19 && __t19.c === "Faltan" && true && true)) { const v_parte = __t19.a[0]; return __unir("FALTA ", v_parte); } if (__t19 === "SinLista") {  return "SIN LISTA"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t21 = v_e; if (__t21 === "Liberada") {  return "LIBERADA"; } if (__t21 === "Retenida") {  return "RETENIDA"; } if (__t21 === "Lista") {  return "LISTA"; } if ((__t21 && __t21.c === "Faltan" && true && true)) { const v_parte = __t21.a[0]; return __unir("FALTA ", v_parte); } if (__t21 === "SinLista") {  return "SIN LISTA"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_color_estado(v_e) {
   let __r;
-  try { __r = (() => { const __t20 = v_e; if (__t20 === "Liberada") {  return C_AZUL; } if (__t20 === "Retenida") {  return C_AMBAR; } if (__t20 === "Lista") {  return C_VERDE; } if ((__t20 && __t20.c === "Faltan" && true && true)) {  return C_ROJO; } if (__t20 === "SinLista") {  return C_GRIS; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t22 = v_e; if (__t22 === "Liberada") {  return C_AZUL; } if (__t22 === "Retenida") {  return C_AMBAR; } if (__t22 === "Lista") {  return C_VERDE; } if ((__t22 && __t22.c === "Faltan" && true && true)) {  return C_ROJO; } if (__t22 === "SinLista") {  return C_GRIS; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_fondo_estado(v_e) {
   let __r;
-  try { __r = (() => { const __t21 = v_e; if (__t21 === "Liberada") {  return C_AZUL_SUAVE; } if (__t21 === "Retenida") {  return C_AMBAR_SUAVE; } if (__t21 === "Lista") {  return C_VERDE_SUAVE; } if ((__t21 && __t21.c === "Faltan" && true && true)) {  return C_ROJO_SUAVE; } if (__t21 === "SinLista") {  return "#ebe7df"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t23 = v_e; if (__t23 === "Liberada") {  return C_AZUL_SUAVE; } if (__t23 === "Retenida") {  return C_AMBAR_SUAVE; } if (__t23 === "Lista") {  return C_VERDE_SUAVE; } if ((__t23 && __t23.c === "Faltan" && true && true)) {  return C_ROJO_SUAVE; } if (__t23 === "SinLista") {  return "#ebe7df"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_dibujar(v_m) {
@@ -4329,7 +4418,7 @@ function f_dibujar(v_m) {
 }
 function f_encabezado(v_m) {
   let __r;
-  try { __r = (() => { let v_estados = (v_m.ordenes).filter((v_o) => (!v_o.liberada)).map((v_o) => f_estado(v_m, v_o)); let v_listas = ((v_estados).filter((v_e) => __igual(v_e, "Lista")).map((v_e) => v_e)).length; let v_retenidas = ((v_estados).filter((v_e) => __igual(v_e, "Retenida")).map((v_e) => v_e)).length; let v_sin_lista = ((v_estados).filter((v_e) => __igual(v_e, "SinLista")).map((v_e) => v_e)).length; let v_bloqueadas = ((v_estados).filter((v_e) => ((__t22) => (__t22 === "Faltan" || (__t22 && __t22.c === "Faltan")))(v_e)).map((v_e) => v_e)).length; let v_liberadas = ((v_m.ordenes).filter((v_o) => v_o.liberada).map((v_o) => v_o)).length; let v_franja = [({c: "Rect", a: [0, 0, C_ANCHO, 72, C_OSCURO]}), ({c: "Rect", a: [0, 72, C_ANCHO, 4, C_ACENTO]}), ({c: "Etiqueta", a: [24, 32, __unir("LIBERACIÓN A PISO · HOY ", f_nombre_dia(v_m.hoy)), 13, 700, C_ACENTO]}), ({c: "Etiqueta", a: [24, 56, "Planta de ejemplo · datos inventados", 13, 400, "#b9bcc2"]})]; let v_indicadores = __unir(__unir(__unir(__unir(f_indicador(440, "listas", String(v_listas), C_VERDE), f_indicador(520, "con faltante", String(v_bloqueadas), C_ROJO)), f_indicador(630, "sin lista", String(v_sin_lista), C_GRIS)), f_indicador(710, "retenidas", String(v_retenidas), C_AMBAR)), f_indicador(800, "liberadas", String(v_liberadas), C_AZUL)); let v_botones = __unir(__unir(f_boton(940, 20, 128, 32, "Avanzar un día", "AvanzarDia", C_ACENTO, C_TINTA), f_boton(1076, 20, 70, 32, "Deshacer", "Deshacer", "#3a3f47", C_BLANCO)), f_boton(1152, 20, 72, 32, "Reiniciar", "Reiniciar", "#3a3f47", C_BLANCO)); return __unir(__unir(v_franja, v_indicadores), v_botones); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_estados = (v_m.ordenes).filter((v_o) => (!v_o.liberada)).map((v_o) => f_estado(v_m, v_o)); let v_por_recontar_hoy = ((v_m.ordenes).filter((v_o) => ((!v_o.liberada) && (!__igual(f_recontar_antes(v_m, v_o, f_estado(v_m, v_o)), [])))).map((v_o) => v_o)).length; let v_listas = (((v_estados).filter((v_e) => __igual(v_e, "Lista")).map((v_e) => v_e)).length - v_por_recontar_hoy); let v_retenidas = ((v_estados).filter((v_e) => __igual(v_e, "Retenida")).map((v_e) => v_e)).length; let v_sin_lista = ((v_estados).filter((v_e) => __igual(v_e, "SinLista")).map((v_e) => v_e)).length; let v_bloqueadas = ((v_estados).filter((v_e) => ((__t24) => (__t24 === "Faltan" || (__t24 && __t24.c === "Faltan")))(v_e)).map((v_e) => v_e)).length; let v_liberadas = ((v_m.ordenes).filter((v_o) => v_o.liberada).map((v_o) => v_o)).length; let v_franja = [({c: "Rect", a: [0, 0, C_ANCHO, 72, C_OSCURO]}), ({c: "Rect", a: [0, 72, C_ANCHO, 4, C_ACENTO]}), ({c: "Etiqueta", a: [24, 32, __unir("LIBERACIÓN A PISO · HOY ", f_nombre_dia(v_m.hoy)), 13, 700, C_ACENTO]}), ({c: "Etiqueta", a: [24, 56, "Planta de ejemplo · datos inventados", 13, 400, "#b9bcc2"]})]; let v_indicadores = __unir(__unir(__unir(__unir(__unir(f_indicador(340, "por recontar", String(v_por_recontar_hoy), C_ROJO), f_indicador(440, "listas", String(v_listas), C_VERDE)), f_indicador(520, "con faltante", String(v_bloqueadas), C_ROJO)), f_indicador(630, "sin lista", String(v_sin_lista), C_GRIS)), f_indicador(710, "retenidas", String(v_retenidas), C_AMBAR)), f_indicador(800, "liberadas", String(v_liberadas), C_AZUL)); let v_botones = __unir(__unir(f_boton(940, 20, 128, 32, "Avanzar un día", "AvanzarDia", C_ACENTO, C_TINTA), f_boton(1076, 20, 70, 32, "Deshacer", "Deshacer", "#3a3f47", C_BLANCO)), f_boton(1152, 20, 72, 32, "Reiniciar", "Reiniciar", "#3a3f47", C_BLANCO)); return __unir(__unir(v_franja, v_indicadores), v_botones); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_indicador(v_x, v_nombre, v_valor, v_color) {
@@ -4362,17 +4451,17 @@ function f_posicion(v_m, v_o) {
 }
 function f_tarjeta(v_m, v_o) {
   let __r;
-  try { __r = (() => { let v_x = ((C_COL_X + ((v_o.dia - 1) * C_COL_PASO)) + 6); let v_n = ((v_m.ordenes).filter((v_z) => __igual(v_z.dia, v_o.dia)).map((v_z) => v_z)).length; let v_compacta = (v_n > 5); let v_paso = (v_compacta ? Math.min(C_TARJETA_PASO, (408 / v_n)) : C_TARJETA_PASO); let v_alto = (v_compacta ? (v_paso - 6) : C_TARJETA_ALTO); let v_y = ((C_TABLERO_Y + 56) + (f_posicion(v_m, v_o) * v_paso)); let v_e = f_estado(v_m, v_o); let v_marco = (__igual(v_m.seleccion, v_o.folio) ? [({c: "Caja", a: [(v_x - 3), (v_y - 3), (C_COL_ANCHO - 6), (v_alto + 6), 9, C_TINTA]})] : []); let v_lineas = (v_compacta ? [] : [({c: "Etiqueta", a: [(v_x + 14), (v_y + 38), __unir(__unir(__unir(v_o.producto, " · "), String(v_o.cantidad)), " pz"), 11, 400, C_GRIS]}), ({c: "Etiqueta", a: [(v_x + 14), (v_y + 56), __unir("prioridad ", String(v_o.prioridad)), 11, 400, C_TINTA]})]); let v_cuerpo = [({c: "Caja", a: [v_x, v_y, (C_COL_ANCHO - 12), v_alto, 8, C_BLANCO]}), ({c: "Caja", a: [v_x, v_y, 5, v_alto, 2, f_color_estado(v_e)]}), ({c: "Etiqueta", a: [(v_x + 14), (v_y + Math.min(20, (v_alto - 8))), v_o.folio, 13, 700, C_TINTA]}), ({c: "Etiqueta", a: [(v_x + 84), (v_y + Math.min(20, (v_alto - 8))), f_corto(v_e), 10, 700, f_color_estado(v_e)]})]; return __unir(__unir(__unir(v_marco, v_cuerpo), v_lineas), [({c: "Zona", a: [v_x, v_y, (C_COL_ANCHO - 12), v_alto, ({c: "Seleccionar", a: [v_o.folio]})]})]); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_x = ((C_COL_X + ((v_o.dia - 1) * C_COL_PASO)) + 6); let v_n = ((v_m.ordenes).filter((v_z) => __igual(v_z.dia, v_o.dia)).map((v_z) => v_z)).length; let v_compacta = (v_n > 5); let v_paso = (v_compacta ? Math.min(C_TARJETA_PASO, (408 / v_n)) : C_TARJETA_PASO); let v_alto = (v_compacta ? (v_paso - 6) : C_TARJETA_ALTO); let v_y = ((C_TABLERO_Y + 56) + (f_posicion(v_m, v_o) * v_paso)); let v_e = f_estado(v_m, v_o); let v_marco = (__igual(v_m.seleccion, v_o.folio) ? [({c: "Caja", a: [(v_x - 3), (v_y - 3), (C_COL_ANCHO - 6), (v_alto + 6), 9, C_TINTA]})] : []); let v_lineas = (v_compacta ? [] : [({c: "Etiqueta", a: [(v_x + 14), (v_y + 38), __unir(__unir(__unir(v_o.producto, " · "), String(v_o.cantidad)), " pz"), 11, 400, C_GRIS]}), ({c: "Etiqueta", a: [(v_x + 14), (v_y + 56), __unir("prioridad ", String(v_o.prioridad)), 11, 400, C_TINTA]})]); let v_cuerpo = [({c: "Caja", a: [v_x, v_y, (C_COL_ANCHO - 12), v_alto, 8, C_BLANCO]}), ({c: "Caja", a: [v_x, v_y, 5, v_alto, 2, f_color_tarjeta(v_m, v_o, v_e)]}), ({c: "Etiqueta", a: [(v_x + 14), (v_y + Math.min(20, (v_alto - 8))), v_o.folio, 13, 700, C_TINTA]}), ({c: "Etiqueta", a: [(v_x + 84), (v_y + Math.min(20, (v_alto - 8))), f_etiqueta_tarjeta(v_m, v_o, v_e), 10, 700, f_color_tarjeta(v_m, v_o, v_e)]})]; return __unir(__unir(__unir(v_marco, v_cuerpo), v_lineas), [({c: "Zona", a: [v_x, v_y, (C_COL_ANCHO - 12), v_alto, ({c: "Seleccionar", a: [v_o.folio]})]})]); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_detalle(v_m) {
   let __r;
-  try { __r = (() => { let v_fondo = [({c: "Caja", a: [C_PANEL_X, C_TABLERO_Y, C_PANEL_ANCHO, 470, 10, C_BLANCO]}), ({c: "Etiqueta", a: [(C_PANEL_X + 16), (C_TABLERO_Y + 26), "ORDEN SELECCIONADA", 11, 700, C_GRIS]})]; return (() => { const __t23 = (v_m.ordenes).filter((v_o) => __igual(v_o.folio, v_m.seleccion)).map((v_o) => v_o); if ((Array.isArray(__t23) && __t23.length === 1 && true)) { const v_o = __t23[0]; return __unir(v_fondo, f_ficha(v_m, v_o)); } if (true) {  return __unir(v_fondo, [({c: "Etiqueta", a: [(C_PANEL_X + 16), (C_TABLERO_Y + 56), "Elige una orden en el tablero", 13, 400, C_GRIS]})]); } throw new Error("segun sin caso"); })(); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_fondo = [({c: "Caja", a: [C_PANEL_X, C_TABLERO_Y, C_PANEL_ANCHO, 470, 10, C_BLANCO]}), ({c: "Etiqueta", a: [(C_PANEL_X + 16), (C_TABLERO_Y + 26), "ORDEN SELECCIONADA", 11, 700, C_GRIS]})]; return (() => { const __t25 = (v_m.ordenes).filter((v_o) => __igual(v_o.folio, v_m.seleccion)).map((v_o) => v_o); if ((Array.isArray(__t25) && __t25.length === 1 && true)) { const v_o = __t25[0]; return __unir(v_fondo, f_ficha(v_m, v_o)); } if (true) {  return __unir(v_fondo, [({c: "Etiqueta", a: [(C_PANEL_X + 16), (C_TABLERO_Y + 56), "Elige una orden en el tablero", 13, 400, C_GRIS]})]); } throw new Error("segun sin caso"); })(); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_ficha(v_m, v_o) {
   let __r;
-  try { __r = (() => { let v_x = (C_PANEL_X + 16); let v_y = (C_TABLERO_Y + 40); let v_e = f_estado(v_m, v_o); let v_titulo = (() => { const __t24 = (v_m.productos).filter((v_p) => __igual(v_p.clave, v_o.producto)).map((v_p) => v_p.nombre); if ((Array.isArray(__t24) && __t24.length === 1 && true)) { const v_n = __t24[0]; return v_n; } if (true) {  return "producto sin lista"; } throw new Error("segun sin caso"); })(); let v_usos = f_lista_de(v_m, v_o.producto); let v_retener = (v_o.retenida ? "Quitar retención" : "Retener por calidad"); let v_cabecera = [({c: "Etiqueta", a: [v_x, (v_y + 20), v_o.folio, 20, 700, C_TINTA]}), ({c: "Etiqueta", a: [v_x, (v_y + 40), v_titulo, 12, 400, C_GRIS]}), ({c: "Caja", a: [v_x, (v_y + 50), (C_PANEL_ANCHO - 32), 24, 6, f_fondo_estado(v_e)]}), ({c: "Etiqueta", a: [(v_x + 10), (v_y + 66), f_razon(v_e), 12, 700, f_color_estado(v_e)]}), ({c: "Etiqueta", a: [v_x, (v_y + 92), __unir(__unir(__unir("Se pueden armar ", String(f_armables(v_m, v_o))), " de "), String(v_o.cantidad)), 12, 600, C_TINTA]})]; let v_recontar = (() => { const __t25 = f_por_recontar(v_m, v_o); if ((Array.isArray(__t25) && __t25.length === 0)) {  return []; } if (true) { const v_partes = __t25; return (((v_o.dia <= v_m.hoy) && (!v_o.liberada)) ? [({c: "Etiqueta", a: [v_x, (v_y + 182), __unir("Recontar antes de liberar: ", (v_partes).join(", ")), 11, 700, C_ROJO]})] : []); } throw new Error("segun sin caso"); })(); return __unir(__unir(__unir(__unir(__unir(__unir(__unir(v_cabecera, f_lineas_partes(v_m, v_o, v_usos, v_x, (v_y + 116))), v_recontar), f_fila(v_x, (v_y + 200), "Día", f_nombre_dia(v_o.dia), ({c: "Editar", a: [v_o.folio, "DiaMenos"]}), ({c: "Editar", a: [v_o.folio, "DiaMas"]}))), f_fila(v_x, (v_y + 236), "Cantidad", __unir(String(v_o.cantidad), " pz"), ({c: "Editar", a: [v_o.folio, "CantidadMenos"]}), ({c: "Editar", a: [v_o.folio, "CantidadMas"]}))), f_fila(v_x, (v_y + 272), "Prioridad", String(v_o.prioridad), ({c: "Editar", a: [v_o.folio, "Subir"]}), ({c: "Editar", a: [v_o.folio, "Bajar"]}))), f_boton(v_x, (v_y + 322), 240, 30, v_retener, ({c: "Editar", a: [v_o.folio, "Retener"]}), C_AMBAR_SUAVE, C_AMBAR)), f_boton(v_x, (v_y + 368), 240, 34, "Liberar a piso", ({c: "Editar", a: [v_o.folio, "Liberar"]}), C_TINTA, C_BLANCO)); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_x = (C_PANEL_X + 16); let v_y = (C_TABLERO_Y + 40); let v_e = f_estado(v_m, v_o); let v_titulo = (() => { const __t26 = (v_m.productos).filter((v_p) => __igual(v_p.clave, v_o.producto)).map((v_p) => v_p.nombre); if ((Array.isArray(__t26) && __t26.length === 1 && true)) { const v_n = __t26[0]; return v_n; } if (true) {  return "producto sin lista"; } throw new Error("segun sin caso"); })(); let v_usos = f_lista_de(v_m, v_o.producto); let v_retener = (v_o.retenida ? "Quitar retención" : "Retener por calidad"); let v_cabecera = [({c: "Etiqueta", a: [v_x, (v_y + 20), v_o.folio, 20, 700, C_TINTA]}), ({c: "Etiqueta", a: [v_x, (v_y + 40), v_titulo, 12, 400, C_GRIS]}), ({c: "Caja", a: [v_x, (v_y + 50), (C_PANEL_ANCHO - 32), 24, 6, (__igual(f_recontar_antes(v_m, v_o, v_e), []) ? f_fondo_estado(v_e) : C_ROJO_SUAVE)]}), ({c: "Etiqueta", a: [(v_x + 10), (v_y + 66), (__igual(f_recontar_antes(v_m, v_o, v_e), []) ? f_razon(v_e) : "lista en el plan; falta recontar"), 12, 700, f_color_tarjeta(v_m, v_o, v_e)]}), ({c: "Etiqueta", a: [v_x, (v_y + 92), __unir(__unir(__unir("Se pueden armar ", String(f_armables(v_m, v_o))), " de "), String(v_o.cantidad)), 12, 600, C_TINTA]})]; let v_recontar = (() => { const __t27 = f_por_recontar(v_m, v_o); if ((Array.isArray(__t27) && __t27.length === 0)) {  return []; } if (true) { const v_partes = __t27; return (((v_o.dia <= v_m.hoy) && (!v_o.liberada)) ? [({c: "Etiqueta", a: [v_x, (v_y + 182), __unir("Recontar antes de liberar: ", (v_partes).join(", ")), 11, 700, C_ROJO]})] : []); } throw new Error("segun sin caso"); })(); return __unir(__unir(__unir(__unir(__unir(__unir(__unir(v_cabecera, f_lineas_partes(v_m, v_o, v_usos, v_x, (v_y + 116))), v_recontar), f_fila(v_x, (v_y + 200), "Día", f_nombre_dia(v_o.dia), ({c: "Editar", a: [v_o.folio, "DiaMenos"]}), ({c: "Editar", a: [v_o.folio, "DiaMas"]}))), f_fila(v_x, (v_y + 236), "Cantidad", __unir(String(v_o.cantidad), " pz"), ({c: "Editar", a: [v_o.folio, "CantidadMenos"]}), ({c: "Editar", a: [v_o.folio, "CantidadMas"]}))), f_fila(v_x, (v_y + 272), "Prioridad", String(v_o.prioridad), ({c: "Editar", a: [v_o.folio, "Subir"]}), ({c: "Editar", a: [v_o.folio, "Bajar"]}))), f_boton(v_x, (v_y + 322), 240, 30, v_retener, ({c: "Editar", a: [v_o.folio, "Retener"]}), C_AMBAR_SUAVE, C_AMBAR)), f_boton(v_x, (v_y + 368), 240, 34, "Liberar a piso", ({c: "Editar", a: [v_o.folio, "Liberar"]}), C_TINTA, C_BLANCO)); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_lineas_partes(v_m, v_o, v_usos, v_x, v_y) {
@@ -4387,12 +4476,12 @@ function f_fila(v_x, v_y, v_nombre, v_valor, v_menos, v_mas) {
 }
 function f_componentes_tabla(v_m) {
   let __r;
-  try { __r = (() => { let v_y0 = (C_TABLERO_Y + 482); let v_filas = ((v_m.componentes).flatMap((v_c, v_k) => (true) ? [f_fila_componente(v_m, v_c, ((v_y0 + 52) + (v_k * 22)))] : [])).flat(); let v_titulos = [({c: "Caja", a: [C_COL_X, v_y0, 1200, 194, 10, C_BLANCO]}), ({c: "Etiqueta", a: [(C_COL_X + 16), (v_y0 + 26), "COMPONENTES", 11, 700, C_GRIS]}), ({c: "Etiqueta", a: [(C_COL_X + 190), (v_y0 + 26), "A LA MANO", 11, 700, C_GRIS]}), ({c: "Etiqueta", a: [(C_COL_X + C_TABLA_CONTADO_X), (v_y0 + 26), "CONTADO", 11, 700, C_GRIS]}), ({c: "Etiqueta", a: [(C_COL_X + C_TABLA_VIGENCIA_X), (v_y0 + 26), "VIGENCIA", 11, 700, C_GRIS]}), ({c: "Etiqueta", a: [(C_COL_X + C_TABLA_LLEGA_X), (v_y0 + 26), "POR LLEGAR", 11, 700, C_GRIS]})]; let v_derecha = (() => { const __t26 = v_m.recuento; if ((Array.isArray(__t26) && __t26.length === 0)) {  return f_bitacora(v_m, v_y0); } if ((Array.isArray(__t26) && __t26.length >= 1 && true)) { const v_r = __t26[0]; const v__ = __t26.slice(1); return f_recuadro(v_m, v_r, v_y0); } throw new Error("segun sin caso"); })(); return __unir(__unir(v_titulos, v_filas), v_derecha); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_y0 = (C_TABLERO_Y + 482); let v_filas = ((v_m.componentes).flatMap((v_c, v_k) => (true) ? [f_fila_componente(v_m, v_c, ((v_y0 + 52) + (v_k * 22)))] : [])).flat(); let v_titulos = [({c: "Caja", a: [C_COL_X, v_y0, 1200, 194, 10, C_BLANCO]}), ({c: "Etiqueta", a: [(C_COL_X + 16), (v_y0 + 26), "COMPONENTES", 11, 700, C_GRIS]}), ({c: "Etiqueta", a: [(C_COL_X + 190), (v_y0 + 26), "A LA MANO", 11, 700, C_GRIS]}), ({c: "Etiqueta", a: [(C_COL_X + C_TABLA_CONTADO_X), (v_y0 + 26), "CONTADO", 11, 700, C_GRIS]}), ({c: "Etiqueta", a: [(C_COL_X + C_TABLA_VIGENCIA_X), (v_y0 + 26), "VIGENCIA", 11, 700, C_GRIS]}), ({c: "Etiqueta", a: [(C_COL_X + C_TABLA_LLEGA_X), (v_y0 + 26), "POR LLEGAR", 11, 700, C_GRIS]})]; let v_derecha = (() => { const __t28 = v_m.recuento; if ((Array.isArray(__t28) && __t28.length === 0)) {  return f_bitacora(v_m, v_y0); } if ((Array.isArray(__t28) && __t28.length >= 1 && true)) { const v_r = __t28[0]; const v__ = __t28.slice(1); return f_recuadro(v_m, v_r, v_y0); } throw new Error("segun sin caso"); })(); return __unir(__unir(v_titulos, v_filas), v_derecha); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_fecha_conteo(v_d) {
   let __r;
-  try { __r = (() => { let v_dia = Math.floor(v_d); let v_semana = Math.floor(((v_dia - 1) / 7)); let v_nombre = (() => { const __t27 = ((v_dia - 1) - (7 * v_semana)); if ((__t27 === 0)) {  return "lunes"; } if ((__t27 === 1)) {  return "martes"; } if ((__t27 === 2)) {  return "miércoles"; } if ((__t27 === 3)) {  return "jueves"; } if ((__t27 === 4)) {  return "viernes"; } if ((__t27 === 5)) {  return "sábado"; } if (true) {  return "domingo"; } throw new Error("segun sin caso"); })(); return ((v_semana >= 0) ? v_nombre : (__igual(v_semana, (-1)) ? __unir(v_nombre, " pasado") : __unir(__unir(__unir(v_nombre, ", hace "), String((0 - v_semana))), " sem."))); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_dia = Math.floor(v_d); let v_semana = Math.floor(((v_dia - 1) / 7)); let v_nombre = (() => { const __t29 = ((v_dia - 1) - (7 * v_semana)); if ((__t29 === 0)) {  return "lunes"; } if ((__t29 === 1)) {  return "martes"; } if ((__t29 === 2)) {  return "miércoles"; } if ((__t29 === 3)) {  return "jueves"; } if ((__t29 === 4)) {  return "viernes"; } if ((__t29 === 5)) {  return "sábado"; } if (true) {  return "domingo"; } throw new Error("segun sin caso"); })(); return ((v_semana >= 0) ? v_nombre : (__igual(v_semana, (-1)) ? __unir(v_nombre, " pasado") : __unir(__unir(__unir(v_nombre, ", hace "), String((0 - v_semana))), " sem."))); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_vence_manana(v_m, v_c) {
@@ -4407,7 +4496,7 @@ function f_fila_componente(v_m, v_c, v_y) {
 }
 function f_recuadro(v_m, v_r, v_y0) {
   let __r;
-  try { __r = (() => { let v_x = ((C_COL_X + C_BITACORA_X) - 16); let v_descripcion = (() => { const __t28 = (v_m.componentes).filter((v_c) => __igual(v_c.parte, v_r.parte)).map((v_c) => v_c.descripcion); if ((Array.isArray(__t28) && __t28.length >= 1 && true)) { const v_d = __t28[0]; const v__ = __t28.slice(1); return v_d; } if ((Array.isArray(__t28) && __t28.length === 0)) {  return ""; } throw new Error("segun sin caso"); })(); return __unir(__unir(__unir(__unir(__unir(__unir([({c: "Caja", a: [v_x, (v_y0 + 8), ((1200 - C_BITACORA_X) + 4), 178, 8, C_AZUL_SUAVE]}), ({c: "Etiqueta", a: [(v_x + 14), (v_y0 + 30), __unir(__unir(__unir("RECUENTO DE ", v_r.parte), " · "), v_descripcion), 11, 700, C_AZUL]}), ({c: "Etiqueta", a: [(v_x + 14), (v_y0 + 50), __unir(__unir("Cuenta las piezas y forma el número; empieza en 0. Queda contado el ", f_nombre_dia(v_m.hoy)), "."), 11, 400, C_GRIS]}), ({c: "Letrero", a: [(v_x + 272), (v_y0 + 96), __unir(String(v_r.cantidad), " pz"), 24, C_TINTA]})], f_boton((v_x + 14), (v_y0 + 76), 44, 30, "−10", ({c: "PasoRecuento", a: ["Menos10"]}), C_BLANCO, C_TINTA)), f_boton((v_x + 64), (v_y0 + 76), 44, 30, "−1", ({c: "PasoRecuento", a: ["Menos1"]}), C_BLANCO, C_TINTA)), f_boton((v_x + 436), (v_y0 + 76), 44, 30, "+1", ({c: "PasoRecuento", a: ["Mas1"]}), C_BLANCO, C_TINTA)), f_boton((v_x + 486), (v_y0 + 76), 44, 30, "+10", ({c: "PasoRecuento", a: ["Mas10"]}), C_BLANCO, C_TINTA)), f_boton((v_x + 14), (v_y0 + 130), 252, 34, "Guardar conteo", "GuardarConteo", C_TINTA, C_BLANCO)), f_boton((v_x + 278), (v_y0 + 130), 252, 34, "Cancelar", "CancelarRecuento", "#ebe7df", C_TINTA)); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_x = ((C_COL_X + C_BITACORA_X) - 16); let v_descripcion = (() => { const __t30 = (v_m.componentes).filter((v_c) => __igual(v_c.parte, v_r.parte)).map((v_c) => v_c.descripcion); if ((Array.isArray(__t30) && __t30.length >= 1 && true)) { const v_d = __t30[0]; const v__ = __t30.slice(1); return v_d; } if ((Array.isArray(__t30) && __t30.length === 0)) {  return ""; } throw new Error("segun sin caso"); })(); return __unir(__unir(__unir(__unir(__unir(__unir([({c: "Caja", a: [v_x, (v_y0 + 8), ((1200 - C_BITACORA_X) + 4), 178, 8, C_AZUL_SUAVE]}), ({c: "Etiqueta", a: [(v_x + 14), (v_y0 + 30), __unir(__unir(__unir("RECUENTO DE ", v_r.parte), " · "), v_descripcion), 11, 700, C_AZUL]}), ({c: "Etiqueta", a: [(v_x + 14), (v_y0 + 50), __unir(__unir("Cuenta las piezas y forma el número; empieza en 0. Queda contado el ", f_nombre_dia(v_m.hoy)), "."), 11, 400, C_GRIS]}), ({c: "Letrero", a: [(v_x + 272), (v_y0 + 96), __unir(String(v_r.cantidad), " pz"), 24, C_TINTA]})], f_boton((v_x + 14), (v_y0 + 76), 44, 30, "−10", ({c: "PasoRecuento", a: ["Menos10"]}), C_BLANCO, C_TINTA)), f_boton((v_x + 64), (v_y0 + 76), 44, 30, "−1", ({c: "PasoRecuento", a: ["Menos1"]}), C_BLANCO, C_TINTA)), f_boton((v_x + 436), (v_y0 + 76), 44, 30, "+1", ({c: "PasoRecuento", a: ["Mas1"]}), C_BLANCO, C_TINTA)), f_boton((v_x + 486), (v_y0 + 76), 44, 30, "+10", ({c: "PasoRecuento", a: ["Mas10"]}), C_BLANCO, C_TINTA)), f_boton((v_x + 14), (v_y0 + 130), 252, 34, "Guardar conteo", "GuardarConteo", C_TINTA, C_BLANCO)), f_boton((v_x + 278), (v_y0 + 130), 252, 34, "Cancelar", "CancelarRecuento", "#ebe7df", C_TINTA)); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_bitacora(v_m, v_y0) {
@@ -4422,7 +4511,7 @@ function f_renglon(v_c, v_y) {
 }
 function f_correr(v_m, v_pasos) {
   let __r;
-  try { __r = (() => { const __t29 = v_pasos; if ((Array.isArray(__t29) && __t29.length === 0)) {  return v_m; } if ((Array.isArray(__t29) && __t29.length >= 1 && true)) { const v_paso = __t29[0]; const v_resto = __t29.slice(1); return f_correr(f_actualizar(v_m, v_paso), v_resto); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t31 = v_pasos; if ((Array.isArray(__t31) && __t31.length === 0)) {  return v_m; } if ((Array.isArray(__t31) && __t31.length >= 1 && true)) { const v_paso = __t31[0]; const v_resto = __t31.slice(1); return f_correr(f_actualizar(v_m, v_paso), v_resto); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_ordenes_de(v_m, v_folio) {
@@ -4487,7 +4576,7 @@ function f_r_falta(v_m, v_x, v_parte) {
 }
 function f_r_primer_faltante(v_m, v_x, v_usos) {
   let __r;
-  try { __r = (() => { const __t30 = v_usos; if ((Array.isArray(__t30) && __t30.length === 0)) {  return []; } if ((Array.isArray(__t30) && __t30.length >= 1 && true)) { const v_u = __t30[0]; const v_resto = __t30.slice(1); return f_si_faltante((f_r_falta(v_m, v_x, v_u.parte) > 0), v_u, f_r_primer_faltante(v_m, v_x, v_resto)); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t32 = v_usos; if ((Array.isArray(__t32) && __t32.length === 0)) {  return []; } if ((Array.isArray(__t32) && __t32.length >= 1 && true)) { const v_u = __t32[0]; const v_resto = __t32.slice(1); return f_si_faltante((f_r_falta(v_m, v_x, v_u.parte) > 0), v_u, f_r_primer_faltante(v_m, v_x, v_resto)); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_si_faltante(v_b, v_u, v_demas) {
@@ -4497,12 +4586,12 @@ function f_si_faltante(v_b, v_u, v_demas) {
 }
 function f_r_estado(v_m, v_x) {
   let __r;
-  try { __r = (v_x.liberada ? "Liberada" : (v_x.retenida ? "Retenida" : (__igual(f_r_bom(v_m, v_x.producto), []) ? "SinLista" : (() => { const __t31 = f_r_primer_faltante(v_m, v_x, f_r_bom(v_m, v_x.producto)); if ((Array.isArray(__t31) && __t31.length === 0)) {  return "Lista"; } if ((Array.isArray(__t31) && __t31.length >= 1 && true)) { const v_f = __t31[0]; const v_resto = __t31.slice(1); return ({c: "Faltan", a: [v_f.parte, f_r_falta(v_m, v_x, v_f.parte)]}); } throw new Error("segun sin caso"); })()))); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (v_x.liberada ? "Liberada" : (v_x.retenida ? "Retenida" : (__igual(f_r_bom(v_m, v_x.producto), []) ? "SinLista" : (() => { const __t33 = f_r_primer_faltante(v_m, v_x, f_r_bom(v_m, v_x.producto)); if ((Array.isArray(__t33) && __t33.length === 0)) {  return "Lista"; } if ((Array.isArray(__t33) && __t33.length >= 1 && true)) { const v_f = __t33[0]; const v_resto = __t33.slice(1); return ({c: "Faltan", a: [v_f.parte, f_r_falta(v_m, v_x, v_f.parte)]}); } throw new Error("segun sin caso"); })()))); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_es_faltan(v_e) {
   let __r;
-  try { __r = (() => { const __t32 = v_e; if (__t32 === "Liberada") {  return false; } if (__t32 === "Retenida") {  return false; } if (__t32 === "Lista") {  return false; } if ((__t32 && __t32.c === "Faltan" && true && true)) { const v_parte = __t32.a[0]; const v_n = __t32.a[1]; return true; } if (__t32 === "SinLista") {  return false; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t34 = v_e; if (__t34 === "Liberada") {  return false; } if (__t34 === "Retenida") {  return false; } if (__t34 === "Lista") {  return false; } if ((__t34 && __t34.c === "Faltan" && true && true)) { const v_parte = __t34.a[0]; const v_n = __t34.a[1]; return true; } if (__t34 === "SinLista") {  return false; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_pendiente(v_x) {
@@ -4532,12 +4621,12 @@ function f_r_necesita_vencido(v_m, v_x) {
 }
 function f_chequeo_liberar(v_m, v_x) {
   let __r;
-  try { __r = (() => { let v_despues = f_actualizar(v_m, ({c: "Editar", a: [v_x.folio, "Liberar"]})); let v_era_lista = __igual(f_r_estado(v_m, v_x), "Lista"); return ((((v_x.liberada || (v_x.dia > v_m.hoy)) || __igual(v_era_lista, false)) || f_r_necesita_vencido(v_m, v_x)) ? ((f_sin_cambio(v_m, v_despues) && (!__igual(v_despues.aviso, []))) && __igual(v_despues.fotos, v_m.fotos)) : (() => { const __t33 = f_ordenes_de(v_despues, v_x.folio); if ((Array.isArray(__t33) && __t33.length === 1 && true)) { const v_z = __t33[0]; return (((((__igual(v_z, ({...v_x, liberada: true})) && __igual(f_otras(v_despues, v_x.folio), f_otras(v_m, v_x.folio))) && __igual(v_despues.llegadas, v_m.llegadas)) && __igual(v_despues.hoy, v_m.hoy)) && __igual((v_despues.componentes).length, (v_m.componentes).length)) && __igual((v_m.componentes).filter((v_c) => (!__igual(f_r_a_mano(v_despues, v_c.parte), (f_r_a_mano(v_m, v_c.parte) - f_r_necesita(v_m, v_x, v_c.parte))))).map((v_c) => v_c), [])); } if (true) { const v_otro = __t33; return false; } throw new Error("segun sin caso"); })()); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_despues = f_actualizar(v_m, ({c: "Editar", a: [v_x.folio, "Liberar"]})); let v_era_lista = __igual(f_r_estado(v_m, v_x), "Lista"); return ((((v_x.liberada || (v_x.dia > v_m.hoy)) || __igual(v_era_lista, false)) || f_r_necesita_vencido(v_m, v_x)) ? ((f_sin_cambio(v_m, v_despues) && (!__igual(v_despues.aviso, []))) && __igual(v_despues.fotos, v_m.fotos)) : (() => { const __t35 = f_ordenes_de(v_despues, v_x.folio); if ((Array.isArray(__t35) && __t35.length === 1 && true)) { const v_z = __t35[0]; return (((((__igual(v_z, ({...v_x, liberada: true})) && __igual(f_otras(v_despues, v_x.folio), f_otras(v_m, v_x.folio))) && __igual(v_despues.llegadas, v_m.llegadas)) && __igual(v_despues.hoy, v_m.hoy)) && __igual((v_despues.componentes).length, (v_m.componentes).length)) && __igual((v_m.componentes).filter((v_c) => (!__igual(f_r_a_mano(v_despues, v_c.parte), (f_r_a_mano(v_m, v_c.parte) - f_r_necesita(v_m, v_x, v_c.parte))))).map((v_c) => v_c), [])); } if (true) { const v_otro = __t35; return false; } throw new Error("segun sin caso"); })()); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_chequeo_mover(v_m, v_x, v_accion, v_delta) {
   let __r;
-  try { __r = (() => { let v_despues = f_actualizar(v_m, ({c: "Editar", a: [v_x.folio, v_accion]})); let v_nuevo = (v_x.dia + v_delta); return ((((v_x.liberada || (v_nuevo < 1)) || (v_nuevo > C_ULTIMO_DIA)) || ((v_delta < 0) && (v_nuevo < v_m.hoy))) ? ((f_sin_cambio(v_m, v_despues) && (!__igual(v_despues.aviso, []))) && __igual(v_despues.fotos, v_m.fotos)) : (() => { const __t34 = f_ordenes_de(v_despues, v_x.folio); if ((Array.isArray(__t34) && __t34.length === 1 && true)) { const v_z = __t34[0]; return (((__igual(v_z, ({...v_x, dia: v_nuevo, prioridad: v_z.prioridad})) && __igual(f_otras(v_despues, v_x.folio), f_otras(v_m, v_x.folio))) && __igual((v_m.ordenes).filter((v_w) => ((__igual(v_w.dia, v_nuevo) && (!__igual(v_w.folio, v_x.folio))) && (v_w.prioridad >= v_z.prioridad))).map((v_w) => v_w), [])) && __igual(v_despues.componentes, v_m.componentes)); } if (true) { const v_otro = __t34; return false; } throw new Error("segun sin caso"); })()); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_despues = f_actualizar(v_m, ({c: "Editar", a: [v_x.folio, v_accion]})); let v_nuevo = (v_x.dia + v_delta); return ((((v_x.liberada || (v_nuevo < 1)) || (v_nuevo > C_ULTIMO_DIA)) || ((v_delta < 0) && (v_nuevo < v_m.hoy))) ? ((f_sin_cambio(v_m, v_despues) && (!__igual(v_despues.aviso, []))) && __igual(v_despues.fotos, v_m.fotos)) : (() => { const __t36 = f_ordenes_de(v_despues, v_x.folio); if ((Array.isArray(__t36) && __t36.length === 1 && true)) { const v_z = __t36[0]; return (((__igual(v_z, ({...v_x, dia: v_nuevo, prioridad: v_z.prioridad})) && __igual(f_otras(v_despues, v_x.folio), f_otras(v_m, v_x.folio))) && __igual((v_m.ordenes).filter((v_w) => ((__igual(v_w.dia, v_nuevo) && (!__igual(v_w.folio, v_x.folio))) && (v_w.prioridad >= v_z.prioridad))).map((v_w) => v_w), [])) && __igual(v_despues.componentes, v_m.componentes)); } if (true) { const v_otro = __t36; return false; } throw new Error("segun sin caso"); })()); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_vecino(v_m, v_x, v_arriba) {
@@ -4547,7 +4636,7 @@ function f_r_vecino(v_m, v_x, v_arriba) {
 }
 function f_chequeo_prioridad(v_m, v_x, v_accion, v_arriba) {
   let __r;
-  try { __r = (() => { let v_despues = f_actualizar(v_m, ({c: "Editar", a: [v_x.folio, v_accion]})); return (v_x.liberada ? (f_sin_cambio(v_m, v_despues) && (!__igual(v_despues.aviso, []))) : (() => { const __t35 = f_r_vecino(v_m, v_x, v_arriba); if ((Array.isArray(__t35) && __t35.length === 1 && true)) { const v_v = __t35[0]; return ((__igual(f_ordenes_de(v_despues, v_x.folio), [({...v_x, prioridad: v_v.prioridad})]) && __igual(f_ordenes_de(v_despues, v_v.folio), [({...v_v, prioridad: v_x.prioridad})])) && __igual((f_otras(v_despues, v_x.folio)).filter((v_w) => (!__igual(v_w.folio, v_v.folio))).map((v_w) => v_w), (f_otras(v_m, v_x.folio)).filter((v_w) => (!__igual(v_w.folio, v_v.folio))).map((v_w) => v_w))); } if (true) { const v_otro = __t35; return (f_sin_cambio(v_m, v_despues) && (!__igual(v_despues.aviso, []))); } throw new Error("segun sin caso"); })()); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_despues = f_actualizar(v_m, ({c: "Editar", a: [v_x.folio, v_accion]})); return (v_x.liberada ? (f_sin_cambio(v_m, v_despues) && (!__igual(v_despues.aviso, []))) : (() => { const __t37 = f_r_vecino(v_m, v_x, v_arriba); if ((Array.isArray(__t37) && __t37.length === 1 && true)) { const v_v = __t37[0]; return ((__igual(f_ordenes_de(v_despues, v_x.folio), [({...v_x, prioridad: v_v.prioridad})]) && __igual(f_ordenes_de(v_despues, v_v.folio), [({...v_v, prioridad: v_x.prioridad})])) && __igual((f_otras(v_despues, v_x.folio)).filter((v_w) => (!__igual(v_w.folio, v_v.folio))).map((v_w) => v_w), (f_otras(v_m, v_x.folio)).filter((v_w) => (!__igual(v_w.folio, v_v.folio))).map((v_w) => v_w))); } if (true) { const v_otro = __t37; return (f_sin_cambio(v_m, v_despues) && (!__igual(v_despues.aviso, []))); } throw new Error("segun sin caso"); })()); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_chequeo_cantidad(v_m, v_x, v_accion, v_esperada) {
@@ -4572,12 +4661,12 @@ function f_r_completas(v_m, v_x, v_u) {
 }
 function f_r_menor(v_xs, v_actual) {
   let __r;
-  try { __r = (() => { const __t36 = v_xs; if ((Array.isArray(__t36) && __t36.length === 0)) {  return v_actual; } if ((Array.isArray(__t36) && __t36.length >= 1 && true)) { const v_v = __t36[0]; const v_resto = __t36.slice(1); return f_r_menor(v_resto, Math.min(v_v, v_actual)); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t38 = v_xs; if ((Array.isArray(__t38) && __t38.length === 0)) {  return v_actual; } if ((Array.isArray(__t38) && __t38.length >= 1 && true)) { const v_v = __t38[0]; const v_resto = __t38.slice(1); return f_r_menor(v_resto, Math.min(v_v, v_actual)); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_armables(v_m, v_x) {
   let __r;
-  try { __r = (() => { let v_piezas = (f_r_bom(v_m, v_x.producto)).filter((v_u) => (v_u.por_pieza > 0)).map((v_u) => f_r_completas(v_m, v_x, v_u)); return (() => { const __t37 = v_piezas; if ((Array.isArray(__t37) && __t37.length === 0)) {  return 0; } if ((Array.isArray(__t37) && __t37.length >= 1 && true)) { const v_primera = __t37[0]; const v_resto = __t37.slice(1); return Math.min(Math.max(0, v_x.cantidad), f_r_menor(v_resto, v_primera)); } throw new Error("segun sin caso"); })(); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_piezas = (f_r_bom(v_m, v_x.producto)).filter((v_u) => (v_u.por_pieza > 0)).map((v_u) => f_r_completas(v_m, v_x, v_u)); return (() => { const __t39 = v_piezas; if ((Array.isArray(__t39) && __t39.length === 0)) {  return 0; } if ((Array.isArray(__t39) && __t39.length >= 1 && true)) { const v_primera = __t39[0]; const v_resto = __t39.slice(1); return Math.min(Math.max(0, v_x.cantidad), f_r_menor(v_resto, v_primera)); } throw new Error("segun sin caso"); })(); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_mundos(v_m, v_folio) {
@@ -4607,12 +4696,12 @@ function f_r_recibido(v_m, v_d, v_parte) {
 }
 function f_r_delta(v_paso) {
   let __r;
-  try { __r = (() => { const __t38 = v_paso; if (__t38 === "Menos10") {  return (0 - 10); } if (__t38 === "Menos1") {  return (0 - 1); } if (__t38 === "Mas1") {  return 1; } if (__t38 === "Mas10") {  return 10; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t40 = v_paso; if (__t40 === "Menos10") {  return (0 - 10); } if (__t40 === "Menos1") {  return (0 - 1); } if (__t40 === "Mas1") {  return 1; } if (__t40 === "Mas10") {  return 10; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_formada(v_pasos) {
   let __r;
-  try { __r = (__ultimos((() => { let v_q = 0; const __t39 = [v_q]; for (const v_paso of v_pasos) { v_q = Math.max(0, (v_q + f_r_delta(v_paso))); __t39.push(v_q); } return __t39; })(), 1)).reduce((s, v) => s + v, 0); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (__ultimos((() => { let v_q = 0; const __t41 = [v_q]; for (const v_paso of v_pasos) { v_q = Math.max(0, (v_q + f_r_delta(v_paso))); __t41.push(v_q); } return __t41; })(), 1)).reduce((s, v) => s + v, 0); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_clics(v_pasos) {
@@ -4627,12 +4716,12 @@ function f_r_calendario(v_m) {
 }
 function f_r_columna_a_mano(v_fs, v_cs, v_parte) {
   let __r;
-  try { __r = (() => { let v_renglones = (v_fs).flatMap((__t40) => { if (!(__t40 && __t40.c === "Etiqueta" && true && true && true && true && true && true)) return []; const v_alto_y = __t40.a[1]; const v_t = __t40.a[2]; return (((v_cs).map((v_c) => __igual(v_t, __unir(__unir(v_c.parte, " · "), v_c.descripcion)))).some((b) => b)) ? [v_alto_y] : []; }); return (((__t41) => (v_renglones).slice(0, __t41.length).flatMap((v_alto_y, __i) => { const v_c = __t41[__i]; return (__igual(v_c.parte, v_parte)) ? [(v_fs).flatMap((__t42) => { if (!(__t42 && __t42.c === "Etiqueta" && true && true && true && true && true && true)) return []; const v_tx = __t42.a[0]; const v_ty = __t42.a[1]; const v_t = __t42.a[2]; return ((__igual(v_tx, (C_COL_X + 190)) && __igual(v_ty, v_alto_y))) ? [v_t] : []; })] : []; }))(v_cs)); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_renglones = (v_fs).flatMap((__t42) => { if (!(__t42 && __t42.c === "Etiqueta" && true && true && true && true && true && true)) return []; const v_alto_y = __t42.a[1]; const v_t = __t42.a[2]; return (((v_cs).map((v_c) => __igual(v_t, __unir(__unir(v_c.parte, " · "), v_c.descripcion)))).some((b) => b)) ? [v_alto_y] : []; }); return (((__t43) => (v_renglones).slice(0, __t43.length).flatMap((v_alto_y, __i) => { const v_c = __t43[__i]; return (__igual(v_c.parte, v_parte)) ? [(v_fs).flatMap((__t44) => { if (!(__t44 && __t44.c === "Etiqueta" && true && true && true && true && true && true)) return []; const v_tx = __t44.a[0]; const v_ty = __t44.a[1]; const v_t = __t44.a[2]; return ((__igual(v_tx, (C_COL_X + 190)) && __igual(v_ty, v_alto_y))) ? [v_t] : []; })] : []; }))(v_cs)); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_zonas_en_punto(v_fs, v_px, v_py) {
   let __r;
-  try { __r = (v_fs).flatMap((__t43) => { if (!(__t43 && __t43.c === "Zona" && true && true && true && true && true)) return []; const v_a = __t43.a[0]; const v_b = __t43.a[1]; const v_w = __t43.a[2]; const v_h = __t43.a[3]; const v_ev = __t43.a[4]; return (((((v_a <= v_px) && (v_px <= (v_a + v_w))) && (v_b <= v_py)) && (v_py <= (v_b + v_h)))) ? [v_ev] : []; }); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (v_fs).flatMap((__t45) => { if (!(__t45 && __t45.c === "Zona" && true && true && true && true && true)) return []; const v_a = __t45.a[0]; const v_b = __t45.a[1]; const v_w = __t45.a[2]; const v_h = __t45.a[3]; const v_ev = __t45.a[4]; return (((((v_a <= v_px) && (v_px <= (v_a + v_w))) && (v_b <= v_py)) && (v_py <= (v_b + v_h)))) ? [v_ev] : []; }); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_con_cifra(v_m, v_parte) {
@@ -4640,7 +4729,7 @@ function f_con_cifra(v_m, v_parte) {
   try { __r = ({...v_m, componentes: (v_m.componentes).map((v_c) => (__igual(v_c.parte, v_parte) ? ({...v_c, a_mano: 4321}) : v_c))}); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { necesita: f_necesita, alguna_accion_cambia: f_alguna_accion_cambia, recibir: f_recibir, vecino_abajo: f_vecino_abajo, partes_nuevas: f_partes_nuevas, a_mano: f_a_mano, r_falta: f_r_falta, mundo_inicial: f_mundo_inicial, liberar: f_liberar, fila_componente: f_fila_componente, r_primer_faltante: f_r_primer_faltante, usable: f_usable, actualizar: f_actualizar, boton: f_boton, registrar: f_registrar, ultima_prioridad: f_ultima_prioridad, cambiar_dia: f_cambiar_dia, recontado: f_recontado, delta_paso: f_delta_paso, r_zonas_en_punto: f_r_zonas_en_punto, r_clics: f_r_clics, liberacion: f_liberacion, r_columna_a_mano: f_r_columna_a_mano, falta_para_liberar: f_falta_para_liberar, r_compite: f_r_compite, r_por_pieza: f_r_por_pieza, otras: f_otras, r_necesita_vencido: f_r_necesita_vencido, con_resultado: f_con_resultado, conteo_vencido: f_conteo_vencido, detalle: f_detalle, editar_orden: f_editar_orden, ordenes_de: f_ordenes_de, chequeo_retener: f_chequeo_retener, tarjeta: f_tarjeta, fila: f_fila, tiene_lista: f_tiene_lista, armables: f_armables, r_estado: f_r_estado, listas_de: f_listas_de, ajustar: f_ajustar, nombre_dia: f_nombre_dia, estado: f_estado, r_conteo_vencido: f_r_conteo_vencido, r_delta: f_r_delta, orden: f_orden, foto: f_foto, r_necesita: f_r_necesita, partes_de: f_partes_de, fondo_estado: f_fondo_estado, para_liberar: f_para_liberar, abrir_recuento: f_abrir_recuento, ficha: f_ficha, si_faltante: f_si_faltante, r_formada: f_r_formada, encauzar: f_encauzar, chequeo_cantidad: f_chequeo_cantidad, pedido_antes: f_pedido_antes, r_apartado: f_r_apartado, intercambiar: f_intercambiar, sin_cambio: f_sin_cambio, deshacer: f_deshacer, antes_que: f_antes_que, es_faltan: f_es_faltan, razon: f_razon, r_completas: f_r_completas, corto: f_corto, por_recontar: f_por_recontar, columna: f_columna, avisos: f_avisos, recuadro: f_recuadro, editar: f_editar, r_menor: f_r_menor, dibujar: f_dibujar, pendiente: f_pendiente, habra: f_habra, chequeo_prioridad: f_chequeo_prioridad, r_va_antes: f_r_va_antes, lista_de: f_lista_de, lineas_partes: f_lineas_partes, vence_manana: f_vence_manana, r_calendario: f_r_calendario, compite: f_compite, vecino_arriba: f_vecino_arriba, siguen_listas: f_siguen_listas, fecha_conteo: f_fecha_conteo, renglon: f_renglon, color_estado: f_color_estado, indicador: f_indicador, r_vecino: f_r_vecino, texto_error: f_texto_error, mover: f_mover, r_a_mano: f_r_a_mano, r_disponible: f_r_disponible, chequeo_mover: f_chequeo_mover, r_renglones_nuevos: f_r_renglones_nuevos, r_rechaza: f_r_rechaza, consumir: f_consumir, guardar_conteo: f_guardar_conteo, encabezado: f_encabezado, r_bom: f_r_bom, mundos: f_mundos, rechazar: f_rechazar, partes_que_faltan: f_partes_que_faltan, falta: f_falta, con_cifra: f_con_cifra, chequeo_liberar: f_chequeo_liberar, r_recibido: f_r_recibido, reemplazo: f_reemplazo, posicion: f_posicion, bitacora: f_bitacora, r_armables: f_r_armables, correr: f_correr, componentes_tabla: f_componentes_tabla, avanzar_dia: f_avanzar_dia, constantes: { COL_PASO: C_COL_PASO, LINEA: C_LINEA, BOTON_RECONTAR_X: C_BOTON_RECONTAR_X, TABLA_CONTADO_X: C_TABLA_CONTADO_X, AMBAR: C_AMBAR, PANEL_ANCHO: C_PANEL_ANCHO, TABLERO_Y: C_TABLERO_Y, VERDE: C_VERDE, TARJETA_PASO: C_TARJETA_PASO, COL_ANCHO: C_COL_ANCHO, TABLA_LLEGA_X: C_TABLA_LLEGA_X, ACENTO: C_ACENTO, AZUL_SUAVE: C_AZUL_SUAVE, VERDE_SUAVE: C_VERDE_SUAVE, BLANCO: C_BLANCO, AZUL: C_AZUL, BOTON_RECONTAR_ANCHO: C_BOTON_RECONTAR_ANCHO, AMBAR_SUAVE: C_AMBAR_SUAVE, TABLA_VIGENCIA_X: C_TABLA_VIGENCIA_X, ULTIMO_DIA: C_ULTIMO_DIA, ROJO: C_ROJO, OSCURO: C_OSCURO, ALTO: C_ALTO, TARJETA_ALTO: C_TARJETA_ALTO, PANEL_X: C_PANEL_X, PASO_CANTIDAD: C_PASO_CANTIDAD, FONDO: C_FONDO, ROJO_SUAVE: C_ROJO_SUAVE, GRIS: C_GRIS, TINTA: C_TINTA, BITACORA_X: C_BITACORA_X, ANCHO: C_ANCHO, COL_X: C_COL_X, VIGENCIA_CONTEO: C_VIGENCIA_CONTEO }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
+const Xyn = { si_faltante: f_si_faltante, reemplazo: f_reemplazo, corto: f_corto, delta_paso: f_delta_paso, detalle: f_detalle, editar_orden: f_editar_orden, fondo_estado: f_fondo_estado, bitacora: f_bitacora, habra: f_habra, recontado: f_recontado, encauzar: f_encauzar, r_compite: f_r_compite, texto_error: f_texto_error, ordenes_de: f_ordenes_de, chequeo_cantidad: f_chequeo_cantidad, chequeo_liberar: f_chequeo_liberar, liberacion: f_liberacion, vecino_abajo: f_vecino_abajo, columna: f_columna, es_faltan: f_es_faltan, vecino_arriba: f_vecino_arriba, correr: f_correr, partes_de: f_partes_de, renglon: f_renglon, siguen_listas: f_siguen_listas, r_columna_a_mano: f_r_columna_a_mano, antes_que: f_antes_que, lista_de: f_lista_de, r_armables: f_r_armables, chequeo_retener: f_chequeo_retener, consumir: f_consumir, r_necesita_vencido: f_r_necesita_vencido, r_clics: f_r_clics, r_falta: f_r_falta, ajustar: f_ajustar, r_apartado: f_r_apartado, ultima_prioridad: f_ultima_prioridad, con_cifra: f_con_cifra, compite: f_compite, con_resultado: f_con_resultado, r_zonas_en_punto: f_r_zonas_en_punto, fila: f_fila, liberar: f_liberar, mundo_inicial: f_mundo_inicial, pedido_antes: f_pedido_antes, mundos: f_mundos, usable: f_usable, color_tarjeta: f_color_tarjeta, deshacer: f_deshacer, r_menor: f_r_menor, falta: f_falta, recibir: f_recibir, posicion: f_posicion, recuadro: f_recuadro, alguna_accion_cambia: f_alguna_accion_cambia, componentes_tabla: f_componentes_tabla, avanzar_dia: f_avanzar_dia, otras: f_otras, fila_componente: f_fila_componente, dibujar: f_dibujar, r_rechaza: f_r_rechaza, nombre_dia: f_nombre_dia, rechazar: f_rechazar, tarjeta: f_tarjeta, razon: f_razon, r_vecino: f_r_vecino, r_delta: f_r_delta, encabezado: f_encabezado, guardar_conteo: f_guardar_conteo, a_mano: f_a_mano, intercambiar: f_intercambiar, r_formada: f_r_formada, r_disponible: f_r_disponible, actualizar: f_actualizar, falta_para_liberar: f_falta_para_liberar, r_necesita: f_r_necesita, partes_nuevas: f_partes_nuevas, r_por_pieza: f_r_por_pieza, listas_de: f_listas_de, indicador: f_indicador, recontar_antes: f_recontar_antes, lineas_partes: f_lineas_partes, conteo_vencido: f_conteo_vencido, r_va_antes: f_r_va_antes, mover: f_mover, partes_que_faltan: f_partes_que_faltan, necesita: f_necesita, fecha_conteo: f_fecha_conteo, r_recibido: f_r_recibido, por_recontar: f_por_recontar, chequeo_mover: f_chequeo_mover, pendiente: f_pendiente, r_conteo_vencido: f_r_conteo_vencido, vence_manana: f_vence_manana, color_estado: f_color_estado, estado: f_estado, abrir_recuento: f_abrir_recuento, chequeo_prioridad: f_chequeo_prioridad, r_completas: f_r_completas, r_calendario: f_r_calendario, r_primer_faltante: f_r_primer_faltante, tiene_lista: f_tiene_lista, ficha: f_ficha, avisos: f_avisos, boton: f_boton, para_liberar: f_para_liberar, editar: f_editar, r_estado: f_r_estado, registrar: f_registrar, etiqueta_tarjeta: f_etiqueta_tarjeta, orden: f_orden, r_renglones_nuevos: f_r_renglones_nuevos, r_a_mano: f_r_a_mano, cambiar_dia: f_cambiar_dia, r_bom: f_r_bom, armables: f_armables, sin_cambio: f_sin_cambio, foto: f_foto, constantes: { OSCURO: C_OSCURO, ULTIMO_DIA: C_ULTIMO_DIA, ALTO: C_ALTO, VIGENCIA_CONTEO: C_VIGENCIA_CONTEO, ACENTO: C_ACENTO, AMBAR_SUAVE: C_AMBAR_SUAVE, TINTA: C_TINTA, LINEA: C_LINEA, TABLA_CONTADO_X: C_TABLA_CONTADO_X, AZUL: C_AZUL, BOTON_RECONTAR_X: C_BOTON_RECONTAR_X, PANEL_ANCHO: C_PANEL_ANCHO, ROJO: C_ROJO, BOTON_RECONTAR_ANCHO: C_BOTON_RECONTAR_ANCHO, VERDE_SUAVE: C_VERDE_SUAVE, AMBAR: C_AMBAR, COL_ANCHO: C_COL_ANCHO, FONDO: C_FONDO, TARJETA_ALTO: C_TARJETA_ALTO, ROJO_SUAVE: C_ROJO_SUAVE, COL_PASO: C_COL_PASO, BLANCO: C_BLANCO, AZUL_SUAVE: C_AZUL_SUAVE, COL_X: C_COL_X, TARJETA_PASO: C_TARJETA_PASO, GRIS: C_GRIS, VERDE: C_VERDE, TABLA_VIGENCIA_X: C_TABLA_VIGENCIA_X, PANEL_X: C_PANEL_X, PASO_CANTIDAD: C_PASO_CANTIDAD, BITACORA_X: C_BITACORA_X, TABLERO_Y: C_TABLERO_Y, TABLA_LLEGA_X: C_TABLA_LLEGA_X, ANCHO: C_ANCHO }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
 <script id="fuenteHo" type="text/plain">// Anfitrión genérico para módulos de Xyn con interfaz. No sabe nada de embarques:
 // pinta las figuras que devuelve dibujar, entrega como evento el valor que lleva la Zona donde se hizo clic
 // y guarda el modelo en el navegador para que los cambios sobrevivan a una recarga.
@@ -4868,19 +4957,34 @@ function f_ajustar(v_o, v_delta) {
     if (!(__r && __r.ok === false) && !((v_resultado.cantidad >= C_PASO_CANTIDAD))) throw new ContratoRoto("contrato roto: «ajustar» asegura resultado.cantidad >= PASO_CANTIDAD"); }
   return __r;
 }
+function f_recontar_antes(v_m, v_o, v_e) {
+  let __r;
+  try { __r = (() => { const __t6 = v_e; if (__t6 === "Lista") {  return (((v_o.dia <= v_m.hoy) && (!v_o.liberada)) ? f_por_recontar(v_m, v_o) : []); } if (__t6 === "Liberada") {  return []; } if (__t6 === "Retenida") {  return []; } if ((__t6 && __t6.c === "Faltan" && true && true)) {  return []; } if (__t6 === "SinLista") {  return []; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_etiqueta_tarjeta(v_m, v_o, v_e) {
+  let __r;
+  try { __r = (() => { const __t7 = f_recontar_antes(v_m, v_o, v_e); if ((Array.isArray(__t7) && __t7.length === 0)) {  return f_corto(v_e); } if ((Array.isArray(__t7) && __t7.length >= 1 && true)) { const v_p = __t7[0]; const v_resto = __t7.slice(1); return "RECONTAR"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_color_tarjeta(v_m, v_o, v_e) {
+  let __r;
+  try { __r = (__igual(f_recontar_antes(v_m, v_o, v_e), []) ? f_color_estado(v_e) : C_ROJO); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
 function f_razon(v_e) {
   let __r;
-  try { __r = (() => { const __t6 = v_e; if (__t6 === "Liberada") {  return "liberada a piso"; } if (__t6 === "Retenida") {  return "retenida por calidad"; } if (__t6 === "Lista") {  return "lista para liberar"; } if ((__t6 && __t6.c === "Faltan" && true && true)) { const v_parte = __t6.a[0]; const v_n = __t6.a[1]; return __unir(__unir(__unir("faltan ", String(v_n)), " de "), v_parte); } if (__t6 === "SinLista") {  return "el producto no tiene lista de materiales"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t8 = v_e; if (__t8 === "Liberada") {  return "liberada a piso"; } if (__t8 === "Retenida") {  return "retenida por calidad"; } if (__t8 === "Lista") {  return "lista para liberar"; } if ((__t8 && __t8.c === "Faltan" && true && true)) { const v_parte = __t8.a[0]; const v_n = __t8.a[1]; return __unir(__unir(__unir("faltan ", String(v_n)), " de "), v_parte); } if (__t8 === "SinLista") {  return "el producto no tiene lista de materiales"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_editar(v_m, v_folio, v_accion) {
   let __r;
-  try { __r = (() => { const __t7 = (v_m.ordenes).filter((v_o) => __igual(v_o.folio, v_folio)).map((v_o) => v_o); if ((Array.isArray(__t7) && __t7.length === 1 && true)) { const v_o = __t7[0]; return f_editar_orden(v_m, v_o, v_accion); } if (true) {  return v_m; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t9 = (v_m.ordenes).filter((v_o) => __igual(v_o.folio, v_folio)).map((v_o) => v_o); if ((Array.isArray(__t9) && __t9.length === 1 && true)) { const v_o = __t9[0]; return f_editar_orden(v_m, v_o, v_accion); } if (true) {  return v_m; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_editar_orden(v_m, v_o, v_accion) {
   let __r;
-  try { __r = (v_o.liberada ? f_rechazar(v_m, v_o, "YaLiberada") : (() => { const __t8 = v_accion; if (__t8 === "DiaMenos") {  return f_cambiar_dia(v_m, v_o, (-1)); } if (__t8 === "DiaMas") {  return f_cambiar_dia(v_m, v_o, 1); } if (__t8 === "CantidadMenos") {  return ((v_o.cantidad <= C_PASO_CANTIDAD) ? (() => { let v_aviso = __unir(__unir(__unir(v_o.folio, ": la cantidad ya está en el mínimo, "), String(C_PASO_CANTIDAD)), " pz"); return ({...v_m, aviso: [v_aviso]}); })() : (() => { let v_menor = f_ajustar(v_o, (0 - C_PASO_CANTIDAD)); let v_detalle = __unir(__unir(__unir("cantidad ", String(v_o.cantidad)), " → "), String(v_menor.cantidad)); return f_registrar(v_m, v_o.folio, [v_menor], v_m.componentes, v_detalle); })()); } if (__t8 === "CantidadMas") {  return (() => { let v_detalle = __unir(__unir(__unir("cantidad ", String(v_o.cantidad)), " → "), String((v_o.cantidad + C_PASO_CANTIDAD))); return f_registrar(v_m, v_o.folio, [f_ajustar(v_o, C_PASO_CANTIDAD)], v_m.componentes, v_detalle); })(); } if (__t8 === "Subir") {  return f_intercambiar(v_m, v_o, f_vecino_arriba(v_m, v_o)); } if (__t8 === "Bajar") {  return f_intercambiar(v_m, v_o, f_vecino_abajo(v_m, v_o)); } if (__t8 === "Retener") {  return (() => { let v_detalle = (v_o.retenida ? "se quitó la retención" : "retenida por calidad"); return f_registrar(v_m, v_o.folio, [({...v_o, retenida: (!v_o.retenida)})], v_m.componentes, v_detalle); })(); } if (__t8 === "Liberar") {  return f_liberar(v_m, v_o); } throw new Error("segun sin caso"); })()); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (v_o.liberada ? f_rechazar(v_m, v_o, "YaLiberada") : (() => { const __t10 = v_accion; if (__t10 === "DiaMenos") {  return f_cambiar_dia(v_m, v_o, (-1)); } if (__t10 === "DiaMas") {  return f_cambiar_dia(v_m, v_o, 1); } if (__t10 === "CantidadMenos") {  return ((v_o.cantidad <= C_PASO_CANTIDAD) ? (() => { let v_aviso = __unir(__unir(__unir(v_o.folio, ": la cantidad ya está en el mínimo, "), String(C_PASO_CANTIDAD)), " pz"); return ({...v_m, aviso: [v_aviso]}); })() : (() => { let v_menor = f_ajustar(v_o, (0 - C_PASO_CANTIDAD)); let v_detalle = __unir(__unir(__unir("cantidad ", String(v_o.cantidad)), " → "), String(v_menor.cantidad)); return f_registrar(v_m, v_o.folio, [v_menor], v_m.componentes, v_detalle); })()); } if (__t10 === "CantidadMas") {  return (() => { let v_detalle = __unir(__unir(__unir("cantidad ", String(v_o.cantidad)), " → "), String((v_o.cantidad + C_PASO_CANTIDAD))); return f_registrar(v_m, v_o.folio, [f_ajustar(v_o, C_PASO_CANTIDAD)], v_m.componentes, v_detalle); })(); } if (__t10 === "Subir") {  return f_intercambiar(v_m, v_o, f_vecino_arriba(v_m, v_o)); } if (__t10 === "Bajar") {  return f_intercambiar(v_m, v_o, f_vecino_abajo(v_m, v_o)); } if (__t10 === "Retener") {  return (() => { let v_detalle = (v_o.retenida ? "se quitó la retención" : "retenida por calidad"); return f_registrar(v_m, v_o.folio, [({...v_o, retenida: (!v_o.retenida)})], v_m.componentes, v_detalle); })(); } if (__t10 === "Liberar") {  return f_liberar(v_m, v_o); } throw new Error("segun sin caso"); })()); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_cambiar_dia(v_m, v_o, v_delta) {
@@ -4890,7 +4994,7 @@ function f_cambiar_dia(v_m, v_o, v_delta) {
 }
 function f_con_resultado(v_m, v_o, v_r, v_detalle) {
   let __r;
-  try { __r = (() => { const __t9 = v_r; if ((__t9.ok === true && true)) { const v_nueva = __t9.v; return f_registrar(v_m, v_o.folio, [v_nueva], v_m.componentes, v_detalle); } if ((__t9.ok === false && true)) { const v_e = __t9.v; return f_rechazar(v_m, v_o, v_e); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t11 = v_r; if ((__t11.ok === true && true)) { const v_nueva = __t11.v; return f_registrar(v_m, v_o.folio, [v_nueva], v_m.componentes, v_detalle); } if ((__t11.ok === false && true)) { const v_e = __t11.v; return f_rechazar(v_m, v_o, v_e); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_rechazar(v_m, v_o, v_e) {
@@ -4910,12 +5014,12 @@ function f_vecino_abajo(v_m, v_o) {
 }
 function f_intercambiar(v_m, v_o, v_vecino) {
   let __r;
-  try { __r = (() => { const __t10 = v_vecino; if ((Array.isArray(__t10) && __t10.length === 1 && true)) { const v_v = __t10[0]; return f_registrar(v_m, v_o.folio, [({...v_o, prioridad: v_v.prioridad}), ({...v_v, prioridad: v_o.prioridad})], v_m.componentes, __unir("prioridad: cambia de lugar con ", v_v.folio)); } if (true) {  return f_rechazar(v_m, v_o, "NoHayConQuien"); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t12 = v_vecino; if ((Array.isArray(__t12) && __t12.length === 1 && true)) { const v_v = __t12[0]; return f_registrar(v_m, v_o.folio, [({...v_o, prioridad: v_v.prioridad}), ({...v_v, prioridad: v_o.prioridad})], v_m.componentes, __unir("prioridad: cambia de lugar con ", v_v.folio)); } if (true) {  return f_rechazar(v_m, v_o, "NoHayConQuien"); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_liberar(v_m, v_o) {
   let __r;
-  try { __r = (() => { const __t11 = f_liberacion(v_m, v_o); if (__t11 === "Futura") {  return f_rechazar(v_m, v_o, "DiaFuturo"); } if ((__t11 && __t11.c === "NoAplica" && true)) { const v_e = __t11.a[0]; return f_rechazar(v_m, v_o, ({c: "NoEstaLista", a: [f_razon(v_e)]})); } if ((__t11 && __t11.c === "PorRecontar" && true)) { const v_p = __t11.a[0]; return f_rechazar(v_m, v_o, ({c: "Recontar", a: [v_p]})); } if ((__t11 && __t11.c === "FaltaMedido" && true && true)) { const v_p = __t11.a[0]; const v_n = __t11.a[1]; return f_rechazar(v_m, v_o, ({c: "NoEstaLista", a: [f_razon(({c: "Faltan", a: [v_p, v_n]}))]})); } if (__t11 === "Libre") {  return (() => { let v_componentes = (v_m.componentes).map((v_c) => f_consumir(v_m, v_o, v_c)); return f_registrar(v_m, v_o.folio, [({...v_o, liberada: true})], v_componentes, __unir(__unir(__unir("liberada a piso: ", String(v_o.cantidad)), " de "), v_o.producto)); })(); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t13 = f_liberacion(v_m, v_o); if (__t13 === "Futura") {  return f_rechazar(v_m, v_o, "DiaFuturo"); } if ((__t13 && __t13.c === "NoAplica" && true)) { const v_e = __t13.a[0]; return f_rechazar(v_m, v_o, ({c: "NoEstaLista", a: [f_razon(v_e)]})); } if ((__t13 && __t13.c === "PorRecontar" && true)) { const v_p = __t13.a[0]; return f_rechazar(v_m, v_o, ({c: "Recontar", a: [v_p]})); } if ((__t13 && __t13.c === "FaltaMedido" && true && true)) { const v_p = __t13.a[0]; const v_n = __t13.a[1]; return f_rechazar(v_m, v_o, ({c: "NoEstaLista", a: [f_razon(({c: "Faltan", a: [v_p, v_n]}))]})); } if (__t13 === "Libre") {  return (() => { let v_componentes = (v_m.componentes).map((v_c) => f_consumir(v_m, v_o, v_c)); return f_registrar(v_m, v_o.folio, [({...v_o, liberada: true})], v_componentes, __unir(__unir(__unir("liberada a piso: ", String(v_o.cantidad)), " de "), v_o.producto)); })(); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_consumir(v_m, v_o, v_c) {
@@ -4930,7 +5034,7 @@ function f_registrar(v_m, v_folio, v_nuevas, v_componentes, v_detalle) {
 }
 function f_reemplazo(v_x, v_nuevas) {
   let __r;
-  try { __r = (() => { const __t12 = (v_nuevas).filter((v_n) => __igual(v_n.folio, v_x.folio)).map((v_n) => v_n); if ((Array.isArray(__t12) && __t12.length === 1 && true)) { const v_n = __t12[0]; return [v_n]; } if (true) {  return [v_x]; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t14 = (v_nuevas).filter((v_n) => __igual(v_n.folio, v_x.folio)).map((v_n) => v_n); if ((Array.isArray(__t14) && __t14.length === 1 && true)) { const v_n = __t14[0]; return [v_n]; } if (true) {  return [v_x]; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_foto(v_m) {
@@ -4955,17 +5059,17 @@ function f_partes_nuevas(v_cs, v_partes, v_dia) {
 }
 function f_deshacer(v_m) {
   let __r;
-  try { __r = (() => { const __t13 = v_m.fotos; if ((Array.isArray(__t13) && __t13.length === 0)) {  return ({...v_m, aviso: ["no hay cambios que deshacer"]}); } if ((Array.isArray(__t13) && __t13.length >= 1 && true)) { const v_f = __t13[0]; const v_anteriores = __t13.slice(1); return (() => { let v_cambio = ({numero: v_m.siguiente, folio: "", detalle: "se deshizo el último cambio"}); return ({...v_m, ordenes: v_f.ordenes, componentes: v_f.componentes, llegadas: v_f.llegadas, hoy: v_f.hoy, fotos: v_anteriores, cambios: __unir(v_m.cambios, [v_cambio]), aviso: [], siguiente: (v_m.siguiente + 1)}); })(); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t15 = v_m.fotos; if ((Array.isArray(__t15) && __t15.length === 0)) {  return ({...v_m, aviso: ["no hay cambios que deshacer"]}); } if ((Array.isArray(__t15) && __t15.length >= 1 && true)) { const v_f = __t15[0]; const v_anteriores = __t15.slice(1); return (() => { let v_cambio = ({numero: v_m.siguiente, folio: "", detalle: "se deshizo el último cambio"}); return ({...v_m, ordenes: v_f.ordenes, componentes: v_f.componentes, llegadas: v_f.llegadas, hoy: v_f.hoy, fotos: v_anteriores, cambios: __unir(v_m.cambios, [v_cambio]), aviso: [], siguiente: (v_m.siguiente + 1)}); })(); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_actualizar(v_m, v_e) {
   let __r;
-  try { __r = (() => { const __t14 = v_e; if ((__t14 && __t14.c === "Seleccionar" && true)) { const v_folio = __t14.a[0]; return ({...v_m, seleccion: v_folio, aviso: []}); } if ((__t14 && __t14.c === "Editar" && true && true)) { const v_folio = __t14.a[0]; const v_accion = __t14.a[1]; return f_editar(v_m, v_folio, v_accion); } if (__t14 === "AvanzarDia") {  return f_avanzar_dia(v_m); } if (__t14 === "Deshacer") {  return f_deshacer(v_m); } if (__t14 === "Reiniciar") {  return f_mundo_inicial(); } if (__t14 === "CerrarAviso") {  return ({...v_m, aviso: []}); } if ((__t14 && __t14.c === "AbrirRecuento" && true)) { const v_parte = __t14.a[0]; return f_abrir_recuento(v_m, v_parte); } if ((__t14 && __t14.c === "PasoRecuento" && true)) { const v_paso = __t14.a[0]; return ({...v_m, recuento: (v_m.recuento).map((v_r) => ({...v_r, cantidad: Math.max(0, (v_r.cantidad + f_delta_paso(v_paso)))}))}); } if (__t14 === "GuardarConteo") {  return f_guardar_conteo(v_m); } if (__t14 === "CancelarRecuento") {  return ({...v_m, recuento: [], aviso: []}); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t16 = v_e; if ((__t16 && __t16.c === "Seleccionar" && true)) { const v_folio = __t16.a[0]; return ({...v_m, seleccion: v_folio, aviso: []}); } if ((__t16 && __t16.c === "Editar" && true && true)) { const v_folio = __t16.a[0]; const v_accion = __t16.a[1]; return f_editar(v_m, v_folio, v_accion); } if (__t16 === "AvanzarDia") {  return f_avanzar_dia(v_m); } if (__t16 === "Deshacer") {  return f_deshacer(v_m); } if (__t16 === "Reiniciar") {  return f_mundo_inicial(); } if (__t16 === "CerrarAviso") {  return ({...v_m, aviso: []}); } if ((__t16 && __t16.c === "AbrirRecuento" && true)) { const v_parte = __t16.a[0]; return f_abrir_recuento(v_m, v_parte); } if ((__t16 && __t16.c === "PasoRecuento" && true)) { const v_paso = __t16.a[0]; return ({...v_m, recuento: (v_m.recuento).map((v_r) => ({...v_r, cantidad: Math.max(0, (v_r.cantidad + f_delta_paso(v_paso)))}))}); } if (__t16 === "GuardarConteo") {  return f_guardar_conteo(v_m); } if (__t16 === "CancelarRecuento") {  return ({...v_m, recuento: [], aviso: []}); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_delta_paso(v_paso) {
   let __r;
-  try { __r = (() => { const __t15 = v_paso; if (__t15 === "Menos10") {  return (-10); } if (__t15 === "Menos1") {  return (-1); } if (__t15 === "Mas1") {  return 1; } if (__t15 === "Mas10") {  return 10; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t17 = v_paso; if (__t17 === "Menos10") {  return (-10); } if (__t17 === "Menos1") {  return (-1); } if (__t17 === "Mas1") {  return 1; } if (__t17 === "Mas10") {  return 10; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_abrir_recuento(v_m, v_parte) {
@@ -4975,7 +5079,7 @@ function f_abrir_recuento(v_m, v_parte) {
 }
 function f_guardar_conteo(v_m) {
   let __r;
-  try { __r = (() => { const __t16 = v_m.recuento; if ((Array.isArray(__t16) && __t16.length === 0)) {  return ({...v_m, aviso: ["no hay un recuento abierto"]}); } if ((Array.isArray(__t16) && __t16.length >= 1 && true)) { const v_r = __t16[0]; const v__ = __t16.slice(1); return (() => { const __t17 = (v_m.componentes).filter((v_c) => __igual(v_c.parte, v_r.parte)).map((v_c) => v_c); if ((Array.isArray(__t17) && __t17.length === 0)) {  return ({...v_m, recuento: [], aviso: [__unir(__unir("no hay componente ", v_r.parte), " que recontar")]}); } if ((Array.isArray(__t17) && __t17.length >= 1 && true)) { const v_primero = __t17[0]; const v__ = __t17.slice(1); return (() => { let v_nuevo = ({parte: v_r.parte, descripcion: v_primero.descripcion, a_mano: v_r.cantidad, contado: v_m.hoy}); let v_componentes = ((v_m.componentes).flatMap((v_c, v_k) => (true) ? [f_recontado(v_m.componentes, v_c, v_k, v_nuevo)] : [])).flat(); let v_detalle = __unir(__unir(__unir(__unir(__unir("recuento ", v_r.parte), ": "), String(v_r.cantidad)), " pz, contado el "), f_nombre_dia(v_m.hoy)); return ({...f_registrar(v_m, v_r.parte, [], v_componentes, v_detalle), recuento: []}); })(); } throw new Error("segun sin caso"); })(); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t18 = v_m.recuento; if ((Array.isArray(__t18) && __t18.length === 0)) {  return ({...v_m, aviso: ["no hay un recuento abierto"]}); } if ((Array.isArray(__t18) && __t18.length >= 1 && true)) { const v_r = __t18[0]; const v__ = __t18.slice(1); return (() => { const __t19 = (v_m.componentes).filter((v_c) => __igual(v_c.parte, v_r.parte)).map((v_c) => v_c); if ((Array.isArray(__t19) && __t19.length === 0)) {  return ({...v_m, recuento: [], aviso: [__unir(__unir("no hay componente ", v_r.parte), " que recontar")]}); } if ((Array.isArray(__t19) && __t19.length >= 1 && true)) { const v_primero = __t19[0]; const v__ = __t19.slice(1); return (() => { let v_nuevo = ({parte: v_r.parte, descripcion: v_primero.descripcion, a_mano: v_r.cantidad, contado: v_m.hoy}); let v_componentes = ((v_m.componentes).flatMap((v_c, v_k) => (true) ? [f_recontado(v_m.componentes, v_c, v_k, v_nuevo)] : [])).flat(); let v_detalle = __unir(__unir(__unir(__unir(__unir("recuento ", v_r.parte), ": "), String(v_r.cantidad)), " pz, contado el "), f_nombre_dia(v_m.hoy)); return ({...f_registrar(v_m, v_r.parte, [], v_componentes, v_detalle), recuento: []}); })(); } throw new Error("segun sin caso"); })(); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_recontado(v_cs, v_c, v_k, v_nuevo) {
@@ -4985,22 +5089,22 @@ function f_recontado(v_cs, v_c, v_k, v_nuevo) {
 }
 function f_nombre_dia(v_d) {
   let __r;
-  try { __r = (() => { const __t18 = v_d; if ((__t18 === 1)) {  return "Lunes"; } if ((__t18 === 2)) {  return "Martes"; } if ((__t18 === 3)) {  return "Miércoles"; } if ((__t18 === 4)) {  return "Jueves"; } if (true) {  return "Viernes"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t20 = v_d; if ((__t20 === 1)) {  return "Lunes"; } if ((__t20 === 2)) {  return "Martes"; } if ((__t20 === 3)) {  return "Miércoles"; } if ((__t20 === 4)) {  return "Jueves"; } if (true) {  return "Viernes"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_corto(v_e) {
   let __r;
-  try { __r = (() => { const __t19 = v_e; if (__t19 === "Liberada") {  return "LIBERADA"; } if (__t19 === "Retenida") {  return "RETENIDA"; } if (__t19 === "Lista") {  return "LISTA"; } if ((__t19 && __t19.c === "Faltan" && true && true)) { const v_parte = __t19.a[0]; return __unir("FALTA ", v_parte); } if (__t19 === "SinLista") {  return "SIN LISTA"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t21 = v_e; if (__t21 === "Liberada") {  return "LIBERADA"; } if (__t21 === "Retenida") {  return "RETENIDA"; } if (__t21 === "Lista") {  return "LISTA"; } if ((__t21 && __t21.c === "Faltan" && true && true)) { const v_parte = __t21.a[0]; return __unir("FALTA ", v_parte); } if (__t21 === "SinLista") {  return "SIN LISTA"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_color_estado(v_e) {
   let __r;
-  try { __r = (() => { const __t20 = v_e; if (__t20 === "Liberada") {  return C_AZUL; } if (__t20 === "Retenida") {  return C_AMBAR; } if (__t20 === "Lista") {  return C_VERDE; } if ((__t20 && __t20.c === "Faltan" && true && true)) {  return C_ROJO; } if (__t20 === "SinLista") {  return C_GRIS; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t22 = v_e; if (__t22 === "Liberada") {  return C_AZUL; } if (__t22 === "Retenida") {  return C_AMBAR; } if (__t22 === "Lista") {  return C_VERDE; } if ((__t22 && __t22.c === "Faltan" && true && true)) {  return C_ROJO; } if (__t22 === "SinLista") {  return C_GRIS; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_fondo_estado(v_e) {
   let __r;
-  try { __r = (() => { const __t21 = v_e; if (__t21 === "Liberada") {  return C_AZUL_SUAVE; } if (__t21 === "Retenida") {  return C_AMBAR_SUAVE; } if (__t21 === "Lista") {  return C_VERDE_SUAVE; } if ((__t21 && __t21.c === "Faltan" && true && true)) {  return C_ROJO_SUAVE; } if (__t21 === "SinLista") {  return "#ebe7df"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t23 = v_e; if (__t23 === "Liberada") {  return C_AZUL_SUAVE; } if (__t23 === "Retenida") {  return C_AMBAR_SUAVE; } if (__t23 === "Lista") {  return C_VERDE_SUAVE; } if ((__t23 && __t23.c === "Faltan" && true && true)) {  return C_ROJO_SUAVE; } if (__t23 === "SinLista") {  return "#ebe7df"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_dibujar(v_m) {
@@ -5010,7 +5114,7 @@ function f_dibujar(v_m) {
 }
 function f_encabezado(v_m) {
   let __r;
-  try { __r = (() => { let v_estados = (v_m.ordenes).filter((v_o) => (!v_o.liberada)).map((v_o) => f_estado(v_m, v_o)); let v_listas = ((v_estados).filter((v_e) => __igual(v_e, "Lista")).map((v_e) => v_e)).length; let v_retenidas = ((v_estados).filter((v_e) => __igual(v_e, "Retenida")).map((v_e) => v_e)).length; let v_sin_lista = ((v_estados).filter((v_e) => __igual(v_e, "SinLista")).map((v_e) => v_e)).length; let v_bloqueadas = ((v_estados).filter((v_e) => ((__t22) => (__t22 === "Faltan" || (__t22 && __t22.c === "Faltan")))(v_e)).map((v_e) => v_e)).length; let v_liberadas = ((v_m.ordenes).filter((v_o) => v_o.liberada).map((v_o) => v_o)).length; let v_franja = [({c: "Rect", a: [0, 0, C_ANCHO, 72, C_OSCURO]}), ({c: "Rect", a: [0, 72, C_ANCHO, 4, C_ACENTO]}), ({c: "Etiqueta", a: [24, 32, __unir("LIBERACIÓN A PISO · HOY ", f_nombre_dia(v_m.hoy)), 13, 700, C_ACENTO]}), ({c: "Etiqueta", a: [24, 56, "Planta de ejemplo · datos inventados", 13, 400, "#b9bcc2"]})]; let v_indicadores = __unir(__unir(__unir(__unir(f_indicador(440, "listas", String(v_listas), C_VERDE), f_indicador(520, "con faltante", String(v_bloqueadas), C_ROJO)), f_indicador(630, "sin lista", String(v_sin_lista), C_GRIS)), f_indicador(710, "retenidas", String(v_retenidas), C_AMBAR)), f_indicador(800, "liberadas", String(v_liberadas), C_AZUL)); let v_botones = __unir(__unir(f_boton(940, 20, 128, 32, "Avanzar un día", "AvanzarDia", C_ACENTO, C_TINTA), f_boton(1076, 20, 70, 32, "Deshacer", "Deshacer", "#3a3f47", C_BLANCO)), f_boton(1152, 20, 72, 32, "Reiniciar", "Reiniciar", "#3a3f47", C_BLANCO)); return __unir(__unir(v_franja, v_indicadores), v_botones); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_estados = (v_m.ordenes).filter((v_o) => (!v_o.liberada)).map((v_o) => f_estado(v_m, v_o)); let v_por_recontar_hoy = ((v_m.ordenes).filter((v_o) => ((!v_o.liberada) && (!__igual(f_recontar_antes(v_m, v_o, f_estado(v_m, v_o)), [])))).map((v_o) => v_o)).length; let v_listas = (((v_estados).filter((v_e) => __igual(v_e, "Lista")).map((v_e) => v_e)).length - v_por_recontar_hoy); let v_retenidas = ((v_estados).filter((v_e) => __igual(v_e, "Retenida")).map((v_e) => v_e)).length; let v_sin_lista = ((v_estados).filter((v_e) => __igual(v_e, "SinLista")).map((v_e) => v_e)).length; let v_bloqueadas = ((v_estados).filter((v_e) => ((__t24) => (__t24 === "Faltan" || (__t24 && __t24.c === "Faltan")))(v_e)).map((v_e) => v_e)).length; let v_liberadas = ((v_m.ordenes).filter((v_o) => v_o.liberada).map((v_o) => v_o)).length; let v_franja = [({c: "Rect", a: [0, 0, C_ANCHO, 72, C_OSCURO]}), ({c: "Rect", a: [0, 72, C_ANCHO, 4, C_ACENTO]}), ({c: "Etiqueta", a: [24, 32, __unir("LIBERACIÓN A PISO · HOY ", f_nombre_dia(v_m.hoy)), 13, 700, C_ACENTO]}), ({c: "Etiqueta", a: [24, 56, "Planta de ejemplo · datos inventados", 13, 400, "#b9bcc2"]})]; let v_indicadores = __unir(__unir(__unir(__unir(__unir(f_indicador(340, "por recontar", String(v_por_recontar_hoy), C_ROJO), f_indicador(440, "listas", String(v_listas), C_VERDE)), f_indicador(520, "con faltante", String(v_bloqueadas), C_ROJO)), f_indicador(630, "sin lista", String(v_sin_lista), C_GRIS)), f_indicador(710, "retenidas", String(v_retenidas), C_AMBAR)), f_indicador(800, "liberadas", String(v_liberadas), C_AZUL)); let v_botones = __unir(__unir(f_boton(940, 20, 128, 32, "Avanzar un día", "AvanzarDia", C_ACENTO, C_TINTA), f_boton(1076, 20, 70, 32, "Deshacer", "Deshacer", "#3a3f47", C_BLANCO)), f_boton(1152, 20, 72, 32, "Reiniciar", "Reiniciar", "#3a3f47", C_BLANCO)); return __unir(__unir(v_franja, v_indicadores), v_botones); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_indicador(v_x, v_nombre, v_valor, v_color) {
@@ -5043,17 +5147,17 @@ function f_posicion(v_m, v_o) {
 }
 function f_tarjeta(v_m, v_o) {
   let __r;
-  try { __r = (() => { let v_x = ((C_COL_X + ((v_o.dia - 1) * C_COL_PASO)) + 6); let v_n = ((v_m.ordenes).filter((v_z) => __igual(v_z.dia, v_o.dia)).map((v_z) => v_z)).length; let v_compacta = (v_n > 5); let v_paso = (v_compacta ? Math.min(C_TARJETA_PASO, (408 / v_n)) : C_TARJETA_PASO); let v_alto = (v_compacta ? (v_paso - 6) : C_TARJETA_ALTO); let v_y = ((C_TABLERO_Y + 56) + (f_posicion(v_m, v_o) * v_paso)); let v_e = f_estado(v_m, v_o); let v_marco = (__igual(v_m.seleccion, v_o.folio) ? [({c: "Caja", a: [(v_x - 3), (v_y - 3), (C_COL_ANCHO - 6), (v_alto + 6), 9, C_TINTA]})] : []); let v_lineas = (v_compacta ? [] : [({c: "Etiqueta", a: [(v_x + 14), (v_y + 38), __unir(__unir(__unir(v_o.producto, " · "), String(v_o.cantidad)), " pz"), 11, 400, C_GRIS]}), ({c: "Etiqueta", a: [(v_x + 14), (v_y + 56), __unir("prioridad ", String(v_o.prioridad)), 11, 400, C_TINTA]})]); let v_cuerpo = [({c: "Caja", a: [v_x, v_y, (C_COL_ANCHO - 12), v_alto, 8, C_BLANCO]}), ({c: "Caja", a: [v_x, v_y, 5, v_alto, 2, f_color_estado(v_e)]}), ({c: "Etiqueta", a: [(v_x + 14), (v_y + Math.min(20, (v_alto - 8))), v_o.folio, 13, 700, C_TINTA]}), ({c: "Etiqueta", a: [(v_x + 84), (v_y + Math.min(20, (v_alto - 8))), f_corto(v_e), 10, 700, f_color_estado(v_e)]})]; return __unir(__unir(__unir(v_marco, v_cuerpo), v_lineas), [({c: "Zona", a: [v_x, v_y, (C_COL_ANCHO - 12), v_alto, ({c: "Seleccionar", a: [v_o.folio]})]})]); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_x = ((C_COL_X + ((v_o.dia - 1) * C_COL_PASO)) + 6); let v_n = ((v_m.ordenes).filter((v_z) => __igual(v_z.dia, v_o.dia)).map((v_z) => v_z)).length; let v_compacta = (v_n > 5); let v_paso = (v_compacta ? Math.min(C_TARJETA_PASO, (408 / v_n)) : C_TARJETA_PASO); let v_alto = (v_compacta ? (v_paso - 6) : C_TARJETA_ALTO); let v_y = ((C_TABLERO_Y + 56) + (f_posicion(v_m, v_o) * v_paso)); let v_e = f_estado(v_m, v_o); let v_marco = (__igual(v_m.seleccion, v_o.folio) ? [({c: "Caja", a: [(v_x - 3), (v_y - 3), (C_COL_ANCHO - 6), (v_alto + 6), 9, C_TINTA]})] : []); let v_lineas = (v_compacta ? [] : [({c: "Etiqueta", a: [(v_x + 14), (v_y + 38), __unir(__unir(__unir(v_o.producto, " · "), String(v_o.cantidad)), " pz"), 11, 400, C_GRIS]}), ({c: "Etiqueta", a: [(v_x + 14), (v_y + 56), __unir("prioridad ", String(v_o.prioridad)), 11, 400, C_TINTA]})]); let v_cuerpo = [({c: "Caja", a: [v_x, v_y, (C_COL_ANCHO - 12), v_alto, 8, C_BLANCO]}), ({c: "Caja", a: [v_x, v_y, 5, v_alto, 2, f_color_tarjeta(v_m, v_o, v_e)]}), ({c: "Etiqueta", a: [(v_x + 14), (v_y + Math.min(20, (v_alto - 8))), v_o.folio, 13, 700, C_TINTA]}), ({c: "Etiqueta", a: [(v_x + 84), (v_y + Math.min(20, (v_alto - 8))), f_etiqueta_tarjeta(v_m, v_o, v_e), 10, 700, f_color_tarjeta(v_m, v_o, v_e)]})]; return __unir(__unir(__unir(v_marco, v_cuerpo), v_lineas), [({c: "Zona", a: [v_x, v_y, (C_COL_ANCHO - 12), v_alto, ({c: "Seleccionar", a: [v_o.folio]})]})]); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_detalle(v_m) {
   let __r;
-  try { __r = (() => { let v_fondo = [({c: "Caja", a: [C_PANEL_X, C_TABLERO_Y, C_PANEL_ANCHO, 470, 10, C_BLANCO]}), ({c: "Etiqueta", a: [(C_PANEL_X + 16), (C_TABLERO_Y + 26), "ORDEN SELECCIONADA", 11, 700, C_GRIS]})]; return (() => { const __t23 = (v_m.ordenes).filter((v_o) => __igual(v_o.folio, v_m.seleccion)).map((v_o) => v_o); if ((Array.isArray(__t23) && __t23.length === 1 && true)) { const v_o = __t23[0]; return __unir(v_fondo, f_ficha(v_m, v_o)); } if (true) {  return __unir(v_fondo, [({c: "Etiqueta", a: [(C_PANEL_X + 16), (C_TABLERO_Y + 56), "Elige una orden en el tablero", 13, 400, C_GRIS]})]); } throw new Error("segun sin caso"); })(); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_fondo = [({c: "Caja", a: [C_PANEL_X, C_TABLERO_Y, C_PANEL_ANCHO, 470, 10, C_BLANCO]}), ({c: "Etiqueta", a: [(C_PANEL_X + 16), (C_TABLERO_Y + 26), "ORDEN SELECCIONADA", 11, 700, C_GRIS]})]; return (() => { const __t25 = (v_m.ordenes).filter((v_o) => __igual(v_o.folio, v_m.seleccion)).map((v_o) => v_o); if ((Array.isArray(__t25) && __t25.length === 1 && true)) { const v_o = __t25[0]; return __unir(v_fondo, f_ficha(v_m, v_o)); } if (true) {  return __unir(v_fondo, [({c: "Etiqueta", a: [(C_PANEL_X + 16), (C_TABLERO_Y + 56), "Elige una orden en el tablero", 13, 400, C_GRIS]})]); } throw new Error("segun sin caso"); })(); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_ficha(v_m, v_o) {
   let __r;
-  try { __r = (() => { let v_x = (C_PANEL_X + 16); let v_y = (C_TABLERO_Y + 40); let v_e = f_estado(v_m, v_o); let v_titulo = (() => { const __t24 = (v_m.productos).filter((v_p) => __igual(v_p.clave, v_o.producto)).map((v_p) => v_p.nombre); if ((Array.isArray(__t24) && __t24.length === 1 && true)) { const v_n = __t24[0]; return v_n; } if (true) {  return "producto sin lista"; } throw new Error("segun sin caso"); })(); let v_usos = f_lista_de(v_m, v_o.producto); let v_retener = (v_o.retenida ? "Quitar retención" : "Retener por calidad"); let v_cabecera = [({c: "Etiqueta", a: [v_x, (v_y + 20), v_o.folio, 20, 700, C_TINTA]}), ({c: "Etiqueta", a: [v_x, (v_y + 40), v_titulo, 12, 400, C_GRIS]}), ({c: "Caja", a: [v_x, (v_y + 50), (C_PANEL_ANCHO - 32), 24, 6, f_fondo_estado(v_e)]}), ({c: "Etiqueta", a: [(v_x + 10), (v_y + 66), f_razon(v_e), 12, 700, f_color_estado(v_e)]}), ({c: "Etiqueta", a: [v_x, (v_y + 92), __unir(__unir(__unir("Se pueden armar ", String(f_armables(v_m, v_o))), " de "), String(v_o.cantidad)), 12, 600, C_TINTA]})]; let v_recontar = (() => { const __t25 = f_por_recontar(v_m, v_o); if ((Array.isArray(__t25) && __t25.length === 0)) {  return []; } if (true) { const v_partes = __t25; return (((v_o.dia <= v_m.hoy) && (!v_o.liberada)) ? [({c: "Etiqueta", a: [v_x, (v_y + 182), __unir("Recontar antes de liberar: ", (v_partes).join(", ")), 11, 700, C_ROJO]})] : []); } throw new Error("segun sin caso"); })(); return __unir(__unir(__unir(__unir(__unir(__unir(__unir(v_cabecera, f_lineas_partes(v_m, v_o, v_usos, v_x, (v_y + 116))), v_recontar), f_fila(v_x, (v_y + 200), "Día", f_nombre_dia(v_o.dia), ({c: "Editar", a: [v_o.folio, "DiaMenos"]}), ({c: "Editar", a: [v_o.folio, "DiaMas"]}))), f_fila(v_x, (v_y + 236), "Cantidad", __unir(String(v_o.cantidad), " pz"), ({c: "Editar", a: [v_o.folio, "CantidadMenos"]}), ({c: "Editar", a: [v_o.folio, "CantidadMas"]}))), f_fila(v_x, (v_y + 272), "Prioridad", String(v_o.prioridad), ({c: "Editar", a: [v_o.folio, "Subir"]}), ({c: "Editar", a: [v_o.folio, "Bajar"]}))), f_boton(v_x, (v_y + 322), 240, 30, v_retener, ({c: "Editar", a: [v_o.folio, "Retener"]}), C_AMBAR_SUAVE, C_AMBAR)), f_boton(v_x, (v_y + 368), 240, 34, "Liberar a piso", ({c: "Editar", a: [v_o.folio, "Liberar"]}), C_TINTA, C_BLANCO)); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_x = (C_PANEL_X + 16); let v_y = (C_TABLERO_Y + 40); let v_e = f_estado(v_m, v_o); let v_titulo = (() => { const __t26 = (v_m.productos).filter((v_p) => __igual(v_p.clave, v_o.producto)).map((v_p) => v_p.nombre); if ((Array.isArray(__t26) && __t26.length === 1 && true)) { const v_n = __t26[0]; return v_n; } if (true) {  return "producto sin lista"; } throw new Error("segun sin caso"); })(); let v_usos = f_lista_de(v_m, v_o.producto); let v_retener = (v_o.retenida ? "Quitar retención" : "Retener por calidad"); let v_cabecera = [({c: "Etiqueta", a: [v_x, (v_y + 20), v_o.folio, 20, 700, C_TINTA]}), ({c: "Etiqueta", a: [v_x, (v_y + 40), v_titulo, 12, 400, C_GRIS]}), ({c: "Caja", a: [v_x, (v_y + 50), (C_PANEL_ANCHO - 32), 24, 6, (__igual(f_recontar_antes(v_m, v_o, v_e), []) ? f_fondo_estado(v_e) : C_ROJO_SUAVE)]}), ({c: "Etiqueta", a: [(v_x + 10), (v_y + 66), (__igual(f_recontar_antes(v_m, v_o, v_e), []) ? f_razon(v_e) : "lista en el plan; falta recontar"), 12, 700, f_color_tarjeta(v_m, v_o, v_e)]}), ({c: "Etiqueta", a: [v_x, (v_y + 92), __unir(__unir(__unir("Se pueden armar ", String(f_armables(v_m, v_o))), " de "), String(v_o.cantidad)), 12, 600, C_TINTA]})]; let v_recontar = (() => { const __t27 = f_por_recontar(v_m, v_o); if ((Array.isArray(__t27) && __t27.length === 0)) {  return []; } if (true) { const v_partes = __t27; return (((v_o.dia <= v_m.hoy) && (!v_o.liberada)) ? [({c: "Etiqueta", a: [v_x, (v_y + 182), __unir("Recontar antes de liberar: ", (v_partes).join(", ")), 11, 700, C_ROJO]})] : []); } throw new Error("segun sin caso"); })(); return __unir(__unir(__unir(__unir(__unir(__unir(__unir(v_cabecera, f_lineas_partes(v_m, v_o, v_usos, v_x, (v_y + 116))), v_recontar), f_fila(v_x, (v_y + 200), "Día", f_nombre_dia(v_o.dia), ({c: "Editar", a: [v_o.folio, "DiaMenos"]}), ({c: "Editar", a: [v_o.folio, "DiaMas"]}))), f_fila(v_x, (v_y + 236), "Cantidad", __unir(String(v_o.cantidad), " pz"), ({c: "Editar", a: [v_o.folio, "CantidadMenos"]}), ({c: "Editar", a: [v_o.folio, "CantidadMas"]}))), f_fila(v_x, (v_y + 272), "Prioridad", String(v_o.prioridad), ({c: "Editar", a: [v_o.folio, "Subir"]}), ({c: "Editar", a: [v_o.folio, "Bajar"]}))), f_boton(v_x, (v_y + 322), 240, 30, v_retener, ({c: "Editar", a: [v_o.folio, "Retener"]}), C_AMBAR_SUAVE, C_AMBAR)), f_boton(v_x, (v_y + 368), 240, 34, "Liberar a piso", ({c: "Editar", a: [v_o.folio, "Liberar"]}), C_TINTA, C_BLANCO)); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_lineas_partes(v_m, v_o, v_usos, v_x, v_y) {
@@ -5068,12 +5172,12 @@ function f_fila(v_x, v_y, v_nombre, v_valor, v_menos, v_mas) {
 }
 function f_componentes_tabla(v_m) {
   let __r;
-  try { __r = (() => { let v_y0 = (C_TABLERO_Y + 482); let v_filas = ((v_m.componentes).flatMap((v_c, v_k) => (true) ? [f_fila_componente(v_m, v_c, ((v_y0 + 52) + (v_k * 22)))] : [])).flat(); let v_titulos = [({c: "Caja", a: [C_COL_X, v_y0, 1200, 194, 10, C_BLANCO]}), ({c: "Etiqueta", a: [(C_COL_X + 16), (v_y0 + 26), "COMPONENTES", 11, 700, C_GRIS]}), ({c: "Etiqueta", a: [(C_COL_X + 190), (v_y0 + 26), "A LA MANO", 11, 700, C_GRIS]}), ({c: "Etiqueta", a: [(C_COL_X + C_TABLA_CONTADO_X), (v_y0 + 26), "CONTADO", 11, 700, C_GRIS]}), ({c: "Etiqueta", a: [(C_COL_X + C_TABLA_VIGENCIA_X), (v_y0 + 26), "VIGENCIA", 11, 700, C_GRIS]}), ({c: "Etiqueta", a: [(C_COL_X + C_TABLA_LLEGA_X), (v_y0 + 26), "POR LLEGAR", 11, 700, C_GRIS]})]; let v_derecha = (() => { const __t26 = v_m.recuento; if ((Array.isArray(__t26) && __t26.length === 0)) {  return f_bitacora(v_m, v_y0); } if ((Array.isArray(__t26) && __t26.length >= 1 && true)) { const v_r = __t26[0]; const v__ = __t26.slice(1); return f_recuadro(v_m, v_r, v_y0); } throw new Error("segun sin caso"); })(); return __unir(__unir(v_titulos, v_filas), v_derecha); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_y0 = (C_TABLERO_Y + 482); let v_filas = ((v_m.componentes).flatMap((v_c, v_k) => (true) ? [f_fila_componente(v_m, v_c, ((v_y0 + 52) + (v_k * 22)))] : [])).flat(); let v_titulos = [({c: "Caja", a: [C_COL_X, v_y0, 1200, 194, 10, C_BLANCO]}), ({c: "Etiqueta", a: [(C_COL_X + 16), (v_y0 + 26), "COMPONENTES", 11, 700, C_GRIS]}), ({c: "Etiqueta", a: [(C_COL_X + 190), (v_y0 + 26), "A LA MANO", 11, 700, C_GRIS]}), ({c: "Etiqueta", a: [(C_COL_X + C_TABLA_CONTADO_X), (v_y0 + 26), "CONTADO", 11, 700, C_GRIS]}), ({c: "Etiqueta", a: [(C_COL_X + C_TABLA_VIGENCIA_X), (v_y0 + 26), "VIGENCIA", 11, 700, C_GRIS]}), ({c: "Etiqueta", a: [(C_COL_X + C_TABLA_LLEGA_X), (v_y0 + 26), "POR LLEGAR", 11, 700, C_GRIS]})]; let v_derecha = (() => { const __t28 = v_m.recuento; if ((Array.isArray(__t28) && __t28.length === 0)) {  return f_bitacora(v_m, v_y0); } if ((Array.isArray(__t28) && __t28.length >= 1 && true)) { const v_r = __t28[0]; const v__ = __t28.slice(1); return f_recuadro(v_m, v_r, v_y0); } throw new Error("segun sin caso"); })(); return __unir(__unir(v_titulos, v_filas), v_derecha); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_fecha_conteo(v_d) {
   let __r;
-  try { __r = (() => { let v_dia = Math.floor(v_d); let v_semana = Math.floor(((v_dia - 1) / 7)); let v_nombre = (() => { const __t27 = ((v_dia - 1) - (7 * v_semana)); if ((__t27 === 0)) {  return "lunes"; } if ((__t27 === 1)) {  return "martes"; } if ((__t27 === 2)) {  return "miércoles"; } if ((__t27 === 3)) {  return "jueves"; } if ((__t27 === 4)) {  return "viernes"; } if ((__t27 === 5)) {  return "sábado"; } if (true) {  return "domingo"; } throw new Error("segun sin caso"); })(); return ((v_semana >= 0) ? v_nombre : (__igual(v_semana, (-1)) ? __unir(v_nombre, " pasado") : __unir(__unir(__unir(v_nombre, ", hace "), String((0 - v_semana))), " sem."))); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_dia = Math.floor(v_d); let v_semana = Math.floor(((v_dia - 1) / 7)); let v_nombre = (() => { const __t29 = ((v_dia - 1) - (7 * v_semana)); if ((__t29 === 0)) {  return "lunes"; } if ((__t29 === 1)) {  return "martes"; } if ((__t29 === 2)) {  return "miércoles"; } if ((__t29 === 3)) {  return "jueves"; } if ((__t29 === 4)) {  return "viernes"; } if ((__t29 === 5)) {  return "sábado"; } if (true) {  return "domingo"; } throw new Error("segun sin caso"); })(); return ((v_semana >= 0) ? v_nombre : (__igual(v_semana, (-1)) ? __unir(v_nombre, " pasado") : __unir(__unir(__unir(v_nombre, ", hace "), String((0 - v_semana))), " sem."))); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_vence_manana(v_m, v_c) {
@@ -5088,7 +5192,7 @@ function f_fila_componente(v_m, v_c, v_y) {
 }
 function f_recuadro(v_m, v_r, v_y0) {
   let __r;
-  try { __r = (() => { let v_x = ((C_COL_X + C_BITACORA_X) - 16); let v_descripcion = (() => { const __t28 = (v_m.componentes).filter((v_c) => __igual(v_c.parte, v_r.parte)).map((v_c) => v_c.descripcion); if ((Array.isArray(__t28) && __t28.length >= 1 && true)) { const v_d = __t28[0]; const v__ = __t28.slice(1); return v_d; } if ((Array.isArray(__t28) && __t28.length === 0)) {  return ""; } throw new Error("segun sin caso"); })(); return __unir(__unir(__unir(__unir(__unir(__unir([({c: "Caja", a: [v_x, (v_y0 + 8), ((1200 - C_BITACORA_X) + 4), 178, 8, C_AZUL_SUAVE]}), ({c: "Etiqueta", a: [(v_x + 14), (v_y0 + 30), __unir(__unir(__unir("RECUENTO DE ", v_r.parte), " · "), v_descripcion), 11, 700, C_AZUL]}), ({c: "Etiqueta", a: [(v_x + 14), (v_y0 + 50), __unir(__unir("Cuenta las piezas y forma el número; empieza en 0. Queda contado el ", f_nombre_dia(v_m.hoy)), "."), 11, 400, C_GRIS]}), ({c: "Letrero", a: [(v_x + 272), (v_y0 + 96), __unir(String(v_r.cantidad), " pz"), 24, C_TINTA]})], f_boton((v_x + 14), (v_y0 + 76), 44, 30, "−10", ({c: "PasoRecuento", a: ["Menos10"]}), C_BLANCO, C_TINTA)), f_boton((v_x + 64), (v_y0 + 76), 44, 30, "−1", ({c: "PasoRecuento", a: ["Menos1"]}), C_BLANCO, C_TINTA)), f_boton((v_x + 436), (v_y0 + 76), 44, 30, "+1", ({c: "PasoRecuento", a: ["Mas1"]}), C_BLANCO, C_TINTA)), f_boton((v_x + 486), (v_y0 + 76), 44, 30, "+10", ({c: "PasoRecuento", a: ["Mas10"]}), C_BLANCO, C_TINTA)), f_boton((v_x + 14), (v_y0 + 130), 252, 34, "Guardar conteo", "GuardarConteo", C_TINTA, C_BLANCO)), f_boton((v_x + 278), (v_y0 + 130), 252, 34, "Cancelar", "CancelarRecuento", "#ebe7df", C_TINTA)); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_x = ((C_COL_X + C_BITACORA_X) - 16); let v_descripcion = (() => { const __t30 = (v_m.componentes).filter((v_c) => __igual(v_c.parte, v_r.parte)).map((v_c) => v_c.descripcion); if ((Array.isArray(__t30) && __t30.length >= 1 && true)) { const v_d = __t30[0]; const v__ = __t30.slice(1); return v_d; } if ((Array.isArray(__t30) && __t30.length === 0)) {  return ""; } throw new Error("segun sin caso"); })(); return __unir(__unir(__unir(__unir(__unir(__unir([({c: "Caja", a: [v_x, (v_y0 + 8), ((1200 - C_BITACORA_X) + 4), 178, 8, C_AZUL_SUAVE]}), ({c: "Etiqueta", a: [(v_x + 14), (v_y0 + 30), __unir(__unir(__unir("RECUENTO DE ", v_r.parte), " · "), v_descripcion), 11, 700, C_AZUL]}), ({c: "Etiqueta", a: [(v_x + 14), (v_y0 + 50), __unir(__unir("Cuenta las piezas y forma el número; empieza en 0. Queda contado el ", f_nombre_dia(v_m.hoy)), "."), 11, 400, C_GRIS]}), ({c: "Letrero", a: [(v_x + 272), (v_y0 + 96), __unir(String(v_r.cantidad), " pz"), 24, C_TINTA]})], f_boton((v_x + 14), (v_y0 + 76), 44, 30, "−10", ({c: "PasoRecuento", a: ["Menos10"]}), C_BLANCO, C_TINTA)), f_boton((v_x + 64), (v_y0 + 76), 44, 30, "−1", ({c: "PasoRecuento", a: ["Menos1"]}), C_BLANCO, C_TINTA)), f_boton((v_x + 436), (v_y0 + 76), 44, 30, "+1", ({c: "PasoRecuento", a: ["Mas1"]}), C_BLANCO, C_TINTA)), f_boton((v_x + 486), (v_y0 + 76), 44, 30, "+10", ({c: "PasoRecuento", a: ["Mas10"]}), C_BLANCO, C_TINTA)), f_boton((v_x + 14), (v_y0 + 130), 252, 34, "Guardar conteo", "GuardarConteo", C_TINTA, C_BLANCO)), f_boton((v_x + 278), (v_y0 + 130), 252, 34, "Cancelar", "CancelarRecuento", "#ebe7df", C_TINTA)); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_bitacora(v_m, v_y0) {
@@ -5103,7 +5207,7 @@ function f_renglon(v_c, v_y) {
 }
 function f_correr(v_m, v_pasos) {
   let __r;
-  try { __r = (() => { const __t29 = v_pasos; if ((Array.isArray(__t29) && __t29.length === 0)) {  return v_m; } if ((Array.isArray(__t29) && __t29.length >= 1 && true)) { const v_paso = __t29[0]; const v_resto = __t29.slice(1); return f_correr(f_actualizar(v_m, v_paso), v_resto); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t31 = v_pasos; if ((Array.isArray(__t31) && __t31.length === 0)) {  return v_m; } if ((Array.isArray(__t31) && __t31.length >= 1 && true)) { const v_paso = __t31[0]; const v_resto = __t31.slice(1); return f_correr(f_actualizar(v_m, v_paso), v_resto); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_ordenes_de(v_m, v_folio) {
@@ -5168,7 +5272,7 @@ function f_r_falta(v_m, v_x, v_parte) {
 }
 function f_r_primer_faltante(v_m, v_x, v_usos) {
   let __r;
-  try { __r = (() => { const __t30 = v_usos; if ((Array.isArray(__t30) && __t30.length === 0)) {  return []; } if ((Array.isArray(__t30) && __t30.length >= 1 && true)) { const v_u = __t30[0]; const v_resto = __t30.slice(1); return f_si_faltante((f_r_falta(v_m, v_x, v_u.parte) > 0), v_u, f_r_primer_faltante(v_m, v_x, v_resto)); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t32 = v_usos; if ((Array.isArray(__t32) && __t32.length === 0)) {  return []; } if ((Array.isArray(__t32) && __t32.length >= 1 && true)) { const v_u = __t32[0]; const v_resto = __t32.slice(1); return f_si_faltante((f_r_falta(v_m, v_x, v_u.parte) > 0), v_u, f_r_primer_faltante(v_m, v_x, v_resto)); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_si_faltante(v_b, v_u, v_demas) {
@@ -5178,12 +5282,12 @@ function f_si_faltante(v_b, v_u, v_demas) {
 }
 function f_r_estado(v_m, v_x) {
   let __r;
-  try { __r = (v_x.liberada ? "Liberada" : (v_x.retenida ? "Retenida" : (__igual(f_r_bom(v_m, v_x.producto), []) ? "SinLista" : (() => { const __t31 = f_r_primer_faltante(v_m, v_x, f_r_bom(v_m, v_x.producto)); if ((Array.isArray(__t31) && __t31.length === 0)) {  return "Lista"; } if ((Array.isArray(__t31) && __t31.length >= 1 && true)) { const v_f = __t31[0]; const v_resto = __t31.slice(1); return ({c: "Faltan", a: [v_f.parte, f_r_falta(v_m, v_x, v_f.parte)]}); } throw new Error("segun sin caso"); })()))); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (v_x.liberada ? "Liberada" : (v_x.retenida ? "Retenida" : (__igual(f_r_bom(v_m, v_x.producto), []) ? "SinLista" : (() => { const __t33 = f_r_primer_faltante(v_m, v_x, f_r_bom(v_m, v_x.producto)); if ((Array.isArray(__t33) && __t33.length === 0)) {  return "Lista"; } if ((Array.isArray(__t33) && __t33.length >= 1 && true)) { const v_f = __t33[0]; const v_resto = __t33.slice(1); return ({c: "Faltan", a: [v_f.parte, f_r_falta(v_m, v_x, v_f.parte)]}); } throw new Error("segun sin caso"); })()))); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_es_faltan(v_e) {
   let __r;
-  try { __r = (() => { const __t32 = v_e; if (__t32 === "Liberada") {  return false; } if (__t32 === "Retenida") {  return false; } if (__t32 === "Lista") {  return false; } if ((__t32 && __t32.c === "Faltan" && true && true)) { const v_parte = __t32.a[0]; const v_n = __t32.a[1]; return true; } if (__t32 === "SinLista") {  return false; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t34 = v_e; if (__t34 === "Liberada") {  return false; } if (__t34 === "Retenida") {  return false; } if (__t34 === "Lista") {  return false; } if ((__t34 && __t34.c === "Faltan" && true && true)) { const v_parte = __t34.a[0]; const v_n = __t34.a[1]; return true; } if (__t34 === "SinLista") {  return false; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_pendiente(v_x) {
@@ -5213,12 +5317,12 @@ function f_r_necesita_vencido(v_m, v_x) {
 }
 function f_chequeo_liberar(v_m, v_x) {
   let __r;
-  try { __r = (() => { let v_despues = f_actualizar(v_m, ({c: "Editar", a: [v_x.folio, "Liberar"]})); let v_era_lista = __igual(f_r_estado(v_m, v_x), "Lista"); return ((((v_x.liberada || (v_x.dia > v_m.hoy)) || __igual(v_era_lista, false)) || f_r_necesita_vencido(v_m, v_x)) ? ((f_sin_cambio(v_m, v_despues) && (!__igual(v_despues.aviso, []))) && __igual(v_despues.fotos, v_m.fotos)) : (() => { const __t33 = f_ordenes_de(v_despues, v_x.folio); if ((Array.isArray(__t33) && __t33.length === 1 && true)) { const v_z = __t33[0]; return (((((__igual(v_z, ({...v_x, liberada: true})) && __igual(f_otras(v_despues, v_x.folio), f_otras(v_m, v_x.folio))) && __igual(v_despues.llegadas, v_m.llegadas)) && __igual(v_despues.hoy, v_m.hoy)) && __igual((v_despues.componentes).length, (v_m.componentes).length)) && __igual((v_m.componentes).filter((v_c) => (!__igual(f_r_a_mano(v_despues, v_c.parte), (f_r_a_mano(v_m, v_c.parte) - f_r_necesita(v_m, v_x, v_c.parte))))).map((v_c) => v_c), [])); } if (true) { const v_otro = __t33; return false; } throw new Error("segun sin caso"); })()); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_despues = f_actualizar(v_m, ({c: "Editar", a: [v_x.folio, "Liberar"]})); let v_era_lista = __igual(f_r_estado(v_m, v_x), "Lista"); return ((((v_x.liberada || (v_x.dia > v_m.hoy)) || __igual(v_era_lista, false)) || f_r_necesita_vencido(v_m, v_x)) ? ((f_sin_cambio(v_m, v_despues) && (!__igual(v_despues.aviso, []))) && __igual(v_despues.fotos, v_m.fotos)) : (() => { const __t35 = f_ordenes_de(v_despues, v_x.folio); if ((Array.isArray(__t35) && __t35.length === 1 && true)) { const v_z = __t35[0]; return (((((__igual(v_z, ({...v_x, liberada: true})) && __igual(f_otras(v_despues, v_x.folio), f_otras(v_m, v_x.folio))) && __igual(v_despues.llegadas, v_m.llegadas)) && __igual(v_despues.hoy, v_m.hoy)) && __igual((v_despues.componentes).length, (v_m.componentes).length)) && __igual((v_m.componentes).filter((v_c) => (!__igual(f_r_a_mano(v_despues, v_c.parte), (f_r_a_mano(v_m, v_c.parte) - f_r_necesita(v_m, v_x, v_c.parte))))).map((v_c) => v_c), [])); } if (true) { const v_otro = __t35; return false; } throw new Error("segun sin caso"); })()); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_chequeo_mover(v_m, v_x, v_accion, v_delta) {
   let __r;
-  try { __r = (() => { let v_despues = f_actualizar(v_m, ({c: "Editar", a: [v_x.folio, v_accion]})); let v_nuevo = (v_x.dia + v_delta); return ((((v_x.liberada || (v_nuevo < 1)) || (v_nuevo > C_ULTIMO_DIA)) || ((v_delta < 0) && (v_nuevo < v_m.hoy))) ? ((f_sin_cambio(v_m, v_despues) && (!__igual(v_despues.aviso, []))) && __igual(v_despues.fotos, v_m.fotos)) : (() => { const __t34 = f_ordenes_de(v_despues, v_x.folio); if ((Array.isArray(__t34) && __t34.length === 1 && true)) { const v_z = __t34[0]; return (((__igual(v_z, ({...v_x, dia: v_nuevo, prioridad: v_z.prioridad})) && __igual(f_otras(v_despues, v_x.folio), f_otras(v_m, v_x.folio))) && __igual((v_m.ordenes).filter((v_w) => ((__igual(v_w.dia, v_nuevo) && (!__igual(v_w.folio, v_x.folio))) && (v_w.prioridad >= v_z.prioridad))).map((v_w) => v_w), [])) && __igual(v_despues.componentes, v_m.componentes)); } if (true) { const v_otro = __t34; return false; } throw new Error("segun sin caso"); })()); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_despues = f_actualizar(v_m, ({c: "Editar", a: [v_x.folio, v_accion]})); let v_nuevo = (v_x.dia + v_delta); return ((((v_x.liberada || (v_nuevo < 1)) || (v_nuevo > C_ULTIMO_DIA)) || ((v_delta < 0) && (v_nuevo < v_m.hoy))) ? ((f_sin_cambio(v_m, v_despues) && (!__igual(v_despues.aviso, []))) && __igual(v_despues.fotos, v_m.fotos)) : (() => { const __t36 = f_ordenes_de(v_despues, v_x.folio); if ((Array.isArray(__t36) && __t36.length === 1 && true)) { const v_z = __t36[0]; return (((__igual(v_z, ({...v_x, dia: v_nuevo, prioridad: v_z.prioridad})) && __igual(f_otras(v_despues, v_x.folio), f_otras(v_m, v_x.folio))) && __igual((v_m.ordenes).filter((v_w) => ((__igual(v_w.dia, v_nuevo) && (!__igual(v_w.folio, v_x.folio))) && (v_w.prioridad >= v_z.prioridad))).map((v_w) => v_w), [])) && __igual(v_despues.componentes, v_m.componentes)); } if (true) { const v_otro = __t36; return false; } throw new Error("segun sin caso"); })()); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_vecino(v_m, v_x, v_arriba) {
@@ -5228,7 +5332,7 @@ function f_r_vecino(v_m, v_x, v_arriba) {
 }
 function f_chequeo_prioridad(v_m, v_x, v_accion, v_arriba) {
   let __r;
-  try { __r = (() => { let v_despues = f_actualizar(v_m, ({c: "Editar", a: [v_x.folio, v_accion]})); return (v_x.liberada ? (f_sin_cambio(v_m, v_despues) && (!__igual(v_despues.aviso, []))) : (() => { const __t35 = f_r_vecino(v_m, v_x, v_arriba); if ((Array.isArray(__t35) && __t35.length === 1 && true)) { const v_v = __t35[0]; return ((__igual(f_ordenes_de(v_despues, v_x.folio), [({...v_x, prioridad: v_v.prioridad})]) && __igual(f_ordenes_de(v_despues, v_v.folio), [({...v_v, prioridad: v_x.prioridad})])) && __igual((f_otras(v_despues, v_x.folio)).filter((v_w) => (!__igual(v_w.folio, v_v.folio))).map((v_w) => v_w), (f_otras(v_m, v_x.folio)).filter((v_w) => (!__igual(v_w.folio, v_v.folio))).map((v_w) => v_w))); } if (true) { const v_otro = __t35; return (f_sin_cambio(v_m, v_despues) && (!__igual(v_despues.aviso, []))); } throw new Error("segun sin caso"); })()); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_despues = f_actualizar(v_m, ({c: "Editar", a: [v_x.folio, v_accion]})); return (v_x.liberada ? (f_sin_cambio(v_m, v_despues) && (!__igual(v_despues.aviso, []))) : (() => { const __t37 = f_r_vecino(v_m, v_x, v_arriba); if ((Array.isArray(__t37) && __t37.length === 1 && true)) { const v_v = __t37[0]; return ((__igual(f_ordenes_de(v_despues, v_x.folio), [({...v_x, prioridad: v_v.prioridad})]) && __igual(f_ordenes_de(v_despues, v_v.folio), [({...v_v, prioridad: v_x.prioridad})])) && __igual((f_otras(v_despues, v_x.folio)).filter((v_w) => (!__igual(v_w.folio, v_v.folio))).map((v_w) => v_w), (f_otras(v_m, v_x.folio)).filter((v_w) => (!__igual(v_w.folio, v_v.folio))).map((v_w) => v_w))); } if (true) { const v_otro = __t37; return (f_sin_cambio(v_m, v_despues) && (!__igual(v_despues.aviso, []))); } throw new Error("segun sin caso"); })()); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_chequeo_cantidad(v_m, v_x, v_accion, v_esperada) {
@@ -5253,12 +5357,12 @@ function f_r_completas(v_m, v_x, v_u) {
 }
 function f_r_menor(v_xs, v_actual) {
   let __r;
-  try { __r = (() => { const __t36 = v_xs; if ((Array.isArray(__t36) && __t36.length === 0)) {  return v_actual; } if ((Array.isArray(__t36) && __t36.length >= 1 && true)) { const v_v = __t36[0]; const v_resto = __t36.slice(1); return f_r_menor(v_resto, Math.min(v_v, v_actual)); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t38 = v_xs; if ((Array.isArray(__t38) && __t38.length === 0)) {  return v_actual; } if ((Array.isArray(__t38) && __t38.length >= 1 && true)) { const v_v = __t38[0]; const v_resto = __t38.slice(1); return f_r_menor(v_resto, Math.min(v_v, v_actual)); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_armables(v_m, v_x) {
   let __r;
-  try { __r = (() => { let v_piezas = (f_r_bom(v_m, v_x.producto)).filter((v_u) => (v_u.por_pieza > 0)).map((v_u) => f_r_completas(v_m, v_x, v_u)); return (() => { const __t37 = v_piezas; if ((Array.isArray(__t37) && __t37.length === 0)) {  return 0; } if ((Array.isArray(__t37) && __t37.length >= 1 && true)) { const v_primera = __t37[0]; const v_resto = __t37.slice(1); return Math.min(Math.max(0, v_x.cantidad), f_r_menor(v_resto, v_primera)); } throw new Error("segun sin caso"); })(); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_piezas = (f_r_bom(v_m, v_x.producto)).filter((v_u) => (v_u.por_pieza > 0)).map((v_u) => f_r_completas(v_m, v_x, v_u)); return (() => { const __t39 = v_piezas; if ((Array.isArray(__t39) && __t39.length === 0)) {  return 0; } if ((Array.isArray(__t39) && __t39.length >= 1 && true)) { const v_primera = __t39[0]; const v_resto = __t39.slice(1); return Math.min(Math.max(0, v_x.cantidad), f_r_menor(v_resto, v_primera)); } throw new Error("segun sin caso"); })(); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_mundos(v_m, v_folio) {
@@ -5288,12 +5392,12 @@ function f_r_recibido(v_m, v_d, v_parte) {
 }
 function f_r_delta(v_paso) {
   let __r;
-  try { __r = (() => { const __t38 = v_paso; if (__t38 === "Menos10") {  return (0 - 10); } if (__t38 === "Menos1") {  return (0 - 1); } if (__t38 === "Mas1") {  return 1; } if (__t38 === "Mas10") {  return 10; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t40 = v_paso; if (__t40 === "Menos10") {  return (0 - 10); } if (__t40 === "Menos1") {  return (0 - 1); } if (__t40 === "Mas1") {  return 1; } if (__t40 === "Mas10") {  return 10; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_formada(v_pasos) {
   let __r;
-  try { __r = (__ultimos((() => { let v_q = 0; const __t39 = [v_q]; for (const v_paso of v_pasos) { v_q = Math.max(0, (v_q + f_r_delta(v_paso))); __t39.push(v_q); } return __t39; })(), 1)).reduce((s, v) => s + v, 0); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (__ultimos((() => { let v_q = 0; const __t41 = [v_q]; for (const v_paso of v_pasos) { v_q = Math.max(0, (v_q + f_r_delta(v_paso))); __t41.push(v_q); } return __t41; })(), 1)).reduce((s, v) => s + v, 0); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_clics(v_pasos) {
@@ -5308,12 +5412,12 @@ function f_r_calendario(v_m) {
 }
 function f_r_columna_a_mano(v_fs, v_cs, v_parte) {
   let __r;
-  try { __r = (() => { let v_renglones = (v_fs).flatMap((__t40) => { if (!(__t40 && __t40.c === "Etiqueta" && true && true && true && true && true && true)) return []; const v_alto_y = __t40.a[1]; const v_t = __t40.a[2]; return (((v_cs).map((v_c) => __igual(v_t, __unir(__unir(v_c.parte, " · "), v_c.descripcion)))).some((b) => b)) ? [v_alto_y] : []; }); return (((__t41) => (v_renglones).slice(0, __t41.length).flatMap((v_alto_y, __i) => { const v_c = __t41[__i]; return (__igual(v_c.parte, v_parte)) ? [(v_fs).flatMap((__t42) => { if (!(__t42 && __t42.c === "Etiqueta" && true && true && true && true && true && true)) return []; const v_tx = __t42.a[0]; const v_ty = __t42.a[1]; const v_t = __t42.a[2]; return ((__igual(v_tx, (C_COL_X + 190)) && __igual(v_ty, v_alto_y))) ? [v_t] : []; })] : []; }))(v_cs)); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_renglones = (v_fs).flatMap((__t42) => { if (!(__t42 && __t42.c === "Etiqueta" && true && true && true && true && true && true)) return []; const v_alto_y = __t42.a[1]; const v_t = __t42.a[2]; return (((v_cs).map((v_c) => __igual(v_t, __unir(__unir(v_c.parte, " · "), v_c.descripcion)))).some((b) => b)) ? [v_alto_y] : []; }); return (((__t43) => (v_renglones).slice(0, __t43.length).flatMap((v_alto_y, __i) => { const v_c = __t43[__i]; return (__igual(v_c.parte, v_parte)) ? [(v_fs).flatMap((__t44) => { if (!(__t44 && __t44.c === "Etiqueta" && true && true && true && true && true && true)) return []; const v_tx = __t44.a[0]; const v_ty = __t44.a[1]; const v_t = __t44.a[2]; return ((__igual(v_tx, (C_COL_X + 190)) && __igual(v_ty, v_alto_y))) ? [v_t] : []; })] : []; }))(v_cs)); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_zonas_en_punto(v_fs, v_px, v_py) {
   let __r;
-  try { __r = (v_fs).flatMap((__t43) => { if (!(__t43 && __t43.c === "Zona" && true && true && true && true && true)) return []; const v_a = __t43.a[0]; const v_b = __t43.a[1]; const v_w = __t43.a[2]; const v_h = __t43.a[3]; const v_ev = __t43.a[4]; return (((((v_a <= v_px) && (v_px <= (v_a + v_w))) && (v_b <= v_py)) && (v_py <= (v_b + v_h)))) ? [v_ev] : []; }); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (v_fs).flatMap((__t45) => { if (!(__t45 && __t45.c === "Zona" && true && true && true && true && true)) return []; const v_a = __t45.a[0]; const v_b = __t45.a[1]; const v_w = __t45.a[2]; const v_h = __t45.a[3]; const v_ev = __t45.a[4]; return (((((v_a <= v_px) && (v_px <= (v_a + v_w))) && (v_b <= v_py)) && (v_py <= (v_b + v_h)))) ? [v_ev] : []; }); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_con_cifra(v_m, v_parte) {
@@ -5321,7 +5425,7 @@ function f_con_cifra(v_m, v_parte) {
   try { __r = ({...v_m, componentes: (v_m.componentes).map((v_c) => (__igual(v_c.parte, v_parte) ? ({...v_c, a_mano: 4321}) : v_c))}); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { necesita: f_necesita, alguna_accion_cambia: f_alguna_accion_cambia, recibir: f_recibir, vecino_abajo: f_vecino_abajo, partes_nuevas: f_partes_nuevas, a_mano: f_a_mano, r_falta: f_r_falta, mundo_inicial: f_mundo_inicial, liberar: f_liberar, fila_componente: f_fila_componente, r_primer_faltante: f_r_primer_faltante, usable: f_usable, actualizar: f_actualizar, boton: f_boton, registrar: f_registrar, ultima_prioridad: f_ultima_prioridad, cambiar_dia: f_cambiar_dia, recontado: f_recontado, delta_paso: f_delta_paso, r_zonas_en_punto: f_r_zonas_en_punto, r_clics: f_r_clics, liberacion: f_liberacion, r_columna_a_mano: f_r_columna_a_mano, falta_para_liberar: f_falta_para_liberar, r_compite: f_r_compite, r_por_pieza: f_r_por_pieza, otras: f_otras, r_necesita_vencido: f_r_necesita_vencido, con_resultado: f_con_resultado, conteo_vencido: f_conteo_vencido, detalle: f_detalle, editar_orden: f_editar_orden, ordenes_de: f_ordenes_de, chequeo_retener: f_chequeo_retener, tarjeta: f_tarjeta, fila: f_fila, tiene_lista: f_tiene_lista, armables: f_armables, r_estado: f_r_estado, listas_de: f_listas_de, ajustar: f_ajustar, nombre_dia: f_nombre_dia, estado: f_estado, r_conteo_vencido: f_r_conteo_vencido, r_delta: f_r_delta, orden: f_orden, foto: f_foto, r_necesita: f_r_necesita, partes_de: f_partes_de, fondo_estado: f_fondo_estado, para_liberar: f_para_liberar, abrir_recuento: f_abrir_recuento, ficha: f_ficha, si_faltante: f_si_faltante, r_formada: f_r_formada, encauzar: f_encauzar, chequeo_cantidad: f_chequeo_cantidad, pedido_antes: f_pedido_antes, r_apartado: f_r_apartado, intercambiar: f_intercambiar, sin_cambio: f_sin_cambio, deshacer: f_deshacer, antes_que: f_antes_que, es_faltan: f_es_faltan, razon: f_razon, r_completas: f_r_completas, corto: f_corto, por_recontar: f_por_recontar, columna: f_columna, avisos: f_avisos, recuadro: f_recuadro, editar: f_editar, r_menor: f_r_menor, dibujar: f_dibujar, pendiente: f_pendiente, habra: f_habra, chequeo_prioridad: f_chequeo_prioridad, r_va_antes: f_r_va_antes, lista_de: f_lista_de, lineas_partes: f_lineas_partes, vence_manana: f_vence_manana, r_calendario: f_r_calendario, compite: f_compite, vecino_arriba: f_vecino_arriba, siguen_listas: f_siguen_listas, fecha_conteo: f_fecha_conteo, renglon: f_renglon, color_estado: f_color_estado, indicador: f_indicador, r_vecino: f_r_vecino, texto_error: f_texto_error, mover: f_mover, r_a_mano: f_r_a_mano, r_disponible: f_r_disponible, chequeo_mover: f_chequeo_mover, r_renglones_nuevos: f_r_renglones_nuevos, r_rechaza: f_r_rechaza, consumir: f_consumir, guardar_conteo: f_guardar_conteo, encabezado: f_encabezado, r_bom: f_r_bom, mundos: f_mundos, rechazar: f_rechazar, partes_que_faltan: f_partes_que_faltan, falta: f_falta, con_cifra: f_con_cifra, chequeo_liberar: f_chequeo_liberar, r_recibido: f_r_recibido, reemplazo: f_reemplazo, posicion: f_posicion, bitacora: f_bitacora, r_armables: f_r_armables, correr: f_correr, componentes_tabla: f_componentes_tabla, avanzar_dia: f_avanzar_dia, constantes: { COL_PASO: C_COL_PASO, LINEA: C_LINEA, BOTON_RECONTAR_X: C_BOTON_RECONTAR_X, TABLA_CONTADO_X: C_TABLA_CONTADO_X, AMBAR: C_AMBAR, PANEL_ANCHO: C_PANEL_ANCHO, TABLERO_Y: C_TABLERO_Y, VERDE: C_VERDE, TARJETA_PASO: C_TARJETA_PASO, COL_ANCHO: C_COL_ANCHO, TABLA_LLEGA_X: C_TABLA_LLEGA_X, ACENTO: C_ACENTO, AZUL_SUAVE: C_AZUL_SUAVE, VERDE_SUAVE: C_VERDE_SUAVE, BLANCO: C_BLANCO, AZUL: C_AZUL, BOTON_RECONTAR_ANCHO: C_BOTON_RECONTAR_ANCHO, AMBAR_SUAVE: C_AMBAR_SUAVE, TABLA_VIGENCIA_X: C_TABLA_VIGENCIA_X, ULTIMO_DIA: C_ULTIMO_DIA, ROJO: C_ROJO, OSCURO: C_OSCURO, ALTO: C_ALTO, TARJETA_ALTO: C_TARJETA_ALTO, PANEL_X: C_PANEL_X, PASO_CANTIDAD: C_PASO_CANTIDAD, FONDO: C_FONDO, ROJO_SUAVE: C_ROJO_SUAVE, GRIS: C_GRIS, TINTA: C_TINTA, BITACORA_X: C_BITACORA_X, ANCHO: C_ANCHO, COL_X: C_COL_X, VIGENCIA_CONTEO: C_VIGENCIA_CONTEO }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
+const Xyn = { si_faltante: f_si_faltante, reemplazo: f_reemplazo, corto: f_corto, delta_paso: f_delta_paso, detalle: f_detalle, editar_orden: f_editar_orden, fondo_estado: f_fondo_estado, bitacora: f_bitacora, habra: f_habra, recontado: f_recontado, encauzar: f_encauzar, r_compite: f_r_compite, texto_error: f_texto_error, ordenes_de: f_ordenes_de, chequeo_cantidad: f_chequeo_cantidad, chequeo_liberar: f_chequeo_liberar, liberacion: f_liberacion, vecino_abajo: f_vecino_abajo, columna: f_columna, es_faltan: f_es_faltan, vecino_arriba: f_vecino_arriba, correr: f_correr, partes_de: f_partes_de, renglon: f_renglon, siguen_listas: f_siguen_listas, r_columna_a_mano: f_r_columna_a_mano, antes_que: f_antes_que, lista_de: f_lista_de, r_armables: f_r_armables, chequeo_retener: f_chequeo_retener, consumir: f_consumir, r_necesita_vencido: f_r_necesita_vencido, r_clics: f_r_clics, r_falta: f_r_falta, ajustar: f_ajustar, r_apartado: f_r_apartado, ultima_prioridad: f_ultima_prioridad, con_cifra: f_con_cifra, compite: f_compite, con_resultado: f_con_resultado, r_zonas_en_punto: f_r_zonas_en_punto, fila: f_fila, liberar: f_liberar, mundo_inicial: f_mundo_inicial, pedido_antes: f_pedido_antes, mundos: f_mundos, usable: f_usable, color_tarjeta: f_color_tarjeta, deshacer: f_deshacer, r_menor: f_r_menor, falta: f_falta, recibir: f_recibir, posicion: f_posicion, recuadro: f_recuadro, alguna_accion_cambia: f_alguna_accion_cambia, componentes_tabla: f_componentes_tabla, avanzar_dia: f_avanzar_dia, otras: f_otras, fila_componente: f_fila_componente, dibujar: f_dibujar, r_rechaza: f_r_rechaza, nombre_dia: f_nombre_dia, rechazar: f_rechazar, tarjeta: f_tarjeta, razon: f_razon, r_vecino: f_r_vecino, r_delta: f_r_delta, encabezado: f_encabezado, guardar_conteo: f_guardar_conteo, a_mano: f_a_mano, intercambiar: f_intercambiar, r_formada: f_r_formada, r_disponible: f_r_disponible, actualizar: f_actualizar, falta_para_liberar: f_falta_para_liberar, r_necesita: f_r_necesita, partes_nuevas: f_partes_nuevas, r_por_pieza: f_r_por_pieza, listas_de: f_listas_de, indicador: f_indicador, recontar_antes: f_recontar_antes, lineas_partes: f_lineas_partes, conteo_vencido: f_conteo_vencido, r_va_antes: f_r_va_antes, mover: f_mover, partes_que_faltan: f_partes_que_faltan, necesita: f_necesita, fecha_conteo: f_fecha_conteo, r_recibido: f_r_recibido, por_recontar: f_por_recontar, chequeo_mover: f_chequeo_mover, pendiente: f_pendiente, r_conteo_vencido: f_r_conteo_vencido, vence_manana: f_vence_manana, color_estado: f_color_estado, estado: f_estado, abrir_recuento: f_abrir_recuento, chequeo_prioridad: f_chequeo_prioridad, r_completas: f_r_completas, r_calendario: f_r_calendario, r_primer_faltante: f_r_primer_faltante, tiene_lista: f_tiene_lista, ficha: f_ficha, avisos: f_avisos, boton: f_boton, para_liberar: f_para_liberar, editar: f_editar, r_estado: f_r_estado, registrar: f_registrar, etiqueta_tarjeta: f_etiqueta_tarjeta, orden: f_orden, r_renglones_nuevos: f_r_renglones_nuevos, r_a_mano: f_r_a_mano, cambiar_dia: f_cambiar_dia, r_bom: f_r_bom, armables: f_armables, sin_cambio: f_sin_cambio, foto: f_foto, constantes: { OSCURO: C_OSCURO, ULTIMO_DIA: C_ULTIMO_DIA, ALTO: C_ALTO, VIGENCIA_CONTEO: C_VIGENCIA_CONTEO, ACENTO: C_ACENTO, AMBAR_SUAVE: C_AMBAR_SUAVE, TINTA: C_TINTA, LINEA: C_LINEA, TABLA_CONTADO_X: C_TABLA_CONTADO_X, AZUL: C_AZUL, BOTON_RECONTAR_X: C_BOTON_RECONTAR_X, PANEL_ANCHO: C_PANEL_ANCHO, ROJO: C_ROJO, BOTON_RECONTAR_ANCHO: C_BOTON_RECONTAR_ANCHO, VERDE_SUAVE: C_VERDE_SUAVE, AMBAR: C_AMBAR, COL_ANCHO: C_COL_ANCHO, FONDO: C_FONDO, TARJETA_ALTO: C_TARJETA_ALTO, ROJO_SUAVE: C_ROJO_SUAVE, COL_PASO: C_COL_PASO, BLANCO: C_BLANCO, AZUL_SUAVE: C_AZUL_SUAVE, COL_X: C_COL_X, TARJETA_PASO: C_TARJETA_PASO, GRIS: C_GRIS, VERDE: C_VERDE, TABLA_VIGENCIA_X: C_TABLA_VIGENCIA_X, PANEL_X: C_PANEL_X, PASO_CANTIDAD: C_PASO_CANTIDAD, BITACORA_X: C_BITACORA_X, TABLERO_Y: C_TABLERO_Y, TABLA_LLEGA_X: C_TABLA_LLEGA_X, ANCHO: C_ANCHO }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
 </script>
 <script>
 {

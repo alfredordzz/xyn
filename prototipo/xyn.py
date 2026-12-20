@@ -220,6 +220,8 @@ class P:
                     self.i += 1; nombres.append(self.tomar('name')[1])
                 self.tomar('NL')
                 self.unidades = set(getattr(self, 'unidades', set())) | set(nombres)
+                if 'dias' in nombres:
+                    self.unidades.add('fecha')     # con «dias», «fecha» es un día del calendario: dias es cuánto dura
                 decl.append(('unidades', tuple(nombres), n))
             elif self.es('kw', 'tipo'):
                 self.unidades_pend = []
@@ -988,6 +990,9 @@ def u_mul(a, b, signo=1):
     for k, v in b:
         exp[k] = exp.get(k, 0) + signo * v
     return tuple(sorted((k, v) for k, v in exp.items() if v))
+
+FECHA = (('fecha', 1),)
+DIAS = (('dias', 1),)
 
 def u_texto(u):
     if u is None or u == 'LIT':
@@ -2700,10 +2705,29 @@ def analizar_unidades(decl, reg_de):
             return uni(e[1], env)
         if k == 'bin':
             op, a, b = e[1], uni(e[2], env), uni(e[3], env)
+            if op in ('+', '-') and (a == FECHA or b == FECHA):
+                # una fecha más días es una fecha; fecha menos fecha son días; dos fechas no se suman
+                durac = lambda x: x in (DIAS, 'LIT', None)
+                if op == '+' and a == FECHA and b == FECHA:
+                    err(e[4], 'suma dos fechas: a una fecha se le suman días, no otra fecha')
+                    return FECHA
+                if op == '-' and a == FECHA and b == FECHA:
+                    return DIAS
+                if (a == FECHA and durac(b)) or (op == '+' and b == FECHA and durac(a)):
+                    return FECHA
+                if op == '-' and b == FECHA:
+                    err(e[4], f'resta una fecha a {u_texto(a)}: se restan fechas entre sí, o días a una fecha')
+                    return None
+                otro = b if a == FECHA else a
+                err(e[4], f'{"suma" if op == "+" else "resta"} una fecha con {u_texto(otro)}: a una fecha solo se le suman o restan días')
+                return FECHA
             if op in ('+', '-'):
                 return juntar(a, b, e[4], 'suma' if op == '+' else 'resta')
             if op in ('<', '>', '<=', '>=', '==', '!='):
                 juntar(a, b, e[4], 'compara')
+                return None
+            if op in ('*', '/') and (a == FECHA or b == FECHA):
+                err(e[4], f'{"multiplica" if op == "*" else "divide"} una fecha: una fecha no se escala; usa los días entre dos fechas')
                 return None
             if op == '*':
                 return mul(a, b, 1)
@@ -2847,8 +2871,8 @@ def analizar_unidades(decl, reg_de):
                     if conocida(u) and u != dias:
                         err(n, f'«vale ... dias» de «{cn}» se mide en {u_texto(u)}: la vigencia se cuenta en dias')
                     uf = ucampos.get((d[1], fecha))
-                    if conocida(uf) and uf != dias:
-                        err(n, f'«{fecha}», la fecha de «{cn}», se mide en {u_texto(uf)}: una fecha se cuenta en dias')
+                    if conocida(uf) and uf != FECHA:
+                        err(n, f'«{fecha}», la fecha de «{cn}», se mide en {u_texto(uf)}: márcala «Flotante fecha»')
     for d in decl:
         if d[0] == 'const' and d[1] in uconst:
             u = uni(d[3], base)

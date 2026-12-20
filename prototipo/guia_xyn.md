@@ -1,4 +1,4 @@
-# Guía de Xyn · edición 9.33
+# Guía de Xyn · edición 9.34
 
 Xyn es un lenguaje experimental. Sus programas se revisan antes de correr: el verificador comprueba tipos, efectos, casos completos y contratos, y prueba las propiedades con miles de casos al azar. Esta guía describe todo lo que necesitas para escribir programas en Xyn.
 
@@ -429,7 +429,21 @@ Un número puede decir en qué se mide. Las unidades se declaran una vez, antes 
 - El cuerpo de una propiedad también se revisa: un error de unidades en una prueba la debilita sin avisar.
 - Si declaras la unidad `dias`, `vale N dias desde fecha` pide que N y la fecha se midan en días.
 - «Sin unidad» quiere decir dos cosas. Un resultado sin dimensión, como piezas entre piezas, sí se revisa: no entra donde van piezas. Un número sin unidad declarada (`largo`, una posición en pantalla, una prioridad) no se revisa y entra donde sea.
-- Lo que no alcanza todavía: un día y una duración son la misma unidad (`hoy + hoy` compila), no hay conversiones (días por semana), y lo que llega a una figura o a un texto no se revisa.
+- Lo que no alcanza todavía: no hay conversiones (días por semana), y lo que llega a una figura o a un texto no se revisa.
+
+### Fechas y duraciones
+
+Si declaras `dias`, también existe `fecha`: un día del calendario. `dias` es cuánto dura algo; `fecha` es cuándo pasa. El día de hoy, el día de una orden y el día en que se contó algo son `Flotante fecha`; la vigencia y lo que se mueve una orden son `Flotante dias`.
+
+    constante PRIMER_DIA: Flotante fecha = 1
+    constante VIGENCIA_CONTEO: Flotante dias = 7
+    tipo Existencia = { a_mano: Flotante pz medido vale VIGENCIA_CONTEO dias desde contado, contado: Flotante fecha }
+    tipo Mundo = { hoy: Flotante fecha reloj, ... }
+
+- Una fecha más o menos días es una fecha (`m.hoy + 1`, `o.dia + delta`). Una fecha menos otra son días (`m.hoy - e.contado`).
+- Dos fechas no se suman, una fecha no se multiplica ni se divide, y a unos días no se les resta una fecha. Para usar una fecha como posición o como número de semana, réstale la fecha de origen: `(o.dia - PRIMER_DIA) * COL_PASO`.
+- Se comparan fechas con fechas y días con días: `m.hoy - e.contado > VIGENCIA_CONTEO` compila; `m.hoy > VIGENCIA_CONTEO` no.
+- En `vale N dias desde contado`, `contado` se marca `Flotante fecha`.
 
 ## Quién cuenta y quién regresa el día
 

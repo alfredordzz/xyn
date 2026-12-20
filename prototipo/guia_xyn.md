@@ -1,4 +1,4 @@
-# Guía de Xyn · edición 9.34
+# Guía de Xyn · edición 9.35
 
 Xyn es un lenguaje experimental. Sus programas se revisan antes de correr: el verificador comprueba tipos, efectos, casos completos y contratos, y prueba las propiedades con miles de casos al azar. Esta guía describe todo lo que necesitas para escribir programas en Xyn.
 
@@ -283,7 +283,7 @@ En una herramienta con interfaz, el día suele estar en el modelo y avanza con u
         Vigente(q) -> q
         Vencido(_, _) -> 0
 
-Un reloj solo avanza: `con` lo mueve con `m con { hoy: m.hoy + 1 }` (lo que se suma es un número o una constante que no sea negativo; también vale un nombre intermedio, `nuevo = m.hoy + 1` y luego `hoy: nuevo`), y un registro nuevo lo pone con una constante o un número que no sea negativo (`Mundo { hoy: 1, ... }`). Cualquier otra cosa, como `m con { hoy: c.contado }`, no compila. Guardar el día en una foto es copiar un reloj a otro (`Foto { hoy: m.hoy, ... }`, con el campo de la foto también declarado `reloj`). Regresar a ese día es lo único que mueve el reloj hacia atrás, y se escribe a la vista: `m con { hoy: f.hoy como regreso, ... }`. Sin `como regreso`, copiar a un reloj que abre conteos el reloj de otro tipo no compila. `como regreso` solo se puede escribir en un reloj y sobre el reloj de una foto de otro tipo, y solo si ese reloj de la foto se escribe siempre copiando otro reloj (`hoy: m.hoy`): una foto armada con `hoy: 1` no sirve para regresar. Fuera de los eventos que el anfitrión nombra en `regresa:`, no compila (ver «Quién cuenta y quién regresa el día»). `al` lee el reloj del modelo que llega como parámetro (`al m.hoy`), no el de una llamada como `mundo_inicial().hoy` ni el de un registro armado en la misma función (`cal = Calendario { hoy: 1 }`), y todas las aperturas usan el reloj del mismo tipo. Para preguntar por un día que viene se suma al reloj un número o constante no negativos: `e.a_mano al (m.hoy + 1) es Vencido` dice si vence mañana. Restar no compila, porque con un día pasado un dato vencido pasaría por vigente.
+Un reloj solo avanza: `con` lo mueve con `m con { hoy: m.hoy + 1 }` (lo que se suma es un número o una constante que no sea negativo; también vale un nombre intermedio, `nuevo = m.hoy + 1` y luego `hoy: nuevo`), y un registro nuevo lo pone con una constante o un número que no sea negativo (`Mundo { hoy: 1, ... }`). Cualquier otra cosa, como `m con { hoy: c.contado }`, no compila. Guardar el día en una foto es copiar un reloj a otro (`Foto { hoy: m.hoy, ... }`, con el campo de la foto también declarado `reloj`). Regresar a ese día es lo único que mueve el reloj hacia atrás, y se escribe a la vista: `m con { hoy: f.hoy como regreso, ... }`. Sin `como regreso`, copiar a un reloj que abre conteos el reloj de otro tipo no compila. `como regreso` solo se puede escribir en un reloj y sobre el reloj de una foto de otro tipo, y solo si ese reloj de la foto se escribe siempre copiando otro reloj (`hoy: m.hoy`): una foto armada con `hoy: 1` no sirve para regresar. Fuera de los eventos que el anfitrión nombra en `regresa:`, no compila (ver «Quién cuenta y quién regresa el día»). `al` lee el reloj del modelo que llega como parámetro (`al m.hoy`), no el de una llamada como `mundo_inicial().hoy` ni el de un registro armado en la misma función (`cal = Calendario { hoy: 1 }`), y todas las aperturas usan el reloj del mismo tipo. Para preguntar por un día que viene se suma al reloj un número o una constante que no sean negativos (una constante declarada con un valor negativo tampoco sirve): `e.a_mano al (m.hoy + 1) es Vencido` dice si vence mañana. Restar no compila, porque con un día pasado un dato vencido pasaría por vigente.
 
 Una fecha nueva necesita un dato nuevo. Si un registro nuevo o un `con` pone en `contado` una fecha que no es una constante ni la misma de antes, el valor del campo con vigencia debe ser un conteo marcado donde se cuenta, o un número escrito solo en un registro nuevo que no copia campos de otro registro del mismo tipo (una parte nueva con `a_mano: 0`, no una parte vieja con su cantidad reemplazada): `Componente { a_mano: l.cantidad como medido, contado: m.hoy + 1 }`. Las funciones que solo usan las propiedades pueden armar datos de prueba con cualquier fecha.
 
@@ -389,7 +389,7 @@ Fuera de paréntesis, corchetes y llaves, y sin un operador al final, una línea
 
 ## Lo que no hay
 
-No hay ciclos (`for`, `while`), ni variables que cambien, ni índices de lista (`xs[0]`), ni `null`. Los recorridos de listas y las funciones de lista sustituyen a los ciclos. No hay clases ni métodos.
+No hay ciclos (`for`, `while`), ni variables que cambien, ni índices de lista (`xs[0]`), ni `null`. Los recorridos de listas y las funciones de lista sustituyen a los ciclos. No hay clases ni métodos, ni funciones como valor ni lambdas: una función solo se llama por su nombre.
 
 
 ## Estilo
@@ -423,7 +423,7 @@ Un número puede decir en qué se mide. Las unidades se declaran una vez, antes 
 - Multiplicar y dividir combinan las unidades: `o.cantidad / PZ_POR_TARIMA` da tarimas, y piezas entre piezas no tiene unidad. Una unidad compuesta se escribe `pz/tarimas` o `pz*dias`.
 - Un número escrito (`0`, `7`) se acomoda a la unidad con la que se suma o compara, y no tiene unidad al multiplicar.
 - Un campo, un parámetro, el resultado de una función, un dato de un caso o una constante con unidad la revisan al guardar, al llamar y al devolver: `faltante(o, e.contado)` no compila si `faltante` espera piezas.
-- Un número sin unidad declarada no se revisa, así que las unidades se pueden ir poniendo de a poco. Pon primero las de los campos de datos y las constantes; lo demás se deduce.
+- Un número sin unidad declarada no se revisa, así que las unidades se pueden ir poniendo de a poco. Pon primero las de los campos de datos y las constantes; lo demás se deduce. Una función sin ninguna unidad declarada se revisa con las unidades que recibe en cada llamada: pasar dos fechas por `sumar(a, b)` no las deja sumar.
 - `abs`, `techo`, `piso`, `redondear`, `suma`, `menor_de` y `mayor_de` conservan la unidad; `texto` y `largo` no tienen.
 - Una lista se mide en lo que miden sus elementos: `Lista[Flotante pz]`. Con un reloj, la unidad va antes: `hoy: Flotante dias reloj`.
 - El cuerpo de una propiedad también se revisa: un error de unidades en una prueba la debilita sin avisar.
@@ -462,6 +462,10 @@ En un módulo con interfaz, el anfitrión dice qué eventos pueden llegar a cada
 `actualizar` puede declarar `efectos: cuenta, regresa`, pero el compilador revisa cada rama de su `segun` sobre el evento: si la rama de `CancelarRecuento` llama a una función con `cuenta`, no compila, aunque la función se llame distinto o la llamada esté escondida en otra. Una rama que atrapa varios eventos (`otro -> ...`) necesita el permiso de todos. Quien llama a `actualizar` (un `correr` de las pruebas, una propiedad) no hereda esos efectos: ya los acotó el anfitrión.
 
 El permiso es por evento, no por función: dentro de una rama permitida, cualquier función con `cuenta` puede usarse. Y dar el permiso a otro evento es escribirlo en el anfitrión, a la vista de quien revisa.
+
+- Volver a empezar también regresa el día. Si el modelo tiene reloj, una rama que llama a la función de inicio (`Reiniciar -> mundo_inicial()`) o arma el modelo con un día escrito (`Mundo { hoy: PRIMER_DIA, ... }`) llega a `regresa`, aunque no diga `como regreso`: escribe `regresa: Deshacer, Reiniciar`.
+- Dentro de la herramienta nadie llama a `actualizar`: cada evento llega una vez, por el anfitrión. Una función que la llama con otro evento (`cerrar(m) = actualizar(m, GuardarConteo)`) le saltaría los permisos, y no compila. Las propiedades y las funciones que solo usan las pruebas sí pueden llamarla.
+- Cambiar la cantidad de un conteo sin cambiar su fecha (descontar lo que se embarcó) no es contar, y no pide `como medido`.
 
 ## Programas con interfaz
 

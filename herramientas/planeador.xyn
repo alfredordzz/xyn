@@ -147,7 +147,7 @@ anfitrion
     actualizar: actualizar
     dibujar: dibujar
     cuenta: GuardarRecuento
-    regresa: Deshacer
+    regresa: Deshacer, Reiniciar
 
 # ---- datos de ejemplo, todos inventados
 

@@ -1,4 +1,4 @@
-# Guía de Xyn · edición 9.35
+# Guía de Xyn · edición 9.36
 
 Xyn es un lenguaje experimental. Sus programas se revisan antes de correr: el verificador comprueba tipos, efectos, casos completos y contratos, y prueba las propiedades con miles de casos al azar. Esta guía describe todo lo que necesitas para escribir programas en Xyn.
 
@@ -429,7 +429,10 @@ Un número puede decir en qué se mide. Las unidades se declaran una vez, antes 
 - El cuerpo de una propiedad también se revisa: un error de unidades en una prueba la debilita sin avisar.
 - Si declaras la unidad `dias`, `vale N dias desde fecha` pide que N y la fecha se midan en días.
 - «Sin unidad» quiere decir dos cosas. Un resultado sin dimensión, como piezas entre piezas, sí se revisa: no entra donde van piezas. Un número sin unidad declarada (`largo`, una posición en pantalla, una prioridad) no se revisa y entra donde sea.
-- Lo que no alcanza todavía: no hay conversiones (días por semana), y lo que llega a una figura o a un texto no se revisa.
+- En un programa con unidades, una constante numérica sin unidad no tiene unidad: anchos, posiciones y márgenes de pantalla son números puros. Para convertir días en una distancia, cuenta los días con una constante de un día: `(o.dia - PRIMER_DIA) / UN_DIA * COL_PASO`.
+- Una figura se dibuja en la pantalla: sus posiciones y tamaños no tienen unidad. `Caja(x, y, ANCHO * carga / CAPACIDAD, ...)` compila si `carga` y `CAPACIDAD` se miden igual; con piezas entre tarimas no compila.
+- Una unidad escrita en un texto justo después de un número tiene que ser la suya: `texto(o.cantidad) ++ " pz"` no compila si la cantidad se mide en `ud`.
+- Lo que no alcanza todavía: no hay conversiones (días por semana), y un número en un texto sin unidad escrita junto a él (`texto(carga) ++ " de "`) no se revisa.
 
 ### Fechas y duraciones
 

@@ -432,6 +432,30 @@ fn ajustar(o: OrdenFab, delta: Flotante) -> OrdenFab
 =
     o con { cantidad: max(PASO_CANTIDAD, o.cantidad + delta) }
 
+# Una orden lista en el plan que hoy no se puede liberar porque una de sus partes tiene el conteo vencido.
+# La tarjeta y el panel lo dicen igual que el botón Liberar.
+fn recontar_antes(m: Mundo, o: OrdenFab, e: Estado) -> Lista[Texto]
+    efectos: ninguno
+=
+    segun e
+        Lista -> si o.dia <= m.hoy y no o.liberada entonces por_recontar(m, o) sino []
+        Liberada -> []
+        Retenida -> []
+        Faltan(_, _) -> []
+        SinLista -> []
+
+fn etiqueta_tarjeta(m: Mundo, o: OrdenFab, e: Estado) -> Texto
+    efectos: ninguno
+=
+    segun recontar_antes(m, o, e)
+        [] -> corto(e)
+        [p, ...resto] -> "RECONTAR"
+
+fn color_tarjeta(m: Mundo, o: OrdenFab, e: Estado) -> Texto
+    efectos: ninguno
+=
+    si recontar_antes(m, o, e) == [] entonces color_estado(e) sino ROJO
+
 fn razon(e: Estado) -> Texto
     efectos: ninguno
 =
@@ -781,7 +805,9 @@ fn encabezado(m: Mundo) -> Lista[Figura]
     efectos: ninguno
 =
     estados = [estado(m, o) para o en m.ordenes si no o.liberada]
-    listas = largo([e para e en estados si e == Lista])
+    # una orden lista en el plan que hoy pide recontar no cuenta como lista
+    por_recontar_hoy = largo([o para o en m.ordenes si no o.liberada y recontar_antes(m, o, estado(m, o)) != []])
+    listas = largo([e para e en estados si e == Lista]) - por_recontar_hoy
     retenidas = largo([e para e en estados si e == Retenida])
     sin_lista = largo([e para e en estados si e == SinLista])
     bloqueadas = largo([e para e en estados si e es Faltan])
@@ -792,7 +818,8 @@ fn encabezado(m: Mundo) -> Lista[Figura]
         Etiqueta(24, 32, "LIBERACIÓN A PISO · HOY " ++ nombre_dia(m.hoy), 13, 700, ACENTO),
         Etiqueta(24, 56, "Planta de ejemplo · datos inventados", 13, 400, "#b9bcc2"),
     ]
-    indicadores = indicador(440, "listas", texto(listas), VERDE) ++
+    indicadores = indicador(340, "por recontar", texto(por_recontar_hoy), ROJO) ++
+                  indicador(440, "listas", texto(listas), VERDE) ++
                   indicador(520, "con faltante", texto(bloqueadas), ROJO) ++
                   indicador(630, "sin lista", texto(sin_lista), GRIS) ++
                   indicador(710, "retenidas", texto(retenidas), AMBAR) ++
@@ -870,9 +897,9 @@ fn tarjeta(m: Mundo, o: OrdenFab) -> Lista[Figura]
         ]
     cuerpo = [
         Caja(x, y, COL_ANCHO - 12, alto, 8, BLANCO),
-        Caja(x, y, 5, alto, 2, color_estado(e)),
+        Caja(x, y, 5, alto, 2, color_tarjeta(m, o, e)),
         Etiqueta(x + 14, y + min(20, alto - 8), o.folio, 13, 700, TINTA),
-        Etiqueta(x + 84, y + min(20, alto - 8), corto(e), 10, 700, color_estado(e)),
+        Etiqueta(x + 84, y + min(20, alto - 8), etiqueta_tarjeta(m, o, e), 10, 700, color_tarjeta(m, o, e)),
     ]
     marco ++ cuerpo ++ lineas ++ [Zona(x, y, COL_ANCHO - 12, alto, Seleccionar(o.folio))]
 
@@ -901,8 +928,9 @@ fn ficha(m: Mundo, o: OrdenFab) -> Lista[Figura]
     cabecera = [
         Etiqueta(x, y + 20, o.folio, 20, 700, TINTA),
         Etiqueta(x, y + 40, titulo, 12, 400, GRIS),
-        Caja(x, y + 50, PANEL_ANCHO - 32, 24, 6, fondo_estado(e)),
-        Etiqueta(x + 10, y + 66, razon(e), 12, 700, color_estado(e)),
+        Caja(x, y + 50, PANEL_ANCHO - 32, 24, 6, si recontar_antes(m, o, e) == [] entonces fondo_estado(e) sino ROJO_SUAVE),
+        Etiqueta(x + 10, y + 66, si recontar_antes(m, o, e) == [] entonces razon(e) sino "lista en el plan; falta recontar",
+                 12, 700, color_tarjeta(m, o, e)),
         Etiqueta(x, y + 92, "Se pueden armar " ++ texto(armables(m, o)) ++ " de " ++ texto(o.cantidad), 12, 600, TINTA),
     ]
     # una orden de hoy o de antes que necesita una parte con conteo vencido no se puede liberar
@@ -1951,3 +1979,12 @@ fn con_cifra(m: Mundo, parte: Texto) -> Mundo
     efectos: ninguno
 =
     m con { componentes: [si c.parte == parte entonces c con { a_mano: 4321 } sino c para c en m.componentes] }
+
+propiedad "una orden de hoy o de antes que su tarjeta da por LISTA se puede liberar, y una que pide recontar no"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todas([
+            alguna([z.folio == o.folio y z.liberada para z en actualizar(m, Editar(o.folio, Liberar)).ordenes])
+                == (etiqueta_tarjeta(m, o, estado(m, o)) == "LISTA")
+            para o en m.ordenes si o.dia <= m.hoy y no o.liberada y no o.retenida
+        ])

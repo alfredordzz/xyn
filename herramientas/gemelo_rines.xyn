@@ -6,15 +6,14 @@
 
 # Unidades: s (segundos), min (minutos), h (horas), rin (rines, buenos o malos) y dias.
 # Con dias existe también fecha: el día del calendario en que pasa algo.
-unidad s, min, h, rin, dias
+unidad s, rin, dias
+unidad min = 60 s
+unidad h = 60 min
 
 constante ANCHO: Flotante = 1240
 constante ALTO: Flotante = 800
 constante HORAS_TURNO: Flotante h = 8
 # Conversiones escritas como constantes, para que las unidades cuadren a la vista.
-constante SEG_POR_HORA: Flotante s/h = 3600
-constante SEG_POR_MIN: Flotante s/min = 60
-constante MIN_POR_HORA: Flotante min/h = 60
 constante UNA_HORA: Flotante h = 1
 # El día del turno que se simula. Las lecturas del contador de husillo se abren contra este día.
 constante HOY: Flotante fecha = 412
@@ -201,7 +200,7 @@ fn rines_por_hora(x: Maquina) -> Flotante rin
     efectos: ninguno
     requiere: x.ciclo_real > 0
 =
-    piso(SEG_POR_HORA * UNA_HORA / x.ciclo_real)
+    piso((UNA_HORA como s) / x.ciclo_real)
 
 fn scrap_de_hora(x: Maquina, hechos: Flotante rin) -> Flotante rin supuesto
     efectos: ninguno
@@ -223,13 +222,13 @@ fn producir(x: Maquina) -> Maquina
         corrida = x con {
             buenos: x.buenos + hechos - malos,
             scrap: x.scrap + malos,
-            min_corriendo: x.min_corriendo + UNA_HORA * MIN_POR_HORA,
+            min_corriendo: x.min_corriendo + (UNA_HORA como min),
         }
         segun x.husillo al HOY
             Vigente(horas) -> corrida con { husillo: horas + UNA_HORA }
             Vencido(_, _) -> corrida
     sino
-        x con { min_detenida: x.min_detenida + UNA_HORA * MIN_POR_HORA }
+        x con { min_detenida: x.min_detenida + (UNA_HORA como min) }
 
 fn fallas_de(m: Mundo, x: Maquina) -> Lista[Falla]
     efectos: ninguno
@@ -247,7 +246,7 @@ fn con_falla(m: Mundo, x: Maquina) -> Maquina
 fn minutos_turno(m: Mundo) -> Flotante min
     efectos: ninguno
 =
-    m.hora * MIN_POR_HORA
+    m.hora como min
 
 fn disponibilidad(m: Mundo, x: Maquina) -> Flotante min/min supuesto
     efectos: ninguno
@@ -259,7 +258,7 @@ fn rendimiento(m: Mundo, x: Maquina) -> Flotante s/s supuesto
     efectos: ninguno
     asegura: resultado >= 0
 =
-    si m.hora <= 0 o x.min_corriendo <= 0 entonces 0 sino (producidos(x) * x.ciclo_ideal) / (x.min_corriendo * SEG_POR_MIN)
+    si m.hora <= 0 o x.min_corriendo <= 0 entonces 0 sino (producidos(x) * x.ciclo_ideal) / (x.min_corriendo como s)
 
 fn calidad(m: Mundo, x: Maquina) -> Flotante rin/rin supuesto
     efectos: ninguno
@@ -790,7 +789,7 @@ fn r_hora(m: Mundo, maq: Maquina) -> Maquina
     e0 = r_estado_al_empezar(m, maq)
     si r_corre(e0)
         # 3600 s en una hora: escrito con unidades, porque 3600 / ciclo solo daría rin/s.
-        hechos = piso(SEG_POR_HORA * UNA_HORA / maq.ciclo_real)
+        hechos = piso((UNA_HORA como s) / maq.ciclo_real)
         factor = si r_vencida(maq) entonces 2 sino 1
         malos = piso(hechos / maq.scrap_cada) * factor
         base = maq con { estado: e0, buenos: maq.buenos + (hechos - malos), scrap: maq.scrap + malos, min_corriendo: maq.min_corriendo + 60 }
@@ -803,12 +802,12 @@ fn r_hora(m: Mundo, maq: Maquina) -> Maquina
 fn r_disp(m: Mundo, maq: Maquina) -> Flotante
     efectos: ninguno
 =
-    si m.hora < 1 entonces 0 sino maq.min_corriendo / (m.hora * MIN_POR_HORA)
+    si m.hora < 1 entonces 0 sino maq.min_corriendo / (m.hora como min)
 
 fn r_rend(m: Mundo, maq: Maquina) -> Flotante
     efectos: ninguno
 =
-    si m.hora < 1 o maq.min_corriendo == 0 entonces 0 sino ((maq.buenos + maq.scrap) * maq.ciclo_ideal) / (maq.min_corriendo * SEG_POR_MIN)
+    si m.hora < 1 o maq.min_corriendo == 0 entonces 0 sino ((maq.buenos + maq.scrap) * maq.ciclo_ideal) / (maq.min_corriendo como s)
 
 fn r_cal(m: Mundo, maq: Maquina) -> Flotante
     efectos: ninguno
@@ -913,7 +912,7 @@ propiedad "la hora del turno queda entre 0 y 8"
 propiedad "cada máquina reparte los minutos del turno entre corriendo y detenida"
     para todo r: Recorrido
         m = correr(mundo_inicial(), r)
-        [maq para maq en m.maquinas si maq.min_corriendo + maq.min_detenida != m.hora * MIN_POR_HORA o maq.min_corriendo < 0 o maq.min_detenida < 0] == []
+        [maq para maq en m.maquinas si maq.min_corriendo + maq.min_detenida != (m.hora como min) o maq.min_corriendo < 0 o maq.min_detenida < 0] == []
 
 propiedad "buenos y scrap nunca son negativos y el scrap no pasa de lo producido"
     para todo r: Recorrido

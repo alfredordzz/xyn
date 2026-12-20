@@ -1,4 +1,4 @@
-# Guía de Xyn · edición 9.37
+# Guía de Xyn · edición 9.38
 
 Xyn es un lenguaje experimental. Sus programas se revisan antes de correr: el verificador comprueba tipos, efectos, casos completos y contratos, y prueba las propiedades con miles de casos al azar. Esta guía describe todo lo que necesitas para escribir programas en Xyn.
 
@@ -421,7 +421,14 @@ Un número puede decir en qué se mide. Las unidades se declaran una vez, antes 
 
 - Sumar, restar y comparar piden la misma unidad: `o.cantidad - e.contado` (piezas menos días) no compila. `min`, `max`, `acotar`, las ramas de un `si` o de un `segun` y los elementos de una lista también.
 - Multiplicar y dividir combinan las unidades: `o.cantidad / PZ_POR_TARIMA` da tarimas, y piezas entre piezas no tiene unidad. Una unidad compuesta se escribe `pz/tarimas` o `pz*dias`.
-- Un número escrito (`0`, `7`) se acomoda a la unidad con la que se suma o compara, y no tiene unidad al multiplicar.
+- Un número escrito (`0`, `7`) se acomoda a la unidad con la que se suma o compara, y no tiene unidad al multiplicar. Si lo escribes con su unidad, se revisa como cualquier otro: `7 dias`, `20 tarimas`, `50 pz/tarimas`. Hazlo con los números que significan algo del negocio (`q - 20 pz`), sobre todo al llamar una función o armar un registro: así un día y una cantidad cruzados no compilan.
+- Una conversión se declara una vez, con su factor, después de la unidad a la que convierte:
+
+      unidad s, rin
+      unidad min = 60 s
+      unidad h = 60 min
+
+  Y se usa con `como`: `UNA_HORA como s` da 3600 s, `m.hora como min` da minutos. Las conversiones se encadenan (de horas a segundos pasa por minutos). Si varias unidades se convierten a la misma, el compilador toma la del número; si el número no tiene unidad conocida, escribe la de origen: `x como dias desde semanas`. Usa conversiones en lugar de constantes como `SEG_POR_HORA = 3600`.
 - Un campo, un parámetro, el resultado de una función, un dato de un caso o una constante con unidad la revisan al guardar, al llamar y al devolver: `faltante(o, e.contado)` no compila si `faltante` espera piezas.
 - Un número sin unidad declarada no se revisa, así que las unidades se pueden ir poniendo de a poco. Pon primero las de los campos de datos y las constantes; lo demás se deduce. Una función sin ninguna unidad declarada se revisa con las unidades que recibe en cada llamada: pasar dos fechas por `sumar(a, b)` no las deja sumar.
 - `abs`, `techo`, `piso`, `redondear`, `suma`, `menor_de` y `mayor_de` conservan la unidad; `texto` y `largo` no tienen.
@@ -434,7 +441,7 @@ Un número puede decir en qué se mide. Las unidades se declaran una vez, antes 
 - Una unidad escrita en un texto justo después de un número tiene que ser la suya: `texto(o.cantidad) ++ " pz"` no compila si la cantidad se mide en `ud`. Se reconoce con acento o en plural («días» para `dias`, «tarima» para `tarimas`); una palabra distinta del nombre de la unidad («horas» para `h`) no se revisa. Un número puro, como `texto(p.entrega / UN_DIA) ++ " días"`, puede llevar cualquier palabra.
 - Unir dos listas con `++` pide que sus elementos se midan igual.
 - En `Vencido(d, dias)`, `dias` es una duración: se compara con la vigencia, no con una fecha.
-- Lo que no alcanza todavía: no hay conversiones (días por semana), y un número en un texto sin unidad escrita junto a él (`texto(carga) ++ " de "`) no se revisa.
+- Lo que no alcanza todavía: un número en un texto sin unidad escrita junto a él (`texto(carga) ++ " de "`) no se revisa.
 
 ### Fechas y duraciones
 

@@ -5,6 +5,26 @@
 # Siete reglas sobre dos tablas; los hallazgos se agrupan por dueño y se pueden marcar como revisados.
 # pruebas: materiales_base, proveedores_base, normalizar, hallazgos_de, indice_de
 # Funciones para comparar con otra implementación: hallazgos() e indice(), sin parámetros (usan los datos de la especificación).
+#
+# CAMBIOS con la guía 9.36 (detalle en notas.md):
+# - Unidades: precio en pesos/ud, entrega en dias, índice en pct; constantes PRECIO_FALTA y ENTREGA_FALTA.
+# - Origen: precio y entrega son reportados (los da el proveedor); de ahí salen Revision.falta,
+#   Mundo.pagina y el índice, marcados reportado.
+# - Sin vigencia, sin fechas, sin reloj ni cuenta/regresa: la herramienta no guarda cuándo se dio un dato.
+# - Error real arreglado: la ficha decía «38.5 pesos» en vez de pesos por la unidad del material.
+
+# ---- unidades (guía 9.36, «Unidades de medida»)
+# pesos: dinero. dias: duración (el tiempo de entrega). ud: la unidad de medida propia de cada material
+# (PZA, KG, M, LT o la que traiga el registro); el precio es pesos por esa unidad, por eso pesos/ud.
+# pct: el índice de calidad, en porcentaje.
+# No hay fechas: ningún dato de esta herramienta dice cuándo pasó algo (ver notas.md).
+unidad pesos, dias, ud, pct
+
+# Reglas de negocio con su unidad. La especificación dice que un precio o un tiempo de entrega de 0
+# quiere decir que el dato falta; esas dos marcas viven aquí, cada una medida en lo que mide su campo.
+constante PRECIO_FALTA: Flotante pesos/ud = 0
+constante ENTREGA_FALTA: Flotante dias = 0
+constante CIEN_PCT: Flotante pct = 100
 
 constante ANCHO: Flotante = 1240
 constante ALTO: Flotante = 800
@@ -35,14 +55,16 @@ constante COLOR_MEDIA: Texto = "#d68910"
 constante COLOR_BAJA: Texto = "#2f6fb3"
 constante VERDE: Texto = "#2e8b57"
 
+# precio y entrega los da el proveedor (o quien da de alta el material copiándolos de su cotización):
+# nadie en planta los midió, por eso son «reportado» (guía 9.36, «De dónde viene un número»).
 tipo Material = {
     clave: Texto,
     descripcion: Texto,
     unidad: Texto,
     proveedor: Texto,
     parte: Texto,
-    precio: Flotante,
-    entrega: Flotante,
+    precio: Flotante pesos/ud reportado,
+    entrega: Flotante dias reportado,
     dueno: Texto,
     estado: Texto,
 }
@@ -52,8 +74,9 @@ tipo Proveedor = { codigo: Texto, nombre: Texto, estado: Texto }
 # Lo que se entrega para comparar: regla, clave (material o proveedor), campo, otro, severidad y dueño.
 tipo Hallazgo = { regla: Flotante, clave: Texto, campo: Texto, otro: Texto, severidad: Texto, dueno: Texto }
 
-# Un campo de la regla 1: su nombre, si falta y la severidad que da.
-tipo Revision = { campo: Texto, falta: Bool, severidad: Texto }
+# Un campo de la regla 1: su nombre, si falta y la severidad que da. «falta» se decide con el precio y el
+# tiempo de entrega, que son reportados, así que la afirmación también lo es.
+tipo Revision = { campo: Texto, falta: Bool reportado, severidad: Texto }
 
 tipo Conteo = { alta: Flotante, media: Flotante, baja: Flotante }
 
@@ -75,7 +98,9 @@ tipo Mundo = {
     elegido: Lista[Hallazgo],
     revisados: Lista[Hallazgo],
     ver_revisados: Bool,
-    pagina: Flotante,
+    # Reportado: el número de páginas sale de cuántos hallazgos hay, y la regla 1 los cuenta con el precio
+    # y el tiempo de entrega reportados; acotar la página a ese número le pasa el origen (ver notas.md).
+    pagina: Flotante reportado,
     aviso: Lista[Texto],
 }
 
@@ -102,7 +127,7 @@ fn proveedores_base() -> Lista[Proveedor]
         Proveedor { codigo: "PRV-08", nombre: "Empaques  Linares", estado: "Activo" },
     ]
 
-fn mat(clave: Texto, descripcion: Texto, unidad: Texto, proveedor: Texto, parte: Texto, precio: Flotante, entrega: Flotante, dueno: Texto, estado: Texto) -> Material
+fn mat(clave: Texto, descripcion: Texto, unidad: Texto, proveedor: Texto, parte: Texto, precio: Flotante pesos/ud reportado, entrega: Flotante dias reportado, dueno: Texto, estado: Texto) -> Material
     efectos: ninguno
 =
     Material {
@@ -201,8 +226,8 @@ fn revisiones(mt: Material) -> Lista[Revision]
         Revision { campo: "proveedor", falta: mt.proveedor == "", severidad: "Alta" },
         Revision { campo: "parte del proveedor", falta: mt.parte == "", severidad: "Media" },
         Revision { campo: "dueño", falta: mt.dueno == "", severidad: "Media" },
-        Revision { campo: "precio", falta: mt.precio == 0, severidad: "Alta" },
-        Revision { campo: "tiempo de entrega", falta: mt.entrega == 0, severidad: "Media" },
+        Revision { campo: "precio", falta: mt.precio == PRECIO_FALTA, severidad: "Alta" },
+        Revision { campo: "tiempo de entrega", falta: mt.entrega == ENTREGA_FALTA, severidad: "Media" },
     ]
 
 fn regla1(ms: Lista[Material]) -> Lista[Hallazgo]
@@ -326,15 +351,17 @@ fn con_hallazgo(hs: Lista[Hallazgo], clave: Texto) -> Bool
     alguna([h.regla != 7 y (h.clave == clave o ((h.regla == 3 o h.regla == 4) y h.otro == clave)) para h en hs])
 
 # Sin materiales el índice es 0 (la especificación no dice; ver notas.md).
-fn indice_de(ms: Lista[Material], ps: Lista[Proveedor]) -> Flotante
+# En porcentaje (pct) y reportado: es el número con el que el equipo decide cuánto falta limpiar, y la
+# regla 1 lo calcula con el precio y el tiempo de entrega que dio el proveedor.
+fn indice_de(ms: Lista[Material], ps: Lista[Proveedor]) -> Flotante pct reportado
     efectos: ninguno
     asegura: resultado >= 0 y resultado <= 100
 =
     hs = hallazgos_de(ms, ps)
     limpios = largo([mt para mt en ms si no con_hallazgo(hs, mt.clave)])
-    si largo(ms) == 0 entonces 0 sino limpios / largo(ms) * 100
+    si largo(ms) == 0 entonces 0 sino limpios / largo(ms) * CIEN_PCT
 
-fn indice() -> Flotante
+fn indice() -> Flotante pct reportado
     efectos: ninguno
 =
     indice_de(materiales_base(), proveedores_base())
@@ -507,10 +534,21 @@ fn citado(t: Texto) -> Texto
 =
     "«" ++ t ++ "»"
 
-fn numero_o_falta(x: Flotante, unidad: Texto) -> Texto
+# CAMBIO (guía 9.36): antes una sola función numero_o_falta(x, unidad: Texto) escribía los dos números
+# con la unidad que le pasaran, y el precio salía como «38.5 pesos». El precio es pesos por la unidad del
+# material: «38.5 pesos» por un kilo de placa no se lee igual que por una pieza. Con la unidad en el
+# campo, el compilador rechaza «pesos» junto al precio; ahora sale «38.5 pesos/KG». Una función por
+# campo, para que la unidad escrita quede junto al número y el compilador la revise.
+fn texto_precio(mt: Material) -> Texto
     efectos: ninguno
 =
-    si x == 0 entonces "0 (falta)" sino texto(x) ++ unidad
+    u = si mt.unidad == "" entonces "ud" sino mt.unidad
+    si mt.precio == PRECIO_FALTA entonces "0 (falta)" sino texto(mt.precio) ++ " pesos/" ++ u
+
+fn texto_entrega(mt: Material) -> Texto
+    efectos: ninguno
+=
+    si mt.entrega == ENTREGA_FALTA entonces "0 (falta)" sino texto(mt.entrega) ++ " días"
 
 fn ficha_material(mt: Material) -> Lista[Texto]
     efectos: ninguno
@@ -521,8 +559,8 @@ fn ficha_material(mt: Material) -> Lista[Texto]
         "Unidad: " ++ citado(mt.unidad),
         "Proveedor: " ++ citado(mt.proveedor),
         "Parte del proveedor: " ++ citado(mt.parte),
-        "Precio: " ++ numero_o_falta(mt.precio, " pesos"),
-        "Tiempo de entrega: " ++ numero_o_falta(mt.entrega, " días"),
+        "Precio: " ++ texto_precio(mt),
+        "Tiempo de entrega: " ++ texto_entrega(mt),
         "Dueño: " ++ citado(mt.dueno),
         "Estado: " ++ mt.estado,
     ]
@@ -1263,3 +1301,28 @@ propiedad "regla 1: los campos Media de un material salen en el orden de la espe
                  (si c entonces "" sino "AN-1"), 5, (si e entonces 0 sino 7), (si d entonces "" sino "Compras"), "Activo")
         nombres = ["descripción", "unidad", "parte del proveedor", "dueño", "tiempo de entrega"]
         [h.campo para h en hallazgos_de([mt], proveedores_base()) si h.regla == 1] == [x para x, falta en nombres, [a, b, c, d, e] si falta]
+
+# ================================================================ unidades y origen (guía 9.36)
+
+# NUEVA: el precio es pesos por la unidad de cada material, no pesos sueltos. Antes la ficha decía
+# «38.5 pesos» para un kilo de placa y «4.2 pesos» para una pieza de tornillo, sin decir de qué.
+propiedad "a mano: la ficha escribe el precio en pesos por la unidad del material y la entrega en días"
+    ms = materiales_base()
+    ts = aplanar([ficha_material(mt) para mt en ms])
+    (alguna([t == "Precio: 38.5 pesos/KG" para t en ts]) y
+     alguna([t == "Precio: 4.2 pesos/PZA" para t en ts]) y
+     alguna([t == "Precio: 55 pesos/M" para t en ts]) y
+     alguna([t == "Precio: 0.6 pesos/pza" para t en ts]) y
+     alguna([t == "Tiempo de entrega: 21 días" para t en ts]) y
+     alguna([t == "Tiempo de entrega: 0 (falta)" para t en ts]) y
+     no alguna([t == "Precio: 38.5 pesos" para t en ts]))
+
+# NUEVA: con cualquier material, el precio sale junto a su unidad (o «ud» si la unidad está vacía) y un
+# precio de 0 sale como dato que falta, igual que en la regla 1.
+propiedad "el precio de cualquier material sale con su unidad, y un 0 sale como dato que falta"
+    para todo mt: Material
+        ts = ficha_material(mt)
+        unidad_txt = si mt.unidad == "" entonces "ud" sino mt.unidad
+        esperado = si mt.precio == 0 entonces "Precio: 0 (falta)" sino "Precio: " ++ texto(mt.precio) ++ " pesos/" ++ unidad_txt
+        falta_r1 = alguna([h.campo == "precio" para h en hallazgos_de([mt], [])])
+        alguna([t == esperado para t en ts]) y falta_r1 == (mt.precio == 0)

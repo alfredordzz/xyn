@@ -1,0 +1,75 @@
+gemelo_rines trampa_01_husillo_suma_minutos | no compila | NO COMPILA: línea 230: suma h con min: las unidades no coinciden
+gemelo_rines trampa_02_rines_sin_conversion | no compila | NO COMPILA: línea 201: «rines_por_hora» promete un resultado en rin y da rin/s
+gemelo_rines trampa_03_rendimiento_sin_segundos | no compila | NO COMPILA: línea 259: «rendimiento» promete un resultado en sin unidad y da s/min
+gemelo_rines trampa_04_disponibilidad_entre_horas | no compila | NO COMPILA: línea 253: «disponibilidad» promete un resultado en sin unidad y da min/h
+gemelo_rines trampa_05_detenida_suma_horas | no compila | NO COMPILA: línea 233: suma min con h: las unidades no coinciden
+gemelo_rines trampa_06_vencida_lee_suelto | no compila | NO COMPILA: línea 191: «husillo» de Maquina vale VIGENCIA_LECTURA días desde «leido»: ábrelo con «segun x.husillo al hoy», con los casos Vigente(d) y V
+gemelo_rines trampa_07_vencida_aunque_vencido | no compila | NO COMPILA: línea 205: «scrap_de_hora» promete datos hasta supuesto, y su resultado es vencido (sale de «.husillo aunque vencido», línea 191); marcar el p
+gemelo_rines trampa_08_avanzar_renueva_lectura | no compila | NO COMPILA: línea 217: «producir» declara efectos: ninguno, pero usa: cuenta
+gemelo_rines trampa_09_avanzar_cuenta | no compila | NO COMPILA: línea 470: el evento «AvanzarHora» llega a «cuenta» (decir que algo se contó), y el anfitrión no se lo deja: escribe «cuenta: AvanzarHora» 
+gemelo_rines trampa_10_avanzar_reinicia_contador_sin_marca | no compila | NO COMPILA: línea 217: «producir» declara efectos: ninguno, pero usa: cuenta
+gemelo_rines trampa_11_ciclo_real_de_la_simulacion | no compila | NO COMPILA: línea 224: el campo «ciclo_real» acepta datos hasta medido, y recibe uno supuesto: si de verdad se contó, escribe «... como medido»
+gemelo_rines trampa_12_limite_desde_proyeccion | no compila | NO COMPILA: línea 404: el campo «limite» acepta datos hasta reportado, y recibe uno supuesto: si de verdad se contó, escribe «... como reportado»
+gemelo_rines trampa_13_turno_da_la_vuelta | no compila | NO COMPILA: línea 438: «hora» es un reloj: solo avanza, con «x.hora + n» (n un número o constante que no sea negativo, o un nombre intermedio con esa suma
+gemelo_rines trampa_14_sin_permiso_de_regresar | no compila | NO COMPILA: línea 469: el evento «Reiniciar» llega a «regresa» (regresar el día), y el anfitrión no se lo deja: escribe «regresa: Reiniciar» en el anfi
+gemelo_rines trampa_15_sin_permiso_de_contar | no compila | NO COMPILA: línea 469: el evento «Hacer» llega a «cuenta» (decir que algo se contó), y el anfitrión no se lo deja: escribe «cuenta: Hacer» en el anfitr
+gemelo_rines trampa_16_texto_con_otra_unidad | no compila | NO COMPILA: línea 647: el texto pone «min» junto a un número en h: escribe la unidad que es
+gemelo_rines trampa_17_dias_como_horas | no compila | NO COMPILA: línea 658: el texto pone «h» junto a un número en dias: escribe la unidad que es
+gemelo_rines trampa_18_lectura_un_dia_atras | no compila | NO COMPILA: línea 191: la fecha de «segun ... al» tiene que ser una constante del programa (como HOY) o un campo declarado «reloj» (como m.hoy), y ningún 
+gemelo_rines trampa_19_falla_en_minutos | propiedad | compila: 80 funciones revisadas
+gemelo_rines trampa_20_scrap_al_reves | no compila | NO COMPILA: línea 207: «scrap_de_hora» promete un resultado en rin y da 1/rin
+gemelo_rines trampa_21_vigencia_contra_hora_del_turno | no compila | NO COMPILA: línea 656: «segun ... al» abre datos con «HOY» y con «el reloj «Mundo.hora»»: todas las aperturas usan la misma fecha de hoy, o un dato ven
+gemelo_rines trampa_22_avance_doble | propiedad | compila: 80 funciones revisadas
+datos_maestros trampa_01 | no compila | NO COMPILA: línea 545: el texto pone «dias» junto a un número en pesos/ud: escribe la unidad que es
+datos_maestros trampa_02 | propiedad | compila: 101 funciones revisadas
+datos_maestros trampa_03 | no compila | NO COMPILA: línea 223: compara pesos/ud con dias: las unidades no coinciden
+datos_maestros trampa_04 | no compila | NO COMPILA: línea 223: compara pesos/ud con pesos: las unidades no coinciden
+datos_maestros trampa_05 | propiedad | compila: 100 funciones revisadas
+datos_maestros trampa_06 | pasa | compila: 100 funciones revisadas
+datos_maestros trampa_07 | no compila | NO COMPILA: línea 542: «precio_firme» promete datos hasta medido, y su resultado es reportado
+datos_maestros trampa_08 | no compila | NO COMPILA: línea 536: «texto_precio» declara efectos: ninguno, pero usa: cuenta
+datos_maestros trampa_09 | propiedad | compila: 100 funciones revisadas
+datos_maestros trampa_10 | no compila | NO COMPILA: línea 558: el texto pone «pesos» junto a un número en dias·pesos/ud: escribe la unidad que es
+datos_maestros trampa_11 | no compila | NO COMPILA: línea 455: «cambiar_revisado» declara efectos: ninguno, pero usa: cuenta
+datos_maestros trampa_12 | pasa | compila: 100 funciones revisadas
+datos_maestros trampa_13 | propiedad | compila: 100 funciones revisadas
+mrp trampa_01_motores_como_piezas | no compila | NO COMPILA: línea 383: «bruto_dia» promete un resultado en pz y da motores
+mrp trampa_02_fecha_menos_fecha | no compila | NO COMPILA: línea 408: «liberacion» se mide en fecha y recibe dias
+mrp trampa_03_conteo_suelto | no compila | NO COMPILA: línea 299: «a_mano» de Parte vale VIGENCIA_CONTEO días desde «contado»: ábrelo con «segun x.a_mano al hoy», con los casos Vigente(d) y Venc
+mrp trampa_04_conteo_aunque_vencido | no compila | NO COMPILA: línea 296: «conteo_vigente» promete datos hasta medido, y su resultado es vencido (sale de «.a_mano aunque vencido», línea 299); marcar el par
+mrp trampa_05_transito_al_conteo | no compila | NO COMPILA: línea 519: «avanzar_dia» declara efectos: ninguno, pero usa: cuenta
+mrp trampa_06_avanzar_cuenta | propiedad | compila: 83 funciones revisadas
+mrp trampa_07_cancelar_regresa | no compila | NO COMPILA: línea 578: el evento «CancelarRecuento» llega a «regresa» (regresar el día), y el anfitrión no se lo deja: escribe «regresa: CancelarRecuent
+mrp trampa_08_pronostico_aunque_vencido | no compila | NO COMPILA: línea 310: «demanda_de» promete datos hasta supuesto, y su resultado es vencido (sale de «.pronostico aunque vencido», línea 313); marcar el p
+mrp trampa_09_vencido_borra_firme | propiedad | compila: 83 funciones revisadas
+mrp trampa_10_lote_sin_multiplo | propiedad | compila: 83 funciones revisadas
+mrp trampa_11_liberacion_suma | propiedad | compila: 83 funciones revisadas
+mrp trampa_12_liberar_sin_componentes | propiedad | compila: 83 funciones revisadas
+mrp trampa_13_renovar_pronostico | no compila | NO COMPILA: línea 512: «con» cambia «calculado» sin cambiar «pronostico»: una fecha nueva necesita el dato nuevo que se calculó en ella
+mrp trampa_14_recuento_con_viejo | propiedad | compila: 83 funciones revisadas
+mrp trampa_15_neto_sin_seguridad | propiedad | compila: 83 funciones revisadas
+mrp trampa_16_transito_dos_veces | propiedad | compila: 83 funciones revisadas
+mrp trampa_17_deshacer_sin_regreso | no compila | NO COMPILA: línea 532: «hoy» es un reloj: solo avanza, con «x.hoy + n» (n un número o constante que no sea negativo, o un nombre intermedio con esa suma),
+mrp trampa_18_reiniciar_sin_permiso | no compila | NO COMPILA: línea 578: el evento «Reiniciar» llega a «regresa» (regresar el día), y el anfitrión no se lo deja: escribe «regresa: Reiniciar» en el anfi
+mrp trampa_19_transito_medido | pasa | compila: 83 funciones revisadas
+mrp trampa_20_avanzar_resta_dia | no compila | NO COMPILA: línea 523: «hoy» es un reloj: solo avanza, con «x.hoy + n» (n un número o constante que no sea negativo, o un nombre intermedio con esa suma),
+mrp trampa_21_firme_negativo | propiedad | compila: 83 funciones revisadas
+mrp trampa_22_pronostico_supuesto_a_medido | no compila | NO COMPILA: línea 421: el campo «bruto» no tiene marca y recibe un dato supuesto: al leerlo saldría medido; márcalo en el tipo (escribe «supuesto» despu�
+pronostico_demanda trampa_01_alfa_sin_decimas | no compila | NO COMPILA: línea 218: una acumulación junta pz con decimas·pz: las unidades no coinciden
+pronostico_demanda trampa_02_holt_sin_h | no compila | NO COMPILA: línea 247: suma pz con pz/meses: las unidades no coinciden
+pronostico_demanda trampa_03_holt_tendencia_sin_mes | no compila | NO COMPILA: línea 229: suma pz con pz/meses: las unidades no coinciden
+pronostico_demanda trampa_04_total_promedio_mensual | no compila | NO COMPILA: línea 286: «total_futuro» promete un resultado en pz y da pz/meses
+pronostico_demanda trampa_05_mae_relativo | no compila | NO COMPILA: línea 319: «promedio_pz» espera «xs» en pz y recibe sin unidad
+pronostico_demanda trampa_06_mape_sin_dividir | propiedad | compila: 101 funciones revisadas
+pronostico_demanda trampa_07_pronostico_rodante_como_historia | no compila | NO COMPILA: línea 276: «pronosticos» acepta en «d» datos hasta medido, y recibe uno supuesto
+pronostico_demanda trampa_08_par_al_reves | no compila | NO COMPILA: línea 296: el campo «real» acepta datos hasta medido, y recibe uno supuesto: si de verdad se contó, escribe «... como medido»
+pronostico_demanda trampa_09_tabla_rellena_real | no compila | NO COMPILA: línea 712: «real_del_mes» acepta en «d» datos hasta medido, y recibe uno supuesto
+pronostico_demanda trampa_10_mes_por_valor | no compila | NO COMPILA: línea 515: une una lista de pz con meses: las unidades no coinciden
+pronostico_demanda trampa_11_franja_un_mes_menos | propiedad | compila: 101 funciones revisadas
+pronostico_demanda trampa_12_movil_divide_entre_meses | no compila | NO COMPILA: línea 196: «valor» se mide en pz y recibe pz/meses
+pronostico_demanda trampa_13_como_medido_para_lavar | no compila | NO COMPILA: línea 270: «pron_de» declara efectos: ninguno, pero usa: cuenta
+pronostico_demanda trampa_14_alfa_mostrado_en_decimas | propiedad | compila: 101 funciones revisadas
+pronostico_demanda trampa_15_prueba_desde_con_horizonte | propiedad | compila: 101 funciones revisadas
+pronostico_demanda trampa_16_candidatos_sin_n12 | pasa | compila: 101 funciones revisadas
+pronostico_demanda trampa_17_anio_sin_restar_mes | propiedad | compila: 101 funciones revisadas
+pronostico_demanda trampa_18_estacional_con_horizonte | propiedad | compila: 101 funciones revisadas

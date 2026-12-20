@@ -105,9 +105,22 @@ footer{padding:36px 0 48px;color:var(--soft);font-size:14px}
 # Todos los datos son inventados: planta, máquinas, ciclos, horas y fallas.
 # Dos líneas (A y B) con cinco operaciones cada una. El turno dura 8 horas y se simula hora por hora.
 
+# Unidades: s (segundos), min (minutos), h (horas), rin (rines, buenos o malos) y dias.
+# Con dias existe también fecha: el día del calendario en que pasa algo.
+unidad s, min, h, rin, dias
+
 constante ANCHO: Flotante = 1240
 constante ALTO: Flotante = 800
-constante HORAS_TURNO: Flotante = 8
+constante HORAS_TURNO: Flotante h = 8
+# Conversiones escritas como constantes, para que las unidades cuadren a la vista.
+constante SEG_POR_HORA: Flotante s/h = 3600
+constante SEG_POR_MIN: Flotante s/min = 60
+constante MIN_POR_HORA: Flotante min/h = 60
+constante UNA_HORA: Flotante h = 1
+# El día del turno que se simula. Las lecturas del contador de husillo se abren contra este día.
+constante HOY: Flotante fecha = 412
+# Una lectura del contador de horas de husillo vale 3 días: después ya no se sabe cuánto corrió la máquina.
+constante VIGENCIA_LECTURA: Flotante dias = 3
 constante MAX_BITACORA: Flotante = 6
 constante PLANO_X: Flotante = 20
 constante PLANO_Y: Flotante = 130
@@ -178,26 +191,38 @@ tipo Maquina = {
     linea: Texto,
     op: Texto,
     nombre: Texto,
-    ciclo_ideal: Flotante,
-    ciclo_real: Flotante,
-    scrap_cada: Flotante,
-    husillo: Flotante,
-    limite: Flotante,
+    # Dato de ingeniería del fabricante del equipo: alguien lo dijo, nadie lo midió aquí.
+    ciclo_ideal: Flotante s/rin reportado,
+    # Promedio del estudio de tiempos en piso: se midió.
+    ciclo_real: Flotante s/rin medido,
+    # Cada cuántos rines sale uno malo: tasa estimada con el historial de calidad.
+    scrap_cada: Flotante rin/rin supuesto,
+    # Horas de husillo: se leen del contador al arrancar el turno (leido) y el gemelo las proyecta
+    # hora por hora; por eso la marca es supuesto. La lectura vence a los VIGENCIA_LECTURA días.
+    husillo: Flotante h supuesto vale VIGENCIA_LECTURA dias desde leido,
+    leido: Flotante fecha,
+    # Límite del preventivo según el plan de mantenimiento del fabricante.
+    limite: Flotante h reportado,
     estado: EstadoMaq,
-    buenos: Flotante,
-    scrap: Flotante,
-    min_corriendo: Flotante,
-    min_detenida: Flotante
+    # Lo producido y los minutos salen de la simulación, no de un conteo en piso.
+    buenos: Flotante rin supuesto,
+    scrap: Flotante rin supuesto,
+    min_corriendo: Flotante min supuesto,
+    min_detenida: Flotante min supuesto
 }
 
-tipo Falla = { hora: Flotante, clave: Texto, motivo: Motivo }
+# Las fallas programadas son el escenario fijo de la simulación. La hora no se marca supuesto:
+# esa marca pasaba por el filtro de las fallas aplicadas hasta el número de renglón de la bitácora
+# (ver notas). Lo que la simulación produce ya va marcado supuesto en Maquina.
+tipo Falla = { hora: Flotante h, clave: Texto, motivo: Motivo }
 
-tipo Registro = { numero: Flotante, hora: Flotante, clave: Texto, detalle: Texto }
+# El detalle del renglón de cada hora lleva los rines que produjo la simulación: es supuesto.
+tipo Registro = { numero: Flotante, hora: Flotante h, clave: Texto, detalle: Texto supuesto }
 
 tipo Mundo = {
     maquinas: Lista[Maquina],
     fallas: Lista[Falla],
-    hora: Flotante,
+    hora: Flotante h reloj,
     seleccion: Texto,
     bitacora: Lista[Registro],
     aviso: Lista[Texto],
@@ -210,16 +235,20 @@ anfitrion
     inicio: mundo_inicial
     actualizar: actualizar
     dibujar: dibujar
+    # Solo una acción del panel (terminar un mantenimiento) pone el contador de husillo en 0: eso es contar.
+    cuenta: Hacer
+    # Reiniciar el turno regresa la hora a 0.
+    regresa: Reiniciar
 
 # ---- datos de ejemplo, todos inventados
 
-fn maquina(clave: Texto, linea: Texto, op: Texto, nombre: Texto, ideal: Flotante, real: Flotante, cada: Flotante, husillo: Flotante, limite: Flotante) -> Maquina
+fn maquina(clave: Texto, linea: Texto, op: Texto, nombre: Texto, ideal: Flotante s/rin reportado, real: Flotante s/rin medido, cada: Flotante rin/rin supuesto, husillo: Flotante h medido, limite: Flotante h reportado) -> Maquina
     efectos: ninguno
     requiere: ideal > 0 y real >= ideal y cada >= 2 y husillo >= 0 y limite > 0
 =
     Maquina {
         clave: clave, linea: linea, op: op, nombre: nombre,
-        ciclo_ideal: ideal, ciclo_real: real, scrap_cada: cada, husillo: husillo, limite: limite,
+        ciclo_ideal: ideal, ciclo_real: real, scrap_cada: cada, husillo: husillo, leido: HOY, limite: limite,
         estado: Corriendo, buenos: 0, scrap: 0, min_corriendo: 0, min_detenida: 0
     }
 
@@ -227,6 +256,7 @@ fn mundo_inicial() -> Mundo
     efectos: ninguno
 =
     # maquina(clave, línea, operación, nombre, ciclo ideal, ciclo real, scrap cada, husillo, límite)
+    # Las horas de husillo son la lectura del contador al arrancar el turno, con fecha HOY.
     linea_a = [
         maquina("A-OP10", "A", "OP10", "Torno CNC: cara exterior", 95, 102, 15, 120, 250),
         maquina("A-OP20", "A", "OP20", "Torno CNC: cara interior", 110, 118, 20, 245, 240),
@@ -253,23 +283,28 @@ fn mundo_inicial() -> Mundo
 # ---- reglas: estado, producción y OEE
 
 # Mantenimiento vencido: horas de husillo mayores que su límite.
+# Si la lectura del contador ya venció, no se sabe cuánto ha corrido la máquina: se trata como vencida
+# (lo conservador en planta) hasta que se lea de nuevo o se termine un mantenimiento.
 fn vencida(x: Maquina) -> Bool
     efectos: ninguno
 =
-    x.husillo > x.limite
+    segun x.husillo al HOY
+        Vigente(horas) -> horas > x.limite
+        Vencido(_, _) -> verdadero
 
-fn producidos(x: Maquina) -> Flotante
+fn producidos(x: Maquina) -> Flotante rin
     efectos: ninguno
 =
     x.buenos + x.scrap
 
-fn rines_por_hora(x: Maquina) -> Flotante
+# Rines que salen en una hora corriendo: (3600 s/h × 1 h) / ciclo real en s/rin.
+fn rines_por_hora(x: Maquina) -> Flotante rin
     efectos: ninguno
     requiere: x.ciclo_real > 0
 =
-    piso(3600 / x.ciclo_real)
+    piso(SEG_POR_HORA * UNA_HORA / x.ciclo_real)
 
-fn scrap_de_hora(x: Maquina, hechos: Flotante) -> Flotante
+fn scrap_de_hora(x: Maquina, hechos: Flotante rin) -> Flotante rin supuesto
     efectos: ninguno
     requiere: x.scrap_cada > 0
 =
@@ -277,6 +312,8 @@ fn scrap_de_hora(x: Maquina, hechos: Flotante) -> Flotante
     si vencida(x) entonces normal * 2 sino normal
 
 # Una hora de una máquina, ya con las fallas aplicadas.
+# El contador de husillo sube 1 h por hora corriendo sin cambiar la fecha de su lectura: no es contar.
+# Una lectura vencida no se proyecta: queda como está, marcada vencida, hasta el siguiente mantenimiento.
 fn producir(x: Maquina) -> Maquina
     efectos: ninguno
     asegura: resultado.min_corriendo + resultado.min_detenida == x.min_corriendo + x.min_detenida + 60
@@ -284,14 +321,16 @@ fn producir(x: Maquina) -> Maquina
     si x.estado es Corriendo
         hechos = rines_por_hora(x)
         malos = scrap_de_hora(x, hechos)
-        x con {
+        corrida = x con {
             buenos: x.buenos + hechos - malos,
             scrap: x.scrap + malos,
-            husillo: x.husillo + 1,
-            min_corriendo: x.min_corriendo + 60,
+            min_corriendo: x.min_corriendo + UNA_HORA * MIN_POR_HORA,
         }
+        segun x.husillo al HOY
+            Vigente(horas) -> corrida con { husillo: horas + UNA_HORA }
+            Vencido(_, _) -> corrida
     sino
-        x con { min_detenida: x.min_detenida + 60 }
+        x con { min_detenida: x.min_detenida + UNA_HORA * MIN_POR_HORA }
 
 fn fallas_de(m: Mundo, x: Maquina) -> Lista[Falla]
     efectos: ninguno
@@ -306,35 +345,36 @@ fn con_falla(m: Mundo, x: Maquina) -> Maquina
         [] -> x
         [f, ..._] -> si x.estado es Corriendo entonces x con { estado: Parada(f.motivo) } sino x
 
-fn minutos_turno(m: Mundo) -> Flotante
+fn minutos_turno(m: Mundo) -> Flotante min
     efectos: ninguno
 =
-    m.hora * 60
+    m.hora * MIN_POR_HORA
 
-fn disponibilidad(m: Mundo, x: Maquina) -> Flotante
+fn disponibilidad(m: Mundo, x: Maquina) -> Flotante min/min supuesto
     efectos: ninguno
     asegura: resultado >= 0 y resultado <= 1
 =
     si m.hora <= 0 entonces 0 sino acotar(x.min_corriendo / minutos_turno(m), 0, 1)
 
-fn rendimiento(m: Mundo, x: Maquina) -> Flotante
+fn rendimiento(m: Mundo, x: Maquina) -> Flotante s/s supuesto
     efectos: ninguno
     asegura: resultado >= 0
 =
-    si m.hora <= 0 o x.min_corriendo <= 0 entonces 0 sino (producidos(x) * x.ciclo_ideal) / (x.min_corriendo * 60)
+    si m.hora <= 0 o x.min_corriendo <= 0 entonces 0 sino (producidos(x) * x.ciclo_ideal) / (x.min_corriendo * SEG_POR_MIN)
 
-fn calidad(m: Mundo, x: Maquina) -> Flotante
+fn calidad(m: Mundo, x: Maquina) -> Flotante rin/rin supuesto
     efectos: ninguno
     asegura: resultado >= 0 y resultado <= 1
 =
     si m.hora <= 0 o producidos(x) <= 0 entonces 0 sino x.buenos / producidos(x)
 
-fn oee(m: Mundo, x: Maquina) -> Flotante
+# El OEE decide a qué máquina se atiende primero: sale de la simulación, es supuesto y sin unidad.
+fn oee(m: Mundo, x: Maquina) -> Flotante min/min supuesto
     efectos: ninguno
 =
     disponibilidad(m, x) * rendimiento(m, x) * calidad(m, x)
 
-fn oee_planta(m: Mundo) -> Flotante
+fn oee_planta(m: Mundo) -> Flotante min/min supuesto
     efectos: ninguno
 =
     si largo(m.maquinas) == 0 entonces 0 sino suma([oee(m, x) para x en m.maquinas]) / largo(m.maquinas)
@@ -426,14 +466,14 @@ fn maquinas_con(m: Mundo, clave: Texto) -> Lista[Maquina]
     [x para x en m.maquinas si x.clave == clave]
 
 fn hacer(m: Mundo, clave: Texto, mando: Mando) -> Mundo
-    efectos: ninguno
+    efectos: cuenta
 =
     segun maquinas_con(m, clave)
         [x] -> mandar(m, x, mando)
         _ -> m
 
 fn mandar(m: Mundo, x: Maquina, mando: Mando) -> Mundo
-    efectos: ninguno
+    efectos: cuenta
 =
     segun mando
         Arrancar ->
@@ -457,7 +497,8 @@ fn mandar(m: Mundo, x: Maquina, mando: Mando) -> Mundo
         Terminar ->
             segun x.estado
                 Mantenimiento(t) ->
-                    registrar(m, x con { estado: Corriendo, husillo: 0 },
+                    # El técnico pone el contador en 0 al cerrar la orden: es una lectura nueva, de hoy.
+                    registrar(m, x con { estado: Corriendo, husillo: 0 como medido, leido: HOY },
                               "termina mantenimiento " ++ nombre_mantto(t) ++ "; husillo en 0 h")
                 Corriendo | Parada(_) -> rechazar(m, x, SinMantenimiento)
 
@@ -485,7 +526,7 @@ fn registrar(m: Mundo, nueva: Maquina, detalle: Texto) -> Mundo
 
 # Un rin está terminado cuando sale bueno de la última operación de su línea (OP50).
 # Las piezas buenas de las otras operaciones siguen en proceso: sumarlas contaría el mismo rin varias veces.
-fn terminados(xs: Lista[Maquina]) -> Flotante
+fn terminados(xs: Lista[Maquina]) -> Flotante rin
     efectos: ninguno
 =
     suma([x.buenos para x en xs si x.op == "OP50"])
@@ -527,7 +568,7 @@ fn avanzar(m: Mundo) -> Mundo
         }
 
 fn actualizar(m: Mundo, e: Evento) -> Mundo
-    efectos: ninguno
+    efectos: cuenta, regresa
 =
     segun e
         Seleccionar(clave) -> m con { seleccion: clave, aviso: [] }
@@ -702,7 +743,8 @@ fn ficha(m: Mundo, x: Maquina) -> Lista[Figura]
         ["Ciclo real", texto(x.ciclo_real) ++ " s/rin"],
         ["Rines buenos", texto(x.buenos)],
         ["Scrap", texto(x.scrap)],
-        ["Horas de husillo", texto(x.husillo) ++ " / " ++ texto(x.limite) ++ " h"],
+        # Se muestra aunque la lectura esté vencida, con su marca abajo.
+        ["Horas de husillo", texto(x.husillo aunque vencido) ++ " / " ++ texto(x.limite) ++ " h"],
         ["Disponibilidad", pct_turno(m, disponibilidad(m, x))],
         ["Rendimiento", pct_turno(m, rendimiento(m, x))],
         ["Calidad", pct_turno(m, calidad(m, x))],
@@ -711,7 +753,10 @@ fn ficha(m: Mundo, x: Maquina) -> Lista[Figura]
     filas = aplanar([dato(px, y + 82 + k * 22, par, (si k == 4 entonces husillo_color sino TINTA))
                      para par, k en datos])
     vencido = si vencida(x) entonces [Etiqueta(px, y + 290, "⚠ Mantenimiento preventivo vencido", 11, 700, ROJO)] sino []
-    titulo ++ filas ++ vencido ++ botones_accion(x, px, y + 306)
+    lectura = segun x.husillo al HOY
+        Vigente(_) -> []
+        Vencido(_, dias) -> [Etiqueta(px, y + 272, "⚠ Lectura del contador de hace " ++ texto(dias) ++ " días: vencida", 11, 700, ROJO)]
+    titulo ++ filas ++ lectura ++ vencido ++ botones_accion(x, px, y + 306)
 
 fn dato(px: Flotante, y: Flotante, par: Lista[Texto], color: Texto) -> Lista[Figura]
     efectos: ninguno
@@ -812,27 +857,59 @@ fn r_estado_al_empezar(m: Mundo, maq: Maquina) -> EstadoMaq
         [] -> maq.estado
         [mo, ..._] -> si r_corre(maq.estado) entonces Parada(mo) sino maq.estado
 
+# Horas del contador tal como están guardadas, vigentes o no. Solo para comparar lo que se muestra:
+# un número leído con «aunque vencido» no puede entrar en un campo de Maquina.
+fn r_horas(maq: Maquina) -> Flotante h
+    efectos: ninguno
+=
+    maq.husillo aunque vencido
+
+# La lectura vale VIGENCIA_LECTURA días: vence cuando HOY menos el día de la lectura pasa de ahí.
+fn r_lectura_vigente(maq: Maquina) -> Bool
+    efectos: ninguno
+=
+    HOY - maq.leido <= VIGENCIA_LECTURA
+
+# Vencida: más horas que el límite, o una lectura vencida (se trata como vencida).
+# La fecha se revisa a mano con r_lectura_vigente; las horas se abren con «al», porque el compilador
+# no deja que una cuenta con «aunque vencido» llegue a buenos o scrap.
+fn r_vencida(maq: Maquina) -> Bool
+    efectos: ninguno
+=
+    no r_lectura_vigente(maq) o r_pasa_limite(maq)
+
+fn r_pasa_limite(maq: Maquina) -> Bool
+    efectos: ninguno
+=
+    segun maq.husillo al HOY
+        Vigente(horas) -> horas > maq.limite
+        Vencido(_, _) -> verdadero
+
 fn r_hora(m: Mundo, maq: Maquina) -> Maquina
     efectos: ninguno
 =
     e0 = r_estado_al_empezar(m, maq)
     si r_corre(e0)
-        hechos = piso(3600 / maq.ciclo_real)
-        factor = si maq.husillo > maq.limite entonces 2 sino 1
+        # 3600 s en una hora: escrito con unidades, porque 3600 / ciclo solo daría rin/s.
+        hechos = piso(SEG_POR_HORA * UNA_HORA / maq.ciclo_real)
+        factor = si r_vencida(maq) entonces 2 sino 1
         malos = piso(hechos / maq.scrap_cada) * factor
-        maq con { estado: e0, buenos: maq.buenos + (hechos - malos), scrap: maq.scrap + malos, husillo: maq.husillo + 1, min_corriendo: maq.min_corriendo + 60 }
+        base = maq con { estado: e0, buenos: maq.buenos + (hechos - malos), scrap: maq.scrap + malos, min_corriendo: maq.min_corriendo + 60 }
+        segun maq.husillo al HOY
+            Vigente(horas) -> base con { husillo: horas + 1 }
+            Vencido(_, _) -> base
     sino
         maq con { estado: e0, min_detenida: maq.min_detenida + 60 }
 
 fn r_disp(m: Mundo, maq: Maquina) -> Flotante
     efectos: ninguno
 =
-    si m.hora < 1 entonces 0 sino maq.min_corriendo / (m.hora * 60)
+    si m.hora < 1 entonces 0 sino maq.min_corriendo / (m.hora * MIN_POR_HORA)
 
 fn r_rend(m: Mundo, maq: Maquina) -> Flotante
     efectos: ninguno
 =
-    si m.hora < 1 o maq.min_corriendo == 0 entonces 0 sino ((maq.buenos + maq.scrap) * maq.ciclo_ideal) / (maq.min_corriendo * 60)
+    si m.hora < 1 o maq.min_corriendo == 0 entonces 0 sino ((maq.buenos + maq.scrap) * maq.ciclo_ideal) / (maq.min_corriendo * SEG_POR_MIN)
 
 fn r_cal(m: Mundo, maq: Maquina) -> Flotante
     efectos: ninguno
@@ -937,7 +1014,7 @@ propiedad "la hora del turno queda entre 0 y 8"
 propiedad "cada máquina reparte los minutos del turno entre corriendo y detenida"
     para todo r: Recorrido
         m = correr(mundo_inicial(), r)
-        [maq para maq en m.maquinas si maq.min_corriendo + maq.min_detenida != m.hora * 60 o maq.min_corriendo < 0 o maq.min_detenida < 0] == []
+        [maq para maq en m.maquinas si maq.min_corriendo + maq.min_detenida != m.hora * MIN_POR_HORA o maq.min_corriendo < 0 o maq.min_detenida < 0] == []
 
 propiedad "buenos y scrap nunca son negativos y el scrap no pasa de lo producido"
     para todo r: Recorrido
@@ -1000,10 +1077,10 @@ propiedad "mandar a mantenimiento una máquina que corre o está parada la deja 
         m = correr(mundo_inicial(), r)
         [maq para maq en m.maquinas si r_mantto(maq.estado) == falso y r_maq(actualizar(m, Hacer(maq.clave, Mandar(t))), maq.clave) != [maq con { estado: Mantenimiento(t) }]] == []
 
-propiedad "terminar un mantenimiento pone el husillo en 0 y deja la máquina corriendo"
+propiedad "terminar un mantenimiento pone el husillo en 0, con lectura de hoy, y deja la máquina corriendo"
     para todo r: Recorrido
         m = correr(mundo_inicial(), r)
-        [maq para maq en m.maquinas si r_mantto(maq.estado) y (r_maq(actualizar(m, Hacer(maq.clave, Terminar)), maq.clave) != [maq con { estado: Corriendo, husillo: 0 }] o r_otras(actualizar(m, Hacer(maq.clave, Terminar)), maq.clave) != r_otras(m, maq.clave))] == []
+        [maq para maq en m.maquinas si r_mantto(maq.estado) y (r_maq(actualizar(m, Hacer(maq.clave, Terminar)), maq.clave) != [maq con { estado: Corriendo, husillo: 0, leido: HOY }] o r_otras(actualizar(m, Hacer(maq.clave, Terminar)), maq.clave) != r_otras(m, maq.clave))] == []
 
 propiedad "una acción sobre una clave que no existe no cambia nada"
     para todo r: Recorrido, clave: Texto, mando: Mando
@@ -1079,10 +1156,10 @@ propiedad "el encabezado cuenta las máquinas en mantenimiento"
         m = correr(mundo_inicial(), r)
         junto(textos_en(encabezado(m)), texto(largo([maq para maq en m.maquinas si r_mantto(maq.estado)])), "en mantenimiento")
 
-propiedad "el encabezado cuenta los mantenimientos vencidos: horas de husillo mayores que el límite"
+propiedad "el encabezado cuenta los mantenimientos vencidos: horas de husillo mayores que el límite o lectura vencida"
     para todo r: Recorrido
         m = correr(mundo_inicial(), r)
-        junto(textos_en(encabezado(m)), texto(largo([maq para maq en m.maquinas si maq.husillo > maq.limite])), "mant. vencidos")
+        junto(textos_en(encabezado(m)), texto(largo([maq para maq en m.maquinas si r_vencida(maq)])), "mant. vencidos")
 
 propiedad "el encabezado muestra la hora del turno"
     para todo r: Recorrido
@@ -1099,7 +1176,7 @@ propiedad "cada máquina del plano muestra su clave, su estado con su color y su
 propiedad "la marca de mantenimiento vencido aparece justo en las máquinas vencidas"
     para todo r: Recorrido
         m = correr(mundo_inicial(), r)
-        [maq para maq en m.maquinas si alguna([incluye(t, "VENCIDO") para t en textos_en(tarjeta_de(m, maq))]) != (maq.husillo > maq.limite)] == []
+        [maq para maq en m.maquinas si alguna([incluye(t, "VENCIDO") para t en textos_en(tarjeta_de(m, maq))]) != r_vencida(maq)] == []
 
 propiedad "en el plano se puede elegir cada una de las diez máquinas, cinco por línea"
     para todo r: Recorrido
@@ -1127,7 +1204,7 @@ propiedad "el panel muestra los rines buenos y el scrap de la máquina"
 propiedad "el panel muestra las horas de husillo contra su límite"
     para todo r: Recorrido
         m = correr(mundo_inicial(), r)
-        [maq para maq en m.maquinas si no junto(panel_de(m, maq.clave), "Horas de husillo", texto(maq.husillo) ++ " / " ++ texto(maq.limite) ++ " h")] == []
+        [maq para maq en m.maquinas si no junto(panel_de(m, maq.clave), "Horas de husillo", texto(r_horas(maq)) ++ " / " ++ texto(maq.limite) ++ " h")] == []
 
 propiedad "el panel muestra la disponibilidad: minutos corriendo entre minutos del turno"
     para todo r: Recorrido
@@ -1164,6 +1241,69 @@ propiedad "el panel de la máquina elegida ofrece las ocho acciones"
         m = correr(mundo_inicial(), r)
         zs = zonas_en(panel(m))
         r_maq(m, m.seleccion) == [] o [mando para mando en mandos() si largo([z para z en zs si z == Hacer(m.seleccion, mando)]) != 1] == []
+
+# ---- reglas nuevas: lectura del contador, quién la renueva y la hora del turno
+
+# Datos de prueba: una lectura nueva del contador, de «horas», tomada hace «edad» días.
+# El compilador no deja renovar la fecha con las horas viejas, ni en datos de prueba: hay que dar una lectura.
+fn envejecer(m: Mundo, edad: Flotante dias, horas: Flotante h) -> Mundo
+    efectos: cuenta
+=
+    m con { maquinas: [leida_hace(maq, edad, horas) para maq en m.maquinas] }
+
+fn leida_hace(maq: Maquina, edad: Flotante dias, horas: Flotante h) -> Maquina
+    efectos: cuenta
+=
+    Maquina {
+        clave: maq.clave, linea: maq.linea, op: maq.op, nombre: maq.nombre,
+        ciclo_ideal: maq.ciclo_ideal, ciclo_real: maq.ciclo_real, scrap_cada: maq.scrap_cada,
+        husillo: horas como medido, leido: HOY - edad, limite: maq.limite,
+        estado: maq.estado, buenos: maq.buenos, scrap: maq.scrap,
+        min_corriendo: maq.min_corriendo, min_detenida: maq.min_detenida
+    }
+
+propiedad "con una lectura de husillo vencida, avanzar duplica el scrap y no proyecta el contador; con una vigente, sí lo proyecta"
+    para todo r: Recorrido, edad: Flotante entre 0 y 10, horas: Flotante entre 0 y 500
+        m = envejecer(correr(mundo_inicial(), r), edad, horas)
+        d = actualizar(m, AvanzarHora)
+        m.hora >= 8 o d.maquinas == [r_hora(m, maq) para maq en m.maquinas]
+
+propiedad "una lectura vencida se cuenta como mantenimiento vencido en el encabezado y en el plano"
+    para todo r: Recorrido, edad: Flotante entre 0 y 10, horas: Flotante entre 0 y 500
+        m = envejecer(correr(mundo_inicial(), r), edad, horas)
+        junto(textos_en(encabezado(m)), texto(largo([maq para maq en m.maquinas si r_vencida(maq)])), "mant. vencidos") y
+        [maq para maq en m.maquinas si alguna([incluye(t, "VENCIDO") para t en textos_en(tarjeta_de(m, maq))]) != r_vencida(maq)] == []
+
+propiedad "el panel avisa la lectura vencida justo cuando pasa de la vigencia, con sus días"
+    para todo r: Recorrido, edad: Flotante entre 0 y 10, horas: Flotante entre 0 y 500 cuando edad == piso(edad)
+        m = envejecer(correr(mundo_inicial(), r), edad, horas)
+        [maq para maq en m.maquinas si alguna([incluye(t, "Lectura del contador") para t en panel_de(m, maq.clave)]) != (edad > 3) o (edad > 3 y no alguna([incluye(t, "hace " ++ texto(edad) ++ " días") para t en panel_de(m, maq.clave)]))] == []
+
+propiedad "la fecha de la lectura solo cambia al terminar un mantenimiento, y queda en hoy"
+    para todo r: Recorrido, e: Evento, edad: Flotante entre 0 y 10, horas: Flotante entre 0 y 500
+        m = envejecer(correr(mundo_inicial(), r), edad, horas)
+        d = actualizar(m, e)
+        e == Reiniciar o [x para maq en m.maquinas para x en d.maquinas si maq.clave == x.clave y maq.leido != x.leido y no (e == Hacer(maq.clave, Terminar) y r_mantto(maq.estado) y x.leido == HOY)] == []
+
+propiedad "la hora del turno solo avanza, de una en una; solo reiniciar la regresa a 0"
+    para todo r: Recorrido, e: Evento
+        m = correr(mundo_inicial(), r)
+        d = actualizar(m, e)
+        (e == Reiniciar y d.hora == 0) o d.hora == m.hora o (e == AvanzarHora y d.hora == m.hora + 1)
+
+propiedad "el renglón de la hora en la bitácora dice los rines terminados y el scrap que salieron en esa hora"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        d = actualizar(m, AvanzarHora)
+        mas_buenos = suma([maq.buenos para maq en d.maquinas si maq.op == "OP50"]) - suma([maq.buenos para maq en m.maquinas si maq.op == "OP50"])
+        mas_scrap = suma([maq.scrap para maq en d.maquinas]) - suma([maq.scrap para maq en m.maquinas])
+        m.hora >= 8 o alguna([b.clave == "turno" y incluye(b.detalle, "+" ++ texto(mas_buenos) ++ " rines terminados, +" ++ texto(mas_scrap) ++ " scrap") para b en primeros(d.bitacora, 1)])
+
+# Una falla capturada en minutos (180 en vez de 3) compila, porque un número escrito se acomoda a h,
+# y nunca se aplicaría. Esta propiedad revisa los datos del escenario.
+propiedad "las fallas programadas caen en una hora del turno, entre 0 y 7, y en una máquina que existe"
+    m = mundo_inicial()
+    [f para f en m.fallas si f.hora < 0 o f.hora >= HORAS_TURNO o f.hora != piso(f.hora) o r_maq(m, f.clave) == []] == []
 </script>
 <script id="fuenteDe" type="text/plain"># register: produktion
 # numeros: flotante
@@ -1171,9 +1311,22 @@ propiedad "el panel de la máquina elegida ofrece las ocho acciones"
 # Todos los datos son inventados: planta, máquinas, ciclos, horas y fallas.
 # Dos líneas (A y B) con cinco operaciones cada una. El turno dura 8 horas y se simula hora por hora.
 
+# Unidades: s (segundos), min (minutos), h (horas), rin (rines, buenos o malos) y dias.
+# Con dias existe también fecha: el día del calendario en que pasa algo.
+unidad s, min, h, rin, tage
+
 konstante ANCHO: Gleitkomma = 1240
 konstante ALTO: Gleitkomma = 800
-konstante HORAS_TURNO: Gleitkomma = 8
+konstante HORAS_TURNO: Gleitkomma h = 8
+# Conversiones escritas como constantes, para que las unidades cuadren a la vista.
+konstante SEG_POR_HORA: Gleitkomma s/h = 3600
+konstante SEG_POR_MIN: Gleitkomma s/min = 60
+konstante MIN_POR_HORA: Gleitkomma min/h = 60
+konstante UNA_HORA: Gleitkomma h = 1
+# El día del turno que se simula. Las lecturas del contador de husillo se abren contra este día.
+konstante HOY: Gleitkomma fecha = 412
+# Una lectura del contador de horas de husillo vale 3 días: después ya no se sabe cuánto corrió la máquina.
+konstante VIGENCIA_LECTURA: Gleitkomma tage = 3
 konstante MAX_BITACORA: Gleitkomma = 6
 konstante PLANO_X: Gleitkomma = 20
 konstante PLANO_Y: Gleitkomma = 130
@@ -1244,26 +1397,38 @@ typ Maquina = {
     linea: Text,
     op: Text,
     nombre: Text,
-    ciclo_ideal: Gleitkomma,
-    ciclo_real: Gleitkomma,
-    scrap_cada: Gleitkomma,
-    husillo: Gleitkomma,
-    limite: Gleitkomma,
+    # Dato de ingeniería del fabricante del equipo: alguien lo dijo, nadie lo midió aquí.
+    ciclo_ideal: Gleitkomma s/rin gemeldet,
+    # Promedio del estudio de tiempos en piso: se midió.
+    ciclo_real: Gleitkomma s/rin gemessen,
+    # Cada cuántos rines sale uno malo: tasa estimada con el historial de calidad.
+    scrap_cada: Gleitkomma rin/rin angenommen,
+    # Horas de husillo: se leen del contador al arrancar el turno (leido) y el gemelo las proyecta
+    # hora por hora; por eso la marca es supuesto. La lectura vence a los VIGENCIA_LECTURA días.
+    husillo: Gleitkomma h angenommen gilt VIGENCIA_LECTURA tage ab leido,
+    leido: Gleitkomma fecha,
+    # Límite del preventivo según el plan de mantenimiento del fabricante.
+    limite: Gleitkomma h gemeldet,
     estado: EstadoMaq,
-    buenos: Gleitkomma,
-    scrap: Gleitkomma,
-    min_corriendo: Gleitkomma,
-    min_detenida: Gleitkomma
+    # Lo producido y los minutos salen de la simulación, no de un conteo en piso.
+    buenos: Gleitkomma rin angenommen,
+    scrap: Gleitkomma rin angenommen,
+    min_corriendo: Gleitkomma min angenommen,
+    min_detenida: Gleitkomma min angenommen
 }
 
-typ Falla = { hora: Gleitkomma, clave: Text, motivo: Motivo }
+# Las fallas programadas son el escenario fijo de la simulación. La hora no se marca supuesto:
+# esa marca pasaba por el filtro de las fallas aplicadas hasta el número de renglón de la bitácora
+# (ver notas). Lo que la simulación produce ya va marcado supuesto en Maquina.
+typ Falla = { hora: Gleitkomma h, clave: Text, motivo: Motivo }
 
-typ Registro = { numero: Gleitkomma, hora: Gleitkomma, clave: Text, detalle: Text }
+# El detalle del renglón de cada hora lleva los rines que produjo la simulación: es supuesto.
+typ Registro = { numero: Gleitkomma, hora: Gleitkomma h, clave: Text, detalle: Text angenommen }
 
 typ Mundo = {
     maquinas: Liste[Maquina],
     fallas: Liste[Falla],
-    hora: Gleitkomma,
+    hora: Gleitkomma h uhr,
     seleccion: Text,
     bitacora: Liste[Registro],
     aviso: Liste[Text],
@@ -1276,16 +1441,20 @@ gastgeber
     start: mundo_inicial
     aktualisieren: aktualisieren
     zeichnen: zeichnen
+    # Solo una acción del panel (terminar un mantenimiento) pone el contador de husillo en 0: eso es contar.
+    cuenta: Hacer
+    # Reiniciar el turno regresa la hora a 0.
+    regresa: Reiniciar
 
 # ---- datos de ejemplo, todos inventados
 
-fn maquina(clave: Text, linea: Text, op: Text, nombre: Text, ideal: Gleitkomma, real: Gleitkomma, cada: Gleitkomma, husillo: Gleitkomma, limite: Gleitkomma) -> Maquina
+fn maquina(clave: Text, linea: Text, op: Text, nombre: Text, ideal: Gleitkomma s/rin gemeldet, real: Gleitkomma s/rin gemessen, cada: Gleitkomma rin/rin angenommen, husillo: Gleitkomma h gemessen, limite: Gleitkomma h gemeldet) -> Maquina
     effekte: keine
     erfordert: ideal > 0 und real >= ideal und cada >= 2 und husillo >= 0 und limite > 0
 =
     Maquina {
         clave: clave, linea: linea, op: op, nombre: nombre,
-        ciclo_ideal: ideal, ciclo_real: real, scrap_cada: cada, husillo: husillo, limite: limite,
+        ciclo_ideal: ideal, ciclo_real: real, scrap_cada: cada, husillo: husillo, leido: HOY, limite: limite,
         estado: Corriendo, buenos: 0, scrap: 0, min_corriendo: 0, min_detenida: 0
     }
 
@@ -1293,6 +1462,7 @@ fn mundo_inicial() -> Mundo
     effekte: keine
 =
     # maquina(clave, línea, operación, nombre, ciclo ideal, ciclo real, scrap cada, husillo, límite)
+    # Las horas de husillo son la lectura del contador al arrancar el turno, con fecha HOY.
     linea_a = [
         maquina("A-OP10", "A", "OP10", "Torno CNC: cara exterior", 95, 102, 15, 120, 250),
         maquina("A-OP20", "A", "OP20", "Torno CNC: cara interior", 110, 118, 20, 245, 240),
@@ -1319,23 +1489,28 @@ fn mundo_inicial() -> Mundo
 # ---- reglas: estado, producción y OEE
 
 # Mantenimiento vencido: horas de husillo mayores que su límite.
+# Si la lectura del contador ya venció, no se sabe cuánto ha corrido la máquina: se trata como vencida
+# (lo conservador en planta) hasta que se lea de nuevo o se termine un mantenimiento.
 fn vencida(x: Maquina) -> Wahrheit
     effekte: keine
 =
-    x.husillo > x.limite
+    gemäß x.husillo am HOY
+        Gueltig(horas) -> horas > x.limite
+        Abgelaufen(_, _) -> wahr
 
-fn producidos(x: Maquina) -> Gleitkomma
+fn producidos(x: Maquina) -> Gleitkomma rin
     effekte: keine
 =
     x.buenos + x.scrap
 
-fn rines_por_hora(x: Maquina) -> Gleitkomma
+# Rines que salen en una hora corriendo: (3600 s/h × 1 h) / ciclo real en s/rin.
+fn rines_por_hora(x: Maquina) -> Gleitkomma rin
     effekte: keine
     erfordert: x.ciclo_real > 0
 =
-    abrunden(3600 / x.ciclo_real)
+    abrunden(SEG_POR_HORA * UNA_HORA / x.ciclo_real)
 
-fn scrap_de_hora(x: Maquina, hechos: Gleitkomma) -> Gleitkomma
+fn scrap_de_hora(x: Maquina, hechos: Gleitkomma rin) -> Gleitkomma rin angenommen
     effekte: keine
     erfordert: x.scrap_cada > 0
 =
@@ -1343,6 +1518,8 @@ fn scrap_de_hora(x: Maquina, hechos: Gleitkomma) -> Gleitkomma
     wenn vencida(x) dann normal * 2 sonst normal
 
 # Una hora de una máquina, ya con las fallas aplicadas.
+# El contador de husillo sube 1 h por hora corriendo sin cambiar la fecha de su lectura: no es contar.
+# Una lectura vencida no se proyecta: queda como está, marcada vencida, hasta el siguiente mantenimiento.
 fn producir(x: Maquina) -> Maquina
     effekte: keine
     sichert: ergebnis.min_corriendo + ergebnis.min_detenida == x.min_corriendo + x.min_detenida + 60
@@ -1350,14 +1527,16 @@ fn producir(x: Maquina) -> Maquina
     wenn x.estado ist Corriendo
         hechos = rines_por_hora(x)
         malos = scrap_de_hora(x, hechos)
-        x mit {
+        corrida = x mit {
             buenos: x.buenos + hechos - malos,
             scrap: x.scrap + malos,
-            husillo: x.husillo + 1,
-            min_corriendo: x.min_corriendo + 60,
+            min_corriendo: x.min_corriendo + UNA_HORA * MIN_POR_HORA,
         }
+        gemäß x.husillo am HOY
+            Gueltig(horas) -> corrida mit { husillo: horas + UNA_HORA }
+            Abgelaufen(_, _) -> corrida
     sonst
-        x mit { min_detenida: x.min_detenida + 60 }
+        x mit { min_detenida: x.min_detenida + UNA_HORA * MIN_POR_HORA }
 
 fn fallas_de(m: Mundo, x: Maquina) -> Liste[Falla]
     effekte: keine
@@ -1372,35 +1551,36 @@ fn con_falla(m: Mundo, x: Maquina) -> Maquina
         [] -> x
         [f, ..._] -> wenn x.estado ist Corriendo dann x mit { estado: Parada(f.motivo) } sonst x
 
-fn minutos_turno(m: Mundo) -> Gleitkomma
+fn minutos_turno(m: Mundo) -> Gleitkomma min
     effekte: keine
 =
-    m.hora * 60
+    m.hora * MIN_POR_HORA
 
-fn disponibilidad(m: Mundo, x: Maquina) -> Gleitkomma
+fn disponibilidad(m: Mundo, x: Maquina) -> Gleitkomma min/min angenommen
     effekte: keine
     sichert: ergebnis >= 0 und ergebnis <= 1
 =
     wenn m.hora <= 0 dann 0 sonst begrenze(x.min_corriendo / minutos_turno(m), 0, 1)
 
-fn rendimiento(m: Mundo, x: Maquina) -> Gleitkomma
+fn rendimiento(m: Mundo, x: Maquina) -> Gleitkomma s/s angenommen
     effekte: keine
     sichert: ergebnis >= 0
 =
-    wenn m.hora <= 0 oder x.min_corriendo <= 0 dann 0 sonst (producidos(x) * x.ciclo_ideal) / (x.min_corriendo * 60)
+    wenn m.hora <= 0 oder x.min_corriendo <= 0 dann 0 sonst (producidos(x) * x.ciclo_ideal) / (x.min_corriendo * SEG_POR_MIN)
 
-fn calidad(m: Mundo, x: Maquina) -> Gleitkomma
+fn calidad(m: Mundo, x: Maquina) -> Gleitkomma rin/rin angenommen
     effekte: keine
     sichert: ergebnis >= 0 und ergebnis <= 1
 =
     wenn m.hora <= 0 oder producidos(x) <= 0 dann 0 sonst x.buenos / producidos(x)
 
-fn oee(m: Mundo, x: Maquina) -> Gleitkomma
+# El OEE decide a qué máquina se atiende primero: sale de la simulación, es supuesto y sin unidad.
+fn oee(m: Mundo, x: Maquina) -> Gleitkomma min/min angenommen
     effekte: keine
 =
     disponibilidad(m, x) * rendimiento(m, x) * calidad(m, x)
 
-fn oee_planta(m: Mundo) -> Gleitkomma
+fn oee_planta(m: Mundo) -> Gleitkomma min/min angenommen
     effekte: keine
 =
     wenn länge(m.maquinas) == 0 dann 0 sonst summe([oee(m, x) für x in m.maquinas]) / länge(m.maquinas)
@@ -1492,14 +1672,14 @@ fn maquinas_con(m: Mundo, clave: Text) -> Liste[Maquina]
     [x für x in m.maquinas wenn x.clave == clave]
 
 fn hacer(m: Mundo, clave: Text, mando: Mando) -> Mundo
-    effekte: keine
+    effekte: cuenta
 =
     gemäß maquinas_con(m, clave)
         [x] -> mandar(m, x, mando)
         _ -> m
 
 fn mandar(m: Mundo, x: Maquina, mando: Mando) -> Mundo
-    effekte: keine
+    effekte: cuenta
 =
     gemäß mando
         Arrancar ->
@@ -1523,7 +1703,8 @@ fn mandar(m: Mundo, x: Maquina, mando: Mando) -> Mundo
         Terminar ->
             gemäß x.estado
                 Mantenimiento(t) ->
-                    registrar(m, x mit { estado: Corriendo, husillo: 0 },
+                    # El técnico pone el contador en 0 al cerrar la orden: es una lectura nueva, de hoy.
+                    registrar(m, x mit { estado: Corriendo, husillo: 0 als gemessen, leido: HOY },
                               "termina mantenimiento " ++ nombre_mantto(t) ++ "; husillo en 0 h")
                 Corriendo | Parada(_) -> rechazar(m, x, SinMantenimiento)
 
@@ -1551,7 +1732,7 @@ fn registrar(m: Mundo, nueva: Maquina, detalle: Text) -> Mundo
 
 # Un rin está terminado cuando sale bueno de la última operación de su línea (OP50).
 # Las piezas buenas de las otras operaciones siguen en proceso: sumarlas contaría el mismo rin varias veces.
-fn terminados(xs: Liste[Maquina]) -> Gleitkomma
+fn terminados(xs: Liste[Maquina]) -> Gleitkomma rin
     effekte: keine
 =
     summe([x.buenos für x in xs wenn x.op == "OP50"])
@@ -1593,7 +1774,7 @@ fn avanzar(m: Mundo) -> Mundo
         }
 
 fn aktualisieren(m: Mundo, e: Evento) -> Mundo
-    effekte: keine
+    effekte: cuenta, regresa
 =
     gemäß e
         Seleccionar(clave) -> m mit { seleccion: clave, aviso: [] }
@@ -1768,7 +1949,8 @@ fn ficha(m: Mundo, x: Maquina) -> Liste[Figur]
         ["Ciclo real", text(x.ciclo_real) ++ " s/rin"],
         ["Rines buenos", text(x.buenos)],
         ["Scrap", text(x.scrap)],
-        ["Horas de husillo", text(x.husillo) ++ " / " ++ text(x.limite) ++ " h"],
+        # Se muestra aunque la lectura esté vencida, con su marca abajo.
+        ["Horas de husillo", text(x.husillo obwohl abgelaufen) ++ " / " ++ text(x.limite) ++ " h"],
         ["Disponibilidad", pct_turno(m, disponibilidad(m, x))],
         ["Rendimiento", pct_turno(m, rendimiento(m, x))],
         ["Calidad", pct_turno(m, calidad(m, x))],
@@ -1776,8 +1958,11 @@ fn ficha(m: Mundo, x: Maquina) -> Liste[Figur]
     ]
     filas = abflachen([dato(px, y + 82 + k * 22, par, (wenn k == 4 dann husillo_color sonst TINTA))
                      für par, k in datos])
-    vencido = wenn vencida(x) dann [Beschriftung(px, y + 290, "⚠ Mantenimiento preventivo vencido", 11, 700, ROJO)] sonst []
-    titulo ++ filas ++ vencido ++ botones_accion(x, px, y + 306)
+    abgelaufen = wenn vencida(x) dann [Beschriftung(px, y + 290, "⚠ Mantenimiento preventivo vencido", 11, 700, ROJO)] sonst []
+    lectura = gemäß x.husillo am HOY
+        Gueltig(_) -> []
+        Abgelaufen(_, tage) -> [Beschriftung(px, y + 272, "⚠ Lectura del contador de hace " ++ text(tage) ++ " días: vencida", 11, 700, ROJO)]
+    titulo ++ filas ++ lectura ++ abgelaufen ++ botones_accion(x, px, y + 306)
 
 fn dato(px: Gleitkomma, y: Gleitkomma, par: Liste[Text], color: Text) -> Liste[Figur]
     effekte: keine
@@ -1878,27 +2063,59 @@ fn r_estado_al_empezar(m: Mundo, maq: Maquina) -> EstadoMaq
         [] -> maq.estado
         [mo, ..._] -> wenn r_corre(maq.estado) dann Parada(mo) sonst maq.estado
 
+# Horas del contador tal como están guardadas, vigentes o no. Solo para comparar lo que se muestra:
+# un número leído con «aunque vencido» no puede entrar en un campo de Maquina.
+fn r_horas(maq: Maquina) -> Gleitkomma h
+    effekte: keine
+=
+    maq.husillo obwohl abgelaufen
+
+# La lectura vale VIGENCIA_LECTURA días: vence cuando HOY menos el día de la lectura pasa de ahí.
+fn r_lectura_vigente(maq: Maquina) -> Wahrheit
+    effekte: keine
+=
+    HOY - maq.leido <= VIGENCIA_LECTURA
+
+# Vencida: más horas que el límite, o una lectura vencida (se trata como vencida).
+# La fecha se revisa a mano con r_lectura_vigente; las horas se abren con «al», porque el compilador
+# no deja que una cuenta con «aunque vencido» llegue a buenos o scrap.
+fn r_vencida(maq: Maquina) -> Wahrheit
+    effekte: keine
+=
+    nicht r_lectura_vigente(maq) oder r_pasa_limite(maq)
+
+fn r_pasa_limite(maq: Maquina) -> Wahrheit
+    effekte: keine
+=
+    gemäß maq.husillo am HOY
+        Gueltig(horas) -> horas > maq.limite
+        Abgelaufen(_, _) -> wahr
+
 fn r_hora(m: Mundo, maq: Maquina) -> Maquina
     effekte: keine
 =
     e0 = r_estado_al_empezar(m, maq)
     wenn r_corre(e0)
-        hechos = abrunden(3600 / maq.ciclo_real)
-        factor = wenn maq.husillo > maq.limite dann 2 sonst 1
+        # 3600 s en una hora: escrito con unidades, porque 3600 / ciclo solo daría rin/s.
+        hechos = abrunden(SEG_POR_HORA * UNA_HORA / maq.ciclo_real)
+        factor = wenn r_vencida(maq) dann 2 sonst 1
         malos = abrunden(hechos / maq.scrap_cada) * factor
-        maq mit { estado: e0, buenos: maq.buenos + (hechos - malos), scrap: maq.scrap + malos, husillo: maq.husillo + 1, min_corriendo: maq.min_corriendo + 60 }
+        base = maq mit { estado: e0, buenos: maq.buenos + (hechos - malos), scrap: maq.scrap + malos, min_corriendo: maq.min_corriendo + 60 }
+        gemäß maq.husillo am HOY
+            Gueltig(horas) -> base mit { husillo: horas + 1 }
+            Abgelaufen(_, _) -> base
     sonst
         maq mit { estado: e0, min_detenida: maq.min_detenida + 60 }
 
 fn r_disp(m: Mundo, maq: Maquina) -> Gleitkomma
     effekte: keine
 =
-    wenn m.hora < 1 dann 0 sonst maq.min_corriendo / (m.hora * 60)
+    wenn m.hora < 1 dann 0 sonst maq.min_corriendo / (m.hora * MIN_POR_HORA)
 
 fn r_rend(m: Mundo, maq: Maquina) -> Gleitkomma
     effekte: keine
 =
-    wenn m.hora < 1 oder maq.min_corriendo == 0 dann 0 sonst ((maq.buenos + maq.scrap) * maq.ciclo_ideal) / (maq.min_corriendo * 60)
+    wenn m.hora < 1 oder maq.min_corriendo == 0 dann 0 sonst ((maq.buenos + maq.scrap) * maq.ciclo_ideal) / (maq.min_corriendo * SEG_POR_MIN)
 
 fn r_cal(m: Mundo, maq: Maquina) -> Gleitkomma
     effekte: keine
@@ -2003,7 +2220,7 @@ eigenschaft "la hora del turno queda entre 0 y 8"
 eigenschaft "cada máquina reparte los minutos del turno entre corriendo y detenida"
     für alle r: Recorrido
         m = correr(mundo_inicial(), r)
-        [maq für maq in m.maquinas wenn maq.min_corriendo + maq.min_detenida != m.hora * 60 oder maq.min_corriendo < 0 oder maq.min_detenida < 0] == []
+        [maq für maq in m.maquinas wenn maq.min_corriendo + maq.min_detenida != m.hora * MIN_POR_HORA oder maq.min_corriendo < 0 oder maq.min_detenida < 0] == []
 
 eigenschaft "buenos y scrap nunca son negativos y el scrap no pasa de lo producido"
     für alle r: Recorrido
@@ -2066,10 +2283,10 @@ eigenschaft "mandar a mantenimiento una máquina que corre o está parada la dej
         m = correr(mundo_inicial(), r)
         [maq für maq in m.maquinas wenn r_mantto(maq.estado) == falsch und r_maq(aktualisieren(m, Hacer(maq.clave, Mandar(t))), maq.clave) != [maq mit { estado: Mantenimiento(t) }]] == []
 
-eigenschaft "terminar un mantenimiento pone el husillo en 0 y deja la máquina corriendo"
+eigenschaft "terminar un mantenimiento pone el husillo en 0, con lectura de hoy, y deja la máquina corriendo"
     für alle r: Recorrido
         m = correr(mundo_inicial(), r)
-        [maq für maq in m.maquinas wenn r_mantto(maq.estado) und (r_maq(aktualisieren(m, Hacer(maq.clave, Terminar)), maq.clave) != [maq mit { estado: Corriendo, husillo: 0 }] oder r_otras(aktualisieren(m, Hacer(maq.clave, Terminar)), maq.clave) != r_otras(m, maq.clave))] == []
+        [maq für maq in m.maquinas wenn r_mantto(maq.estado) und (r_maq(aktualisieren(m, Hacer(maq.clave, Terminar)), maq.clave) != [maq mit { estado: Corriendo, husillo: 0, leido: HOY }] oder r_otras(aktualisieren(m, Hacer(maq.clave, Terminar)), maq.clave) != r_otras(m, maq.clave))] == []
 
 eigenschaft "una acción sobre una clave que no existe no cambia nada"
     für alle r: Recorrido, clave: Text, mando: Mando
@@ -2145,10 +2362,10 @@ eigenschaft "el encabezado cuenta las máquinas en mantenimiento"
         m = correr(mundo_inicial(), r)
         junto(texte_in(encabezado(m)), text(länge([maq für maq in m.maquinas wenn r_mantto(maq.estado)])), "en mantenimiento")
 
-eigenschaft "el encabezado cuenta los mantenimientos vencidos: horas de husillo mayores que el límite"
+eigenschaft "el encabezado cuenta los mantenimientos vencidos: horas de husillo mayores que el límite o lectura vencida"
     für alle r: Recorrido
         m = correr(mundo_inicial(), r)
-        junto(texte_in(encabezado(m)), text(länge([maq für maq in m.maquinas wenn maq.husillo > maq.limite])), "mant. vencidos")
+        junto(texte_in(encabezado(m)), text(länge([maq für maq in m.maquinas wenn r_vencida(maq)])), "mant. vencidos")
 
 eigenschaft "el encabezado muestra la hora del turno"
     für alle r: Recorrido
@@ -2165,7 +2382,7 @@ eigenschaft "cada máquina del plano muestra su clave, su estado con su color y 
 eigenschaft "la marca de mantenimiento vencido aparece justo en las máquinas vencidas"
     für alle r: Recorrido
         m = correr(mundo_inicial(), r)
-        [maq für maq in m.maquinas wenn irgendeine([enthält(t, "VENCIDO") für t in texte_in(tarjeta_de(m, maq))]) != (maq.husillo > maq.limite)] == []
+        [maq für maq in m.maquinas wenn irgendeine([enthält(t, "VENCIDO") für t in texte_in(tarjeta_de(m, maq))]) != r_vencida(maq)] == []
 
 eigenschaft "en el plano se puede elegir cada una de las diez máquinas, cinco por línea"
     für alle r: Recorrido
@@ -2193,7 +2410,7 @@ eigenschaft "el panel muestra los rines buenos y el scrap de la máquina"
 eigenschaft "el panel muestra las horas de husillo contra su límite"
     für alle r: Recorrido
         m = correr(mundo_inicial(), r)
-        [maq für maq in m.maquinas wenn nicht junto(panel_de(m, maq.clave), "Horas de husillo", text(maq.husillo) ++ " / " ++ text(maq.limite) ++ " h")] == []
+        [maq für maq in m.maquinas wenn nicht junto(panel_de(m, maq.clave), "Horas de husillo", text(r_horas(maq)) ++ " / " ++ text(maq.limite) ++ " h")] == []
 
 eigenschaft "el panel muestra la disponibilidad: minutos corriendo entre minutos del turno"
     für alle r: Recorrido
@@ -2230,6 +2447,69 @@ eigenschaft "el panel de la máquina elegida ofrece las ocho acciones"
         m = correr(mundo_inicial(), r)
         zs = zonen_in(panel(m))
         r_maq(m, m.seleccion) == [] oder [mando für mando in mandos() wenn länge([z für z in zs wenn z == Hacer(m.seleccion, mando)]) != 1] == []
+
+# ---- reglas nuevas: lectura del contador, quién la renueva y la hora del turno
+
+# Datos de prueba: una lectura nueva del contador, de «horas», tomada hace «edad» días.
+# El compilador no deja renovar la fecha con las horas viejas, ni en datos de prueba: hay que dar una lectura.
+fn envejecer(m: Mundo, edad: Gleitkomma tage, horas: Gleitkomma h) -> Mundo
+    effekte: cuenta
+=
+    m mit { maquinas: [leida_hace(maq, edad, horas) für maq in m.maquinas] }
+
+fn leida_hace(maq: Maquina, edad: Gleitkomma tage, horas: Gleitkomma h) -> Maquina
+    effekte: cuenta
+=
+    Maquina {
+        clave: maq.clave, linea: maq.linea, op: maq.op, nombre: maq.nombre,
+        ciclo_ideal: maq.ciclo_ideal, ciclo_real: maq.ciclo_real, scrap_cada: maq.scrap_cada,
+        husillo: horas als gemessen, leido: HOY - edad, limite: maq.limite,
+        estado: maq.estado, buenos: maq.buenos, scrap: maq.scrap,
+        min_corriendo: maq.min_corriendo, min_detenida: maq.min_detenida
+    }
+
+eigenschaft "con una lectura de husillo vencida, avanzar duplica el scrap y no proyecta el contador; con una vigente, sí lo proyecta"
+    für alle r: Recorrido, edad: Gleitkomma zwischen 0 und 10, horas: Gleitkomma zwischen 0 und 500
+        m = envejecer(correr(mundo_inicial(), r), edad, horas)
+        d = aktualisieren(m, AvanzarHora)
+        m.hora >= 8 oder d.maquinas == [r_hora(m, maq) für maq in m.maquinas]
+
+eigenschaft "una lectura vencida se cuenta como mantenimiento vencido en el encabezado y en el plano"
+    für alle r: Recorrido, edad: Gleitkomma zwischen 0 und 10, horas: Gleitkomma zwischen 0 und 500
+        m = envejecer(correr(mundo_inicial(), r), edad, horas)
+        junto(texte_in(encabezado(m)), text(länge([maq für maq in m.maquinas wenn r_vencida(maq)])), "mant. vencidos") und
+        [maq für maq in m.maquinas wenn irgendeine([enthält(t, "VENCIDO") für t in texte_in(tarjeta_de(m, maq))]) != r_vencida(maq)] == []
+
+eigenschaft "el panel avisa la lectura vencida justo cuando pasa de la vigencia, con sus días"
+    für alle r: Recorrido, edad: Gleitkomma zwischen 0 und 10, horas: Gleitkomma zwischen 0 und 500 falls edad == abrunden(edad)
+        m = envejecer(correr(mundo_inicial(), r), edad, horas)
+        [maq für maq in m.maquinas wenn irgendeine([enthält(t, "Lectura del contador") für t in panel_de(m, maq.clave)]) != (edad > 3) oder (edad > 3 und nicht irgendeine([enthält(t, "hace " ++ text(edad) ++ " días") für t in panel_de(m, maq.clave)]))] == []
+
+eigenschaft "la fecha de la lectura solo cambia al terminar un mantenimiento, y queda en hoy"
+    für alle r: Recorrido, e: Evento, edad: Gleitkomma zwischen 0 und 10, horas: Gleitkomma zwischen 0 und 500
+        m = envejecer(correr(mundo_inicial(), r), edad, horas)
+        d = aktualisieren(m, e)
+        e == Reiniciar oder [x für maq in m.maquinas für x in d.maquinas wenn maq.clave == x.clave und maq.leido != x.leido und nicht (e == Hacer(maq.clave, Terminar) und r_mantto(maq.estado) und x.leido == HOY)] == []
+
+eigenschaft "la hora del turno solo avanza, de una en una; solo reiniciar la regresa a 0"
+    für alle r: Recorrido, e: Evento
+        m = correr(mundo_inicial(), r)
+        d = aktualisieren(m, e)
+        (e == Reiniciar und d.hora == 0) oder d.hora == m.hora oder (e == AvanzarHora und d.hora == m.hora + 1)
+
+eigenschaft "el renglón de la hora en la bitácora dice los rines terminados y el scrap que salieron en esa hora"
+    für alle r: Recorrido
+        m = correr(mundo_inicial(), r)
+        d = aktualisieren(m, AvanzarHora)
+        mas_buenos = summe([maq.buenos für maq in d.maquinas wenn maq.op == "OP50"]) - summe([maq.buenos für maq in m.maquinas wenn maq.op == "OP50"])
+        mas_scrap = summe([maq.scrap für maq in d.maquinas]) - summe([maq.scrap für maq in m.maquinas])
+        m.hora >= 8 oder irgendeine([b.clave == "turno" und enthält(b.detalle, "+" ++ text(mas_buenos) ++ " rines terminados, +" ++ text(mas_scrap) ++ " scrap") für b in erste(d.bitacora, 1)])
+
+# Una falla capturada en minutos (180 en vez de 3) compila, porque un número escrito se acomoda a h,
+# y nunca se aplicaría. Esta propiedad revisa los datos del escenario.
+eigenschaft "las fallas programadas caen en una hora del turno, entre 0 y 7, y en una máquina que existe"
+    m = mundo_inicial()
+    [f für f in m.fallas wenn f.hora < 0 oder f.hora >= HORAS_TURNO oder f.hora != abrunden(f.hora) oder r_maq(m, f.clave) == []] == []
 </script>
 <script id="fuenteJs" type="text/plain">"use strict";
 const __host = { mostrar: (t) => console.log(t) };
@@ -2244,6 +2524,12 @@ function __redondear(x, d) { const f = Math.pow(10, d); return Math.round(x * f)
 const C_ANCHO = 1240;
 const C_ALTO = 800;
 const C_HORAS_TURNO = 8;
+const C_SEG_POR_HORA = 3600;
+const C_SEG_POR_MIN = 60;
+const C_MIN_POR_HORA = 60;
+const C_UNA_HORA = 1;
+const C_HOY = 412;
+const C_VIGENCIA_LECTURA = 3;
 const C_MAX_BITACORA = 6;
 const C_PLANO_X = 20;
 const C_PLANO_Y = 130;
@@ -2275,7 +2561,7 @@ const C_BOTON = "#e4e8ec";
 function f_maquina(v_clave, v_linea, v_op, v_nombre, v_ideal, v_real, v_cada, v_husillo, v_limite) {
   if (!((((((v_ideal > 0) && (v_real >= v_ideal)) && (v_cada >= 2)) && (v_husillo >= 0)) && (v_limite > 0)))) throw new ContratoRoto("contrato roto: «maquina» requiere ideal > 0 y real >= ideal y cada >= 2 y husillo >= 0 y limite > 0");
   let __r;
-  try { __r = ({clave: v_clave, linea: v_linea, op: v_op, nombre: v_nombre, ciclo_ideal: v_ideal, ciclo_real: v_real, scrap_cada: v_cada, husillo: v_husillo, limite: v_limite, estado: "Corriendo", buenos: 0, scrap: 0, min_corriendo: 0, min_detenida: 0}); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = ({clave: v_clave, linea: v_linea, op: v_op, nombre: v_nombre, ciclo_ideal: v_ideal, ciclo_real: v_real, scrap_cada: v_cada, husillo: v_husillo, leido: C_HOY, limite: v_limite, estado: "Corriendo", buenos: 0, scrap: 0, min_corriendo: 0, min_detenida: 0}); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_mundo_inicial() {
@@ -2285,7 +2571,7 @@ function f_mundo_inicial() {
 }
 function f_vencida(v_x) {
   let __r;
-  try { __r = (v_x.husillo > v_x.limite); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (((C_HOY - v_x.leido) <= C_VIGENCIA_LECTURA) ? (() => { let v_horas = v_x.husillo; return (v_horas > v_x.limite); })() : (() => { let v__ = v_x.husillo; v__ = (C_HOY - v_x.leido); return true; })()); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_producidos(v_x) {
@@ -2296,7 +2582,7 @@ function f_producidos(v_x) {
 function f_rines_por_hora(v_x) {
   if (!((v_x.ciclo_real > 0))) throw new ContratoRoto("contrato roto: «rines_por_hora» requiere x.ciclo_real > 0");
   let __r;
-  try { __r = Math.floor((3600 / v_x.ciclo_real)); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = Math.floor(((C_SEG_POR_HORA * C_UNA_HORA) / v_x.ciclo_real)); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_scrap_de_hora(v_x, v_hechos) {
@@ -2307,7 +2593,7 @@ function f_scrap_de_hora(v_x, v_hechos) {
 }
 function f_producir(v_x) {
   let __r;
-  try { __r = (((__t1) => (__t1 === "Corriendo" || (__t1 && __t1.c === "Corriendo")))(v_x.estado) ? (() => { let v_hechos = f_rines_por_hora(v_x); let v_malos = f_scrap_de_hora(v_x, v_hechos); return ({...v_x, buenos: ((v_x.buenos + v_hechos) - v_malos), scrap: (v_x.scrap + v_malos), husillo: (v_x.husillo + 1), min_corriendo: (v_x.min_corriendo + 60)}); })() : ({...v_x, min_detenida: (v_x.min_detenida + 60)})); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (((__t1) => (__t1 === "Corriendo" || (__t1 && __t1.c === "Corriendo")))(v_x.estado) ? (() => { let v_hechos = f_rines_por_hora(v_x); let v_malos = f_scrap_de_hora(v_x, v_hechos); let v_corrida = ({...v_x, buenos: ((v_x.buenos + v_hechos) - v_malos), scrap: (v_x.scrap + v_malos), min_corriendo: (v_x.min_corriendo + (C_UNA_HORA * C_MIN_POR_HORA))}); return (((C_HOY - v_x.leido) <= C_VIGENCIA_LECTURA) ? (() => { let v_horas = v_x.husillo; return ({...v_corrida, husillo: (v_horas + C_UNA_HORA)}); })() : (() => { let v__ = v_x.husillo; v__ = (C_HOY - v_x.leido); return v_corrida; })()); })() : ({...v_x, min_detenida: (v_x.min_detenida + (C_UNA_HORA * C_MIN_POR_HORA))})); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   { const v_resultado = (__r && typeof __r === "object" && "ok" in __r) ? __r.v : __r;
     if (!(__r && __r.ok === false) && !(__igual((v_resultado.min_corriendo + v_resultado.min_detenida), ((v_x.min_corriendo + v_x.min_detenida) + 60)))) throw new ContratoRoto("contrato roto: «producir» asegura resultado.min_corriendo + resultado.min_detenida == x.min_corriendo + x.min_detenida + 60"); }
   return __r;
@@ -2324,7 +2610,7 @@ function f_con_falla(v_m, v_x) {
 }
 function f_minutos_turno(v_m) {
   let __r;
-  try { __r = (v_m.hora * 60); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (v_m.hora * C_MIN_POR_HORA); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_disponibilidad(v_m, v_x) {
@@ -2336,7 +2622,7 @@ function f_disponibilidad(v_m, v_x) {
 }
 function f_rendimiento(v_m, v_x) {
   let __r;
-  try { __r = (((v_m.hora <= 0) || (v_x.min_corriendo <= 0)) ? 0 : ((f_producidos(v_x) * v_x.ciclo_ideal) / (v_x.min_corriendo * 60))); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (((v_m.hora <= 0) || (v_x.min_corriendo <= 0)) ? 0 : ((f_producidos(v_x) * v_x.ciclo_ideal) / (v_x.min_corriendo * C_SEG_POR_MIN))); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   { const v_resultado = (__r && typeof __r === "object" && "ok" in __r) ? __r.v : __r;
     if (!(__r && __r.ok === false) && !((v_resultado >= 0))) throw new ContratoRoto("contrato roto: «rendimiento» asegura resultado >= 0"); }
   return __r;
@@ -2420,7 +2706,7 @@ function f_hacer(v_m, v_clave, v_mando) {
 }
 function f_mandar(v_m, v_x, v_mando) {
   let __r;
-  try { __r = (() => { const __t13 = v_mando; if (__t13 === "Arrancar") {  return (() => { const __t14 = v_x.estado; if (__t14 === "Corriendo") {  return v_m; } if ((__t14 && __t14.c === "Parada" && true)) {  return f_registrar(v_m, ({...v_x, estado: "Corriendo"}), "arranca"); } if ((__t14 && __t14.c === "Mantenimiento" && true)) {  return f_rechazar(v_m, v_x, "ArrancarEnMantenimiento"); } throw new Error("segun sin caso"); })(); } if ((__t13 && __t13.c === "Parar" && true)) { const v_mo = __t13.a[0]; return (() => { const __t15 = v_x.estado; if (__t15 === "Corriendo") {  return f_registrar(v_m, ({...v_x, estado: ({c: "Parada", a: [v_mo]})}), __unir("se para por ", f_nombre_motivo(v_mo))); } if ((__t15 && __t15.c === "Parada" && true)) { const v_actual = __t15.a[0]; return (__igual(v_actual, v_mo) ? f_rechazar(v_m, v_x, "MismoMotivo") : f_registrar(v_m, ({...v_x, estado: ({c: "Parada", a: [v_mo]})}), __unir("cambia el motivo de paro a ", f_nombre_motivo(v_mo)))); } if ((__t15 && __t15.c === "Mantenimiento" && true)) {  return f_rechazar(v_m, v_x, "PararEnMantenimiento"); } throw new Error("segun sin caso"); })(); } if ((__t13 && __t13.c === "Mandar" && true)) { const v_t = __t13.a[0]; return (() => { const __t16 = v_x.estado; if ((__t16 && __t16.c === "Mantenimiento" && true)) {  return f_rechazar(v_m, v_x, "YaEnMantenimiento"); } if ((__t16 === "Corriendo" || (__t16 && __t16.c === "Parada" && true))) {  return f_registrar(v_m, ({...v_x, estado: ({c: "Mantenimiento", a: [v_t]})}), __unir("entra a mantenimiento ", f_nombre_mantto(v_t))); } throw new Error("segun sin caso"); })(); } if (__t13 === "Terminar") {  return (() => { const __t17 = v_x.estado; if ((__t17 && __t17.c === "Mantenimiento" && true)) { const v_t = __t17.a[0]; return f_registrar(v_m, ({...v_x, estado: "Corriendo", husillo: 0}), __unir(__unir("termina mantenimiento ", f_nombre_mantto(v_t)), "; husillo en 0 h")); } if ((__t17 === "Corriendo" || (__t17 && __t17.c === "Parada" && true))) {  return f_rechazar(v_m, v_x, "SinMantenimiento"); } throw new Error("segun sin caso"); })(); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t13 = v_mando; if (__t13 === "Arrancar") {  return (() => { const __t14 = v_x.estado; if (__t14 === "Corriendo") {  return v_m; } if ((__t14 && __t14.c === "Parada" && true)) {  return f_registrar(v_m, ({...v_x, estado: "Corriendo"}), "arranca"); } if ((__t14 && __t14.c === "Mantenimiento" && true)) {  return f_rechazar(v_m, v_x, "ArrancarEnMantenimiento"); } throw new Error("segun sin caso"); })(); } if ((__t13 && __t13.c === "Parar" && true)) { const v_mo = __t13.a[0]; return (() => { const __t15 = v_x.estado; if (__t15 === "Corriendo") {  return f_registrar(v_m, ({...v_x, estado: ({c: "Parada", a: [v_mo]})}), __unir("se para por ", f_nombre_motivo(v_mo))); } if ((__t15 && __t15.c === "Parada" && true)) { const v_actual = __t15.a[0]; return (__igual(v_actual, v_mo) ? f_rechazar(v_m, v_x, "MismoMotivo") : f_registrar(v_m, ({...v_x, estado: ({c: "Parada", a: [v_mo]})}), __unir("cambia el motivo de paro a ", f_nombre_motivo(v_mo)))); } if ((__t15 && __t15.c === "Mantenimiento" && true)) {  return f_rechazar(v_m, v_x, "PararEnMantenimiento"); } throw new Error("segun sin caso"); })(); } if ((__t13 && __t13.c === "Mandar" && true)) { const v_t = __t13.a[0]; return (() => { const __t16 = v_x.estado; if ((__t16 && __t16.c === "Mantenimiento" && true)) {  return f_rechazar(v_m, v_x, "YaEnMantenimiento"); } if ((__t16 === "Corriendo" || (__t16 && __t16.c === "Parada" && true))) {  return f_registrar(v_m, ({...v_x, estado: ({c: "Mantenimiento", a: [v_t]})}), __unir("entra a mantenimiento ", f_nombre_mantto(v_t))); } throw new Error("segun sin caso"); })(); } if (__t13 === "Terminar") {  return (() => { const __t17 = v_x.estado; if ((__t17 && __t17.c === "Mantenimiento" && true)) { const v_t = __t17.a[0]; return f_registrar(v_m, ({...v_x, estado: "Corriendo", husillo: 0, leido: C_HOY}), __unir(__unir("termina mantenimiento ", f_nombre_mantto(v_t)), "; husillo en 0 h")); } if ((__t17 === "Corriendo" || (__t17 && __t17.c === "Parada" && true))) {  return f_rechazar(v_m, v_x, "SinMantenimiento"); } throw new Error("segun sin caso"); })(); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_rechazar(v_m, v_x, v_r) {
@@ -2515,7 +2801,7 @@ function f_panel(v_m) {
 }
 function f_ficha(v_m, v_x) {
   let __r;
-  try { __r = (() => { let v_px = (C_PANEL_X + 16); let v_y = (C_PLANO_Y + 56); let v_husillo_color = (f_vencida(v_x) ? C_ROJO : C_TINTA); let v_titulo = [({c: "Etiqueta", a: [v_px, v_y, v_x.clave, 20, 700, C_TINTA]}), ({c: "Etiqueta", a: [(v_px + 110), v_y, __unir(__unir(__unir("Línea ", v_x.linea), " · "), v_x.op), 12, 600, C_GRIS]}), ({c: "Etiqueta", a: [v_px, (v_y + 20), v_x.nombre, 11, 400, C_GRIS]}), ({c: "Caja", a: [v_px, (v_y + 30), (C_PANEL_ANCHO - 32), 26, 6, f_fondo_estado(v_x.estado)]}), ({c: "Etiqueta", a: [(v_px + 10), (v_y + 48), f_estado_largo(v_x.estado), 12, 700, f_color_estado(v_x.estado)]})]; let v_datos = [["Ciclo ideal", __unir(String(v_x.ciclo_ideal), " s/rin")], ["Ciclo real", __unir(String(v_x.ciclo_real), " s/rin")], ["Rines buenos", String(v_x.buenos)], ["Scrap", String(v_x.scrap)], ["Horas de husillo", __unir(__unir(__unir(String(v_x.husillo), " / "), String(v_x.limite)), " h")], ["Disponibilidad", f_pct_turno(v_m, f_disponibilidad(v_m, v_x))], ["Rendimiento", f_pct_turno(v_m, f_rendimiento(v_m, v_x))], ["Calidad", f_pct_turno(v_m, f_calidad(v_m, v_x))], ["OEE", f_pct_turno(v_m, f_oee(v_m, v_x))]]; let v_filas = ((v_datos).flatMap((v_par, v_k) => (true) ? [f_dato(v_px, ((v_y + 82) + (v_k * 22)), v_par, (__igual(v_k, 4) ? v_husillo_color : C_TINTA))] : [])).flat(); let v_vencido = (f_vencida(v_x) ? [({c: "Etiqueta", a: [v_px, (v_y + 290), "⚠ Mantenimiento preventivo vencido", 11, 700, C_ROJO]})] : []); return __unir(__unir(__unir(v_titulo, v_filas), v_vencido), f_botones_accion(v_x, v_px, (v_y + 306))); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_px = (C_PANEL_X + 16); let v_y = (C_PLANO_Y + 56); let v_husillo_color = (f_vencida(v_x) ? C_ROJO : C_TINTA); let v_titulo = [({c: "Etiqueta", a: [v_px, v_y, v_x.clave, 20, 700, C_TINTA]}), ({c: "Etiqueta", a: [(v_px + 110), v_y, __unir(__unir(__unir("Línea ", v_x.linea), " · "), v_x.op), 12, 600, C_GRIS]}), ({c: "Etiqueta", a: [v_px, (v_y + 20), v_x.nombre, 11, 400, C_GRIS]}), ({c: "Caja", a: [v_px, (v_y + 30), (C_PANEL_ANCHO - 32), 26, 6, f_fondo_estado(v_x.estado)]}), ({c: "Etiqueta", a: [(v_px + 10), (v_y + 48), f_estado_largo(v_x.estado), 12, 700, f_color_estado(v_x.estado)]})]; let v_datos = [["Ciclo ideal", __unir(String(v_x.ciclo_ideal), " s/rin")], ["Ciclo real", __unir(String(v_x.ciclo_real), " s/rin")], ["Rines buenos", String(v_x.buenos)], ["Scrap", String(v_x.scrap)], ["Horas de husillo", __unir(__unir(__unir(String(v_x.husillo), " / "), String(v_x.limite)), " h")], ["Disponibilidad", f_pct_turno(v_m, f_disponibilidad(v_m, v_x))], ["Rendimiento", f_pct_turno(v_m, f_rendimiento(v_m, v_x))], ["Calidad", f_pct_turno(v_m, f_calidad(v_m, v_x))], ["OEE", f_pct_turno(v_m, f_oee(v_m, v_x))]]; let v_filas = ((v_datos).flatMap((v_par, v_k) => (true) ? [f_dato(v_px, ((v_y + 82) + (v_k * 22)), v_par, (__igual(v_k, 4) ? v_husillo_color : C_TINTA))] : [])).flat(); let v_vencido = (f_vencida(v_x) ? [({c: "Etiqueta", a: [v_px, (v_y + 290), "⚠ Mantenimiento preventivo vencido", 11, 700, C_ROJO]})] : []); let v_lectura = (((C_HOY - v_x.leido) <= C_VIGENCIA_LECTURA) ? (() => { let v__ = v_x.husillo; return []; })() : (() => { let v__ = v_x.husillo; let v_dias = (C_HOY - v_x.leido); return [({c: "Etiqueta", a: [v_px, (v_y + 272), __unir(__unir("⚠ Lectura del contador de hace ", String(v_dias)), " días: vencida"), 11, 700, C_ROJO]})]; })()); return __unir(__unir(__unir(__unir(v_titulo, v_filas), v_lectura), v_vencido), f_botones_accion(v_x, v_px, (v_y + 306))); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_dato(v_px, v_y, v_par, v_color) {
@@ -2573,19 +2859,39 @@ function f_r_estado_al_empezar(v_m, v_maq) {
   try { __r = (() => { const __t31 = (v_m.fallas).filter((v_f) => (__igual(v_f.hora, v_m.hora) && __igual(v_f.clave, v_maq.clave))).map((v_f) => v_f.motivo); if ((Array.isArray(__t31) && __t31.length === 0)) {  return v_maq.estado; } if ((Array.isArray(__t31) && __t31.length >= 1 && true)) { const v_mo = __t31[0]; const v__ = __t31.slice(1); return (f_r_corre(v_maq.estado) ? ({c: "Parada", a: [v_mo]}) : v_maq.estado); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
+function f_r_horas(v_maq) {
+  let __r;
+  try { __r = v_maq.husillo; } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_r_lectura_vigente(v_maq) {
+  let __r;
+  try { __r = ((C_HOY - v_maq.leido) <= C_VIGENCIA_LECTURA); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_r_vencida(v_maq) {
+  let __r;
+  try { __r = ((!f_r_lectura_vigente(v_maq)) || f_r_pasa_limite(v_maq)); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_r_pasa_limite(v_maq) {
+  let __r;
+  try { __r = (((C_HOY - v_maq.leido) <= C_VIGENCIA_LECTURA) ? (() => { let v_horas = v_maq.husillo; return (v_horas > v_maq.limite); })() : (() => { let v__ = v_maq.husillo; v__ = (C_HOY - v_maq.leido); return true; })()); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
 function f_r_hora(v_m, v_maq) {
   let __r;
-  try { __r = (() => { let v_e0 = f_r_estado_al_empezar(v_m, v_maq); return (f_r_corre(v_e0) ? (() => { let v_hechos = Math.floor((3600 / v_maq.ciclo_real)); let v_factor = ((v_maq.husillo > v_maq.limite) ? 2 : 1); let v_malos = (Math.floor((v_hechos / v_maq.scrap_cada)) * v_factor); return ({...v_maq, estado: v_e0, buenos: (v_maq.buenos + (v_hechos - v_malos)), scrap: (v_maq.scrap + v_malos), husillo: (v_maq.husillo + 1), min_corriendo: (v_maq.min_corriendo + 60)}); })() : ({...v_maq, estado: v_e0, min_detenida: (v_maq.min_detenida + 60)})); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_e0 = f_r_estado_al_empezar(v_m, v_maq); return (f_r_corre(v_e0) ? (() => { let v_hechos = Math.floor(((C_SEG_POR_HORA * C_UNA_HORA) / v_maq.ciclo_real)); let v_factor = (f_r_vencida(v_maq) ? 2 : 1); let v_malos = (Math.floor((v_hechos / v_maq.scrap_cada)) * v_factor); let v_base = ({...v_maq, estado: v_e0, buenos: (v_maq.buenos + (v_hechos - v_malos)), scrap: (v_maq.scrap + v_malos), min_corriendo: (v_maq.min_corriendo + 60)}); return (((C_HOY - v_maq.leido) <= C_VIGENCIA_LECTURA) ? (() => { let v_horas = v_maq.husillo; return ({...v_base, husillo: (v_horas + 1)}); })() : (() => { let v__ = v_maq.husillo; v__ = (C_HOY - v_maq.leido); return v_base; })()); })() : ({...v_maq, estado: v_e0, min_detenida: (v_maq.min_detenida + 60)})); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_disp(v_m, v_maq) {
   let __r;
-  try { __r = ((v_m.hora < 1) ? 0 : (v_maq.min_corriendo / (v_m.hora * 60))); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = ((v_m.hora < 1) ? 0 : (v_maq.min_corriendo / (v_m.hora * C_MIN_POR_HORA))); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_rend(v_m, v_maq) {
   let __r;
-  try { __r = (((v_m.hora < 1) || __igual(v_maq.min_corriendo, 0)) ? 0 : (((v_maq.buenos + v_maq.scrap) * v_maq.ciclo_ideal) / (v_maq.min_corriendo * 60))); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (((v_m.hora < 1) || __igual(v_maq.min_corriendo, 0)) ? 0 : (((v_maq.buenos + v_maq.scrap) * v_maq.ciclo_ideal) / (v_maq.min_corriendo * C_SEG_POR_MIN))); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_cal(v_m, v_maq) {
@@ -2653,7 +2959,17 @@ function f_rechazado(v_m, v_clave, v_mando) {
   try { __r = (() => { let v_d = f_actualizar(v_m, ({c: "Hacer", a: [v_clave, v_mando]})); return (f_sin_cambio(v_m, v_d) && (!__igual(v_d.aviso, []))); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { hacer: f_hacer, actualizar: f_actualizar, calidad: f_calidad, minutos_turno: f_minutos_turno, r_parada: f_r_parada, nombre_mantto: f_nombre_mantto, panel: f_panel, flecha: f_flecha, texto_rechazo: f_texto_rechazo, r_estado_al_empezar: f_r_estado_al_empezar, tarjeta: f_tarjeta, scrap_de_hora: f_scrap_de_hora, r_mantto: f_r_mantto, producidos: f_producidos, r_otras: f_r_otras, r_por_ciento: f_r_por_ciento, r_cal: f_r_cal, avanzar: f_avanzar, sin_cambio: f_sin_cambio, mundo_inicial: f_mundo_inicial, plano: f_plano, estado_largo: f_estado_largo, colores_caja: f_colores_caja, nombre_motivo: f_nombre_motivo, fallas_de: f_fallas_de, color_estado: f_color_estado, r_primer_motivo: f_r_primer_motivo, indicador: f_indicador, rechazado: f_rechazado, producir: f_producir, mandar: f_mandar, disponibilidad: f_disponibilidad, dibujar: f_dibujar, dato: f_dato, tarjeta_de: f_tarjeta_de, r_color: f_r_color, reemplazar: f_reemplazar, leyenda: f_leyenda, registrar: f_registrar, fondo_estado: f_fondo_estado, linea: f_linea, oee_planta: f_oee_planta, pct_turno: f_pct_turno, junto: f_junto, vencida: f_vencida, oee: f_oee, r_maq: f_r_maq, terminados: f_terminados, maquinas_con: f_maquinas_con, bitacora: f_bitacora, ficha: f_ficha, encabezado: f_encabezado, correr: f_correr, maquina: f_maquina, r_hora: f_r_hora, rines_por_hora: f_rines_por_hora, nombre_corto: f_nombre_corto, boton: f_boton, detalle_estado: f_detalle_estado, botones_accion: f_botones_accion, estado_corto: f_estado_corto, r_rend: f_r_rend, rechazar: f_rechazar, r_disp: f_r_disp, r_oee: f_r_oee, mandos: f_mandos, r_texto_estado: f_r_texto_estado, r_corre: f_r_corre, con_falla: f_con_falla, avisos: f_avisos, renglon: f_renglon, panel_de: f_panel_de, rendimiento: f_rendimiento, pct: f_pct, constantes: { PLANO_X: C_PLANO_X, GRIS_CLARO: C_GRIS_CLARO, ACENTO: C_ACENTO, PLANO_Y: C_PLANO_Y, ANCHO: C_ANCHO, TINTA: C_TINTA, HORAS_TURNO: C_HORAS_TURNO, GRIS: C_GRIS, BOTON: C_BOTON, AZUL_SUAVE: C_AZUL_SUAVE, AZUL: C_AZUL, MAQ_ANCHO: C_MAQ_ANCHO, OSCURO: C_OSCURO, ALTO: C_ALTO, MAQ_X: C_MAQ_X, ROJO: C_ROJO, PANEL_ANCHO: C_PANEL_ANCHO, VERDE_SUAVE: C_VERDE_SUAVE, BITACORA_Y: C_BITACORA_Y, MAX_BITACORA: C_MAX_BITACORA, PLANO_ALTO: C_PLANO_ALTO, ROJO_SUAVE: C_ROJO_SUAVE, MAQ_ALTO: C_MAQ_ALTO, PLANO_ANCHO: C_PLANO_ANCHO, LINEA_B_Y: C_LINEA_B_Y, FONDO: C_FONDO, VERDE: C_VERDE, PANEL_X: C_PANEL_X, LINEA_A_Y: C_LINEA_A_Y, BLANCO: C_BLANCO, MAQ_PASO: C_MAQ_PASO }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
+function f_envejecer(v_m, v_edad, v_horas) {
+  let __r;
+  try { __r = ({...v_m, maquinas: (v_m.maquinas).map((v_maq) => f_leida_hace(v_maq, v_edad, v_horas))}); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_leida_hace(v_maq, v_edad, v_horas) {
+  let __r;
+  try { __r = ({clave: v_maq.clave, linea: v_maq.linea, op: v_maq.op, nombre: v_maq.nombre, ciclo_ideal: v_maq.ciclo_ideal, ciclo_real: v_maq.ciclo_real, scrap_cada: v_maq.scrap_cada, husillo: v_horas, leido: (C_HOY - v_edad), limite: v_maq.limite, estado: v_maq.estado, buenos: v_maq.buenos, scrap: v_maq.scrap, min_corriendo: v_maq.min_corriendo, min_detenida: v_maq.min_detenida}); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+const Xyn = { mandos: f_mandos, bitacora: f_bitacora, avanzar: f_avanzar, r_color: f_r_color, nombre_corto: f_nombre_corto, dibujar: f_dibujar, dato: f_dato, plano: f_plano, texto_rechazo: f_texto_rechazo, actualizar: f_actualizar, colores_caja: f_colores_caja, r_texto_estado: f_r_texto_estado, r_hora: f_r_hora, maquina: f_maquina, rendimiento: f_rendimiento, estado_largo: f_estado_largo, oee_planta: f_oee_planta, flecha: f_flecha, r_primer_motivo: f_r_primer_motivo, scrap_de_hora: f_scrap_de_hora, producidos: f_producidos, r_pasa_limite: f_r_pasa_limite, color_estado: f_color_estado, linea: f_linea, renglon: f_renglon, r_horas: f_r_horas, r_oee: f_r_oee, ficha: f_ficha, pct_turno: f_pct_turno, r_estado_al_empezar: f_r_estado_al_empezar, mundo_inicial: f_mundo_inicial, r_por_ciento: f_r_por_ciento, r_disp: f_r_disp, r_maq: f_r_maq, envejecer: f_envejecer, estado_corto: f_estado_corto, producir: f_producir, r_cal: f_r_cal, mandar: f_mandar, leida_hace: f_leida_hace, vencida: f_vencida, tarjeta: f_tarjeta, correr: f_correr, pct: f_pct, panel: f_panel, detalle_estado: f_detalle_estado, nombre_mantto: f_nombre_mantto, rechazado: f_rechazado, r_corre: f_r_corre, tarjeta_de: f_tarjeta_de, r_parada: f_r_parada, fallas_de: f_fallas_de, r_lectura_vigente: f_r_lectura_vigente, con_falla: f_con_falla, r_otras: f_r_otras, rechazar: f_rechazar, registrar: f_registrar, r_vencida: f_r_vencida, reemplazar: f_reemplazar, sin_cambio: f_sin_cambio, boton: f_boton, hacer: f_hacer, disponibilidad: f_disponibilidad, rines_por_hora: f_rines_por_hora, botones_accion: f_botones_accion, minutos_turno: f_minutos_turno, avisos: f_avisos, indicador: f_indicador, r_rend: f_r_rend, panel_de: f_panel_de, calidad: f_calidad, leyenda: f_leyenda, terminados: f_terminados, r_mantto: f_r_mantto, fondo_estado: f_fondo_estado, oee: f_oee, nombre_motivo: f_nombre_motivo, maquinas_con: f_maquinas_con, encabezado: f_encabezado, junto: f_junto, constantes: { VERDE: C_VERDE, MAQ_ANCHO: C_MAQ_ANCHO, MAQ_PASO: C_MAQ_PASO, LINEA_A_Y: C_LINEA_A_Y, LINEA_B_Y: C_LINEA_B_Y, HOY: C_HOY, BOTON: C_BOTON, PLANO_X: C_PLANO_X, PANEL_ANCHO: C_PANEL_ANCHO, SEG_POR_MIN: C_SEG_POR_MIN, GRIS_CLARO: C_GRIS_CLARO, ACENTO: C_ACENTO, MAX_BITACORA: C_MAX_BITACORA, PLANO_ALTO: C_PLANO_ALTO, ROJO: C_ROJO, VIGENCIA_LECTURA: C_VIGENCIA_LECTURA, PLANO_Y: C_PLANO_Y, MIN_POR_HORA: C_MIN_POR_HORA, OSCURO: C_OSCURO, UNA_HORA: C_UNA_HORA, ANCHO: C_ANCHO, SEG_POR_HORA: C_SEG_POR_HORA, ALTO: C_ALTO, HORAS_TURNO: C_HORAS_TURNO, MAQ_ALTO: C_MAQ_ALTO, PANEL_X: C_PANEL_X, ROJO_SUAVE: C_ROJO_SUAVE, PLANO_ANCHO: C_PLANO_ANCHO, BITACORA_Y: C_BITACORA_Y, GRIS: C_GRIS, BLANCO: C_BLANCO, FONDO: C_FONDO, TINTA: C_TINTA, AZUL: C_AZUL, MAQ_X: C_MAQ_X, AZUL_SUAVE: C_AZUL_SUAVE, VERDE_SUAVE: C_VERDE_SUAVE }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
 <script id="fuenteHo" type="text/plain">// Anfitrión genérico para módulos de Xyn con interfaz. No sabe nada de embarques:
 // pinta las figuras que devuelve dibujar, entrega como evento el valor que lleva la Zona donde se hizo clic
 // y guarda el modelo en el navegador para que los cambios sobrevivan a una recarga.
@@ -2716,6 +3032,12 @@ function __redondear(x, d) { const f = Math.pow(10, d); return Math.round(x * f)
 const C_ANCHO = 1240;
 const C_ALTO = 800;
 const C_HORAS_TURNO = 8;
+const C_SEG_POR_HORA = 3600;
+const C_SEG_POR_MIN = 60;
+const C_MIN_POR_HORA = 60;
+const C_UNA_HORA = 1;
+const C_HOY = 412;
+const C_VIGENCIA_LECTURA = 3;
 const C_MAX_BITACORA = 6;
 const C_PLANO_X = 20;
 const C_PLANO_Y = 130;
@@ -2747,7 +3069,7 @@ const C_BOTON = "#e4e8ec";
 function f_maquina(v_clave, v_linea, v_op, v_nombre, v_ideal, v_real, v_cada, v_husillo, v_limite) {
   if (!((((((v_ideal > 0) && (v_real >= v_ideal)) && (v_cada >= 2)) && (v_husillo >= 0)) && (v_limite > 0)))) throw new ContratoRoto("contrato roto: «maquina» requiere ideal > 0 y real >= ideal y cada >= 2 y husillo >= 0 y limite > 0");
   let __r;
-  try { __r = ({clave: v_clave, linea: v_linea, op: v_op, nombre: v_nombre, ciclo_ideal: v_ideal, ciclo_real: v_real, scrap_cada: v_cada, husillo: v_husillo, limite: v_limite, estado: "Corriendo", buenos: 0, scrap: 0, min_corriendo: 0, min_detenida: 0}); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = ({clave: v_clave, linea: v_linea, op: v_op, nombre: v_nombre, ciclo_ideal: v_ideal, ciclo_real: v_real, scrap_cada: v_cada, husillo: v_husillo, leido: C_HOY, limite: v_limite, estado: "Corriendo", buenos: 0, scrap: 0, min_corriendo: 0, min_detenida: 0}); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_mundo_inicial() {
@@ -2757,7 +3079,7 @@ function f_mundo_inicial() {
 }
 function f_vencida(v_x) {
   let __r;
-  try { __r = (v_x.husillo > v_x.limite); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (((C_HOY - v_x.leido) <= C_VIGENCIA_LECTURA) ? (() => { let v_horas = v_x.husillo; return (v_horas > v_x.limite); })() : (() => { let v__ = v_x.husillo; v__ = (C_HOY - v_x.leido); return true; })()); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_producidos(v_x) {
@@ -2768,7 +3090,7 @@ function f_producidos(v_x) {
 function f_rines_por_hora(v_x) {
   if (!((v_x.ciclo_real > 0))) throw new ContratoRoto("contrato roto: «rines_por_hora» requiere x.ciclo_real > 0");
   let __r;
-  try { __r = Math.floor((3600 / v_x.ciclo_real)); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = Math.floor(((C_SEG_POR_HORA * C_UNA_HORA) / v_x.ciclo_real)); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_scrap_de_hora(v_x, v_hechos) {
@@ -2779,7 +3101,7 @@ function f_scrap_de_hora(v_x, v_hechos) {
 }
 function f_producir(v_x) {
   let __r;
-  try { __r = (((__t1) => (__t1 === "Corriendo" || (__t1 && __t1.c === "Corriendo")))(v_x.estado) ? (() => { let v_hechos = f_rines_por_hora(v_x); let v_malos = f_scrap_de_hora(v_x, v_hechos); return ({...v_x, buenos: ((v_x.buenos + v_hechos) - v_malos), scrap: (v_x.scrap + v_malos), husillo: (v_x.husillo + 1), min_corriendo: (v_x.min_corriendo + 60)}); })() : ({...v_x, min_detenida: (v_x.min_detenida + 60)})); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (((__t1) => (__t1 === "Corriendo" || (__t1 && __t1.c === "Corriendo")))(v_x.estado) ? (() => { let v_hechos = f_rines_por_hora(v_x); let v_malos = f_scrap_de_hora(v_x, v_hechos); let v_corrida = ({...v_x, buenos: ((v_x.buenos + v_hechos) - v_malos), scrap: (v_x.scrap + v_malos), min_corriendo: (v_x.min_corriendo + (C_UNA_HORA * C_MIN_POR_HORA))}); return (((C_HOY - v_x.leido) <= C_VIGENCIA_LECTURA) ? (() => { let v_horas = v_x.husillo; return ({...v_corrida, husillo: (v_horas + C_UNA_HORA)}); })() : (() => { let v__ = v_x.husillo; v__ = (C_HOY - v_x.leido); return v_corrida; })()); })() : ({...v_x, min_detenida: (v_x.min_detenida + (C_UNA_HORA * C_MIN_POR_HORA))})); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   { const v_resultado = (__r && typeof __r === "object" && "ok" in __r) ? __r.v : __r;
     if (!(__r && __r.ok === false) && !(__igual((v_resultado.min_corriendo + v_resultado.min_detenida), ((v_x.min_corriendo + v_x.min_detenida) + 60)))) throw new ContratoRoto("contrato roto: «producir» asegura resultado.min_corriendo + resultado.min_detenida == x.min_corriendo + x.min_detenida + 60"); }
   return __r;
@@ -2796,7 +3118,7 @@ function f_con_falla(v_m, v_x) {
 }
 function f_minutos_turno(v_m) {
   let __r;
-  try { __r = (v_m.hora * 60); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (v_m.hora * C_MIN_POR_HORA); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_disponibilidad(v_m, v_x) {
@@ -2808,7 +3130,7 @@ function f_disponibilidad(v_m, v_x) {
 }
 function f_rendimiento(v_m, v_x) {
   let __r;
-  try { __r = (((v_m.hora <= 0) || (v_x.min_corriendo <= 0)) ? 0 : ((f_producidos(v_x) * v_x.ciclo_ideal) / (v_x.min_corriendo * 60))); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (((v_m.hora <= 0) || (v_x.min_corriendo <= 0)) ? 0 : ((f_producidos(v_x) * v_x.ciclo_ideal) / (v_x.min_corriendo * C_SEG_POR_MIN))); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   { const v_resultado = (__r && typeof __r === "object" && "ok" in __r) ? __r.v : __r;
     if (!(__r && __r.ok === false) && !((v_resultado >= 0))) throw new ContratoRoto("contrato roto: «rendimiento» asegura resultado >= 0"); }
   return __r;
@@ -2892,7 +3214,7 @@ function f_hacer(v_m, v_clave, v_mando) {
 }
 function f_mandar(v_m, v_x, v_mando) {
   let __r;
-  try { __r = (() => { const __t13 = v_mando; if (__t13 === "Arrancar") {  return (() => { const __t14 = v_x.estado; if (__t14 === "Corriendo") {  return v_m; } if ((__t14 && __t14.c === "Parada" && true)) {  return f_registrar(v_m, ({...v_x, estado: "Corriendo"}), "arranca"); } if ((__t14 && __t14.c === "Mantenimiento" && true)) {  return f_rechazar(v_m, v_x, "ArrancarEnMantenimiento"); } throw new Error("segun sin caso"); })(); } if ((__t13 && __t13.c === "Parar" && true)) { const v_mo = __t13.a[0]; return (() => { const __t15 = v_x.estado; if (__t15 === "Corriendo") {  return f_registrar(v_m, ({...v_x, estado: ({c: "Parada", a: [v_mo]})}), __unir("se para por ", f_nombre_motivo(v_mo))); } if ((__t15 && __t15.c === "Parada" && true)) { const v_actual = __t15.a[0]; return (__igual(v_actual, v_mo) ? f_rechazar(v_m, v_x, "MismoMotivo") : f_registrar(v_m, ({...v_x, estado: ({c: "Parada", a: [v_mo]})}), __unir("cambia el motivo de paro a ", f_nombre_motivo(v_mo)))); } if ((__t15 && __t15.c === "Mantenimiento" && true)) {  return f_rechazar(v_m, v_x, "PararEnMantenimiento"); } throw new Error("segun sin caso"); })(); } if ((__t13 && __t13.c === "Mandar" && true)) { const v_t = __t13.a[0]; return (() => { const __t16 = v_x.estado; if ((__t16 && __t16.c === "Mantenimiento" && true)) {  return f_rechazar(v_m, v_x, "YaEnMantenimiento"); } if ((__t16 === "Corriendo" || (__t16 && __t16.c === "Parada" && true))) {  return f_registrar(v_m, ({...v_x, estado: ({c: "Mantenimiento", a: [v_t]})}), __unir("entra a mantenimiento ", f_nombre_mantto(v_t))); } throw new Error("segun sin caso"); })(); } if (__t13 === "Terminar") {  return (() => { const __t17 = v_x.estado; if ((__t17 && __t17.c === "Mantenimiento" && true)) { const v_t = __t17.a[0]; return f_registrar(v_m, ({...v_x, estado: "Corriendo", husillo: 0}), __unir(__unir("termina mantenimiento ", f_nombre_mantto(v_t)), "; husillo en 0 h")); } if ((__t17 === "Corriendo" || (__t17 && __t17.c === "Parada" && true))) {  return f_rechazar(v_m, v_x, "SinMantenimiento"); } throw new Error("segun sin caso"); })(); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t13 = v_mando; if (__t13 === "Arrancar") {  return (() => { const __t14 = v_x.estado; if (__t14 === "Corriendo") {  return v_m; } if ((__t14 && __t14.c === "Parada" && true)) {  return f_registrar(v_m, ({...v_x, estado: "Corriendo"}), "arranca"); } if ((__t14 && __t14.c === "Mantenimiento" && true)) {  return f_rechazar(v_m, v_x, "ArrancarEnMantenimiento"); } throw new Error("segun sin caso"); })(); } if ((__t13 && __t13.c === "Parar" && true)) { const v_mo = __t13.a[0]; return (() => { const __t15 = v_x.estado; if (__t15 === "Corriendo") {  return f_registrar(v_m, ({...v_x, estado: ({c: "Parada", a: [v_mo]})}), __unir("se para por ", f_nombre_motivo(v_mo))); } if ((__t15 && __t15.c === "Parada" && true)) { const v_actual = __t15.a[0]; return (__igual(v_actual, v_mo) ? f_rechazar(v_m, v_x, "MismoMotivo") : f_registrar(v_m, ({...v_x, estado: ({c: "Parada", a: [v_mo]})}), __unir("cambia el motivo de paro a ", f_nombre_motivo(v_mo)))); } if ((__t15 && __t15.c === "Mantenimiento" && true)) {  return f_rechazar(v_m, v_x, "PararEnMantenimiento"); } throw new Error("segun sin caso"); })(); } if ((__t13 && __t13.c === "Mandar" && true)) { const v_t = __t13.a[0]; return (() => { const __t16 = v_x.estado; if ((__t16 && __t16.c === "Mantenimiento" && true)) {  return f_rechazar(v_m, v_x, "YaEnMantenimiento"); } if ((__t16 === "Corriendo" || (__t16 && __t16.c === "Parada" && true))) {  return f_registrar(v_m, ({...v_x, estado: ({c: "Mantenimiento", a: [v_t]})}), __unir("entra a mantenimiento ", f_nombre_mantto(v_t))); } throw new Error("segun sin caso"); })(); } if (__t13 === "Terminar") {  return (() => { const __t17 = v_x.estado; if ((__t17 && __t17.c === "Mantenimiento" && true)) { const v_t = __t17.a[0]; return f_registrar(v_m, ({...v_x, estado: "Corriendo", husillo: 0, leido: C_HOY}), __unir(__unir("termina mantenimiento ", f_nombre_mantto(v_t)), "; husillo en 0 h")); } if ((__t17 === "Corriendo" || (__t17 && __t17.c === "Parada" && true))) {  return f_rechazar(v_m, v_x, "SinMantenimiento"); } throw new Error("segun sin caso"); })(); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_rechazar(v_m, v_x, v_r) {
@@ -2987,7 +3309,7 @@ function f_panel(v_m) {
 }
 function f_ficha(v_m, v_x) {
   let __r;
-  try { __r = (() => { let v_px = (C_PANEL_X + 16); let v_y = (C_PLANO_Y + 56); let v_husillo_color = (f_vencida(v_x) ? C_ROJO : C_TINTA); let v_titulo = [({c: "Etiqueta", a: [v_px, v_y, v_x.clave, 20, 700, C_TINTA]}), ({c: "Etiqueta", a: [(v_px + 110), v_y, __unir(__unir(__unir("Línea ", v_x.linea), " · "), v_x.op), 12, 600, C_GRIS]}), ({c: "Etiqueta", a: [v_px, (v_y + 20), v_x.nombre, 11, 400, C_GRIS]}), ({c: "Caja", a: [v_px, (v_y + 30), (C_PANEL_ANCHO - 32), 26, 6, f_fondo_estado(v_x.estado)]}), ({c: "Etiqueta", a: [(v_px + 10), (v_y + 48), f_estado_largo(v_x.estado), 12, 700, f_color_estado(v_x.estado)]})]; let v_datos = [["Ciclo ideal", __unir(String(v_x.ciclo_ideal), " s/rin")], ["Ciclo real", __unir(String(v_x.ciclo_real), " s/rin")], ["Rines buenos", String(v_x.buenos)], ["Scrap", String(v_x.scrap)], ["Horas de husillo", __unir(__unir(__unir(String(v_x.husillo), " / "), String(v_x.limite)), " h")], ["Disponibilidad", f_pct_turno(v_m, f_disponibilidad(v_m, v_x))], ["Rendimiento", f_pct_turno(v_m, f_rendimiento(v_m, v_x))], ["Calidad", f_pct_turno(v_m, f_calidad(v_m, v_x))], ["OEE", f_pct_turno(v_m, f_oee(v_m, v_x))]]; let v_filas = ((v_datos).flatMap((v_par, v_k) => (true) ? [f_dato(v_px, ((v_y + 82) + (v_k * 22)), v_par, (__igual(v_k, 4) ? v_husillo_color : C_TINTA))] : [])).flat(); let v_vencido = (f_vencida(v_x) ? [({c: "Etiqueta", a: [v_px, (v_y + 290), "⚠ Mantenimiento preventivo vencido", 11, 700, C_ROJO]})] : []); return __unir(__unir(__unir(v_titulo, v_filas), v_vencido), f_botones_accion(v_x, v_px, (v_y + 306))); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_px = (C_PANEL_X + 16); let v_y = (C_PLANO_Y + 56); let v_husillo_color = (f_vencida(v_x) ? C_ROJO : C_TINTA); let v_titulo = [({c: "Etiqueta", a: [v_px, v_y, v_x.clave, 20, 700, C_TINTA]}), ({c: "Etiqueta", a: [(v_px + 110), v_y, __unir(__unir(__unir("Línea ", v_x.linea), " · "), v_x.op), 12, 600, C_GRIS]}), ({c: "Etiqueta", a: [v_px, (v_y + 20), v_x.nombre, 11, 400, C_GRIS]}), ({c: "Caja", a: [v_px, (v_y + 30), (C_PANEL_ANCHO - 32), 26, 6, f_fondo_estado(v_x.estado)]}), ({c: "Etiqueta", a: [(v_px + 10), (v_y + 48), f_estado_largo(v_x.estado), 12, 700, f_color_estado(v_x.estado)]})]; let v_datos = [["Ciclo ideal", __unir(String(v_x.ciclo_ideal), " s/rin")], ["Ciclo real", __unir(String(v_x.ciclo_real), " s/rin")], ["Rines buenos", String(v_x.buenos)], ["Scrap", String(v_x.scrap)], ["Horas de husillo", __unir(__unir(__unir(String(v_x.husillo), " / "), String(v_x.limite)), " h")], ["Disponibilidad", f_pct_turno(v_m, f_disponibilidad(v_m, v_x))], ["Rendimiento", f_pct_turno(v_m, f_rendimiento(v_m, v_x))], ["Calidad", f_pct_turno(v_m, f_calidad(v_m, v_x))], ["OEE", f_pct_turno(v_m, f_oee(v_m, v_x))]]; let v_filas = ((v_datos).flatMap((v_par, v_k) => (true) ? [f_dato(v_px, ((v_y + 82) + (v_k * 22)), v_par, (__igual(v_k, 4) ? v_husillo_color : C_TINTA))] : [])).flat(); let v_vencido = (f_vencida(v_x) ? [({c: "Etiqueta", a: [v_px, (v_y + 290), "⚠ Mantenimiento preventivo vencido", 11, 700, C_ROJO]})] : []); let v_lectura = (((C_HOY - v_x.leido) <= C_VIGENCIA_LECTURA) ? (() => { let v__ = v_x.husillo; return []; })() : (() => { let v__ = v_x.husillo; let v_dias = (C_HOY - v_x.leido); return [({c: "Etiqueta", a: [v_px, (v_y + 272), __unir(__unir("⚠ Lectura del contador de hace ", String(v_dias)), " días: vencida"), 11, 700, C_ROJO]})]; })()); return __unir(__unir(__unir(__unir(v_titulo, v_filas), v_lectura), v_vencido), f_botones_accion(v_x, v_px, (v_y + 306))); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_dato(v_px, v_y, v_par, v_color) {
@@ -3045,19 +3367,39 @@ function f_r_estado_al_empezar(v_m, v_maq) {
   try { __r = (() => { const __t31 = (v_m.fallas).filter((v_f) => (__igual(v_f.hora, v_m.hora) && __igual(v_f.clave, v_maq.clave))).map((v_f) => v_f.motivo); if ((Array.isArray(__t31) && __t31.length === 0)) {  return v_maq.estado; } if ((Array.isArray(__t31) && __t31.length >= 1 && true)) { const v_mo = __t31[0]; const v__ = __t31.slice(1); return (f_r_corre(v_maq.estado) ? ({c: "Parada", a: [v_mo]}) : v_maq.estado); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
+function f_r_horas(v_maq) {
+  let __r;
+  try { __r = v_maq.husillo; } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_r_lectura_vigente(v_maq) {
+  let __r;
+  try { __r = ((C_HOY - v_maq.leido) <= C_VIGENCIA_LECTURA); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_r_vencida(v_maq) {
+  let __r;
+  try { __r = ((!f_r_lectura_vigente(v_maq)) || f_r_pasa_limite(v_maq)); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_r_pasa_limite(v_maq) {
+  let __r;
+  try { __r = (((C_HOY - v_maq.leido) <= C_VIGENCIA_LECTURA) ? (() => { let v_horas = v_maq.husillo; return (v_horas > v_maq.limite); })() : (() => { let v__ = v_maq.husillo; v__ = (C_HOY - v_maq.leido); return true; })()); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
 function f_r_hora(v_m, v_maq) {
   let __r;
-  try { __r = (() => { let v_e0 = f_r_estado_al_empezar(v_m, v_maq); return (f_r_corre(v_e0) ? (() => { let v_hechos = Math.floor((3600 / v_maq.ciclo_real)); let v_factor = ((v_maq.husillo > v_maq.limite) ? 2 : 1); let v_malos = (Math.floor((v_hechos / v_maq.scrap_cada)) * v_factor); return ({...v_maq, estado: v_e0, buenos: (v_maq.buenos + (v_hechos - v_malos)), scrap: (v_maq.scrap + v_malos), husillo: (v_maq.husillo + 1), min_corriendo: (v_maq.min_corriendo + 60)}); })() : ({...v_maq, estado: v_e0, min_detenida: (v_maq.min_detenida + 60)})); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_e0 = f_r_estado_al_empezar(v_m, v_maq); return (f_r_corre(v_e0) ? (() => { let v_hechos = Math.floor(((C_SEG_POR_HORA * C_UNA_HORA) / v_maq.ciclo_real)); let v_factor = (f_r_vencida(v_maq) ? 2 : 1); let v_malos = (Math.floor((v_hechos / v_maq.scrap_cada)) * v_factor); let v_base = ({...v_maq, estado: v_e0, buenos: (v_maq.buenos + (v_hechos - v_malos)), scrap: (v_maq.scrap + v_malos), min_corriendo: (v_maq.min_corriendo + 60)}); return (((C_HOY - v_maq.leido) <= C_VIGENCIA_LECTURA) ? (() => { let v_horas = v_maq.husillo; return ({...v_base, husillo: (v_horas + 1)}); })() : (() => { let v__ = v_maq.husillo; v__ = (C_HOY - v_maq.leido); return v_base; })()); })() : ({...v_maq, estado: v_e0, min_detenida: (v_maq.min_detenida + 60)})); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_disp(v_m, v_maq) {
   let __r;
-  try { __r = ((v_m.hora < 1) ? 0 : (v_maq.min_corriendo / (v_m.hora * 60))); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = ((v_m.hora < 1) ? 0 : (v_maq.min_corriendo / (v_m.hora * C_MIN_POR_HORA))); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_rend(v_m, v_maq) {
   let __r;
-  try { __r = (((v_m.hora < 1) || __igual(v_maq.min_corriendo, 0)) ? 0 : (((v_maq.buenos + v_maq.scrap) * v_maq.ciclo_ideal) / (v_maq.min_corriendo * 60))); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (((v_m.hora < 1) || __igual(v_maq.min_corriendo, 0)) ? 0 : (((v_maq.buenos + v_maq.scrap) * v_maq.ciclo_ideal) / (v_maq.min_corriendo * C_SEG_POR_MIN))); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_cal(v_m, v_maq) {
@@ -3125,7 +3467,17 @@ function f_rechazado(v_m, v_clave, v_mando) {
   try { __r = (() => { let v_d = f_actualizar(v_m, ({c: "Hacer", a: [v_clave, v_mando]})); return (f_sin_cambio(v_m, v_d) && (!__igual(v_d.aviso, []))); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { hacer: f_hacer, actualizar: f_actualizar, calidad: f_calidad, minutos_turno: f_minutos_turno, r_parada: f_r_parada, nombre_mantto: f_nombre_mantto, panel: f_panel, flecha: f_flecha, texto_rechazo: f_texto_rechazo, r_estado_al_empezar: f_r_estado_al_empezar, tarjeta: f_tarjeta, scrap_de_hora: f_scrap_de_hora, r_mantto: f_r_mantto, producidos: f_producidos, r_otras: f_r_otras, r_por_ciento: f_r_por_ciento, r_cal: f_r_cal, avanzar: f_avanzar, sin_cambio: f_sin_cambio, mundo_inicial: f_mundo_inicial, plano: f_plano, estado_largo: f_estado_largo, colores_caja: f_colores_caja, nombre_motivo: f_nombre_motivo, fallas_de: f_fallas_de, color_estado: f_color_estado, r_primer_motivo: f_r_primer_motivo, indicador: f_indicador, rechazado: f_rechazado, producir: f_producir, mandar: f_mandar, disponibilidad: f_disponibilidad, dibujar: f_dibujar, dato: f_dato, tarjeta_de: f_tarjeta_de, r_color: f_r_color, reemplazar: f_reemplazar, leyenda: f_leyenda, registrar: f_registrar, fondo_estado: f_fondo_estado, linea: f_linea, oee_planta: f_oee_planta, pct_turno: f_pct_turno, junto: f_junto, vencida: f_vencida, oee: f_oee, r_maq: f_r_maq, terminados: f_terminados, maquinas_con: f_maquinas_con, bitacora: f_bitacora, ficha: f_ficha, encabezado: f_encabezado, correr: f_correr, maquina: f_maquina, r_hora: f_r_hora, rines_por_hora: f_rines_por_hora, nombre_corto: f_nombre_corto, boton: f_boton, detalle_estado: f_detalle_estado, botones_accion: f_botones_accion, estado_corto: f_estado_corto, r_rend: f_r_rend, rechazar: f_rechazar, r_disp: f_r_disp, r_oee: f_r_oee, mandos: f_mandos, r_texto_estado: f_r_texto_estado, r_corre: f_r_corre, con_falla: f_con_falla, avisos: f_avisos, renglon: f_renglon, panel_de: f_panel_de, rendimiento: f_rendimiento, pct: f_pct, constantes: { PLANO_X: C_PLANO_X, GRIS_CLARO: C_GRIS_CLARO, ACENTO: C_ACENTO, PLANO_Y: C_PLANO_Y, ANCHO: C_ANCHO, TINTA: C_TINTA, HORAS_TURNO: C_HORAS_TURNO, GRIS: C_GRIS, BOTON: C_BOTON, AZUL_SUAVE: C_AZUL_SUAVE, AZUL: C_AZUL, MAQ_ANCHO: C_MAQ_ANCHO, OSCURO: C_OSCURO, ALTO: C_ALTO, MAQ_X: C_MAQ_X, ROJO: C_ROJO, PANEL_ANCHO: C_PANEL_ANCHO, VERDE_SUAVE: C_VERDE_SUAVE, BITACORA_Y: C_BITACORA_Y, MAX_BITACORA: C_MAX_BITACORA, PLANO_ALTO: C_PLANO_ALTO, ROJO_SUAVE: C_ROJO_SUAVE, MAQ_ALTO: C_MAQ_ALTO, PLANO_ANCHO: C_PLANO_ANCHO, LINEA_B_Y: C_LINEA_B_Y, FONDO: C_FONDO, VERDE: C_VERDE, PANEL_X: C_PANEL_X, LINEA_A_Y: C_LINEA_A_Y, BLANCO: C_BLANCO, MAQ_PASO: C_MAQ_PASO }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
+function f_envejecer(v_m, v_edad, v_horas) {
+  let __r;
+  try { __r = ({...v_m, maquinas: (v_m.maquinas).map((v_maq) => f_leida_hace(v_maq, v_edad, v_horas))}); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_leida_hace(v_maq, v_edad, v_horas) {
+  let __r;
+  try { __r = ({clave: v_maq.clave, linea: v_maq.linea, op: v_maq.op, nombre: v_maq.nombre, ciclo_ideal: v_maq.ciclo_ideal, ciclo_real: v_maq.ciclo_real, scrap_cada: v_maq.scrap_cada, husillo: v_horas, leido: (C_HOY - v_edad), limite: v_maq.limite, estado: v_maq.estado, buenos: v_maq.buenos, scrap: v_maq.scrap, min_corriendo: v_maq.min_corriendo, min_detenida: v_maq.min_detenida}); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+const Xyn = { mandos: f_mandos, bitacora: f_bitacora, avanzar: f_avanzar, r_color: f_r_color, nombre_corto: f_nombre_corto, dibujar: f_dibujar, dato: f_dato, plano: f_plano, texto_rechazo: f_texto_rechazo, actualizar: f_actualizar, colores_caja: f_colores_caja, r_texto_estado: f_r_texto_estado, r_hora: f_r_hora, maquina: f_maquina, rendimiento: f_rendimiento, estado_largo: f_estado_largo, oee_planta: f_oee_planta, flecha: f_flecha, r_primer_motivo: f_r_primer_motivo, scrap_de_hora: f_scrap_de_hora, producidos: f_producidos, r_pasa_limite: f_r_pasa_limite, color_estado: f_color_estado, linea: f_linea, renglon: f_renglon, r_horas: f_r_horas, r_oee: f_r_oee, ficha: f_ficha, pct_turno: f_pct_turno, r_estado_al_empezar: f_r_estado_al_empezar, mundo_inicial: f_mundo_inicial, r_por_ciento: f_r_por_ciento, r_disp: f_r_disp, r_maq: f_r_maq, envejecer: f_envejecer, estado_corto: f_estado_corto, producir: f_producir, r_cal: f_r_cal, mandar: f_mandar, leida_hace: f_leida_hace, vencida: f_vencida, tarjeta: f_tarjeta, correr: f_correr, pct: f_pct, panel: f_panel, detalle_estado: f_detalle_estado, nombre_mantto: f_nombre_mantto, rechazado: f_rechazado, r_corre: f_r_corre, tarjeta_de: f_tarjeta_de, r_parada: f_r_parada, fallas_de: f_fallas_de, r_lectura_vigente: f_r_lectura_vigente, con_falla: f_con_falla, r_otras: f_r_otras, rechazar: f_rechazar, registrar: f_registrar, r_vencida: f_r_vencida, reemplazar: f_reemplazar, sin_cambio: f_sin_cambio, boton: f_boton, hacer: f_hacer, disponibilidad: f_disponibilidad, rines_por_hora: f_rines_por_hora, botones_accion: f_botones_accion, minutos_turno: f_minutos_turno, avisos: f_avisos, indicador: f_indicador, r_rend: f_r_rend, panel_de: f_panel_de, calidad: f_calidad, leyenda: f_leyenda, terminados: f_terminados, r_mantto: f_r_mantto, fondo_estado: f_fondo_estado, oee: f_oee, nombre_motivo: f_nombre_motivo, maquinas_con: f_maquinas_con, encabezado: f_encabezado, junto: f_junto, constantes: { VERDE: C_VERDE, MAQ_ANCHO: C_MAQ_ANCHO, MAQ_PASO: C_MAQ_PASO, LINEA_A_Y: C_LINEA_A_Y, LINEA_B_Y: C_LINEA_B_Y, HOY: C_HOY, BOTON: C_BOTON, PLANO_X: C_PLANO_X, PANEL_ANCHO: C_PANEL_ANCHO, SEG_POR_MIN: C_SEG_POR_MIN, GRIS_CLARO: C_GRIS_CLARO, ACENTO: C_ACENTO, MAX_BITACORA: C_MAX_BITACORA, PLANO_ALTO: C_PLANO_ALTO, ROJO: C_ROJO, VIGENCIA_LECTURA: C_VIGENCIA_LECTURA, PLANO_Y: C_PLANO_Y, MIN_POR_HORA: C_MIN_POR_HORA, OSCURO: C_OSCURO, UNA_HORA: C_UNA_HORA, ANCHO: C_ANCHO, SEG_POR_HORA: C_SEG_POR_HORA, ALTO: C_ALTO, HORAS_TURNO: C_HORAS_TURNO, MAQ_ALTO: C_MAQ_ALTO, PANEL_X: C_PANEL_X, ROJO_SUAVE: C_ROJO_SUAVE, PLANO_ANCHO: C_PLANO_ANCHO, BITACORA_Y: C_BITACORA_Y, GRIS: C_GRIS, BLANCO: C_BLANCO, FONDO: C_FONDO, TINTA: C_TINTA, AZUL: C_AZUL, MAQ_X: C_MAQ_X, AZUL_SUAVE: C_AZUL_SUAVE, VERDE_SUAVE: C_VERDE_SUAVE }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
 </script>
 <script>
 {

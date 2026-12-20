@@ -107,6 +107,26 @@ footer{padding:36px 0 48px;color:var(--soft);font-size:14px}
 # Siete reglas sobre dos tablas; los hallazgos se agrupan por dueño y se pueden marcar como revisados.
 # pruebas: materiales_base, proveedores_base, normalizar, hallazgos_de, indice_de
 # Funciones para comparar con otra implementación: hallazgos() e indice(), sin parámetros (usan los datos de la especificación).
+#
+# CAMBIOS con la guía 9.36 (detalle en notas.md):
+# - Unidades: precio en pesos/ud, entrega en dias, índice en pct; constantes PRECIO_FALTA y ENTREGA_FALTA.
+# - Origen: precio y entrega son reportados (los da el proveedor); de ahí salen Revision.falta,
+#   Mundo.pagina y el índice, marcados reportado.
+# - Sin vigencia, sin fechas, sin reloj ni cuenta/regresa: la herramienta no guarda cuándo se dio un dato.
+# - Error real arreglado: la ficha decía «38.5 pesos» en vez de pesos por la unidad del material.
+
+# ---- unidades (guía 9.36, «Unidades de medida»)
+# pesos: dinero. dias: duración (el tiempo de entrega). ud: la unidad de medida propia de cada material
+# (PZA, KG, M, LT o la que traiga el registro); el precio es pesos por esa unidad, por eso pesos/ud.
+# pct: el índice de calidad, en porcentaje.
+# No hay fechas: ningún dato de esta herramienta dice cuándo pasó algo (ver notas.md).
+unidad pesos, dias, ud, pct
+
+# Reglas de negocio con su unidad. La especificación dice que un precio o un tiempo de entrega de 0
+# quiere decir que el dato falta; esas dos marcas viven aquí, cada una medida en lo que mide su campo.
+constante PRECIO_FALTA: Flotante pesos/ud = 0
+constante ENTREGA_FALTA: Flotante dias = 0
+constante CIEN_PCT: Flotante pct = 100
 
 constante ANCHO: Flotante = 1240
 constante ALTO: Flotante = 800
@@ -137,14 +157,16 @@ constante COLOR_MEDIA: Texto = "#d68910"
 constante COLOR_BAJA: Texto = "#2f6fb3"
 constante VERDE: Texto = "#2e8b57"
 
+# precio y entrega los da el proveedor (o quien da de alta el material copiándolos de su cotización):
+# nadie en planta los midió, por eso son «reportado» (guía 9.36, «De dónde viene un número»).
 tipo Material = {
     clave: Texto,
     descripcion: Texto,
     unidad: Texto,
     proveedor: Texto,
     parte: Texto,
-    precio: Flotante,
-    entrega: Flotante,
+    precio: Flotante pesos/ud reportado,
+    entrega: Flotante dias reportado,
     dueno: Texto,
     estado: Texto,
 }
@@ -154,8 +176,9 @@ tipo Proveedor = { codigo: Texto, nombre: Texto, estado: Texto }
 # Lo que se entrega para comparar: regla, clave (material o proveedor), campo, otro, severidad y dueño.
 tipo Hallazgo = { regla: Flotante, clave: Texto, campo: Texto, otro: Texto, severidad: Texto, dueno: Texto }
 
-# Un campo de la regla 1: su nombre, si falta y la severidad que da.
-tipo Revision = { campo: Texto, falta: Bool, severidad: Texto }
+# Un campo de la regla 1: su nombre, si falta y la severidad que da. «falta» se decide con el precio y el
+# tiempo de entrega, que son reportados, así que la afirmación también lo es.
+tipo Revision = { campo: Texto, falta: Bool reportado, severidad: Texto }
 
 tipo Conteo = { alta: Flotante, media: Flotante, baja: Flotante }
 
@@ -177,7 +200,9 @@ tipo Mundo = {
     elegido: Lista[Hallazgo],
     revisados: Lista[Hallazgo],
     ver_revisados: Bool,
-    pagina: Flotante,
+    # Reportado: el número de páginas sale de cuántos hallazgos hay, y la regla 1 los cuenta con el precio
+    # y el tiempo de entrega reportados; acotar la página a ese número le pasa el origen (ver notas.md).
+    pagina: Flotante reportado,
     aviso: Lista[Texto],
 }
 
@@ -204,7 +229,7 @@ fn proveedores_base() -> Lista[Proveedor]
         Proveedor { codigo: "PRV-08", nombre: "Empaques  Linares", estado: "Activo" },
     ]
 
-fn mat(clave: Texto, descripcion: Texto, unidad: Texto, proveedor: Texto, parte: Texto, precio: Flotante, entrega: Flotante, dueno: Texto, estado: Texto) -> Material
+fn mat(clave: Texto, descripcion: Texto, unidad: Texto, proveedor: Texto, parte: Texto, precio: Flotante pesos/ud reportado, entrega: Flotante dias reportado, dueno: Texto, estado: Texto) -> Material
     efectos: ninguno
 =
     Material {
@@ -303,8 +328,8 @@ fn revisiones(mt: Material) -> Lista[Revision]
         Revision { campo: "proveedor", falta: mt.proveedor == "", severidad: "Alta" },
         Revision { campo: "parte del proveedor", falta: mt.parte == "", severidad: "Media" },
         Revision { campo: "dueño", falta: mt.dueno == "", severidad: "Media" },
-        Revision { campo: "precio", falta: mt.precio == 0, severidad: "Alta" },
-        Revision { campo: "tiempo de entrega", falta: mt.entrega == 0, severidad: "Media" },
+        Revision { campo: "precio", falta: mt.precio == PRECIO_FALTA, severidad: "Alta" },
+        Revision { campo: "tiempo de entrega", falta: mt.entrega == ENTREGA_FALTA, severidad: "Media" },
     ]
 
 fn regla1(ms: Lista[Material]) -> Lista[Hallazgo]
@@ -428,15 +453,17 @@ fn con_hallazgo(hs: Lista[Hallazgo], clave: Texto) -> Bool
     alguna([h.regla != 7 y (h.clave == clave o ((h.regla == 3 o h.regla == 4) y h.otro == clave)) para h en hs])
 
 # Sin materiales el índice es 0 (la especificación no dice; ver notas.md).
-fn indice_de(ms: Lista[Material], ps: Lista[Proveedor]) -> Flotante
+# En porcentaje (pct) y reportado: es el número con el que el equipo decide cuánto falta limpiar, y la
+# regla 1 lo calcula con el precio y el tiempo de entrega que dio el proveedor.
+fn indice_de(ms: Lista[Material], ps: Lista[Proveedor]) -> Flotante pct reportado
     efectos: ninguno
     asegura: resultado >= 0 y resultado <= 100
 =
     hs = hallazgos_de(ms, ps)
     limpios = largo([mt para mt en ms si no con_hallazgo(hs, mt.clave)])
-    si largo(ms) == 0 entonces 0 sino limpios / largo(ms) * 100
+    si largo(ms) == 0 entonces 0 sino limpios / largo(ms) * CIEN_PCT
 
-fn indice() -> Flotante
+fn indice() -> Flotante pct reportado
     efectos: ninguno
 =
     indice_de(materiales_base(), proveedores_base())
@@ -609,10 +636,21 @@ fn citado(t: Texto) -> Texto
 =
     "«" ++ t ++ "»"
 
-fn numero_o_falta(x: Flotante, unidad: Texto) -> Texto
+# CAMBIO (guía 9.36): antes una sola función numero_o_falta(x, unidad: Texto) escribía los dos números
+# con la unidad que le pasaran, y el precio salía como «38.5 pesos». El precio es pesos por la unidad del
+# material: «38.5 pesos» por un kilo de placa no se lee igual que por una pieza. Con la unidad en el
+# campo, el compilador rechaza «pesos» junto al precio; ahora sale «38.5 pesos/KG». Una función por
+# campo, para que la unidad escrita quede junto al número y el compilador la revise.
+fn texto_precio(mt: Material) -> Texto
     efectos: ninguno
 =
-    si x == 0 entonces "0 (falta)" sino texto(x) ++ unidad
+    u = si mt.unidad == "" entonces "ud" sino mt.unidad
+    si mt.precio == PRECIO_FALTA entonces "0 (falta)" sino texto(mt.precio) ++ " pesos/" ++ u
+
+fn texto_entrega(mt: Material) -> Texto
+    efectos: ninguno
+=
+    si mt.entrega == ENTREGA_FALTA entonces "0 (falta)" sino texto(mt.entrega) ++ " días"
 
 fn ficha_material(mt: Material) -> Lista[Texto]
     efectos: ninguno
@@ -623,8 +661,8 @@ fn ficha_material(mt: Material) -> Lista[Texto]
         "Unidad: " ++ citado(mt.unidad),
         "Proveedor: " ++ citado(mt.proveedor),
         "Parte del proveedor: " ++ citado(mt.parte),
-        "Precio: " ++ numero_o_falta(mt.precio, " pesos"),
-        "Tiempo de entrega: " ++ numero_o_falta(mt.entrega, " días"),
+        "Precio: " ++ texto_precio(mt),
+        "Tiempo de entrega: " ++ texto_entrega(mt),
         "Dueño: " ++ citado(mt.dueno),
         "Estado: " ++ mt.estado,
     ]
@@ -1365,6 +1403,31 @@ propiedad "regla 1: los campos Media de un material salen en el orden de la espe
                  (si c entonces "" sino "AN-1"), 5, (si e entonces 0 sino 7), (si d entonces "" sino "Compras"), "Activo")
         nombres = ["descripción", "unidad", "parte del proveedor", "dueño", "tiempo de entrega"]
         [h.campo para h en hallazgos_de([mt], proveedores_base()) si h.regla == 1] == [x para x, falta en nombres, [a, b, c, d, e] si falta]
+
+# ================================================================ unidades y origen (guía 9.36)
+
+# NUEVA: el precio es pesos por la unidad de cada material, no pesos sueltos. Antes la ficha decía
+# «38.5 pesos» para un kilo de placa y «4.2 pesos» para una pieza de tornillo, sin decir de qué.
+propiedad "a mano: la ficha escribe el precio en pesos por la unidad del material y la entrega en días"
+    ms = materiales_base()
+    ts = aplanar([ficha_material(mt) para mt en ms])
+    (alguna([t == "Precio: 38.5 pesos/KG" para t en ts]) y
+     alguna([t == "Precio: 4.2 pesos/PZA" para t en ts]) y
+     alguna([t == "Precio: 55 pesos/M" para t en ts]) y
+     alguna([t == "Precio: 0.6 pesos/pza" para t en ts]) y
+     alguna([t == "Tiempo de entrega: 21 días" para t en ts]) y
+     alguna([t == "Tiempo de entrega: 0 (falta)" para t en ts]) y
+     no alguna([t == "Precio: 38.5 pesos" para t en ts]))
+
+# NUEVA: con cualquier material, el precio sale junto a su unidad (o «ud» si la unidad está vacía) y un
+# precio de 0 sale como dato que falta, igual que en la regla 1.
+propiedad "el precio de cualquier material sale con su unidad, y un 0 sale como dato que falta"
+    para todo mt: Material
+        ts = ficha_material(mt)
+        unidad_txt = si mt.unidad == "" entonces "ud" sino mt.unidad
+        esperado = si mt.precio == 0 entonces "Precio: 0 (falta)" sino "Precio: " ++ texto(mt.precio) ++ " pesos/" ++ unidad_txt
+        falta_r1 = alguna([h.campo == "precio" para h en hallazgos_de([mt], [])])
+        alguna([t == esperado para t en ts]) y falta_r1 == (mt.precio == 0)
 </script>
 <script id="fuenteDe" type="text/plain"># register: produktion
 # numeros: flotante
@@ -1373,6 +1436,26 @@ propiedad "regla 1: los campos Media de un material salen en el orden de la espe
 # Siete reglas sobre dos tablas; los hallazgos se agrupan por dueño y se pueden marcar como revisados.
 # pruebas: materiales_base, proveedores_base, normalizar, hallazgos_de, indice_de
 # Funciones para comparar con otra implementación: hallazgos() e indice(), sin parámetros (usan los datos de la especificación).
+#
+# CAMBIOS con la guía 9.36 (detalle en notas.md):
+# - Unidades: precio en pesos/ud, entrega en dias, índice en pct; constantes PRECIO_FALTA y ENTREGA_FALTA.
+# - Origen: precio y entrega son reportados (los da el proveedor); de ahí salen Revision.falta,
+#   Mundo.pagina y el índice, marcados reportado.
+# - Sin vigencia, sin fechas, sin reloj ni cuenta/regresa: la herramienta no guarda cuándo se dio un dato.
+# - Error real arreglado: la ficha decía «38.5 pesos» en vez de pesos por la unidad del material.
+
+# ---- unidades (guía 9.36, «Unidades de medida»)
+# pesos: dinero. dias: duración (el tiempo de entrega). ud: la unidad de medida propia de cada material
+# (PZA, KG, M, LT o la que traiga el registro); el precio es pesos por esa unidad, por eso pesos/ud.
+# pct: el índice de calidad, en porcentaje.
+# No hay fechas: ningún dato de esta herramienta dice cuándo pasó algo (ver notas.md).
+unidad pesos, tage, ud, pct
+
+# Reglas de negocio con su unidad. La especificación dice que un precio o un tiempo de entrega de 0
+# quiere decir que el dato falta; esas dos marcas viven aquí, cada una medida en lo que mide su campo.
+konstante PRECIO_FALTA: Gleitkomma pesos/ud = 0
+konstante ENTREGA_FALTA: Gleitkomma tage = 0
+konstante CIEN_PCT: Gleitkomma pct = 100
 
 konstante ANCHO: Gleitkomma = 1240
 konstante ALTO: Gleitkomma = 800
@@ -1403,14 +1486,16 @@ konstante COLOR_MEDIA: Text = "#d68910"
 konstante COLOR_BAJA: Text = "#2f6fb3"
 konstante VERDE: Text = "#2e8b57"
 
+# precio y entrega los da el proveedor (o quien da de alta el material copiándolos de su cotización):
+# nadie en planta los midió, por eso son «reportado» (guía 9.36, «De dónde viene un número»).
 typ Material = {
     clave: Text,
     descripcion: Text,
     unidad: Text,
     proveedor: Text,
     parte: Text,
-    precio: Gleitkomma,
-    entrega: Gleitkomma,
+    precio: Gleitkomma pesos/ud gemeldet,
+    entrega: Gleitkomma tage gemeldet,
     dueno: Text,
     estado: Text,
 }
@@ -1420,8 +1505,9 @@ typ Proveedor = { codigo: Text, nombre: Text, estado: Text }
 # Lo que se entrega para comparar: regla, clave (material o proveedor), campo, otro, severidad y dueño.
 typ Hallazgo = { regla: Gleitkomma, clave: Text, campo: Text, otro: Text, severidad: Text, dueno: Text }
 
-# Un campo de la regla 1: su nombre, si falta y la severidad que da.
-typ Revision = { campo: Text, falta: Wahrheit, severidad: Text }
+# Un campo de la regla 1: su nombre, si falta y la severidad que da. «falta» se decide con el precio y el
+# tiempo de entrega, que son reportados, así que la afirmación también lo es.
+typ Revision = { campo: Text, falta: Wahrheit gemeldet, severidad: Text }
 
 typ Conteo = { alta: Gleitkomma, media: Gleitkomma, baja: Gleitkomma }
 
@@ -1443,7 +1529,9 @@ typ Mundo = {
     elegido: Liste[Hallazgo],
     revisados: Liste[Hallazgo],
     ver_revisados: Wahrheit,
-    pagina: Gleitkomma,
+    # Reportado: el número de páginas sale de cuántos hallazgos hay, y la regla 1 los cuenta con el precio
+    # y el tiempo de entrega reportados; acotar la página a ese número le pasa el origen (ver notas.md).
+    pagina: Gleitkomma gemeldet,
     aviso: Liste[Text],
 }
 
@@ -1470,7 +1558,7 @@ fn proveedores_base() -> Liste[Proveedor]
         Proveedor { codigo: "PRV-08", nombre: "Empaques  Linares", estado: "Activo" },
     ]
 
-fn mat(clave: Text, descripcion: Text, unidad: Text, proveedor: Text, parte: Text, precio: Gleitkomma, entrega: Gleitkomma, dueno: Text, estado: Text) -> Material
+fn mat(clave: Text, descripcion: Text, unidad: Text, proveedor: Text, parte: Text, precio: Gleitkomma pesos/ud gemeldet, entrega: Gleitkomma tage gemeldet, dueno: Text, estado: Text) -> Material
     effekte: keine
 =
     Material {
@@ -1569,8 +1657,8 @@ fn revisiones(mt: Material) -> Liste[Revision]
         Revision { campo: "proveedor", falta: mt.proveedor == "", severidad: "Alta" },
         Revision { campo: "parte del proveedor", falta: mt.parte == "", severidad: "Media" },
         Revision { campo: "dueño", falta: mt.dueno == "", severidad: "Media" },
-        Revision { campo: "precio", falta: mt.precio == 0, severidad: "Alta" },
-        Revision { campo: "tiempo de entrega", falta: mt.entrega == 0, severidad: "Media" },
+        Revision { campo: "precio", falta: mt.precio == PRECIO_FALTA, severidad: "Alta" },
+        Revision { campo: "tiempo de entrega", falta: mt.entrega == ENTREGA_FALTA, severidad: "Media" },
     ]
 
 fn regla1(ms: Liste[Material]) -> Liste[Hallazgo]
@@ -1694,15 +1782,17 @@ fn con_hallazgo(hs: Liste[Hallazgo], clave: Text) -> Wahrheit
     irgendeine([h.regla != 7 und (h.clave == clave oder ((h.regla == 3 oder h.regla == 4) und h.otro == clave)) für h in hs])
 
 # Sin materiales el índice es 0 (la especificación no dice; ver notas.md).
-fn indice_de(ms: Liste[Material], ps: Liste[Proveedor]) -> Gleitkomma
+# En porcentaje (pct) y reportado: es el número con el que el equipo decide cuánto falta limpiar, y la
+# regla 1 lo calcula con el precio y el tiempo de entrega que dio el proveedor.
+fn indice_de(ms: Liste[Material], ps: Liste[Proveedor]) -> Gleitkomma pct gemeldet
     effekte: keine
     sichert: ergebnis >= 0 und ergebnis <= 100
 =
     hs = hallazgos_de(ms, ps)
     limpios = länge([mt für mt in ms wenn nicht con_hallazgo(hs, mt.clave)])
-    wenn länge(ms) == 0 dann 0 sonst limpios / länge(ms) * 100
+    wenn länge(ms) == 0 dann 0 sonst limpios / länge(ms) * CIEN_PCT
 
-fn indice() -> Gleitkomma
+fn indice() -> Gleitkomma pct gemeldet
     effekte: keine
 =
     indice_de(materiales_base(), proveedores_base())
@@ -1875,10 +1965,21 @@ fn citado(t: Text) -> Text
 =
     "«" ++ t ++ "»"
 
-fn numero_o_falta(x: Gleitkomma, unidad: Text) -> Text
+# CAMBIO (guía 9.36): antes una sola función numero_o_falta(x, unidad: Texto) escribía los dos números
+# con la unidad que le pasaran, y el precio salía como «38.5 pesos». El precio es pesos por la unidad del
+# material: «38.5 pesos» por un kilo de placa no se lee igual que por una pieza. Con la unidad en el
+# campo, el compilador rechaza «pesos» junto al precio; ahora sale «38.5 pesos/KG». Una función por
+# campo, para que la unidad escrita quede junto al número y el compilador la revise.
+fn texto_precio(mt: Material) -> Text
     effekte: keine
 =
-    wenn x == 0 dann "0 (falta)" sonst text(x) ++ unidad
+    u = wenn mt.unidad == "" dann "ud" sonst mt.unidad
+    wenn mt.precio == PRECIO_FALTA dann "0 (falta)" sonst text(mt.precio) ++ " pesos/" ++ u
+
+fn texto_entrega(mt: Material) -> Text
+    effekte: keine
+=
+    wenn mt.entrega == ENTREGA_FALTA dann "0 (falta)" sonst text(mt.entrega) ++ " días"
 
 fn ficha_material(mt: Material) -> Liste[Text]
     effekte: keine
@@ -1889,8 +1990,8 @@ fn ficha_material(mt: Material) -> Liste[Text]
         "Unidad: " ++ citado(mt.unidad),
         "Proveedor: " ++ citado(mt.proveedor),
         "Parte del proveedor: " ++ citado(mt.parte),
-        "Precio: " ++ numero_o_falta(mt.precio, " pesos"),
-        "Tiempo de entrega: " ++ numero_o_falta(mt.entrega, " días"),
+        "Precio: " ++ texto_precio(mt),
+        "Tiempo de entrega: " ++ texto_entrega(mt),
         "Dueño: " ++ citado(mt.dueno),
         "Estado: " ++ mt.estado,
     ]
@@ -2518,8 +2619,8 @@ eigenschaft "la página muestra a lo más 14 renglones, todos pasan los filtros,
         m = correr(mundo_inicial(), r)
         hs = elegibles(m)
         todos = [h für h in r_todos(m.materiales, m.proveedores) wenn r_pasa(m, h)]
-        desde = (m.pagina - 1) * 14
-        esperado = länge(todos) - desde
+        ab = (m.pagina - 1) * 14
+        esperado = länge(todos) - ab
         (länge(hs) <= 14 und jede([r_pasa(m, h) für h in hs]) und r_ordenada(hs) und
          länge(hs) == min(14, max(0, esperado)))
 
@@ -2631,6 +2732,31 @@ eigenschaft "regla 1: los campos Media de un material salen en el orden de la es
                  (wenn c dann "" sonst "AN-1"), 5, (wenn e dann 0 sonst 7), (wenn d dann "" sonst "Compras"), "Activo")
         nombres = ["descripción", "unidad", "parte del proveedor", "dueño", "tiempo de entrega"]
         [h.campo für h in hallazgos_de([mt], proveedores_base()) wenn h.regla == 1] == [x für x, falta in nombres, [a, b, c, d, e] wenn falta]
+
+# ================================================================ unidades y origen (guía 9.36)
+
+# NUEVA: el precio es pesos por la unidad de cada material, no pesos sueltos. Antes la ficha decía
+# «38.5 pesos» para un kilo de placa y «4.2 pesos» para una pieza de tornillo, sin decir de qué.
+eigenschaft "a mano: la ficha escribe el precio en pesos por la unidad del material y la entrega en días"
+    ms = materiales_base()
+    ts = abflachen([ficha_material(mt) für mt in ms])
+    (irgendeine([t == "Precio: 38.5 pesos/KG" für t in ts]) und
+     irgendeine([t == "Precio: 4.2 pesos/PZA" für t in ts]) und
+     irgendeine([t == "Precio: 55 pesos/M" für t in ts]) und
+     irgendeine([t == "Precio: 0.6 pesos/pza" für t in ts]) und
+     irgendeine([t == "Tiempo de entrega: 21 días" für t in ts]) und
+     irgendeine([t == "Tiempo de entrega: 0 (falta)" für t in ts]) und
+     nicht irgendeine([t == "Precio: 38.5 pesos" für t in ts]))
+
+# NUEVA: con cualquier material, el precio sale junto a su unidad (o «ud» si la unidad está vacía) y un
+# precio de 0 sale como dato que falta, igual que en la regla 1.
+eigenschaft "el precio de cualquier material sale con su unidad, y un 0 sale como dato que falta"
+    für alle mt: Material
+        ts = ficha_material(mt)
+        unidad_txt = wenn mt.unidad == "" dann "ud" sonst mt.unidad
+        esperado = wenn mt.precio == 0 dann "Precio: 0 (falta)" sonst "Precio: " ++ text(mt.precio) ++ " pesos/" ++ unidad_txt
+        falta_r1 = irgendeine([h.campo == "precio" für h in hallazgos_de([mt], [])])
+        irgendeine([t == esperado für t in ts]) und falta_r1 == (mt.precio == 0)
 </script>
 <script id="fuenteJs" type="text/plain">"use strict";
 const __host = { mostrar: (t) => console.log(t) };
@@ -2642,6 +2768,9 @@ function __unir(a, b) { return Array.isArray(a) ? a.concat(b) : a + b; }
 function __ultimos(l, n) { return n > 0 ? l.slice(-n) : []; }
 function __cmpClaves(a, b) { for (let i = 0; i < a.length; i++) { if (a[i] < b[i]) return -1; if (a[i] > b[i]) return 1; } return 0; }
 function __redondear(x, d) { const f = Math.pow(10, d); return Math.round(x * f) / f; }
+const C_PRECIO_FALTA = 0;
+const C_ENTREGA_FALTA = 0;
+const C_CIEN_PCT = 100;
 const C_ANCHO = 1240;
 const C_ALTO = 800;
 const C_POR_PAGINA = 14;
@@ -2715,7 +2844,7 @@ function f_hallazgo(v_regla, v_clave, v_campo, v_otro, v_severidad, v_dueno) {
 }
 function f_revisiones(v_mt) {
   let __r;
-  try { __r = [({campo: "descripción", falta: __igual(v_mt.descripcion, ""), severidad: "Media"}), ({campo: "unidad", falta: __igual(v_mt.unidad, ""), severidad: "Media"}), ({campo: "proveedor", falta: __igual(v_mt.proveedor, ""), severidad: "Alta"}), ({campo: "parte del proveedor", falta: __igual(v_mt.parte, ""), severidad: "Media"}), ({campo: "dueño", falta: __igual(v_mt.dueno, ""), severidad: "Media"}), ({campo: "precio", falta: __igual(v_mt.precio, 0), severidad: "Alta"}), ({campo: "tiempo de entrega", falta: __igual(v_mt.entrega, 0), severidad: "Media"})]; } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = [({campo: "descripción", falta: __igual(v_mt.descripcion, ""), severidad: "Media"}), ({campo: "unidad", falta: __igual(v_mt.unidad, ""), severidad: "Media"}), ({campo: "proveedor", falta: __igual(v_mt.proveedor, ""), severidad: "Alta"}), ({campo: "parte del proveedor", falta: __igual(v_mt.parte, ""), severidad: "Media"}), ({campo: "dueño", falta: __igual(v_mt.dueno, ""), severidad: "Media"}), ({campo: "precio", falta: __igual(v_mt.precio, C_PRECIO_FALTA), severidad: "Alta"}), ({campo: "tiempo de entrega", falta: __igual(v_mt.entrega, C_ENTREGA_FALTA), severidad: "Media"})]; } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_regla1(v_ms) {
@@ -2805,7 +2934,7 @@ function f_con_hallazgo(v_hs, v_clave) {
 }
 function f_indice_de(v_ms, v_ps) {
   let __r;
-  try { __r = (() => { let v_hs = f_hallazgos_de(v_ms, v_ps); let v_limpios = ((v_ms).filter((v_mt) => (!f_con_hallazgo(v_hs, v_mt.clave))).map((v_mt) => v_mt)).length; return (__igual((v_ms).length, 0) ? 0 : ((v_limpios / (v_ms).length) * 100)); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_hs = f_hallazgos_de(v_ms, v_ps); let v_limpios = ((v_ms).filter((v_mt) => (!f_con_hallazgo(v_hs, v_mt.clave))).map((v_mt) => v_mt)).length; return (__igual((v_ms).length, 0) ? 0 : ((v_limpios / (v_ms).length) * C_CIEN_PCT)); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   { const v_resultado = (__r && typeof __r === "object" && "ok" in __r) ? __r.v : __r;
     if (!(__r && __r.ok === false) && !(((v_resultado >= 0) && (v_resultado <= 100)))) throw new ContratoRoto("contrato roto: «indice_de» asegura resultado >= 0 y resultado <= 100"); }
   return __r;
@@ -2922,14 +3051,19 @@ function f_citado(v_t) {
   try { __r = __unir(__unir("«", v_t), "»"); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-function f_numero_o_falta(v_x, v_unidad) {
+function f_texto_precio(v_mt) {
   let __r;
-  try { __r = (__igual(v_x, 0) ? "0 (falta)" : __unir(String(v_x), v_unidad)); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_u = (__igual(v_mt.unidad, "") ? "ud" : v_mt.unidad); return (__igual(v_mt.precio, C_PRECIO_FALTA) ? "0 (falta)" : __unir(__unir(String(v_mt.precio), " pesos/"), v_u)); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_texto_entrega(v_mt) {
+  let __r;
+  try { __r = (__igual(v_mt.entrega, C_ENTREGA_FALTA) ? "0 (falta)" : __unir(String(v_mt.entrega), " días")); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_ficha_material(v_mt) {
   let __r;
-  try { __r = [__unir("Material ", v_mt.clave), __unir("Descripción: ", f_citado(v_mt.descripcion)), __unir("Unidad: ", f_citado(v_mt.unidad)), __unir("Proveedor: ", f_citado(v_mt.proveedor)), __unir("Parte del proveedor: ", f_citado(v_mt.parte)), __unir("Precio: ", f_numero_o_falta(v_mt.precio, " pesos")), __unir("Tiempo de entrega: ", f_numero_o_falta(v_mt.entrega, " días")), __unir("Dueño: ", f_citado(v_mt.dueno)), __unir("Estado: ", v_mt.estado)]; } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = [__unir("Material ", v_mt.clave), __unir("Descripción: ", f_citado(v_mt.descripcion)), __unir("Unidad: ", f_citado(v_mt.unidad)), __unir("Proveedor: ", f_citado(v_mt.proveedor)), __unir("Parte del proveedor: ", f_citado(v_mt.parte)), __unir("Precio: ", f_texto_precio(v_mt)), __unir("Tiempo de entrega: ", f_texto_entrega(v_mt)), __unir("Dueño: ", f_citado(v_mt.dueno)), __unir("Estado: ", v_mt.estado)]; } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_ficha_proveedor(v_p) {
@@ -3167,7 +3301,7 @@ function f_r_mundo(v_ms, v_ps) {
   try { __r = ({...f_mundo_inicial(), materiales: v_ms, proveedores: v_ps}); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { hallazgos: f_hallazgos, normalizar: f_normalizar, indice: f_indice, r_otras: f_r_otras, r_todos: f_r_todos, r_dueno: f_r_dueno, elegir: f_elegir, r_tocado: f_r_tocado, hallazgo: f_hallazgo, renglon: f_renglon, detalle: f_detalle, duenos: f_duenos, r_un_decimal: f_r_un_decimal, paginas: f_paginas, ajustar: f_ajustar, encabezado: f_encabezado, r_repetidos: f_r_repetidos, visibles: f_visibles, revisiones: f_revisiones, r_esta: f_r_esta, indice_de: f_indice_de, r_si: f_r_si, ficha_proveedor: f_ficha_proveedor, r_pasa: f_r_pasa, nombre_regla: f_nombre_regla, avisar: f_avisar, r_ordenada: f_r_ordenada, posible_duplicado: f_posible_duplicado, proveedores_base: f_proveedores_base, r_h: f_r_h, filtrar_sev: f_filtrar_sev, pasa: f_pasa, elegibles: f_elegibles, r_palabras: f_r_palabras, citado: f_citado, hallazgos_m: f_hallazgos_m, cerca: f_cerca, rango_severidad: f_rango_severidad, dibujar: f_dibujar, regla7: f_regla7, rango_campo: f_rango_campo, boton: f_boton, panel: f_panel, filtros: f_filtros, correr: f_correr, r_mundo: f_r_mundo, regla2: f_regla2, r_de_regla: f_r_de_regla, revisado: f_revisado, panel_hallazgo: f_panel_hallazgo, r_campo: f_r_campo, mat: f_mat, regla6: f_regla6, r_pares: f_r_pares, actualizar: f_actualizar, r_normalizado: f_r_normalizado, regla4: f_regla4, r_cuantos: f_r_cuantos, r_pendientes: f_r_pendientes, color_sev: f_color_sev, ficha_material: f_ficha_material, numero_o_falta: f_numero_o_falta, pendientes: f_pendientes, filtrar_dueno: f_filtrar_dueno, r_veces: f_r_veces, renglones: f_renglones, texto_conteo: f_texto_conteo, indicador: f_indicador, r_en_orden: f_r_en_orden, un_decimal: f_un_decimal, duplicado_seguro: f_duplicado_seguro, cambiar_revisado: f_cambiar_revisado, ficha: f_ficha, resumen: f_resumen, r_sev: f_r_sev, severidades: f_severidades, contar: f_contar, opcion: f_opcion, regla3: f_regla3, unidad_valida: f_unidad_valida, existe: f_existe, r_mismos: f_r_mismos, texto_filtros: f_texto_filtros, fila_resumen: f_fila_resumen, avisos: f_avisos, materiales_base: f_materiales_base, dueno_de: f_dueno_de, regla5: f_regla5, r_vacios: f_r_vacios, mundo_inicial: f_mundo_inicial, lista: f_lista, regla1: f_regla1, r_codigos: f_r_codigos, r_indice: f_r_indice, con_hallazgo: f_con_hallazgo, r_seguro: f_r_seguro, junto: f_junto, bloqueado: f_bloqueado, hallazgos_de: f_hallazgos_de, constantes: { RENGLON_Y: C_RENGLON_Y, COLOR_ALTA: C_COLOR_ALTA, BLANCO: C_BLANCO, FILTROS_X: C_FILTROS_X, DETALLE_X: C_DETALLE_X, DETALLE_ANCHO: C_DETALLE_ANCHO, GRIS: C_GRIS, TINTA: C_TINTA, FONDO: C_FONDO, ANCHO: C_ANCHO, COLOR_BAJA: C_COLOR_BAJA, ACENTO: C_ACENTO, LISTA_X: C_LISTA_X, COLOR_MEDIA: C_COLOR_MEDIA, FILTROS_ANCHO: C_FILTROS_ANCHO, VERDE: C_VERDE, ROJO_SUAVE: C_ROJO_SUAVE, GRIS_CLARO: C_GRIS_CLARO, LISTA_ANCHO: C_LISTA_ANCHO, POR_PAGINA: C_POR_PAGINA, RENGLON_ALTO: C_RENGLON_ALTO, ELEGIDO: C_ELEGIDO, PANEL_Y: C_PANEL_Y, ALTO: C_ALTO, BOTON: C_BOTON, OSCURO: C_OSCURO }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
+const Xyn = { severidades: f_severidades, r_de_regla: f_r_de_regla, correr: f_correr, r_tocado: f_r_tocado, r_mismos: f_r_mismos, r_h: f_r_h, regla3: f_regla3, r_palabras: f_r_palabras, r_otras: f_r_otras, regla7: f_regla7, renglon: f_renglon, indice: f_indice, r_pendientes: f_r_pendientes, r_sev: f_r_sev, un_decimal: f_un_decimal, rango_campo: f_rango_campo, r_cuantos: f_r_cuantos, boton: f_boton, pendientes: f_pendientes, actualizar: f_actualizar, r_repetidos: f_r_repetidos, bloqueado: f_bloqueado, cerca: f_cerca, normalizar: f_normalizar, revisiones: f_revisiones, hallazgos_m: f_hallazgos_m, hallazgo: f_hallazgo, existe: f_existe, rango_severidad: f_rango_severidad, r_indice: f_r_indice, hallazgos_de: f_hallazgos_de, ficha_proveedor: f_ficha_proveedor, avisos: f_avisos, r_todos: f_r_todos, nombre_regla: f_nombre_regla, r_mundo: f_r_mundo, unidad_valida: f_unidad_valida, r_ordenada: f_r_ordenada, color_sev: f_color_sev, regla1: f_regla1, junto: f_junto, r_un_decimal: f_r_un_decimal, dibujar: f_dibujar, r_codigos: f_r_codigos, contar: f_contar, dueno_de: f_dueno_de, mundo_inicial: f_mundo_inicial, r_veces: f_r_veces, texto_conteo: f_texto_conteo, duenos: f_duenos, regla6: f_regla6, indice_de: f_indice_de, ajustar: f_ajustar, filtros: f_filtros, elegibles: f_elegibles, r_seguro: f_r_seguro, duplicado_seguro: f_duplicado_seguro, ficha_material: f_ficha_material, r_campo: f_r_campo, opcion: f_opcion, r_normalizado: f_r_normalizado, texto_precio: f_texto_precio, texto_filtros: f_texto_filtros, indicador: f_indicador, hallazgos: f_hallazgos, regla4: f_regla4, fila_resumen: f_fila_resumen, r_vacios: f_r_vacios, proveedores_base: f_proveedores_base, regla2: f_regla2, regla5: f_regla5, con_hallazgo: f_con_hallazgo, avisar: f_avisar, r_en_orden: f_r_en_orden, texto_entrega: f_texto_entrega, pasa: f_pasa, panel_hallazgo: f_panel_hallazgo, detalle: f_detalle, elegir: f_elegir, r_si: f_r_si, mat: f_mat, r_esta: f_r_esta, encabezado: f_encabezado, materiales_base: f_materiales_base, r_pares: f_r_pares, renglones: f_renglones, ficha: f_ficha, posible_duplicado: f_posible_duplicado, revisado: f_revisado, visibles: f_visibles, cambiar_revisado: f_cambiar_revisado, paginas: f_paginas, r_dueno: f_r_dueno, r_pasa: f_r_pasa, panel: f_panel, lista: f_lista, filtrar_sev: f_filtrar_sev, resumen: f_resumen, filtrar_dueno: f_filtrar_dueno, citado: f_citado, constantes: { ENTREGA_FALTA: C_ENTREGA_FALTA, LISTA_ANCHO: C_LISTA_ANCHO, OSCURO: C_OSCURO, COLOR_BAJA: C_COLOR_BAJA, ROJO_SUAVE: C_ROJO_SUAVE, GRIS_CLARO: C_GRIS_CLARO, PANEL_Y: C_PANEL_Y, DETALLE_X: C_DETALLE_X, FILTROS_ANCHO: C_FILTROS_ANCHO, ANCHO: C_ANCHO, DETALLE_ANCHO: C_DETALLE_ANCHO, POR_PAGINA: C_POR_PAGINA, FONDO: C_FONDO, LISTA_X: C_LISTA_X, BLANCO: C_BLANCO, FILTROS_X: C_FILTROS_X, BOTON: C_BOTON, COLOR_MEDIA: C_COLOR_MEDIA, ELEGIDO: C_ELEGIDO, TINTA: C_TINTA, GRIS: C_GRIS, ACENTO: C_ACENTO, VERDE: C_VERDE, CIEN_PCT: C_CIEN_PCT, RENGLON_ALTO: C_RENGLON_ALTO, ALTO: C_ALTO, COLOR_ALTA: C_COLOR_ALTA, PRECIO_FALTA: C_PRECIO_FALTA, RENGLON_Y: C_RENGLON_Y }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
 <script id="fuenteHo" type="text/plain">// Anfitrión genérico para módulos de Xyn con interfaz. No sabe nada de embarques:
 // pinta las figuras que devuelve dibujar, entrega como evento el valor que lleva la Zona donde se hizo clic
 // y guarda el modelo en el navegador para que los cambios sobrevivan a una recarga.
@@ -3227,6 +3361,9 @@ function __unir(a, b) { return Array.isArray(a) ? a.concat(b) : a + b; }
 function __ultimos(l, n) { return n > 0 ? l.slice(-n) : []; }
 function __cmpClaves(a, b) { for (let i = 0; i < a.length; i++) { if (a[i] < b[i]) return -1; if (a[i] > b[i]) return 1; } return 0; }
 function __redondear(x, d) { const f = Math.pow(10, d); return Math.round(x * f) / f; }
+const C_PRECIO_FALTA = 0;
+const C_ENTREGA_FALTA = 0;
+const C_CIEN_PCT = 100;
 const C_ANCHO = 1240;
 const C_ALTO = 800;
 const C_POR_PAGINA = 14;
@@ -3300,7 +3437,7 @@ function f_hallazgo(v_regla, v_clave, v_campo, v_otro, v_severidad, v_dueno) {
 }
 function f_revisiones(v_mt) {
   let __r;
-  try { __r = [({campo: "descripción", falta: __igual(v_mt.descripcion, ""), severidad: "Media"}), ({campo: "unidad", falta: __igual(v_mt.unidad, ""), severidad: "Media"}), ({campo: "proveedor", falta: __igual(v_mt.proveedor, ""), severidad: "Alta"}), ({campo: "parte del proveedor", falta: __igual(v_mt.parte, ""), severidad: "Media"}), ({campo: "dueño", falta: __igual(v_mt.dueno, ""), severidad: "Media"}), ({campo: "precio", falta: __igual(v_mt.precio, 0), severidad: "Alta"}), ({campo: "tiempo de entrega", falta: __igual(v_mt.entrega, 0), severidad: "Media"})]; } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = [({campo: "descripción", falta: __igual(v_mt.descripcion, ""), severidad: "Media"}), ({campo: "unidad", falta: __igual(v_mt.unidad, ""), severidad: "Media"}), ({campo: "proveedor", falta: __igual(v_mt.proveedor, ""), severidad: "Alta"}), ({campo: "parte del proveedor", falta: __igual(v_mt.parte, ""), severidad: "Media"}), ({campo: "dueño", falta: __igual(v_mt.dueno, ""), severidad: "Media"}), ({campo: "precio", falta: __igual(v_mt.precio, C_PRECIO_FALTA), severidad: "Alta"}), ({campo: "tiempo de entrega", falta: __igual(v_mt.entrega, C_ENTREGA_FALTA), severidad: "Media"})]; } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_regla1(v_ms) {
@@ -3390,7 +3527,7 @@ function f_con_hallazgo(v_hs, v_clave) {
 }
 function f_indice_de(v_ms, v_ps) {
   let __r;
-  try { __r = (() => { let v_hs = f_hallazgos_de(v_ms, v_ps); let v_limpios = ((v_ms).filter((v_mt) => (!f_con_hallazgo(v_hs, v_mt.clave))).map((v_mt) => v_mt)).length; return (__igual((v_ms).length, 0) ? 0 : ((v_limpios / (v_ms).length) * 100)); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_hs = f_hallazgos_de(v_ms, v_ps); let v_limpios = ((v_ms).filter((v_mt) => (!f_con_hallazgo(v_hs, v_mt.clave))).map((v_mt) => v_mt)).length; return (__igual((v_ms).length, 0) ? 0 : ((v_limpios / (v_ms).length) * C_CIEN_PCT)); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   { const v_resultado = (__r && typeof __r === "object" && "ok" in __r) ? __r.v : __r;
     if (!(__r && __r.ok === false) && !(((v_resultado >= 0) && (v_resultado <= 100)))) throw new ContratoRoto("contrato roto: «indice_de» asegura resultado >= 0 y resultado <= 100"); }
   return __r;
@@ -3507,14 +3644,19 @@ function f_citado(v_t) {
   try { __r = __unir(__unir("«", v_t), "»"); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-function f_numero_o_falta(v_x, v_unidad) {
+function f_texto_precio(v_mt) {
   let __r;
-  try { __r = (__igual(v_x, 0) ? "0 (falta)" : __unir(String(v_x), v_unidad)); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_u = (__igual(v_mt.unidad, "") ? "ud" : v_mt.unidad); return (__igual(v_mt.precio, C_PRECIO_FALTA) ? "0 (falta)" : __unir(__unir(String(v_mt.precio), " pesos/"), v_u)); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_texto_entrega(v_mt) {
+  let __r;
+  try { __r = (__igual(v_mt.entrega, C_ENTREGA_FALTA) ? "0 (falta)" : __unir(String(v_mt.entrega), " días")); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_ficha_material(v_mt) {
   let __r;
-  try { __r = [__unir("Material ", v_mt.clave), __unir("Descripción: ", f_citado(v_mt.descripcion)), __unir("Unidad: ", f_citado(v_mt.unidad)), __unir("Proveedor: ", f_citado(v_mt.proveedor)), __unir("Parte del proveedor: ", f_citado(v_mt.parte)), __unir("Precio: ", f_numero_o_falta(v_mt.precio, " pesos")), __unir("Tiempo de entrega: ", f_numero_o_falta(v_mt.entrega, " días")), __unir("Dueño: ", f_citado(v_mt.dueno)), __unir("Estado: ", v_mt.estado)]; } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = [__unir("Material ", v_mt.clave), __unir("Descripción: ", f_citado(v_mt.descripcion)), __unir("Unidad: ", f_citado(v_mt.unidad)), __unir("Proveedor: ", f_citado(v_mt.proveedor)), __unir("Parte del proveedor: ", f_citado(v_mt.parte)), __unir("Precio: ", f_texto_precio(v_mt)), __unir("Tiempo de entrega: ", f_texto_entrega(v_mt)), __unir("Dueño: ", f_citado(v_mt.dueno)), __unir("Estado: ", v_mt.estado)]; } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_ficha_proveedor(v_p) {
@@ -3752,7 +3894,7 @@ function f_r_mundo(v_ms, v_ps) {
   try { __r = ({...f_mundo_inicial(), materiales: v_ms, proveedores: v_ps}); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { hallazgos: f_hallazgos, normalizar: f_normalizar, indice: f_indice, r_otras: f_r_otras, r_todos: f_r_todos, r_dueno: f_r_dueno, elegir: f_elegir, r_tocado: f_r_tocado, hallazgo: f_hallazgo, renglon: f_renglon, detalle: f_detalle, duenos: f_duenos, r_un_decimal: f_r_un_decimal, paginas: f_paginas, ajustar: f_ajustar, encabezado: f_encabezado, r_repetidos: f_r_repetidos, visibles: f_visibles, revisiones: f_revisiones, r_esta: f_r_esta, indice_de: f_indice_de, r_si: f_r_si, ficha_proveedor: f_ficha_proveedor, r_pasa: f_r_pasa, nombre_regla: f_nombre_regla, avisar: f_avisar, r_ordenada: f_r_ordenada, posible_duplicado: f_posible_duplicado, proveedores_base: f_proveedores_base, r_h: f_r_h, filtrar_sev: f_filtrar_sev, pasa: f_pasa, elegibles: f_elegibles, r_palabras: f_r_palabras, citado: f_citado, hallazgos_m: f_hallazgos_m, cerca: f_cerca, rango_severidad: f_rango_severidad, dibujar: f_dibujar, regla7: f_regla7, rango_campo: f_rango_campo, boton: f_boton, panel: f_panel, filtros: f_filtros, correr: f_correr, r_mundo: f_r_mundo, regla2: f_regla2, r_de_regla: f_r_de_regla, revisado: f_revisado, panel_hallazgo: f_panel_hallazgo, r_campo: f_r_campo, mat: f_mat, regla6: f_regla6, r_pares: f_r_pares, actualizar: f_actualizar, r_normalizado: f_r_normalizado, regla4: f_regla4, r_cuantos: f_r_cuantos, r_pendientes: f_r_pendientes, color_sev: f_color_sev, ficha_material: f_ficha_material, numero_o_falta: f_numero_o_falta, pendientes: f_pendientes, filtrar_dueno: f_filtrar_dueno, r_veces: f_r_veces, renglones: f_renglones, texto_conteo: f_texto_conteo, indicador: f_indicador, r_en_orden: f_r_en_orden, un_decimal: f_un_decimal, duplicado_seguro: f_duplicado_seguro, cambiar_revisado: f_cambiar_revisado, ficha: f_ficha, resumen: f_resumen, r_sev: f_r_sev, severidades: f_severidades, contar: f_contar, opcion: f_opcion, regla3: f_regla3, unidad_valida: f_unidad_valida, existe: f_existe, r_mismos: f_r_mismos, texto_filtros: f_texto_filtros, fila_resumen: f_fila_resumen, avisos: f_avisos, materiales_base: f_materiales_base, dueno_de: f_dueno_de, regla5: f_regla5, r_vacios: f_r_vacios, mundo_inicial: f_mundo_inicial, lista: f_lista, regla1: f_regla1, r_codigos: f_r_codigos, r_indice: f_r_indice, con_hallazgo: f_con_hallazgo, r_seguro: f_r_seguro, junto: f_junto, bloqueado: f_bloqueado, hallazgos_de: f_hallazgos_de, constantes: { RENGLON_Y: C_RENGLON_Y, COLOR_ALTA: C_COLOR_ALTA, BLANCO: C_BLANCO, FILTROS_X: C_FILTROS_X, DETALLE_X: C_DETALLE_X, DETALLE_ANCHO: C_DETALLE_ANCHO, GRIS: C_GRIS, TINTA: C_TINTA, FONDO: C_FONDO, ANCHO: C_ANCHO, COLOR_BAJA: C_COLOR_BAJA, ACENTO: C_ACENTO, LISTA_X: C_LISTA_X, COLOR_MEDIA: C_COLOR_MEDIA, FILTROS_ANCHO: C_FILTROS_ANCHO, VERDE: C_VERDE, ROJO_SUAVE: C_ROJO_SUAVE, GRIS_CLARO: C_GRIS_CLARO, LISTA_ANCHO: C_LISTA_ANCHO, POR_PAGINA: C_POR_PAGINA, RENGLON_ALTO: C_RENGLON_ALTO, ELEGIDO: C_ELEGIDO, PANEL_Y: C_PANEL_Y, ALTO: C_ALTO, BOTON: C_BOTON, OSCURO: C_OSCURO }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
+const Xyn = { severidades: f_severidades, r_de_regla: f_r_de_regla, correr: f_correr, r_tocado: f_r_tocado, r_mismos: f_r_mismos, r_h: f_r_h, regla3: f_regla3, r_palabras: f_r_palabras, r_otras: f_r_otras, regla7: f_regla7, renglon: f_renglon, indice: f_indice, r_pendientes: f_r_pendientes, r_sev: f_r_sev, un_decimal: f_un_decimal, rango_campo: f_rango_campo, r_cuantos: f_r_cuantos, boton: f_boton, pendientes: f_pendientes, actualizar: f_actualizar, r_repetidos: f_r_repetidos, bloqueado: f_bloqueado, cerca: f_cerca, normalizar: f_normalizar, revisiones: f_revisiones, hallazgos_m: f_hallazgos_m, hallazgo: f_hallazgo, existe: f_existe, rango_severidad: f_rango_severidad, r_indice: f_r_indice, hallazgos_de: f_hallazgos_de, ficha_proveedor: f_ficha_proveedor, avisos: f_avisos, r_todos: f_r_todos, nombre_regla: f_nombre_regla, r_mundo: f_r_mundo, unidad_valida: f_unidad_valida, r_ordenada: f_r_ordenada, color_sev: f_color_sev, regla1: f_regla1, junto: f_junto, r_un_decimal: f_r_un_decimal, dibujar: f_dibujar, r_codigos: f_r_codigos, contar: f_contar, dueno_de: f_dueno_de, mundo_inicial: f_mundo_inicial, r_veces: f_r_veces, texto_conteo: f_texto_conteo, duenos: f_duenos, regla6: f_regla6, indice_de: f_indice_de, ajustar: f_ajustar, filtros: f_filtros, elegibles: f_elegibles, r_seguro: f_r_seguro, duplicado_seguro: f_duplicado_seguro, ficha_material: f_ficha_material, r_campo: f_r_campo, opcion: f_opcion, r_normalizado: f_r_normalizado, texto_precio: f_texto_precio, texto_filtros: f_texto_filtros, indicador: f_indicador, hallazgos: f_hallazgos, regla4: f_regla4, fila_resumen: f_fila_resumen, r_vacios: f_r_vacios, proveedores_base: f_proveedores_base, regla2: f_regla2, regla5: f_regla5, con_hallazgo: f_con_hallazgo, avisar: f_avisar, r_en_orden: f_r_en_orden, texto_entrega: f_texto_entrega, pasa: f_pasa, panel_hallazgo: f_panel_hallazgo, detalle: f_detalle, elegir: f_elegir, r_si: f_r_si, mat: f_mat, r_esta: f_r_esta, encabezado: f_encabezado, materiales_base: f_materiales_base, r_pares: f_r_pares, renglones: f_renglones, ficha: f_ficha, posible_duplicado: f_posible_duplicado, revisado: f_revisado, visibles: f_visibles, cambiar_revisado: f_cambiar_revisado, paginas: f_paginas, r_dueno: f_r_dueno, r_pasa: f_r_pasa, panel: f_panel, lista: f_lista, filtrar_sev: f_filtrar_sev, resumen: f_resumen, filtrar_dueno: f_filtrar_dueno, citado: f_citado, constantes: { ENTREGA_FALTA: C_ENTREGA_FALTA, LISTA_ANCHO: C_LISTA_ANCHO, OSCURO: C_OSCURO, COLOR_BAJA: C_COLOR_BAJA, ROJO_SUAVE: C_ROJO_SUAVE, GRIS_CLARO: C_GRIS_CLARO, PANEL_Y: C_PANEL_Y, DETALLE_X: C_DETALLE_X, FILTROS_ANCHO: C_FILTROS_ANCHO, ANCHO: C_ANCHO, DETALLE_ANCHO: C_DETALLE_ANCHO, POR_PAGINA: C_POR_PAGINA, FONDO: C_FONDO, LISTA_X: C_LISTA_X, BLANCO: C_BLANCO, FILTROS_X: C_FILTROS_X, BOTON: C_BOTON, COLOR_MEDIA: C_COLOR_MEDIA, ELEGIDO: C_ELEGIDO, TINTA: C_TINTA, GRIS: C_GRIS, ACENTO: C_ACENTO, VERDE: C_VERDE, CIEN_PCT: C_CIEN_PCT, RENGLON_ALTO: C_RENGLON_ALTO, ALTO: C_ALTO, COLOR_ALTA: C_COLOR_ALTA, PRECIO_FALTA: C_PRECIO_FALTA, RENGLON_Y: C_RENGLON_Y }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
 </script>
 <script>
 {

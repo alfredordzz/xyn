@@ -1,0 +1,53 @@
+R01_planeador | no compila | NO COMPILA: línea 673: se esperaba 'name' y llegó '('
+R02_planeador | no compila | NO COMPILA: línea 686: «fn» es palabra reservada y no puede usarse aquí como nombre; usa otro nombre
+R03_planeador | no compila | NO COMPILA: línea 673: el evento «CancelarRecuento» llega a «cuenta» (decir que algo se contó), y el anfitrión no se lo deja: escribe «cuenta: CancelarRecuento» 
+R04_planeador | no compila | NO COMPILA: línea 646: «recontada» declara efectos: ninguno, pero usa: cuenta
+R05_planeador | no compila | NO COMPILA: línea 679: el evento «AvanzarDia» llega a «cuenta» (decir que algo se contó), y el anfitrión no se lo deja: escribe «cuenta: AvanzarDia» en el anfitr
+R06_planeador | propiedad | compila: 156 funciones revisadas
+R07_planeador | propiedad | compila: 157 funciones revisadas
+R08_liberacion | propiedad | compila: 121 funciones revisadas
+R09_liberacion | no compila | NO COMPILA: línea 707: el evento «CerrarAviso» llega a «regresa» (regresar el día), y el anfitrión no se lo deja: escribe «regresa: CerrarAviso» en el anfitrión
+R10_planeador | no compila | NO COMPILA: línea 599: «hoy» es un reloj: solo avanza, con «x.hoy + n» (n un número o constante que no sea negativo, o un nombre intermedio con esa suma), o empieza
+R11_planeador | no compila | NO COMPILA: línea 1982: «con» pone fecha nueva a «a_mano» con un valor que no se acaba de contar: una fecha nueva necesita un conteo nuevo, escrito «... como medido
+R12_liberacion | no compila | NO COMPILA: línea 692: el evento «Editar» llega a «cuenta» (decir que algo se contó), y el anfitrión no se lo deja: escribe «cuenta: Editar» en el anfitrión si 
+R13_liberacion | no compila | NO COMPILA: línea 629: un registro nuevo pone fecha nueva a «a_mano» con un valor sacado del mismo «a_mano»: eso le alarga la vida sin volver a calcularlo
+R14_planeador | propiedad | compila: 156 funciones revisadas
+R15_planeador | propiedad | compila: 155 funciones revisadas
+R16_planeador | no compila | NO COMPILA: línea 855: compara pz con tarimas: las unidades no coinciden
+R17_planeador | propiedad | compila: 155 funciones revisadas
+R18_planeador | no compila | NO COMPILA: línea 475: «ajustar_cantidad» espera «delta» en pz y recibe tarimas
+R19_liberacion | no compila | NO COMPILA: línea 405: «min» junta ud con pz: las unidades no coinciden
+R20_liberacion | propiedad | compila: 120 funciones revisadas
+R21_liberacion | no compila | NO COMPILA: línea 268: suma ud con pz/ud: las unidades no coinciden
+R22_liberacion | no compila | NO COMPILA: línea 1410: suma pz con ud: las unidades no coinciden
+R23_liberacion | no compila | NO COMPILA: línea 1405: compara ud con pz: las unidades no coinciden
+R24_liberacion | no compila | NO COMPILA: línea 707: «delta_paso» promete un resultado en pz y da ud
+R25_planeador | no compila | NO COMPILA: línea 250: «por_tarima» promete un resultado en pz/tarimas y da tarimas/pz
+R26_liberacion | no compila | NO COMPILA: línea 351: resta ud con pz: las unidades no coinciden
+R27_planeador | propiedad | compila: 156 funciones revisadas
+R28_planeador | pasa | compila: 155 funciones revisadas
+R29_planeador | pasa | compila: 155 funciones revisadas
+R30_planeador | no compila | NO COMPILA: línea 765: suma dos fechas: a una fecha se le suman días, no otra fecha
+R31_planeador | propiedad | compila: 156 funciones revisadas
+R32_planeador | no compila | NO COMPILA: línea 898: multiplica una fecha: una fecha no se escala; usa los días entre dos fechas
+R33_planeador | no compila | NO COMPILA: línea 898: multiplica una fecha: una fecha no se escala; usa los días entre dos fechas
+R34_planeador | no compila | NO COMPILA: línea 223: suma dos fechas: a una fecha se le suman días, no otra fecha
+R35_planeador | propiedad | compila: 155 funciones revisadas
+R36_planeador | no compila | NO COMPILA: línea 620: suma dos fechas: a una fecha se le suman días, no otra fecha
+R37_planeador | no compila | NO COMPILA: línea 784: resta una fecha a dias: se restan fechas entre sí, o días a una fecha
+R38_liberacion | propiedad | compila: 119 funciones revisadas
+R39_liberacion | no compila | NO COMPILA: línea 288: compara fecha con dias: las unidades no coinciden
+R40_liberacion | no compila | NO COMPILA: línea 1026: la fecha de «segun ... al» tiene que ser una constante del programa (como HOY) o un campo declarado «reloj» (como m.hoy), y ningún nombre lo
+R41_liberacion | no compila | NO COMPILA: línea 295: la fecha de «segun ... al» tiene que ser una constante del programa (como HOY) o un campo declarado «reloj» (como m.hoy), y ningún nombre loc
+R42_liberacion | no compila | NO COMPILA: línea 288: «al» compara el día fecha con dias: las unidades no coinciden
+R43_liberacion | no compila | NO COMPILA: línea 1008: divide una fecha: una fecha no se escala; usa los días entre dos fechas
+R44_liberacion | no compila | NO COMPILA: línea 289: la fecha de «segun ... al» tiene que ser una constante del programa (como HOY) o un campo declarado «reloj» (como m.hoy), y ningún nombre loc
+R45_planeador | no compila | NO COMPILA: línea 673: el evento «CerrarAviso» llega a «regresa» (regresar el día), y el anfitrión no se lo deja: escribe «regresa: CerrarAviso» en el anfitrión
+R46_planeador | no compila | NO COMPILA: línea 650: un registro nuevo pone fecha nueva a «a_mano» con un valor que no se acaba de contar: una fecha nueva necesita un conteo nuevo, escrito «... co
+R47_planeador | no compila | NO COMPILA: línea 650: un registro nuevo pone fecha nueva a «a_mano» con un valor que no se acaba de contar: una fecha nueva necesita un conteo nuevo, escrito «... co
+R48_planeador | no compila | NO COMPILA: línea 673: «actualizar» llama a «actualizar»: dentro de la herramienta, cada evento llega una sola vez y por el anfitrión; llamar a «actualizar» con o
+R49_liberacion | no compila | NO COMPILA: línea 690: «cerrar_recuadro» llama a «actualizar»: dentro de la herramienta, cada evento llega una sola vez y por el anfitrión; llamar a «actualizar» 
+R50_planeador | no compila | NO COMPILA: línea 673: «cerrar» llama a «actualizar»: dentro de la herramienta, cada evento llega una sola vez y por el anfitrión; llamar a «actualizar» con otro 
+R51_planeador | no compila | NO COMPILA: línea 1906: suma dos fechas: a una fecha se le suman días, no otra fecha
+R52_planeador | no compila | NO COMPILA: línea 1901: suma dos fechas: a una fecha se le suman días, no otra fecha
+R53_planeador | no compila | NO COMPILA: línea 1842: «con» pone fecha nueva a «a_mano» con un valor que no se acaba de contar: una fecha nueva necesita un conteo nuevo, escrito «... como medido

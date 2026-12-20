@@ -1070,6 +1070,8 @@ class Verificador:
         self.registros = {d[1]: dict(d[2]) for d in decl if d[0] == 'registro'}
         self.vig = vigencias_de(decl)
         self.consts = {d[1]: d[2] for d in decl if d[0] == 'const'}
+        self.const_neg = {d[1] for d in decl if d[0] == 'const' and isinstance(d[3], tuple) and
+                          (d[3][:1] == ('neg',) or (d[3][:1] == ('num',) and float(d[3][1]) < 0))}
         ev = next((dict(d[1]).get('evento') for d in decl if d[0] == 'anfitrion'), None)
         self.evento = ev if ev else TXT
         self.errores = []
@@ -1109,7 +1111,7 @@ class Verificador:
                     hoy = x[3]
                     # «al m.hoy + n» pregunta por un día que viene (n un número o constante no negativos): es más estricto que hoy
                     if hoy[0] == 'bin' and hoy[1] == '+' and ((hoy[3][0] == 'num' and float(hoy[3][1]) >= 0) or
-                            (hoy[3][0] == 'var' and hoy[3][1] in self.consts and hoy[3][1] not in locales and not (isinstance(self.consts.get(hoy[3][1]), tuple) and self.consts[hoy[3][1]][:1] == ('neg',)))):
+                            (hoy[3][0] == 'var' and hoy[3][1] in self.consts and hoy[3][1] not in locales and hoy[3][1] not in self.const_neg)):
                         hoy = hoy[2]
                     es_reloj = hoy[0] == 'campo' and len(hoy) < 5 and hoy[2] in self.relojes and hoy[1][:1] == ('var',)
                     if not (es_reloj or (hoy[0] == 'var' and hoy[1] in self.consts and hoy[1] not in locales)):
@@ -1196,17 +1198,80 @@ class Verificador:
         for m, evs in permitidos.items():
             for ev in sorted(evs - tipos_ev):
                 self.err(f[-1], f'el anfitrión deja «{m}» al evento «{ev}», y el evento no tiene ese caso')
+        relojes = {(d[1], c) for d in decl if d[0] == 'reloj_campos' for c in d[2]}
+        modelo = anf.get('modelo', ('',))[0]
+        # volver al inicio solo regresa el día si el modelo tiene reloj
+        inicio = anf.get('inicio') if any(r == modelo for r, _ in relojes) else None
+        consts = {d[1] for d in decl if d[0] == 'const'}
+        def reinicia(e):
+            # armar el modelo con un día escrito es volver a empezar el calendario: regresa el día
+            if e[:1] == ('rec',) and e[1] == modelo:
+                for cn, ce in e[2]:
+                    if (modelo, cn) in relojes and isinstance(ce, tuple) and (ce[:1] == ('num',) or (ce[:1] == ('var',) and ce[1] in consts)):
+                        return True
+            return False
         def marcas(e, vistos):
             out = set()
             if isinstance(e, tuple):
                 if e[:1] == ('como',) and e[2] in MARCAS_COMO:
                     out.add(MARCAS_COMO[e[2]])
+                if reinicia(e):
+                    out.add('regresa')
                 if e[:1] == ('llamada',) and isinstance(e[1], str) and e[1] in self.fns and e[1] not in vistos:
                     g = self.fns[e[1]]
                     out |= set(g[4] or ()) & MARCAS
+                    if e[1] == inicio:
+                        out.add('regresa')          # volver al inicio regresa el día
+                    else:
+                        out |= marcas(g[7], vistos | {e[1]}) & {'regresa'} if reinicia_en(e[1]) else set()
                 for x in e:
                     out |= marcas(x, vistos)
             return out
+        memo_rein = {}
+        def reinicia_en(nombre, vistos=()):
+            # si una función, o alguna que llama, vuelve al inicio o arma el modelo con un día escrito
+            if nombre in memo_rein:
+                return memo_rein[nombre]
+            if nombre in vistos or nombre not in self.fns:
+                return False
+            res = False
+            def recorre(e):
+                nonlocal res
+                if res or not isinstance(e, tuple):
+                    return
+                if reinicia(e) or (e[:1] == ('llamada',) and e[1] == inicio):
+                    res = True; return
+                if e[:1] == ('llamada',) and isinstance(e[1], str) and e[1] in self.fns and reinicia_en(e[1], vistos + (nombre,)):
+                    res = True; return
+                for x in e:
+                    recorre(x)
+            recorre(self.fns[nombre][7])
+            memo_rein[nombre] = res
+            return res
+        # la herramienta no llama a actualizar: sería una puerta para que cualquier evento cuente o regrese el día
+        def llama(e, nombre):
+            if isinstance(e, tuple):
+                if e[:1] == ('llamada',) and e[1] == nombre:
+                    return True
+                return any(llama(x, nombre) for x in e)
+            return False
+        alcanzables, pend = set(), [anf.get(k) for k in ('inicio', 'actualizar', 'dibujar') if anf.get(k) in self.fns]
+        while pend:
+            x = pend.pop()
+            if x in alcanzables:
+                continue
+            alcanzables.add(x)
+            def junta(e):
+                if isinstance(e, tuple):
+                    if e[:1] == ('llamada',) and isinstance(e[1], str) and e[1] in self.fns:
+                        pend.append(e[1])
+                    for y in e:
+                        junta(y)
+            junta(self.fns[x][7])
+        for x in sorted(alcanzables):
+            if llama(self.fns[x][7], anf['actualizar']):
+                self.err(self.fns[x][-1], f'«{x}» llama a «{anf["actualizar"]}»: dentro de la herramienta, cada evento llega una sola vez y por el anfitrión; '
+                                          f'llamar a «{anf["actualizar"]}» con otro evento le saltaría sus permisos')
         cuerpo = f[7]
         while cuerpo[:1] == ('bloque',) and len(cuerpo[1]) == 1:
             cuerpo = cuerpo[1][0]
@@ -2682,6 +2747,7 @@ def analizar_unidades(decl, reg_de):
             for q in pat[1]:
                 ligar_pat(env, q, u)
     resumen = {}
+    memo_u, pila_u = {}, []
     def uni(e, env):
         if not isinstance(e, tuple) or not e:
             return None
@@ -2791,6 +2857,15 @@ def analizar_unidades(decl, reg_de):
                         err(e[-1], f'«{nombre}» espera «{pn}» en {u_texto(esperado)} y recibe {u_texto(u)}')
                 if decl_u[1] is not None:
                     return decl_u[1]
+                if not decl_u[0] and any(conocida(u) for u in us) and len(pila_u) < 12 and nombre not in pila_u:
+                    # una función sin unidades no lava las de quien la llama: se revisa con las unidades que recibe
+                    clave = (nombre, tuple(us))
+                    if clave not in memo_u:
+                        pila_u.append(nombre)
+                        env2 = dict(base); env2.update({pn: u for (pn, _), u in zip(params, us)})
+                        memo_u[clave] = uni(fns[nombre][7], env2)
+                        pila_u.pop()
+                    return memo_u[clave]
                 return resumen.get(nombre)
             # constructor de un caso
             for i, u in enumerate(us):
@@ -2851,7 +2926,7 @@ def analizar_unidades(decl, reg_de):
     for _ in range(3):
         for n, f in fns.items():
             resumen[n] = uni(f[7], env_de(f))
-    errores[:] = guardado; vistos_err.clear()
+    errores[:] = guardado; vistos_err.clear(); memo_u.clear()
     for n, f in fns.items():
         u = uni(f[7], env_de(f))
         esperado = ufn.get(n, ({}, None))[1]

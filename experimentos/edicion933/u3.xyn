@@ -1,0 +1,27 @@
+# registro: produccion
+# numeros: flotante
+
+unidad pz, dias, tarimas
+
+constante VIGENCIA: Flotante dias = 7
+constante PZ_POR_TARIMA: Flotante pz/tarimas = 50
+
+tipo Existencia = { a_mano: Flotante pz medido vale VIGENCIA dias desde contado, contado: Flotante dias }
+tipo Orden = { cantidad: Flotante pz, dia: Flotante dias }
+
+fn tarimas_de(o: Orden) -> Flotante tarimas
+    efectos: ninguno
+=
+    techo(o.cantidad / PZ_POR_TARIMA)
+
+fn faltante(e: Existencia, o: Orden, hoy: Flotante dias) -> Flotante pz
+    efectos: ninguno
+=
+    segun e.a_mano al hoy
+        Vigente(q) -> max(0, o.cantidad - q)
+        Vencido(..) -> o.cantidad
+
+fn edad(e: Existencia, hoy: Flotante dias) -> Flotante dias
+    efectos: ninguno
+=
+    hoy - e.contado + VIGENCIA * PZ_POR_TARIMA

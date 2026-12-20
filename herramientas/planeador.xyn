@@ -6,9 +6,13 @@
 # capacidad del andén, bitácora de cambios y lo que se dibuja. El anfitrión solo entrega
 # clics y pinta las figuras.
 
+# Unidades de la edición 9.33: piezas (pz), días del plan (dias) y tarimas. La secuencia, las firmas del PFA,
+# los números de la bitácora y las posiciones en pantalla quedan sin unidad.
+unidad pz, dias, tarimas
+
 constante ANCHO: Flotante = 1240
 constante ALTO: Flotante = 800
-constante CAPACIDAD_TARIMAS: Flotante = 20
+constante CAPACIDAD_TARIMAS: Flotante tarimas = 20
 constante COL_X: Flotante = 20
 constante COL_ANCHO: Flotante = 176
 constante COL_PASO: Flotante = 184
@@ -17,10 +21,10 @@ constante TARJETA_PASO: Flotante = 74
 constante TABLERO_Y: Flotante = 112
 constante PANEL_X: Flotante = 948
 constante PANEL_ANCHO: Flotante = 272
-constante PASO_CANTIDAD: Flotante = 10
+constante PASO_CANTIDAD: Flotante pz = 10
 # Un conteo de almacén vale 7 días; después hay que volver a contar antes de embarcar con él.
-constante VIGENCIA_CONTEO: Flotante = 7
-constante ULTIMO_DIA: Flotante = 5
+constante VIGENCIA_CONTEO: Flotante dias = 7
+constante ULTIMO_DIA: Flotante dias = 5
 # El renglón de cada conteo en el encabezado y su botón Recontar; el recuadro del recuento.
 constante CONTEO_X: Flotante = 284
 constante CONTEO_Y: Flotante = 20
@@ -52,13 +56,13 @@ tipo Modo =
 
 tipo Pfa = { gerente: Bool, jefe: Bool, director: Bool }
 
-tipo Renglon = { sku: Texto, cantidad: Flotante }
+tipo Renglon = { sku: Texto, cantidad: Flotante pz }
 
 tipo Orden = {
     folio: Texto,
     cliente: Texto,
     renglones: Lista[Renglon],
-    dia: Flotante,
+    dia: Flotante dias,
     secuencia: Flotante,
     modo: Modo,
     ok_cliente: Bool,
@@ -71,16 +75,16 @@ tipo Orden = {
 tipo Existencia = {
     sku: Texto,
     descripcion: Texto,
-    a_mano: Flotante medido vale VIGENCIA_CONTEO dias desde contado,
-    contado: Flotante,
-    por_tarima: Flotante,
+    a_mano: Flotante pz medido vale VIGENCIA_CONTEO dias desde contado,
+    contado: Flotante dias,
+    por_tarima: Flotante pz/tarimas,
 }
 
 tipo Estado =
     | Embarcada
     | Lista
     | Recontar(Texto)
-    | FaltaMaterial(Flotante)
+    | FaltaMaterial(Flotante pz)
     | FaltaPfa(Flotante)
     | FaltaAprobacion(Texto)
 
@@ -92,9 +96,9 @@ tipo ErrorAccion =
 tipo Cambio = { numero: Flotante, folio: Texto, detalle: Texto }
 
 # El recuadro de un recuento abierto: la parte y la cantidad que se va formando (empieza en 0).
-tipo Recuadro = { sku: Texto, cantidad: Flotante }
+tipo Recuadro = { sku: Texto, cantidad: Flotante pz }
 
-tipo Foto = { ordenes: Lista[Orden], existencias: Lista[Existencia], hoy: Flotante reloj }
+tipo Foto = { ordenes: Lista[Orden], existencias: Lista[Existencia], hoy: Flotante dias reloj }
 
 tipo Accion =
     | DiaMenos
@@ -118,12 +122,12 @@ tipo Evento =
     | CerrarAviso
     | AvanzarDia
     | AbrirRecuento(Texto)
-    | SumarRecuento(Flotante)
+    | SumarRecuento(Flotante pz)
     | GuardarRecuento
     | CancelarRecuento
 
 tipo Mundo = {
-    hoy: Flotante reloj,
+    hoy: Flotante dias reloj,
     ordenes: Lista[Orden],
     existencias: Lista[Existencia],
     seleccion: Texto,
@@ -150,7 +154,7 @@ fn sin_pfa() -> Pfa
 =
     Pfa { gerente: falso, jefe: falso, director: falso }
 
-fn orden(folio: Texto, cliente: Texto, sku: Texto, cantidad: Flotante, dia: Flotante,
+fn orden(folio: Texto, cliente: Texto, sku: Texto, cantidad: Flotante pz, dia: Flotante dias,
          secuencia: Flotante, modo: Modo, ok_cliente: Bool, ok_comercial: Bool) -> Orden
     efectos: ninguno
     requiere: cantidad >= 0 y dia >= 1 y dia <= 6
@@ -218,14 +222,14 @@ fn antes_que(a: Orden, b: Orden) -> Bool
 
 # Lo que se puede usar de una existencia: su conteo solo si sigue vigente. Un conteo vencido no cuenta
 # como material; las órdenes que lo necesitan quedan en Recontar (ver `por_recontar`).
-fn conteo_vigente(m: Mundo, e: Existencia) -> Flotante medido
+fn conteo_vigente(m: Mundo, e: Existencia) -> Flotante pz medido
     efectos: ninguno
 =
     segun e.a_mano al m.hoy
         Vigente(q) -> q
         Vencido(_, _) -> 0
 
-fn a_mano(m: Mundo, sku: Texto) -> Flotante medido
+fn a_mano(m: Mundo, sku: Texto) -> Flotante pz medido
     efectos: ninguno
 =
     suma([conteo_vigente(m, e) para e en m.existencias si e.sku == sku])
@@ -241,30 +245,30 @@ fn por_recontar(m: Mundo, o: Orden) -> Lista[Texto]
 =
     [e.sku para e en m.existencias si conteo_vencido(m, e) y pide(o, e.sku) > 0]
 
-fn por_tarima(m: Mundo, sku: Texto) -> Flotante
+fn por_tarima(m: Mundo, sku: Texto) -> Flotante pz/tarimas
     efectos: ninguno
     asegura: resultado > 0
 =
     max(1, suma([e.por_tarima para e en m.existencias si e.sku == sku]))
 
-fn cantidad_total(o: Orden) -> Flotante
+fn cantidad_total(o: Orden) -> Flotante pz
     efectos: ninguno
 =
     suma([r.cantidad para r en o.renglones])
 
-fn pide(o: Orden, sku: Texto) -> Flotante
+fn pide(o: Orden, sku: Texto) -> Flotante pz
     efectos: ninguno
 =
     suma([r.cantidad para r en o.renglones si r.sku == sku])
 
-fn comprometido_antes(m: Mundo, o: Orden, sku: Texto) -> Flotante
+fn comprometido_antes(m: Mundo, o: Orden, sku: Texto) -> Flotante pz
     efectos: ninguno
 =
     suma([pide(x, sku) para x en m.ordenes si no x.embarcada y antes_que(x, o)])
 
 # Reparto del material de una orden, renglón por renglón. Cada renglón toma lo que queda después de las
 # órdenes anteriores y de los renglones anteriores de la misma orden con el mismo material.
-fn disponible_con(m: Mundo, o: Orden, r: Renglon, previos: Lista[Renglon]) -> Flotante medido
+fn disponible_con(m: Mundo, o: Orden, r: Renglon, previos: Lista[Renglon]) -> Flotante pz medido
     efectos: ninguno
     asegura: resultado >= 0 y resultado <= max(0, r.cantidad)
 =
@@ -288,7 +292,7 @@ fn pendiente(m: Mundo, o: Orden) -> Lista[Renglon]
 
 # Lo que le falta a la orden: lo que pide menos lo que se puede surtir. Nunca pasa de lo que pide.
 # (Un renglón con cantidad negativa no se puede crear desde la pantalla; aquí cuenta como cero.)
-fn faltante(m: Mundo, o: Orden) -> Flotante medido
+fn faltante(m: Mundo, o: Orden) -> Flotante pz medido
     efectos: ninguno
     asegura: resultado >= 0
 =
@@ -370,19 +374,19 @@ fn fondo_estado(e: Estado) -> Texto
         FaltaMaterial(_) | Recontar(_) -> ROJO_SUAVE
         FaltaPfa(_) | FaltaAprobacion(_) -> AMBAR_SUAVE
 
-fn tarimas(m: Mundo, o: Orden) -> Flotante
+fn tarimas(m: Mundo, o: Orden) -> Flotante tarimas
     efectos: ninguno
     asegura: resultado >= 0
 =
     suma([techo(max(0, r.cantidad) / por_tarima(m, r.sku)) para r en o.renglones])
 
-fn tarimas_del_dia(m: Mundo, d: Flotante) -> Flotante
+fn tarimas_del_dia(m: Mundo, d: Flotante dias) -> Flotante tarimas
     efectos: ninguno
     asegura: resultado >= 0
 =
     suma([tarimas(m, o) para o en m.ordenes si o.dia == d y no o.embarcada])
 
-fn nombre_dia(d: Flotante) -> Texto
+fn nombre_dia(d: Flotante dias) -> Texto
     efectos: ninguno
 =
     segun d
@@ -432,7 +436,7 @@ fn si_no(b: Bool) -> Texto
 
 # ---- acciones sobre una orden
 
-fn mover(o: Orden, delta: Flotante) -> Resultado[Orden, ErrorAccion]
+fn mover(o: Orden, delta: Flotante dias) -> Resultado[Orden, ErrorAccion]
     efectos: ninguno
     asegura: resultado.dia >= 1 y resultado.dia <= 6
 =
@@ -443,7 +447,7 @@ fn mover(o: Orden, delta: Flotante) -> Resultado[Orden, ErrorAccion]
     sino
         ok(o con { dia: o.dia + delta })
 
-fn ajustar_cantidad(o: Orden, delta: Flotante) -> Resultado[Orden, ErrorAccion]
+fn ajustar_cantidad(o: Orden, delta: Flotante pz) -> Resultado[Orden, ErrorAccion]
     efectos: ninguno
     asegura: cantidad_total(resultado) >= 0
 =
@@ -516,7 +520,7 @@ fn descontar(m: Mundo, sale: Orden) -> Lista[Existencia]
 =
     [descontar_de(m, e, pide(sale, e.sku)) para e en m.existencias]
 
-fn descontar_de(m: Mundo, e: Existencia, sale: Flotante medido) -> Existencia
+fn descontar_de(m: Mundo, e: Existencia, sale: Flotante pz medido) -> Existencia
     efectos: ninguno
     requiere: sale == 0 o no conteo_vencido(m, e)
 =
@@ -630,7 +634,7 @@ fn abrir_recuento(m: Mundo, sku: Texto) -> Mundo
         _ -> m con { recuadro: [Recuadro { sku: sku, cantidad: 0 }] }
 
 # −10, −1, +1, +10: mueven solo la cantidad del recuadro abierto, sin bajar de 0.
-fn sumar_recuento(m: Mundo, delta: Flotante) -> Mundo
+fn sumar_recuento(m: Mundo, delta: Flotante pz) -> Mundo
     efectos: ninguno
 =
     m con { recuadro: [r con { cantidad: max(0, r.cantidad + delta) } para r en m.recuadro] }
@@ -738,7 +742,7 @@ fn conteos(m: Mundo) -> Lista[Figura]
     aplanar([renglon_conteo(m, e, CONTEO_Y + k * CONTEO_PASO) para e, k en m.existencias])
 
 # El día de la semana de un día del plan: 1 a 5 de lunes a viernes, 0 el domingo de antes y 6 el sábado.
-fn dia_semana(d: Flotante) -> Texto
+fn dia_semana(d: Flotante dias) -> Texto
     efectos: ninguno
 =
     segun d
@@ -752,7 +756,7 @@ fn dia_semana(d: Flotante) -> Texto
         otro -> "el día " ++ texto(otro)
 
 # Cuándo se contó, legible: los días -6 a -1 son de lunes a sábado de la semana pasada.
-fn cuando_se_conto(c: Flotante) -> Texto
+fn cuando_se_conto(c: Flotante dias) -> Texto
     efectos: ninguno
 =
     si c < 0 y c >= -6 y piso(c) == c
@@ -839,7 +843,7 @@ fn avisos(m: Mundo) -> Lista[Figura]
               Zona(COL_X, 82, ancho, 24, CerrarAviso)]
              para t en m.aviso])
 
-fn columna(m: Mundo, d: Flotante) -> Lista[Figura]
+fn columna(m: Mundo, d: Flotante dias) -> Lista[Figura]
     efectos: ninguno
     requiere: d >= 1 y d <= 5
 =
@@ -1010,7 +1014,7 @@ propiedad "mover nunca saca una orden del plan"
     para todo d: Flotante, delta: Flotante
         d < 1 o d > 6 o mover(orden("SO-1", "C", "VL-220", 10, d, 1, Terrestre, verdadero, verdadero), delta) == error(FueraDeSemana) o (d + delta >= 1 y d + delta <= 6)
 
-fn cantidad_tras_ajuste(q: Flotante, delta: Flotante) -> Flotante
+fn cantidad_tras_ajuste(q: Flotante pz, delta: Flotante pz) -> Flotante pz
     efectos: ninguno
     requiere: q >= 0
 =
@@ -1076,36 +1080,36 @@ fn va_primero(a: Orden, b: Orden) -> Bool
 # Solo cuenta los conteos vigentes. (Un filtro propio con `m.hoy - ex.contado <= 7` sobre
 # `ex.a_mano aunque vencido` deja el número marcado como vencido y no se puede guardar en un renglón;
 # la vigencia se revisa aparte, con un cálculo propio, en las propiedades de conteos.)
-fn hay(m: Mundo, sku: Texto) -> Flotante
+fn hay(m: Mundo, sku: Texto) -> Flotante pz
     efectos: ninguno
 =
     suma([vigente_o_cero(m, ex) para ex en m.existencias si ex.sku == sku])
 
-fn vigente_o_cero(m: Mundo, ex: Existencia) -> Flotante medido
+fn vigente_o_cero(m: Mundo, ex: Existencia) -> Flotante pz medido
     efectos: ninguno
 =
     segun ex.a_mano al m.hoy
         Vigente(n) -> n
         Vencido(_, _) -> 0
 
-fn piezas_de(od: Orden, sku: Texto) -> Flotante
+fn piezas_de(od: Orden, sku: Texto) -> Flotante pz
     efectos: ninguno
 =
     suma([rg.cantidad para rg en od.renglones si rg.sku == sku])
 
-fn piezas(od: Orden) -> Flotante
+fn piezas(od: Orden) -> Flotante pz
     efectos: ninguno
 =
     suma([rg.cantidad para rg en od.renglones])
 
-fn tomado_antes(m: Mundo, od: Orden, sku: Texto) -> Flotante
+fn tomado_antes(m: Mundo, od: Orden, sku: Texto) -> Flotante pz
     efectos: ninguno
 =
     suma([piezas_de(x, sku) para x en m.ordenes si no x.embarcada y va_primero(x, od)])
 
 # Regla de la edición 4: por material, a la orden le falta lo que pide menos lo que queda después de las
 # órdenes anteriores, sin pasar de lo que pide. Los renglones repetidos de un material se suman.
-fn falta_de_material(m: Mundo, od: Orden, sku: Texto) -> Flotante
+fn falta_de_material(m: Mundo, od: Orden, sku: Texto) -> Flotante pz
     efectos: ninguno
 =
     pide_aqui = suma([max(0, rg.cantidad) para rg en od.renglones si rg.sku == sku])
@@ -1119,7 +1123,7 @@ fn materiales_unicos(rs: Lista[Renglon], vistos: Lista[Texto]) -> Lista[Texto]
         [] -> vistos
         [rg, ...resto] -> materiales_unicos(resto, vistos ++ [rg.sku para x en [1] si largo([v para v en vistos si v == rg.sku]) == 0])
 
-fn esperado_faltante(m: Mundo, od: Orden) -> Flotante
+fn esperado_faltante(m: Mundo, od: Orden) -> Flotante pz
     efectos: ninguno
 =
     suma([falta_de_material(m, od, sku) para sku en materiales_unicos(od.renglones, [])])
@@ -1194,7 +1198,7 @@ fn descontado(m: Mundo, od: Orden) -> Lista[Existencia]
 =
     [restado(m, ex, piezas_de(od, ex.sku)) para ex en m.existencias]
 
-fn restado(m: Mundo, ex: Existencia, q: Flotante medido) -> Existencia
+fn restado(m: Mundo, ex: Existencia, q: Flotante pz medido) -> Existencia
     efectos: ninguno
 =
     segun ex.a_mano al m.hoy
@@ -1216,12 +1220,12 @@ fn primera_cantidad(rs: Lista[Renglon]) -> Lista[Flotante]
         [] -> []
         [rg, ...resto] -> [rg.cantidad]
 
-fn piezas_por_tarima(m: Mundo, sku: Texto) -> Flotante
+fn piezas_por_tarima(m: Mundo, sku: Texto) -> Flotante pz/tarimas
     efectos: ninguno
 =
     max(1, suma([ex.por_tarima para ex en m.existencias si ex.sku == sku]))
 
-fn esperadas_tarimas(m: Mundo, od: Orden) -> Flotante
+fn esperadas_tarimas(m: Mundo, od: Orden) -> Flotante tarimas
     efectos: ninguno
 =
     suma([techo(max(0, rg.cantidad) / piezas_por_tarima(m, rg.sku)) para rg en od.renglones])
@@ -1253,7 +1257,7 @@ fn aparece(fs: Lista[Figura], t: Texto) -> Bool
 =
     largo([x para x en textos(fs) si x == t]) > 0
 
-fn orden_libre(folio: Texto, sku: Texto, q: Flotante, dia: Flotante, secuencia: Flotante) -> Orden
+fn orden_libre(folio: Texto, sku: Texto, q: Flotante pz, dia: Flotante dias, secuencia: Flotante) -> Orden
     efectos: ninguno
 =
     Orden { folio: folio, cliente: "C", renglones: [Renglon { sku: sku, cantidad: q }], dia: dia, secuencia: secuencia, modo: Terrestre, ok_cliente: verdadero, ok_comercial: verdadero, pfa: Pfa { gerente: falso, jefe: falso, director: falso }, embarcada: falso }
@@ -1286,7 +1290,7 @@ fn chequeo_embarcar(m: Mundo, od: Orden) -> Bool
     sino
         solo_aviso(m, despues)
 
-fn chequeo_mover(m: Mundo, od: Orden, accion: Accion, delta: Flotante) -> Bool
+fn chequeo_mover(m: Mundo, od: Orden, accion: Accion, delta: Flotante dias) -> Bool
     efectos: ninguno
 =
     despues = actualizar(m, Editar(od.folio, accion))
@@ -1300,7 +1304,7 @@ fn chequeo_mover(m: Mundo, od: Orden, accion: Accion, delta: Flotante) -> Bool
     sino
         con_folio(despues, od.folio) == [od con { dia: nuevo }] y despues.existencias == m.existencias y registrado(m, despues, od.folio)
 
-fn chequeo_cantidad(m: Mundo, od: Orden, accion: Accion, delta: Flotante) -> Bool
+fn chequeo_cantidad(m: Mundo, od: Orden, accion: Accion, delta: Flotante pz) -> Bool
     efectos: ninguno
 =
     despues = actualizar(m, Editar(od.folio, accion))
@@ -1826,7 +1830,7 @@ fn hay_que_recontar(m: Mundo, od: Orden) -> Lista[Texto]
 
 # Un recuento armado por la propiedad: cuántos días antes se contó y cuánto dio. La cantidad no puede salir
 # del conteo viejo: Xyn rechaza cambiar `contado` sin un `a_mano` nuevo, también para envejecerlo.
-tipo Recuento = { atras: Flotante, cantidad: Flotante }
+tipo Recuento = { atras: Flotante dias, cantidad: Flotante pz }
 
 # Un mundo con algunos conteos de otro día: la existencia k toma el recuento k; las que sobran quedan igual.
 fn envejecer(m: Mundo, rec: Lista[Recuento]) -> Mundo
@@ -1919,7 +1923,7 @@ propiedad "solo Avanzar día cambia el día; Deshacer lo regresa al de la foto y
 # Cálculos propios para las propiedades del recuento.
 
 # Cuándo se contó, armado de otra forma que en la herramienta: busca el día en una lista de nombres.
-fn p_cuando(c: Flotante) -> Texto
+fn p_cuando(c: Flotante dias) -> Texto
     efectos: ninguno
 =
     nombres = ["el domingo", "el lunes", "el martes", "el miércoles", "el jueves", "el viernes", "el sábado"]
@@ -1959,7 +1963,7 @@ fn p_si_vigente(m: Mundo, ex: Existencia) -> Lista[Flotante]
         Vencido(_, _) -> []
 
 # La cantidad que forma quien recuenta: empieza en 0 y cada botón suma su paso sin bajar de 0.
-fn formado(pasos: Lista[Flotante]) -> Flotante
+fn formado(pasos: Lista[Flotante]) -> Flotante pz
     efectos: ninguno
 =
     suma(ultimos([q = 0, max(0, q + d) para d en pasos], 1))

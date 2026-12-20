@@ -241,7 +241,13 @@ class P:
                 campos = {}
                 while not self.es('DEDENT'):
                     clave = self.tomar('name')[1]; self.tomar('op', ':')
-                    campos[clave] = self.tipo_expr() if clave in ('modelo', 'evento') else self.tomar('name')[1]
+                    if clave in ('cuenta', 'regresa'):
+                        evs = [self.tomar('name')[1]]
+                        while self.es('op', ','):
+                            self.i += 1; evs.append(self.tomar('name')[1])
+                        campos[clave] = tuple(evs)
+                    else:
+                        campos[clave] = self.tipo_expr() if clave in ('modelo', 'evento') else self.tomar('name')[1]
                     self.tomar('NL')
                 self.tomar('DEDENT')
                 decl.append(('anfitrion', tuple(sorted(campos.items())), n))
@@ -913,6 +919,10 @@ def libres_de(pat, ctores):
     if pat[0] in ('ok', 'error'):
         return libres_de(pat[1], ctores)
     return pat[0] == 'plista'
+# efectos que no tocan el exterior pero se declaran: quién dice que contó y quién regresa el día
+MARCAS_COMO = {'medido': 'cuenta', 'regreso': 'regresa'}
+MARCAS = set(MARCAS_COMO.values())
+
 BUILTINS = {  # nombre: (parámetros, retorno, efectos)
     'mostrar': ((TXT,), NADA, ('escribe',)),
     'texto': ((NUM,), TXT, ()),
@@ -969,6 +979,7 @@ class Verificador:
         self.numeros = next((d[1] for d in decl if d[0] == 'numeros'), 'decimal')
         self.NUM = FLO if self.numeros == 'flotante' else DEC
         self.tipos = {d[1]: d[2] for d in decl if d[0] == 'tipo'}
+        self.nombre_actualizar = next((dict(d[1]).get('actualizar') for d in decl if d[0] == 'anfitrion'), None)
         self.ctor_args = {c: a for d in decl if d[0] == 'tipo' for c, a in zip(d[2], d[4])}
         self.ctor_tipo = {c: t for t, cs in self.tipos.items() for c in cs}
         self.fns = {d[1]: d for d in decl if d[0] == 'fn'}
@@ -1083,9 +1094,55 @@ class Verificador:
                 self.en_propiedad = False
         for n, msg in analizar_origenes(decl, self.vig, self.reg_de):
             self.err(n, msg)
+        self.revisar_marcas(decl)
         if self.errores:
             raise ErrorCompilacion('\n'.join(self.errores))
         return self.revisiones
+
+    def revisar_marcas(self, decl):
+        # «cuenta» y «regresa» solo pueden llegar a actualizar por las ramas de los eventos que el anfitrión nombra
+        anf = next((dict(d[1]) for d in decl if d[0] == 'anfitrion'), None)
+        if not anf or anf.get('actualizar') not in self.fns:
+            return
+        f = self.fns[anf['actualizar']]
+        permitidos = {m: set(anf.get(m, ())) for m in MARCAS}
+        tipos_ev = {c for d in decl if d[0] == 'tipo' and anf.get('evento') and d[1] == anf['evento'][0] for c in d[2]}
+        for m, evs in permitidos.items():
+            for ev in sorted(evs - tipos_ev):
+                self.err(f[-1], f'el anfitrión deja «{m}» al evento «{ev}», y el evento no tiene ese caso')
+        def marcas(e, vistos):
+            out = set()
+            if isinstance(e, tuple):
+                if e[:1] == ('como',) and e[2] in MARCAS_COMO:
+                    out.add(MARCAS_COMO[e[2]])
+                if e[:1] == ('llamada',) and isinstance(e[1], str) and e[1] in self.fns and e[1] not in vistos:
+                    g = self.fns[e[1]]
+                    out |= set(g[4] or ()) & MARCAS
+                for x in e:
+                    out |= marcas(x, vistos)
+            return out
+        cuerpo = f[7]
+        while cuerpo[:1] == ('bloque',) and len(cuerpo[1]) == 1:
+            cuerpo = cuerpo[1][0]
+        evp = f[2][1][0] if len(f[2]) > 1 else None
+        def nombres_pat(p):
+            if p[0] in ('ctor', 'ctorx', 'nombre'):
+                return {p[1]}
+            if p[0] == 'alt':
+                return set().union(*(nombres_pat(q) for q in p[1]))
+            return {'_'}
+        if cuerpo[:1] == ('segun',) and cuerpo[1][:2] == ('var', evp):
+            ramas = cuerpo[2]
+        else:
+            ramas = ((('nombre', '_'), cuerpo),)
+        for pat, rama in ramas:
+            usa = marcas(rama, set())
+            for ev in sorted(nombres_pat(pat)):
+                for m in sorted(usa):
+                    if ev not in permitidos[m]:
+                        verbo = 'decir que algo se contó' if m == 'cuenta' else 'regresar el día'
+                        self.err(f[-1], f'el evento «{ev}» llega a «{m}» ({verbo}), y el anfitrión no se lo deja: '
+                                        f'escribe «{m}: {ev}» en el anfitrión si de verdad le toca, o quita la llamada de esa rama')
 
     def anfitrion(self, c, n):
         falta = [k for k in ('modelo', 'evento', 'inicio', 'actualizar', 'dibujar') if k not in c]
@@ -1104,6 +1161,8 @@ class Verificador:
                 esperado = '(' + ', '.join(nombre_tipo(p) for p in params) + ') -> ' + nombre_tipo(ret)
                 self.err(n, f'«{c[clave]}» debe tener la forma {esperado} para servir como {clave}')
             efs = f[4] if f[4] is not None else self.ef_inferidos.get(c[clave], ())
+            if clave == 'actualizar':
+                efs = [x for x in efs if x not in MARCAS]
             if efs:
                 self.err(n, f'«{c[clave]}» tiene efectos ({", ".join(efs)}); en la frontera, solo el anfitrión los tiene')
         self.frontera = c
@@ -1164,7 +1223,9 @@ class Verificador:
             t, ef = self.expr(e[1], env, ret)
             if not self.numerico(t):
                 self.err(e[3], f'«como {e[2]}» cambia el origen de un número, y esto es {nombre_tipo(t)}')
-            return t, ef
+            # decir que algo se contó o regresar el día son efectos: se declaran y el anfitrión dice en qué evento
+            marca = MARCAS_COMO.get(e[2])
+            return t, (set(ef) | {marca}) if marca else ef
         if k == 'neg':
             t, ef = self.expr(e[1], env, ret)
             if not self.numerico(t):
@@ -1330,6 +1391,9 @@ class Verificador:
                 f = self.fns[nombre]
                 pts = tuple(pt for _, pt in f[2]); rt = f[3] if f[3] is not None else self.inferidos.get(nombre, COMODIN)
                 efs = f[4] if f[4] is not None else self.ef_inferidos.get(nombre, ())
+                if nombre == self.nombre_actualizar:
+                    # actualizar guarda sus marcas: el anfitrión ya dijo en qué evento valen
+                    efs = tuple(x for x in efs if x not in MARCAS)
             else:
                 self.err(n, f'función desconocida «{nombre}»')
                 return COMODIN, ef

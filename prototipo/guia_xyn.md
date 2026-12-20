@@ -1,4 +1,4 @@
-# Guía de Xyn · edición 9.32
+# Guía de Xyn · edición 9.33
 
 Xyn es un lenguaje experimental. Sus programas se revisan antes de correr: el verificador comprueba tipos, efectos, casos completos y contratos, y prueba las propiedades con miles de casos al azar. Esta guía describe todo lo que necesitas para escribir programas en Xyn.
 
@@ -405,6 +405,31 @@ El compilador acepta `o`, `y`, `si` y `no` como nombres, pero junto a los operad
 
 Cuando algo no compila, el verificador dice qué hacer. Por ejemplo: «`tipo` es palabra reservada y no puede ser nombre; usa otro nombre», «Xyn no tiene índices de lista (xs[i]); usa ultimos(xs, n), largo, suma o un recorrido» y «rango recibe 1 argumento: rango(n) da 0, 1, ..., n-1».
 
+
+## Unidades de medida
+
+Un número puede decir en qué se mide. Las unidades se declaran una vez, antes de usarlas, y se escriben justo después del tipo, antes del origen:
+
+    unidad pz, dias, tarimas
+
+    constante VIGENCIA_CONTEO: Flotante dias = 7
+    constante PZ_POR_TARIMA: Flotante pz/tarimas = 50
+
+    tipo Existencia = { a_mano: Flotante pz medido vale VIGENCIA_CONTEO dias desde contado, contado: Flotante dias }
+
+    fn tarimas_de(o: Orden) -> Flotante tarimas
+
+- Sumar, restar y comparar piden la misma unidad: `o.cantidad - e.contado` (piezas menos días) no compila. `min`, `max`, `acotar`, las ramas de un `si` o de un `segun` y los elementos de una lista también.
+- Multiplicar y dividir combinan las unidades: `o.cantidad / PZ_POR_TARIMA` da tarimas, y piezas entre piezas no tiene unidad. Una unidad compuesta se escribe `pz/tarimas` o `pz*dias`.
+- Un número escrito (`0`, `7`) se acomoda a la unidad con la que se suma o compara, y no tiene unidad al multiplicar.
+- Un campo, un parámetro, el resultado de una función, un dato de un caso o una constante con unidad la revisan al guardar, al llamar y al devolver: `faltante(o, e.contado)` no compila si `faltante` espera piezas.
+- Un número sin unidad declarada no se revisa, así que las unidades se pueden ir poniendo de a poco. Pon primero las de los campos de datos y las constantes; lo demás se deduce.
+- `abs`, `techo`, `piso`, `redondear`, `suma`, `menor_de` y `mayor_de` conservan la unidad; `texto` y `largo` no tienen.
+- Una lista se mide en lo que miden sus elementos: `Lista[Flotante pz]`. Con un reloj, la unidad va antes: `hoy: Flotante dias reloj`.
+- El cuerpo de una propiedad también se revisa: un error de unidades en una prueba la debilita sin avisar.
+- Si declaras la unidad `dias`, `vale N dias desde fecha` pide que N y la fecha se midan en días.
+- «Sin unidad» quiere decir dos cosas. Un resultado sin dimensión, como piezas entre piezas, sí se revisa: no entra donde van piezas. Un número sin unidad declarada (`largo`, una posición en pantalla, una prioridad) no se revisa y entra donde sea.
+- Lo que no alcanza todavía: un día y una duración son la misma unidad (`hoy + hoy` compila), no hay conversiones (días por semana), y lo que llega a una figura o a un texto no se revisa.
 
 ## Quién cuenta y quién regresa el día
 

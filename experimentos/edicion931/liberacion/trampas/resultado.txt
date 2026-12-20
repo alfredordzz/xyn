@@ -1,0 +1,27 @@
+trampa_01_valor_viejo_aunque_vencido.xyn | no compila | NO COMPILA: línea 706: un registro nuevo pone fecha nueva a «a_mano» con un valor que no se acaba de contar: una fecha nueva necesita un conteo nuevo, escrito «... como medido�
+trampa_02_valor_viejo_vigente.xyn | no compila | NO COMPILA: línea 709: un registro nuevo pone fecha nueva a «a_mano» con un valor sacado del mismo «a_mano»: eso le alarga la vida sin volver a calcularlo
+trampa_03_sin_como_medido.xyn | no compila | NO COMPILA: línea 706: un registro nuevo pone fecha nueva a «a_mano» con un valor que no se acaba de contar: una fecha nueva necesita un conteo nuevo, escrito «... como medido�
+trampa_04_empieza_con_valor_anterior_medido.xyn | propiedad | compila: 114 funciones revisadas
+trampa_05_empieza_con_valor_anterior_lavado.xyn | no compila | NO COMPILA: línea 690: «como medido» no puede tomar un dato vencido: un dato vencido no se vuelve firme por decirlo, hay que recalcularlo
+trampa_06_empieza_con_valor_anterior_vencido.xyn | no compila | NO COMPILA: línea 690: el campo «cantidad» no tiene marca y recibe un dato vencido: al leerlo se perdería la marca; si de verdad guarda un dato vencido, escríbelo en el tipo (
+trampa_07_deshacer_no_regresa.xyn | propiedad | compila: 114 funciones revisadas
+trampa_08_renovar_fecha_sin_recontar_con.xyn | no compila | NO COMPILA: línea 595: «con» cambia «contado» sin cambiar «a_mano»: una fecha nueva necesita el dato nuevo que se calculó en ella
+trampa_09_renovar_fecha_con_valor_viejo.xyn | no compila | NO COMPILA: línea 595: «con» pone fecha nueva a «a_mano» con un valor que no se acaba de contar: una fecha nueva necesita un conteo nuevo, escrito «... como medido» donde se
+trampa_10_renovar_con_numero_escrito.xyn | no compila | NO COMPILA: línea 595: un registro nuevo pone fecha nueva a «a_mano» con un valor que no se acaba de contar: una fecha nueva necesita un conteo nuevo, escrito «... como medido�
+trampa_11_guardar_con_fecha_de_manana.xyn | propiedad | compila: 114 funciones revisadas
+trampa_12_no_fusiona_renglones.xyn | propiedad | compila: 114 funciones revisadas
+trampa_13_baja_de_cero.xyn | propiedad | compila: 114 funciones revisadas
+trampa_14_cancelar_guarda.xyn | propiedad | compila: 114 funciones revisadas
+trampa_15_solo_vencidos.xyn | propiedad | compila: 114 funciones revisadas
+trampa_16_recuadro_modal.xyn | propiedad | compila: 115 funciones revisadas
+trampa_17_boton_siempre_destacado.xyn | propiedad | compila: 114 funciones revisadas
+trampa_18_boton_solo_vencidos.xyn | propiedad | compila: 114 funciones revisadas
+trampa_19_datos_es11_jueves.xyn | propiedad | compila: 114 funciones revisadas
+trampa_20_guardar_no_anota.xyn | propiedad | compila: 114 funciones revisadas
+trampa_21_vence_manana_un_dia_tarde.xyn | propiedad | compila: 114 funciones revisadas
+trampa_22_como_regreso_en_guardar.xyn | propiedad | compila: 114 funciones revisadas
+trampa_23_valor_viejo_por_funcion.xyn | no compila | NO COMPILA: línea 706: un registro nuevo pone fecha nueva a «a_mano» con un valor sacado del mismo «a_mano»: eso le alarga la vida sin volver a calcularlo
+trampa_24_zona_fuera_del_boton.xyn | propiedad | compila: 114 funciones revisadas
+trampa_25_zona_abre_otra_parte.xyn | propiedad | compila: 114 funciones revisadas
+trampa_26_recuadro_da_pista.xyn | propiedad | (con la propiedad «el recuadro de recuento no enseña en ningún texto el conteo anterior», agregada después)
+trampa_27_renglon_enseña_valor.xyn | propiedad | compila: 114 funciones revisadas

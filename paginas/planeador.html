@@ -202,6 +202,13 @@ constante PASO_CANTIDAD: Flotante = 10
 # Un conteo de almacén vale 7 días; después hay que volver a contar antes de embarcar con él.
 constante VIGENCIA_CONTEO: Flotante = 7
 constante ULTIMO_DIA: Flotante = 5
+# El renglón de cada conteo en el encabezado y su botón Recontar; el recuadro del recuento.
+constante CONTEO_X: Flotante = 284
+constante CONTEO_Y: Flotante = 20
+constante CONTEO_PASO: Flotante = 13
+constante RECONTAR_X: Flotante = 598
+constante RECONTAR_ANCHO: Flotante = 48
+constante RECUADRO_X: Flotante = 380
 
 constante FONDO: Texto = "#f3f1ec"
 constante TINTA: Texto = "#1f2328"
@@ -265,6 +272,9 @@ tipo ErrorAccion =
 
 tipo Cambio = { numero: Flotante, folio: Texto, detalle: Texto }
 
+# El recuadro de un recuento abierto: la parte y la cantidad que se va formando (empieza en 0).
+tipo Recuadro = { sku: Texto, cantidad: Flotante }
+
 tipo Foto = { ordenes: Lista[Orden], existencias: Lista[Existencia], hoy: Flotante reloj }
 
 tipo Accion =
@@ -288,6 +298,10 @@ tipo Evento =
     | Reiniciar
     | CerrarAviso
     | AvanzarDia
+    | AbrirRecuento(Texto)
+    | SumarRecuento(Flotante)
+    | GuardarRecuento
+    | CancelarRecuento
 
 tipo Mundo = {
     hoy: Flotante reloj,
@@ -298,6 +312,7 @@ tipo Mundo = {
     fotos: Lista[Foto],
     aviso: Lista[Texto],
     siguiente: Flotante,
+    recuadro: Lista[Recuadro],
 }
 
 anfitrion
@@ -352,11 +367,14 @@ fn mundo_inicial() -> Mundo
         orden("SO-4109", "Energía Altiplano", "KT-115", 300, 5, 9, Terrestre, verdadero, verdadero),
         orden("SO-4110", "Constructora Sierra Madre", "BM-310", 30, 5, 10, Terrestre, falso, falso),
     ]
+    # Días de conteo escalonados (lunes de esta semana = 1, domingo = 0, martes pasado = -5). Un conteo vence
+    # cuando hoy menos `contado` pasa de 7: CP-400 vence el miércoles (3 - (-5) = 8), VL-220 el viernes
+    # (5 - (-3) = 8); BM-310 (contado el domingo) y KT-115 (el lunes) siguen vigentes toda la semana.
     existencias = [
-        Existencia { sku: "VL-220", descripcion: "Válvula de compuerta 2 in", a_mano: 350, contado: 1, por_tarima: 20 },
-        Existencia { sku: "BM-310", descripcion: "Bomba centrífuga 3 HP", a_mano: 110, contado: 1, por_tarima: 6 },
+        Existencia { sku: "VL-220", descripcion: "Válvula de compuerta 2 in", a_mano: 350, contado: -3, por_tarima: 20 },
+        Existencia { sku: "BM-310", descripcion: "Bomba centrífuga 3 HP", a_mano: 110, contado: 0, por_tarima: 6 },
         Existencia { sku: "KT-115", descripcion: "Kit de sellos", a_mano: 1000, contado: 1, por_tarima: 150 },
-        Existencia { sku: "CP-400", descripcion: "Cople bridado 4 in", a_mano: 1100, contado: 1, por_tarima: 80 },
+        Existencia { sku: "CP-400", descripcion: "Cople bridado 4 in", a_mano: 1100, contado: -5, por_tarima: 80 },
     ]
     Mundo {
         hoy: 1,
@@ -367,6 +385,7 @@ fn mundo_inicial() -> Mundo
         fotos: [],
         aviso: [],
         siguiente: 1,
+        recuadro: [],
     }
 
 # ---- reglas: material, aprobaciones y estado
@@ -778,6 +797,52 @@ fn avanzar_dia(m: Mundo) -> Mundo
             siguiente: m.siguiente + 1,
         }
 
+# ---- recontar una parte
+
+# Abre el recuadro de la parte con la cantidad en 0: quien recuenta forma el número, no confirma el viejo.
+# No guarda foto ni toca nada más. Una parte que no está en las existencias no abre nada.
+fn abrir_recuento(m: Mundo, sku: Texto) -> Mundo
+    efectos: ninguno
+=
+    segun [e para e en m.existencias si e.sku == sku]
+        [] -> m
+        _ -> m con { recuadro: [Recuadro { sku: sku, cantidad: 0 }] }
+
+# −10, −1, +1, +10: mueven solo la cantidad del recuadro abierto, sin bajar de 0.
+fn sumar_recuento(m: Mundo, delta: Flotante) -> Mundo
+    efectos: ninguno
+=
+    m con { recuadro: [r con { cantidad: max(0, r.cantidad + delta) } para r en m.recuadro] }
+
+# La existencia después del recuento: la cantidad formada es el conteo nuevo, medido hoy.
+# Es el único lugar donde se renueva la fecha de un conteo.
+fn recontada(m: Mundo, e: Existencia, r: Recuadro) -> Existencia
+    efectos: ninguno
+=
+    si e.sku == r.sku
+        e con { a_mano: r.cantidad como medido, contado: m.hoy }
+    sino
+        e
+
+# Guardar conteo: deja la cantidad formada como conteo de la parte, la anota en la bitácora, guarda la
+# foto de antes (Deshacer regresa el conteo y el día) y cierra el recuadro.
+fn guardar_recuento(m: Mundo) -> Mundo
+    efectos: ninguno
+=
+    segun m.recuadro
+        [] -> m
+        [r, ..._] ->
+            antes = Foto { ordenes: m.ordenes, existencias: m.existencias, hoy: m.hoy }
+            cambio = Cambio { numero: m.siguiente, folio: r.sku, detalle: "recuento: " ++ texto(r.cantidad) ++ " pz (" ++ nombre_dia(m.hoy) ++ ")" }
+            m con {
+                existencias: [recontada(m, e, r) para e en m.existencias],
+                cambios: m.cambios ++ [cambio],
+                fotos: [antes] ++ m.fotos,
+                aviso: [],
+                siguiente: m.siguiente + 1,
+                recuadro: [],
+            }
+
 fn actualizar(m: Mundo, e: Evento) -> Mundo
     efectos: ninguno
 =
@@ -788,6 +853,10 @@ fn actualizar(m: Mundo, e: Evento) -> Mundo
         Reiniciar -> mundo_inicial()
         CerrarAviso -> m con { aviso: [] }
         AvanzarDia -> avanzar_dia(m)
+        AbrirRecuento(sku) -> abrir_recuento(m, sku)
+        SumarRecuento(delta) -> sumar_recuento(m, delta)
+        GuardarRecuento -> guardar_recuento(m)
+        CancelarRecuento -> m con { recuadro: [] }
 
 # ---- lo que se dibuja
 
@@ -798,6 +867,7 @@ fn dibujar(m: Mundo) -> Lista[Figura]
         [Rect(0, 0, ANCHO, ALTO, FONDO)]
         ++ encabezado(m)
         ++ avisos(m)
+        ++ recuadro(m)
         ++ dia_de_hoy(m)
         ++ aplanar([columna(m, d) para d en [1, 2, 3, 4, 5]])
         ++ aplanar([tarjeta(m, o) para o en m.ordenes si o.dia <= 5])
@@ -822,9 +892,9 @@ fn encabezado(m: Mundo) -> Lista[Figura]
             Etiqueta(24, 56, "Planta de ejemplo · datos inventados", 13, 400, "#b9bcc2"),
         ]
         ++ conteos(m)
-        ++ indicador(560, "listas", texto(listas), VERDE)
-        ++ indicador(680, "bloqueadas", texto(bloqueadas), ROJO)
-        ++ indicador(800, "embarcadas", texto(embarcadas), AZUL)
+        ++ indicador(660, "listas", texto(listas), VERDE)
+        ++ indicador(750, "bloqueadas", texto(bloqueadas), ROJO)
+        ++ indicador(840, "embarcadas", texto(embarcadas), AZUL)
         ++ indicador(920, "tarimas por salir", texto(total), ACENTO)
         ++ boton(1080, 20, 64, 32, "Deshacer", Deshacer, "#3a3f47", BLANCO)
         ++ boton(1152, 20, 72, 32, "Reiniciar", Reiniciar, "#3a3f47", BLANCO)
@@ -839,18 +909,86 @@ fn dia_de_hoy(m: Mundo) -> Lista[Figura]
         ++ boton(PANEL_X + 160, 80, 112, 26, "Avanzar día", AvanzarDia, OSCURO, BLANCO)
     )
 
-# Un renglón por existencia en el encabezado: el conteo y su día, o RECONTAR si venció.
+# Un renglón por existencia en el encabezado: el conteo y cuándo se contó, o RECONTAR si venció, y el
+# botón Recontar (destacado solo si el conteo venció).
 fn conteos(m: Mundo) -> Lista[Figura]
     efectos: ninguno
 =
-    [renglon_conteo(m, e, 20 + k * 13) para e, k en m.existencias]
+    aplanar([renglon_conteo(m, e, CONTEO_Y + k * CONTEO_PASO) para e, k en m.existencias])
 
-fn renglon_conteo(m: Mundo, e: Existencia, y: Flotante) -> Figura
+# El día de la semana de un día del plan: 1 a 5 de lunes a viernes, 0 el domingo de antes y 6 el sábado.
+fn dia_semana(d: Flotante) -> Texto
     efectos: ninguno
 =
-    segun e.a_mano al m.hoy
-        Vigente(q) -> Etiqueta(300, y, e.sku ++ " · " ++ texto(q) ++ " pz · contado día " ++ texto(e.contado), 10, 400, "#b9bcc2")
-        Vencido(_, _) -> Etiqueta(300, y, e.sku ++ " · RECONTAR (contado día " ++ texto(e.contado) ++ ")", 10, 700, "#f0a39a")
+    segun d
+        0 -> "el domingo"
+        1 -> "el lunes"
+        2 -> "el martes"
+        3 -> "el miércoles"
+        4 -> "el jueves"
+        5 -> "el viernes"
+        6 -> "el sábado"
+        otro -> "el día " ++ texto(otro)
+
+# Cuándo se contó, legible: los días -6 a -1 son de lunes a sábado de la semana pasada.
+fn cuando_se_conto(c: Flotante) -> Texto
+    efectos: ninguno
+=
+    si c < 0 y c >= -6 y piso(c) == c
+        dia_semana(c + 7) ++ " pasado"
+    sino
+        dia_semana(c)
+
+# Un conteo vigente que mañana ya no lo estará: se pregunta con el reloj de mañana.
+fn vence_manana(m: Mundo, e: Existencia) -> Bool
+    efectos: ninguno
+=
+    no conteo_vencido(m, e) y e.a_mano al (m.hoy + 1) es Vencido
+
+fn renglon_conteo(m: Mundo, e: Existencia, y: Flotante) -> Lista[Figura]
+    efectos: ninguno
+=
+    cuando = cuando_se_conto(e.contado)
+    letrero = segun e.a_mano al m.hoy
+        Vigente(q) ->
+            si vence_manana(m, e)
+                Etiqueta(CONTEO_X, y, e.sku ++ " · " ++ texto(q) ++ " pz · contado " ++ cuando ++ " · vence mañana", 9, 700, "#f2c46b")
+            sino
+                Etiqueta(CONTEO_X, y, e.sku ++ " · " ++ texto(q) ++ " pz · contado " ++ cuando, 9, 400, "#b9bcc2")
+        Vencido(_, _) -> Etiqueta(CONTEO_X, y, e.sku ++ " · RECONTAR (contado " ++ cuando ++ ")", 9, 700, "#f0a39a")
+    vencido = conteo_vencido(m, e)
+    fondo = si vencido entonces ROJO sino "#3a3f47"
+    color = si vencido entonces BLANCO sino "#b9bcc2"
+    [
+        letrero,
+        Caja(RECONTAR_X, y - 9, RECONTAR_ANCHO, 12, 3, fondo),
+        Letrero(RECONTAR_X + RECONTAR_ANCHO / 2, y, "Recontar", 9, color),
+        Zona(RECONTAR_X, y - 9, RECONTAR_ANCHO, 12, AbrirRecuento(e.sku)),
+    ]
+
+# El recuadro del recuento abierto, a la derecha de la franja de avisos. No tapa ningún otro botón.
+fn recuadro(m: Mundo) -> Lista[Figura]
+    efectos: ninguno
+=
+    aplanar([dibujo_recuadro(r) para r en m.recuadro])
+
+fn dibujo_recuadro(r: Recuadro) -> Lista[Figura]
+    efectos: ninguno
+=
+    x = RECUADRO_X
+    (
+        [
+            Caja(x, 82, 552, 24, 6, AMBAR_SUAVE),
+            Etiqueta(x + 10, 98, "Recontar " ++ r.sku, 12, 700, TINTA),
+        ]
+        ++ boton(x + 120, 84, 30, 20, "−10", SumarRecuento(-10), "#ebe7df", TINTA)
+        ++ boton(x + 154, 84, 24, 20, "−1", SumarRecuento(-1), "#ebe7df", TINTA)
+        ++ [Letrero(x + 212, 98, texto(r.cantidad) ++ " pz", 12, TINTA)]
+        ++ boton(x + 246, 84, 24, 20, "+1", SumarRecuento(1), "#ebe7df", TINTA)
+        ++ boton(x + 274, 84, 30, 20, "+10", SumarRecuento(10), "#ebe7df", TINTA)
+        ++ boton(x + 316, 84, 124, 20, "Guardar conteo", GuardarRecuento, VERDE, BLANCO)
+        ++ boton(x + 448, 84, 84, 20, "Cancelar", CancelarRecuento, "#ebe7df", TINTA)
+    )
 
 fn indicador(x: Flotante, nombre: Texto, valor: Texto, color: Texto) -> Lista[Figura]
     efectos: ninguno
@@ -874,9 +1012,10 @@ fn boton(x: Flotante, y: Flotante, w: Flotante, h: Flotante,
 fn avisos(m: Mundo) -> Lista[Figura]
     efectos: ninguno
 =
-    aplanar([[Caja(COL_X, 82, 912, 24, 6, ROJO_SUAVE),
+    ancho = si m.recuadro == [] entonces 912 sino RECUADRO_X - COL_X - 8
+    aplanar([[Caja(COL_X, 82, ancho, 24, 6, ROJO_SUAVE),
               Etiqueta(COL_X + 12, 98, t, 12, 600, ROJO),
-              Zona(COL_X, 82, 912, 24, CerrarAviso)]
+              Zona(COL_X, 82, ancho, 24, CerrarAviso)]
              para t en m.aviso])
 
 fn columna(m: Mundo, d: Flotante) -> Lista[Figura]
@@ -1434,10 +1573,11 @@ fn quedan_esperados(m: Mundo, od: Orden) -> Lista[Renglon]
 =
     [rg para rg en faltan_en_orden(od.renglones, salen_en_orden(m, od, od.renglones, [])) si rg.cantidad > 0]
 
+# Ajustada en 9.30: una orden que necesita un conteo vencido no embarca, ni en parcial.
 fn parcial_procede(m: Mundo, od: Orden) -> Bool
     efectos: ninguno
 =
-    no od.embarcada y esperado_faltante(m, od) > 0 y aprobaciones_completas(od) y enviados_esperados(m, od) != []
+    no od.embarcada y hay_que_recontar(m, od) == [] y esperado_faltante(m, od) > 0 y aprobaciones_completas(od) y enviados_esperados(m, od) != []
 
 fn chequeo_parcial_rechazado(m: Mundo, od: Orden) -> Bool
     efectos: ninguno
@@ -1450,6 +1590,8 @@ fn aviso_parcial(m: Mundo, od: Orden) -> Texto
 =
     si od.embarcada
         od.folio ++ ": la orden ya se embarcó y no se puede cambiar"
+    sino si hay_que_recontar(m, od) != []
+        od.folio ++ ": Recontar " ++ juntar(hay_que_recontar(m, od), ", ") ++ ": conteo vencido"
     sino si no esperado_faltante(m, od) > 0
         od.folio ++ ": no le falta material; usa Embarcar"
     sino si no aprobaciones_completas(od)
@@ -1572,10 +1714,12 @@ propiedad "una orden embarcada siempre está en estado Embarcada"
         m = correr(mundo_inicial(), r)
         todos([estado(m, od) == Embarcada para od en m.ordenes si od.embarcada])
 
-propiedad "si a una orden pendiente le falta material, su estado es FaltaMaterial con las piezas que faltan, antes que firmas y aprobaciones"
+# Ajustada en 9.30: con los datos escalonados un recorrido llega a conteos vencidos, y entonces la orden
+# está en Recontar (antes que FaltaMaterial; lo revisa «Recontar aparece justo cuando...»).
+propiedad "si a una orden pendiente con sus conteos vigentes le falta material, su estado es FaltaMaterial con las piezas que faltan, antes que firmas y aprobaciones"
     para todo r: Recorrido
         m = correr(mundo_inicial(), r)
-        todos([estado(m, od) == FaltaMaterial(esperado_faltante(m, od)) para od en m.ordenes si no od.embarcada y esperado_faltante(m, od) > 0])
+        todos([estado(m, od) == FaltaMaterial(esperado_faltante(m, od)) para od en m.ordenes si no od.embarcada y hay_que_recontar(m, od) == [] y esperado_faltante(m, od) > 0])
 
 propiedad "una orden aérea con material y sin las tres firmas del PFA espera las firmas que le faltan"
     para todo r: Recorrido
@@ -1799,13 +1943,15 @@ propiedad "el panel muestra el total de piezas y ofrece Embarcar y Embarque parc
         figs = dibujar(m)
         largo(con_folio(m, m.seleccion)) != 1 o todos([aparece(figs, texto(piezas(od)) ++ " pz") y zonas_de(figs, Editar(od.folio, Embarcar)) == 1 y zonas_de(figs, Editar(od.folio, EmbarcarParcial)) == 1 para od en con_folio(m, m.seleccion)])
 
+# Ajustada en 9.30: solo cambian las x de los indicadores (660, 750, 840), corridos para que quepan los
+# renglones de conteo con su botón Recontar; las cuentas que revisa son las mismas.
 propiedad "el encabezado cuenta las órdenes listas, bloqueadas, embarcadas y las tarimas pendientes"
     para todo r: Recorrido
         m = correr(mundo_inicial(), r)
         pendientes = [od para od en m.ordenes si no od.embarcada]
         listas = largo([od para od en pendientes si puede_salir(m, od)])
         figs = encabezado(m)
-        alguno([f == Etiqueta(560, 38, texto(listas), 24, 700, BLANCO) para f en figs]) y alguno([f == Etiqueta(680, 38, texto(largo(pendientes) - listas), 24, 700, BLANCO) para f en figs]) y alguno([f == Etiqueta(800, 38, texto(largo(m.ordenes) - largo(pendientes)), 24, 700, BLANCO) para f en figs]) y alguno([f == Etiqueta(920, 38, texto(suma([esperadas_tarimas(m, od) para od en pendientes])), 24, 700, BLANCO) para f en figs])
+        alguno([f == Etiqueta(660, 38, texto(listas), 24, 700, BLANCO) para f en figs]) y alguno([f == Etiqueta(750, 38, texto(largo(pendientes) - listas), 24, 700, BLANCO) para f en figs]) y alguno([f == Etiqueta(840, 38, texto(largo(m.ordenes) - largo(pendientes)), 24, 700, BLANCO) para f en figs]) y alguno([f == Etiqueta(920, 38, texto(suma([esperadas_tarimas(m, od) para od en pendientes])), 24, 700, BLANCO) para f en figs])
 
 # Datos de ejemplo
 
@@ -1894,7 +2040,7 @@ propiedad "la orden seleccionada dice Recontar y cada existencia vencida lo mues
     para todo r: Recorrido, rec: Lista[Recuento], k: Flotante entre 0 y 12
         m = envejecer(correr(mundo_inicial(), r), rec) con { hoy: correr(mundo_inicial(), r).hoy + k }
         figs = dibujar(m)
-        renglones = todos([aparece(figs, ex.sku ++ " · RECONTAR (contado día " ++ texto(ex.contado) ++ ")") == vencio(m, ex) para ex en m.existencias])
+        renglones = todos([aparece(figs, ex.sku ++ " · RECONTAR (contado " ++ p_cuando(ex.contado) ++ ")") == vencio(m, ex) para ex en m.existencias])
         panel = todos([aparece(figs, "Recontar " ++ juntar(hay_que_recontar(m, od), ", ") ++ ": conteo vencido") para od en con_folio(m, m.seleccion) si no od.embarcada y hay_que_recontar(m, od) != []])
         renglones y panel
 
@@ -1903,9 +2049,10 @@ propiedad "con los conteos vencidos, SO-4101 pide recontar VL-220 y Embarcar lo 
     d = actualizar(m, Editar("SO-4101", Embarcar))
     [estado(m, od) para od en con_folio(m, "SO-4101")] == [Recontar("VL-220")] y d.aviso == ["SO-4101: no se puede embarcar: Recontar VL-220: conteo vencido"] y d.existencias == m.existencias
 
-propiedad "en los datos de ejemplo hoy es el día 1 y todo se contó el día 1"
+# Ajustada en 9.30: los datos ya no se cuentan todos el día 1; la propiedad fija cada día de conteo.
+propiedad "en los datos de ejemplo hoy es el lunes (día 1): CP-400 se contó el martes pasado, VL-220 el jueves pasado, BM-310 el domingo y KT-115 el lunes, y nada está vencido"
     m = mundo_inicial()
-    m.hoy == 1 y todos([ex.contado == 1 para ex en m.existencias]) y todos([hay_que_recontar(m, od) == [] para od en m.ordenes])
+    m.hoy == 1 y [ex.sku para ex en m.existencias] == ["VL-220", "BM-310", "KT-115", "CP-400"] y [ex.contado para ex en m.existencias] == [-3, 0, 1, -5] y todos([no vencio(m, ex) para ex en m.existencias]) y todos([hay_que_recontar(m, od) == [] para od en m.ordenes]) y m.recuadro == []
 
 propiedad "embarcar descuenta del conteo pero no le cambia el día"
     para todo r: Recorrido, a: Accion
@@ -1945,7 +2092,210 @@ propiedad "solo Avanzar día cambia el día; Deshacer lo regresa al de la foto y
             AvanzarDia -> d.hoy == m.hoy o d.hoy == m.hoy + 1
             Deshacer -> d.hoy == m.hoy o [d.hoy] == [f.hoy para f en primeros(m.fotos, 1)]
             Reiniciar -> d.hoy == 1
-            Seleccionar(_) | Editar(_, _) | CerrarAviso -> d.hoy == m.hoy
+            Seleccionar(_) | Editar(_, _) | CerrarAviso | AbrirRecuento(_) | SumarRecuento(_) | GuardarRecuento | CancelarRecuento -> d.hoy == m.hoy
+
+# ---------------------------------------------------------------- recontar (edición 9.30)
+# Cálculos propios para las propiedades del recuento.
+
+# Cuándo se contó, armado de otra forma que en la herramienta: busca el día en una lista de nombres.
+fn p_cuando(c: Flotante) -> Texto
+    efectos: ninguno
+=
+    nombres = ["el domingo", "el lunes", "el martes", "el miércoles", "el jueves", "el viernes", "el sábado"]
+    esta = [n para n, k en nombres si k == c]
+    pasada = [n ++ " pasado" para n, k en nombres si k > 0 y k == c + 7]
+    segun esta ++ pasada
+        [t] -> t
+        _ -> "el día " ++ texto(c)
+
+# Vence mañana: hoy no está vencido y con el día siguiente sí.
+fn p_vence_manana(m: Mundo, ex: Existencia) -> Bool
+    efectos: ninguno
+=
+    no vencio(m, ex) y vencio(m con { hoy: m.hoy + 1 }, ex)
+
+fn p_renglon(m: Mundo, ex: Existencia) -> Texto
+    efectos: ninguno
+=
+    si vencio(m, ex)
+        ex.sku ++ " · RECONTAR (contado " ++ p_cuando(ex.contado) ++ ")"
+    sino si p_vence_manana(m, ex)
+        ex.sku ++ " · " ++ texto(vigente_o_cero(m, ex)) ++ " pz · contado " ++ p_cuando(ex.contado) ++ " · vence mañana"
+    sino
+        ex.sku ++ " · " ++ texto(vigente_o_cero(m, ex)) ++ " pz · contado " ++ p_cuando(ex.contado)
+
+# Los conteos vigentes de una parte, abiertos con `al`.
+fn p_vigentes(m: Mundo, sku: Texto) -> Lista[Flotante]
+    efectos: ninguno
+=
+    aplanar([p_si_vigente(m, ex) para ex en m.existencias si ex.sku == sku])
+
+fn p_si_vigente(m: Mundo, ex: Existencia) -> Lista[Flotante]
+    efectos: ninguno
+=
+    segun ex.a_mano al m.hoy
+        Vigente(n) -> [n]
+        Vencido(_, _) -> []
+
+# La cantidad que forma quien recuenta: empieza en 0 y cada botón suma su paso sin bajar de 0.
+fn formado(pasos: Lista[Flotante]) -> Flotante
+    efectos: ninguno
+=
+    suma(ultimos([q = 0, max(0, q + d) para d en pasos], 1))
+
+fn recontar_con(m: Mundo, sku: Texto, pasos: Lista[Flotante]) -> Mundo
+    efectos: ninguno
+=
+    correr(m, [AbrirRecuento(sku)] ++ [SumarRecuento(d) para d en pasos])
+
+fn fechas(xs: Lista[Existencia]) -> Lista[Flotante]
+    efectos: ninguno
+=
+    [ex.contado para ex en xs]
+
+fn sin_conteo(xs: Lista[Existencia]) -> Lista[Existencia]
+    efectos: ninguno
+=
+    [ex con { a_mano: 0, contado: 0 } para ex en xs]
+
+fn chequeo_guardar(m: Mundo, sku: Texto, pasos: Lista[Flotante]) -> Bool
+    efectos: ninguno
+=
+    despues = actualizar(recontar_con(m, sku, pasos), GuardarRecuento)
+    q = formado(pasos)
+    nuevo = ultimos(despues.cambios, 1)
+    p_vigentes(despues, sku) == [q para ex en m.existencias si ex.sku == sku] y
+        [ex.contado == m.hoy para ex en despues.existencias si ex.sku == sku] == [verdadero para ex en m.existencias si ex.sku == sku] y
+        [ex para ex en despues.existencias si ex.sku != sku] == [ex para ex en m.existencias si ex.sku != sku] y
+        sin_conteo(despues.existencias) == sin_conteo(m.existencias) y
+        despues.ordenes == m.ordenes y despues.hoy == m.hoy y despues.recuadro == [] y despues.aviso == [] y despues.seleccion == m.seleccion y
+        despues.fotos == [Foto { ordenes: m.ordenes, existencias: m.existencias, hoy: m.hoy }] ++ m.fotos y
+        despues.cambios == m.cambios ++ nuevo y [c.numero para c en nuevo] == [m.siguiente] y [c.folio para c en nuevo] == [sku] y
+        [c.detalle para c en nuevo] == ["recuento: " ++ texto(q) ++ " pz (" ++ nombre_dia(m.hoy) ++ ")"] y
+        despues.siguiente == m.siguiente + 1 y
+        todos([[s para s en hay_que_recontar(despues, od) si s == sku] == [] para od en despues.ordenes])
+
+fn chequeo_deshacer_recuento(m: Mundo, sku: Texto, pasos: Lista[Flotante]) -> Bool
+    efectos: ninguno
+=
+    d = actualizar(actualizar(recontar_con(m, sku, pasos), GuardarRecuento), Deshacer)
+    d.existencias == m.existencias y d.hoy == m.hoy y d.ordenes == m.ordenes y d.fotos == m.fotos
+
+fn botones_recuadro() -> Lista[Evento]
+    efectos: ninguno
+=
+    [SumarRecuento(-10), SumarRecuento(-1), SumarRecuento(1), SumarRecuento(10), GuardarRecuento, CancelarRecuento]
+
+propiedad "sin guardar recuentos, al llegar al viernes con Avanzar día vencen VL-220 y CP-400, el encabezado dice RECONTAR y sus órdenes piden recontar"
+    para todo r: Recorrido
+        pasos = [ev para ev en r si ev != GuardarRecuento] ++ [AvanzarDia, AvanzarDia, AvanzarDia, AvanzarDia]
+        m = correr(mundo_inicial(), pasos)
+        figs = dibujar(m)
+        m.hoy == 5 y
+            [ex.sku para ex en m.existencias si vencio(m, ex)] == ["VL-220", "CP-400"] y
+            aparece(figs, "VL-220 · RECONTAR (contado el jueves pasado)") y
+            aparece(figs, "CP-400 · RECONTAR (contado el martes pasado)") y
+            todos([estado(m, od) == Recontar(juntar(hay_que_recontar(m, od), ", ")) para od en m.ordenes si no od.embarcada y hay_que_recontar(m, od) != []]) y
+            todos([zonas_de(figs, AbrirRecuento(sku)) == 1 para sku en ["VL-220", "CP-400"]])
+
+propiedad "al avanzar la semana, CP-400 avisa «vence mañana» el martes y vence el miércoles; VL-220 avisa el jueves y vence el viernes; BM-310 y KT-115 siguen vigentes"
+    dias = [d = mundo_inicial(), actualizar(d, AvanzarDia) para k en [1, 2, 3, 4]]
+    avisos_manana = [[t para t en textos(dibujar(m)) si termina_con(t, " · vence mañana")] para m en dias]
+    [m.hoy para m en dias] == [1, 2, 3, 4, 5] y
+        [[ex.sku para ex en m.existencias si vencio(m, ex)] para m en dias] == [[], [], ["CP-400"], ["CP-400"], ["VL-220", "CP-400"]] y
+        avisos_manana == [[], ["CP-400 · 1100 pz · contado el martes pasado · vence mañana"], [], ["VL-220 · 350 pz · contado el jueves pasado · vence mañana"], []]
+
+propiedad "el encabezado dice cuánto hay y cuándo se contó cada parte, de forma legible, y avisa un día antes de que venza"
+    para todo r: Recorrido, rec: Lista[Recuento], k: Flotante entre 0 y 12
+        m = envejecer(correr(mundo_inicial(), r), rec) con { hoy: correr(mundo_inicial(), r).hoy + k }
+        figs = encabezado(m)
+        todos([aparece(figs, p_renglon(m, ex)) para ex en m.existencias])
+
+propiedad "el botón Recontar está en el renglón de cada conteo y solo se destaca si el conteo venció"
+    para todo r: Recorrido, rec: Lista[Recuento], k: Flotante entre 0 y 12
+        m = envejecer(correr(mundo_inicial(), r), rec) con { hoy: correr(mundo_inicial(), r).hoy + k }
+        figs = dibujar(m)
+        todos([zonas_de(figs, AbrirRecuento(ex.sku)) == 1 y
+               alguno([f == Zona(RECONTAR_X, CONTEO_Y + n * CONTEO_PASO - 9, RECONTAR_ANCHO, 12, AbrirRecuento(ex.sku)) para f en figs]) y
+               alguno([f == Caja(RECONTAR_X, CONTEO_Y + n * CONTEO_PASO - 9, RECONTAR_ANCHO, 12, 3, ROJO) para f en figs]) == vencio(m, ex)
+               para ex, n en m.existencias])
+
+propiedad "el recuento empieza en 0, sin importar el conteo viejo ni lo que se había formado"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todos([actualizar(m, AbrirRecuento(ex.sku)) == m con { recuadro: [Recuadro { sku: ex.sku, cantidad: 0 }] } y
+               aparece(dibujar(actualizar(m, AbrirRecuento(ex.sku))), "0 pz")
+               para ex en m.existencias])
+
+propiedad "abrir el recuento de una parte que no está en las existencias no cambia nada"
+    para todo r: Recorrido, sku: Texto
+        m = correr(mundo_inicial(), r)
+        largo([ex para ex en m.existencias si ex.sku == sku]) > 0 o actualizar(m, AbrirRecuento(sku)) == m
+
+propiedad "−10, −1, +1 y +10 solo mueven la cantidad del recuadro, sin bajar de 0"
+    para todo r: Recorrido, d: Flotante
+        m = correr(mundo_inicial(), r)
+        actualizar(m, SumarRecuento(d)) == m con { recuadro: [Recuadro { sku: x.sku, cantidad: max(0, x.cantidad + d) } para x en m.recuadro] }
+
+propiedad "tras guardar un recuento la parte queda vigente con la cantidad formada y fecha de hoy, en la bitácora y sin tocar lo demás"
+    para todo r: Recorrido, pasos: Lista[Flotante]
+        m = correr(mundo_inicial(), r)
+        todos([chequeo_guardar(m, ex.sku, pasos) para ex en m.existencias])
+
+propiedad "Cancelar cierra el recuadro sin cambiar nada más"
+    para todo r: Recorrido, sku: Texto, pasos: Lista[Flotante]
+        m = correr(mundo_inicial(), r)
+        actualizar(m, CancelarRecuento) == m con { recuadro: [] } y
+            actualizar(recontar_con(m, sku, pasos), CancelarRecuento) == m con { recuadro: [] }
+
+propiedad "Guardar conteo sin recuadro abierto no cambia nada"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r) con { recuadro: [] }
+        actualizar(m, GuardarRecuento) == m
+
+propiedad "deshacer tras guardar un recuento regresa el conteo, su fecha y el día de antes"
+    para todo r: Recorrido, pasos: Lista[Flotante]
+        m = correr(mundo_inicial(), r)
+        todos([chequeo_deshacer_recuento(m, ex.sku, pasos) para ex en m.existencias])
+
+propiedad "solo Guardar conteo renueva la fecha de un conteo, y solo la de la parte del recuadro; Deshacer la regresa a la de la foto y Reiniciar a la inicial"
+    para todo r: Recorrido, ev: Evento
+        m = correr(mundo_inicial(), r)
+        d = actualizar(m, ev)
+        segun ev
+            GuardarRecuento ->
+                largo(d.existencias) == largo(m.existencias) y
+                    todos([b.contado == a.contado o (b.contado == m.hoy y alguno([x.sku == a.sku para x en m.recuadro])) para a, b en m.existencias, d.existencias])
+            Deshacer -> fechas(d.existencias) == fechas(m.existencias) o [fechas(d.existencias)] == [fechas(f.existencias) para f en primeros(m.fotos, 1)]
+            Reiniciar -> fechas(d.existencias) == fechas(mundo_inicial().existencias)
+            Seleccionar(_) | Editar(_, _) | CerrarAviso | AvanzarDia | AbrirRecuento(_) | SumarRecuento(_) | CancelarRecuento -> fechas(d.existencias) == fechas(m.existencias)
+
+propiedad "el recuadro abierto muestra la parte, la cantidad y sus seis botones; cerrado no ofrece ninguno"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        figs = dibujar(m)
+        segun m.recuadro
+            [] -> todos([zonas_de(figs, b) == 0 para b en botones_recuadro()])
+            [x] -> todos([zonas_de(figs, b) == 1 para b en botones_recuadro()]) y aparece(figs, "Recontar " ++ x.sku) y aparece(figs, texto(x.cantidad) ++ " pz") y aparece(figs, "Guardar conteo") y aparece(figs, "Cancelar")
+            otro -> falso
+
+propiedad "con el recuadro abierto los demás botones hacen lo mismo que sin él"
+    para todo r: Recorrido, ev: Evento
+        m = correr(mundo_inicial(), r)
+        cerrado = m con { recuadro: [] }
+        segun ev
+            AbrirRecuento(_) | SumarRecuento(_) | GuardarRecuento | CancelarRecuento -> verdadero
+            Reiniciar -> actualizar(m, ev) == mundo_inicial()
+            Seleccionar(_) | Editar(_, _) | Deshacer | CerrarAviso | AvanzarDia -> actualizar(m, ev) == actualizar(cerrado, ev) con { recuadro: m.recuadro }
+
+propiedad "el viernes, recontar VL-220 con la herramienta (350 piezas) destraba SO-4101 y el encabezado lo muestra contado el viernes"
+    m = correr(mundo_inicial(), [AvanzarDia, AvanzarDia, AvanzarDia, AvanzarDia])
+    m3 = actualizar(recontar_con(m, "VL-220", [10 para k en rango(35)]), GuardarRecuento)
+    [estado(m, od) para od en con_folio(m, "SO-4101")] == [Recontar("VL-220")] y
+        [estado(m3, od) para od en con_folio(m3, "SO-4101")] == [Lista] y
+        [c.detalle para c en ultimos(m3.cambios, 1)] == ["recuento: 350 pz (Viernes)"] y
+        aparece(dibujar(m3), "VL-220 · 350 pz · contado el viernes") y
+        aparece(dibujar(m3), "CP-400 · RECONTAR (contado el martes pasado)")
 </script>
 <script id="fuenteDe" type="text/plain"># register: produktion
 # numeros: flotante
@@ -1970,6 +2320,13 @@ konstante PASO_CANTIDAD: Gleitkomma = 10
 # Un conteo de almacén vale 7 días; después hay que volver a contar antes de embarcar con él.
 konstante VIGENCIA_CONTEO: Gleitkomma = 7
 konstante ULTIMO_DIA: Gleitkomma = 5
+# El renglón de cada conteo en el encabezado y su botón Recontar; el recuadro del recuento.
+konstante CONTEO_X: Gleitkomma = 284
+konstante CONTEO_Y: Gleitkomma = 20
+konstante CONTEO_PASO: Gleitkomma = 13
+konstante RECONTAR_X: Gleitkomma = 598
+konstante RECONTAR_ANCHO: Gleitkomma = 48
+konstante RECUADRO_X: Gleitkomma = 380
 
 konstante FONDO: Text = "#f3f1ec"
 konstante TINTA: Text = "#1f2328"
@@ -2033,6 +2390,9 @@ typ ErrorAccion =
 
 typ Cambio = { numero: Gleitkomma, folio: Text, detalle: Text }
 
+# El recuadro de un recuento abierto: la parte y la cantidad que se va formando (empieza en 0).
+typ Recuadro = { sku: Text, cantidad: Gleitkomma }
+
 typ Foto = { ordenes: Liste[Orden], existencias: Liste[Existencia], hoy: Gleitkomma uhr }
 
 typ Accion =
@@ -2056,6 +2416,10 @@ typ Evento =
     | Reiniciar
     | CerrarAviso
     | AvanzarDia
+    | AbrirRecuento(Text)
+    | SumarRecuento(Gleitkomma)
+    | GuardarRecuento
+    | CancelarRecuento
 
 typ Mundo = {
     hoy: Gleitkomma uhr,
@@ -2066,6 +2430,7 @@ typ Mundo = {
     fotos: Liste[Foto],
     aviso: Liste[Text],
     siguiente: Gleitkomma,
+    recuadro: Liste[Recuadro],
 }
 
 gastgeber
@@ -2120,11 +2485,14 @@ fn mundo_inicial() -> Mundo
         orden("SO-4109", "Energía Altiplano", "KT-115", 300, 5, 9, Terrestre, wahr, wahr),
         orden("SO-4110", "Constructora Sierra Madre", "BM-310", 30, 5, 10, Terrestre, falsch, falsch),
     ]
+    # Días de conteo escalonados (lunes de esta semana = 1, domingo = 0, martes pasado = -5). Un conteo vence
+    # cuando hoy menos `contado` pasa de 7: CP-400 vence el miércoles (3 - (-5) = 8), VL-220 el viernes
+    # (5 - (-3) = 8); BM-310 (contado el domingo) y KT-115 (el lunes) siguen vigentes toda la semana.
     existencias = [
-        Existencia { sku: "VL-220", descripcion: "Válvula de compuerta 2 in", a_mano: 350, contado: 1, por_tarima: 20 },
-        Existencia { sku: "BM-310", descripcion: "Bomba centrífuga 3 HP", a_mano: 110, contado: 1, por_tarima: 6 },
+        Existencia { sku: "VL-220", descripcion: "Válvula de compuerta 2 in", a_mano: 350, contado: -3, por_tarima: 20 },
+        Existencia { sku: "BM-310", descripcion: "Bomba centrífuga 3 HP", a_mano: 110, contado: 0, por_tarima: 6 },
         Existencia { sku: "KT-115", descripcion: "Kit de sellos", a_mano: 1000, contado: 1, por_tarima: 150 },
-        Existencia { sku: "CP-400", descripcion: "Cople bridado 4 in", a_mano: 1100, contado: 1, por_tarima: 80 },
+        Existencia { sku: "CP-400", descripcion: "Cople bridado 4 in", a_mano: 1100, contado: -5, por_tarima: 80 },
     ]
     Mundo {
         hoy: 1,
@@ -2135,6 +2503,7 @@ fn mundo_inicial() -> Mundo
         fotos: [],
         aviso: [],
         siguiente: 1,
+        recuadro: [],
     }
 
 # ---- reglas: material, aprobaciones y estado
@@ -2546,6 +2915,52 @@ fn avanzar_dia(m: Mundo) -> Mundo
             siguiente: m.siguiente + 1,
         }
 
+# ---- recontar una parte
+
+# Abre el recuadro de la parte con la cantidad en 0: quien recuenta forma el número, no confirma el viejo.
+# No guarda foto ni toca nada más. Una parte que no está en las existencias no abre nada.
+fn abrir_recuento(m: Mundo, sku: Text) -> Mundo
+    effekte: keine
+=
+    gemäß [e für e in m.existencias wenn e.sku == sku]
+        [] -> m
+        _ -> m mit { recuadro: [Recuadro { sku: sku, cantidad: 0 }] }
+
+# −10, −1, +1, +10: mueven solo la cantidad del recuadro abierto, sin bajar de 0.
+fn sumar_recuento(m: Mundo, delta: Gleitkomma) -> Mundo
+    effekte: keine
+=
+    m mit { recuadro: [r mit { cantidad: max(0, r.cantidad + delta) } für r in m.recuadro] }
+
+# La existencia después del recuento: la cantidad formada es el conteo nuevo, medido hoy.
+# Es el único lugar donde se renueva la fecha de un conteo.
+fn recontada(m: Mundo, e: Existencia, r: Recuadro) -> Existencia
+    effekte: keine
+=
+    wenn e.sku == r.sku
+        e mit { a_mano: r.cantidad als gemessen, contado: m.hoy }
+    sonst
+        e
+
+# Guardar conteo: deja la cantidad formada como conteo de la parte, la anota en la bitácora, guarda la
+# foto de antes (Deshacer regresa el conteo y el día) y cierra el recuadro.
+fn guardar_recuento(m: Mundo) -> Mundo
+    effekte: keine
+=
+    gemäß m.recuadro
+        [] -> m
+        [r, ..._] ->
+            antes = Foto { ordenes: m.ordenes, existencias: m.existencias, hoy: m.hoy }
+            cambio = Cambio { numero: m.siguiente, folio: r.sku, detalle: "recuento: " ++ text(r.cantidad) ++ " pz (" ++ nombre_dia(m.hoy) ++ ")" }
+            m mit {
+                existencias: [recontada(m, e, r) für e in m.existencias],
+                cambios: m.cambios ++ [cambio],
+                fotos: [antes] ++ m.fotos,
+                aviso: [],
+                siguiente: m.siguiente + 1,
+                recuadro: [],
+            }
+
 fn aktualisieren(m: Mundo, e: Evento) -> Mundo
     effekte: keine
 =
@@ -2556,6 +2971,10 @@ fn aktualisieren(m: Mundo, e: Evento) -> Mundo
         Reiniciar -> mundo_inicial()
         CerrarAviso -> m mit { aviso: [] }
         AvanzarDia -> avanzar_dia(m)
+        AbrirRecuento(sku) -> abrir_recuento(m, sku)
+        SumarRecuento(delta) -> sumar_recuento(m, delta)
+        GuardarRecuento -> guardar_recuento(m)
+        CancelarRecuento -> m mit { recuadro: [] }
 
 # ---- lo que se dibuja
 
@@ -2566,6 +2985,7 @@ fn zeichnen(m: Mundo) -> Liste[Figur]
         [Rechteck(0, 0, ANCHO, ALTO, FONDO)]
         ++ encabezado(m)
         ++ avisos(m)
+        ++ recuadro(m)
         ++ dia_de_hoy(m)
         ++ abflachen([columna(m, d) für d in [1, 2, 3, 4, 5]])
         ++ abflachen([tarjeta(m, o) für o in m.ordenes wenn o.dia <= 5])
@@ -2590,9 +3010,9 @@ fn encabezado(m: Mundo) -> Liste[Figur]
             Beschriftung(24, 56, "Planta de ejemplo · datos inventados", 13, 400, "#b9bcc2"),
         ]
         ++ conteos(m)
-        ++ indicador(560, "listas", text(listas), VERDE)
-        ++ indicador(680, "bloqueadas", text(bloqueadas), ROJO)
-        ++ indicador(800, "embarcadas", text(embarcadas), AZUL)
+        ++ indicador(660, "listas", text(listas), VERDE)
+        ++ indicador(750, "bloqueadas", text(bloqueadas), ROJO)
+        ++ indicador(840, "embarcadas", text(embarcadas), AZUL)
         ++ indicador(920, "tarimas por salir", text(total), ACENTO)
         ++ boton(1080, 20, 64, 32, "Deshacer", Deshacer, "#3a3f47", BLANCO)
         ++ boton(1152, 20, 72, 32, "Reiniciar", Reiniciar, "#3a3f47", BLANCO)
@@ -2607,18 +3027,86 @@ fn dia_de_hoy(m: Mundo) -> Liste[Figur]
         ++ boton(PANEL_X + 160, 80, 112, 26, "Avanzar día", AvanzarDia, OSCURO, BLANCO)
     )
 
-# Un renglón por existencia en el encabezado: el conteo y su día, o RECONTAR si venció.
+# Un renglón por existencia en el encabezado: el conteo y cuándo se contó, o RECONTAR si venció, y el
+# botón Recontar (destacado solo si el conteo venció).
 fn conteos(m: Mundo) -> Liste[Figur]
     effekte: keine
 =
-    [renglon_conteo(m, e, 20 + k * 13) für e, k in m.existencias]
+    abflachen([renglon_conteo(m, e, CONTEO_Y + k * CONTEO_PASO) für e, k in m.existencias])
 
-fn renglon_conteo(m: Mundo, e: Existencia, y: Gleitkomma) -> Figur
+# El día de la semana de un día del plan: 1 a 5 de lunes a viernes, 0 el domingo de antes y 6 el sábado.
+fn dia_semana(d: Gleitkomma) -> Text
     effekte: keine
 =
-    gemäß e.a_mano am m.hoy
-        Gueltig(q) -> Beschriftung(300, y, e.sku ++ " · " ++ text(q) ++ " pz · contado día " ++ text(e.contado), 10, 400, "#b9bcc2")
-        Abgelaufen(_, _) -> Beschriftung(300, y, e.sku ++ " · RECONTAR (contado día " ++ text(e.contado) ++ ")", 10, 700, "#f0a39a")
+    gemäß d
+        0 -> "el domingo"
+        1 -> "el lunes"
+        2 -> "el martes"
+        3 -> "el miércoles"
+        4 -> "el jueves"
+        5 -> "el viernes"
+        6 -> "el sábado"
+        otro -> "el día " ++ text(otro)
+
+# Cuándo se contó, legible: los días -6 a -1 son de lunes a sábado de la semana pasada.
+fn cuando_se_conto(c: Gleitkomma) -> Text
+    effekte: keine
+=
+    wenn c < 0 und c >= -6 und abrunden(c) == c
+        dia_semana(c + 7) ++ " pasado"
+    sonst
+        dia_semana(c)
+
+# Un conteo vigente que mañana ya no lo estará: se pregunta con el reloj de mañana.
+fn vence_manana(m: Mundo, e: Existencia) -> Wahrheit
+    effekte: keine
+=
+    nicht conteo_vencido(m, e) und e.a_mano am (m.hoy + 1) ist Abgelaufen
+
+fn renglon_conteo(m: Mundo, e: Existencia, y: Gleitkomma) -> Liste[Figur]
+    effekte: keine
+=
+    falls = cuando_se_conto(e.contado)
+    letrero = gemäß e.a_mano am m.hoy
+        Gueltig(q) ->
+            wenn vence_manana(m, e)
+                Beschriftung(CONTEO_X, y, e.sku ++ " · " ++ text(q) ++ " pz · contado " ++ falls ++ " · vence mañana", 9, 700, "#f2c46b")
+            sonst
+                Beschriftung(CONTEO_X, y, e.sku ++ " · " ++ text(q) ++ " pz · contado " ++ falls, 9, 400, "#b9bcc2")
+        Abgelaufen(_, _) -> Beschriftung(CONTEO_X, y, e.sku ++ " · RECONTAR (contado " ++ falls ++ ")", 9, 700, "#f0a39a")
+    abgelaufen = conteo_vencido(m, e)
+    fondo = wenn abgelaufen dann ROJO sonst "#3a3f47"
+    color = wenn abgelaufen dann BLANCO sonst "#b9bcc2"
+    [
+        letrero,
+        Kasten(RECONTAR_X, y - 9, RECONTAR_ANCHO, 12, 3, fondo),
+        Schild(RECONTAR_X + RECONTAR_ANCHO / 2, y, "Recontar", 9, color),
+        Zone(RECONTAR_X, y - 9, RECONTAR_ANCHO, 12, AbrirRecuento(e.sku)),
+    ]
+
+# El recuadro del recuento abierto, a la derecha de la franja de avisos. No tapa ningún otro botón.
+fn recuadro(m: Mundo) -> Liste[Figur]
+    effekte: keine
+=
+    abflachen([dibujo_recuadro(r) für r in m.recuadro])
+
+fn dibujo_recuadro(r: Recuadro) -> Liste[Figur]
+    effekte: keine
+=
+    x = RECUADRO_X
+    (
+        [
+            Kasten(x, 82, 552, 24, 6, AMBAR_SUAVE),
+            Beschriftung(x + 10, 98, "Recontar " ++ r.sku, 12, 700, TINTA),
+        ]
+        ++ boton(x + 120, 84, 30, 20, "−10", SumarRecuento(-10), "#ebe7df", TINTA)
+        ++ boton(x + 154, 84, 24, 20, "−1", SumarRecuento(-1), "#ebe7df", TINTA)
+        ++ [Schild(x + 212, 98, text(r.cantidad) ++ " pz", 12, TINTA)]
+        ++ boton(x + 246, 84, 24, 20, "+1", SumarRecuento(1), "#ebe7df", TINTA)
+        ++ boton(x + 274, 84, 30, 20, "+10", SumarRecuento(10), "#ebe7df", TINTA)
+        ++ boton(x + 316, 84, 124, 20, "Guardar conteo", GuardarRecuento, VERDE, BLANCO)
+        ++ boton(x + 448, 84, 84, 20, "Cancelar", CancelarRecuento, "#ebe7df", TINTA)
+    )
 
 fn indicador(x: Gleitkomma, nombre: Text, valor: Text, color: Text) -> Liste[Figur]
     effekte: keine
@@ -2642,9 +3130,10 @@ fn boton(x: Gleitkomma, y: Gleitkomma, w: Gleitkomma, h: Gleitkomma,
 fn avisos(m: Mundo) -> Liste[Figur]
     effekte: keine
 =
-    abflachen([[Kasten(COL_X, 82, 912, 24, 6, ROJO_SUAVE),
+    ancho = wenn m.recuadro == [] dann 912 sonst RECUADRO_X - COL_X - 8
+    abflachen([[Kasten(COL_X, 82, ancho, 24, 6, ROJO_SUAVE),
               Beschriftung(COL_X + 12, 98, t, 12, 600, ROJO),
-              Zone(COL_X, 82, 912, 24, CerrarAviso)]
+              Zone(COL_X, 82, ancho, 24, CerrarAviso)]
              für t in m.aviso])
 
 fn columna(m: Mundo, d: Gleitkomma) -> Liste[Figur]
@@ -3202,10 +3691,11 @@ fn quedan_esperados(m: Mundo, od: Orden) -> Liste[Renglon]
 =
     [rg für rg in faltan_en_orden(od.renglones, salen_en_orden(m, od, od.renglones, [])) wenn rg.cantidad > 0]
 
+# Ajustada en 9.30: una orden que necesita un conteo vencido no embarca, ni en parcial.
 fn parcial_procede(m: Mundo, od: Orden) -> Wahrheit
     effekte: keine
 =
-    nicht od.embarcada und esperado_faltante(m, od) > 0 und aprobaciones_completas(od) und enviados_esperados(m, od) != []
+    nicht od.embarcada und hay_que_recontar(m, od) == [] und esperado_faltante(m, od) > 0 und aprobaciones_completas(od) und enviados_esperados(m, od) != []
 
 fn chequeo_parcial_rechazado(m: Mundo, od: Orden) -> Wahrheit
     effekte: keine
@@ -3218,6 +3708,8 @@ fn aviso_parcial(m: Mundo, od: Orden) -> Text
 =
     wenn od.embarcada
         od.folio ++ ": la orden ya se embarcó y no se puede cambiar"
+    sonst wenn hay_que_recontar(m, od) != []
+        od.folio ++ ": Recontar " ++ verbinde(hay_que_recontar(m, od), ", ") ++ ": conteo vencido"
     sonst wenn nicht esperado_faltante(m, od) > 0
         od.folio ++ ": no le falta material; usa Embarcar"
     sonst wenn nicht aprobaciones_completas(od)
@@ -3340,10 +3832,12 @@ eigenschaft "una orden embarcada siempre está en estado Embarcada"
         m = correr(mundo_inicial(), r)
         todos([estado(m, od) == Embarcada für od in m.ordenes wenn od.embarcada])
 
-eigenschaft "si a una orden pendiente le falta material, su estado es FaltaMaterial con las piezas que faltan, antes que firmas y aprobaciones"
+# Ajustada en 9.30: con los datos escalonados un recorrido llega a conteos vencidos, y entonces la orden
+# está en Recontar (antes que FaltaMaterial; lo revisa «Recontar aparece justo cuando...»).
+eigenschaft "si a una orden pendiente con sus conteos vigentes le falta material, su estado es FaltaMaterial con las piezas que faltan, antes que firmas y aprobaciones"
     für alle r: Recorrido
         m = correr(mundo_inicial(), r)
-        todos([estado(m, od) == FaltaMaterial(esperado_faltante(m, od)) für od in m.ordenes wenn nicht od.embarcada und esperado_faltante(m, od) > 0])
+        todos([estado(m, od) == FaltaMaterial(esperado_faltante(m, od)) für od in m.ordenes wenn nicht od.embarcada und hay_que_recontar(m, od) == [] und esperado_faltante(m, od) > 0])
 
 eigenschaft "una orden aérea con material y sin las tres firmas del PFA espera las firmas que le faltan"
     für alle r: Recorrido
@@ -3567,13 +4061,15 @@ eigenschaft "el panel muestra el total de piezas y ofrece Embarcar y Embarque pa
         figs = zeichnen(m)
         länge(con_folio(m, m.seleccion)) != 1 oder todos([aparece(figs, text(piezas(od)) ++ " pz") und zonas_de(figs, Editar(od.folio, Embarcar)) == 1 und zonas_de(figs, Editar(od.folio, EmbarcarParcial)) == 1 für od in con_folio(m, m.seleccion)])
 
+# Ajustada en 9.30: solo cambian las x de los indicadores (660, 750, 840), corridos para que quepan los
+# renglones de conteo con su botón Recontar; las cuentas que revisa son las mismas.
 eigenschaft "el encabezado cuenta las órdenes listas, bloqueadas, embarcadas y las tarimas pendientes"
     für alle r: Recorrido
         m = correr(mundo_inicial(), r)
         pendientes = [od für od in m.ordenes wenn nicht od.embarcada]
         listas = länge([od für od in pendientes wenn puede_salir(m, od)])
         figs = encabezado(m)
-        alguno([f == Beschriftung(560, 38, text(listas), 24, 700, BLANCO) für f in figs]) und alguno([f == Beschriftung(680, 38, text(länge(pendientes) - listas), 24, 700, BLANCO) für f in figs]) und alguno([f == Beschriftung(800, 38, text(länge(m.ordenes) - länge(pendientes)), 24, 700, BLANCO) für f in figs]) und alguno([f == Beschriftung(920, 38, text(summe([esperadas_tarimas(m, od) für od in pendientes])), 24, 700, BLANCO) für f in figs])
+        alguno([f == Beschriftung(660, 38, text(listas), 24, 700, BLANCO) für f in figs]) und alguno([f == Beschriftung(750, 38, text(länge(pendientes) - listas), 24, 700, BLANCO) für f in figs]) und alguno([f == Beschriftung(840, 38, text(länge(m.ordenes) - länge(pendientes)), 24, 700, BLANCO) für f in figs]) und alguno([f == Beschriftung(920, 38, text(summe([esperadas_tarimas(m, od) für od in pendientes])), 24, 700, BLANCO) für f in figs])
 
 # Datos de ejemplo
 
@@ -3662,7 +4158,7 @@ eigenschaft "la orden seleccionada dice Recontar y cada existencia vencida lo mu
     für alle r: Recorrido, rec: Liste[Recuento], k: Gleitkomma zwischen 0 und 12
         m = envejecer(correr(mundo_inicial(), r), rec) mit { hoy: correr(mundo_inicial(), r).hoy + k }
         figs = zeichnen(m)
-        renglones = todos([aparece(figs, ex.sku ++ " · RECONTAR (contado día " ++ text(ex.contado) ++ ")") == vencio(m, ex) für ex in m.existencias])
+        renglones = todos([aparece(figs, ex.sku ++ " · RECONTAR (contado " ++ p_cuando(ex.contado) ++ ")") == vencio(m, ex) für ex in m.existencias])
         panel = todos([aparece(figs, "Recontar " ++ verbinde(hay_que_recontar(m, od), ", ") ++ ": conteo vencido") für od in con_folio(m, m.seleccion) wenn nicht od.embarcada und hay_que_recontar(m, od) != []])
         renglones und panel
 
@@ -3671,9 +4167,10 @@ eigenschaft "con los conteos vencidos, SO-4101 pide recontar VL-220 y Embarcar l
     d = aktualisieren(m, Editar("SO-4101", Embarcar))
     [estado(m, od) für od in con_folio(m, "SO-4101")] == [Recontar("VL-220")] und d.aviso == ["SO-4101: no se puede embarcar: Recontar VL-220: conteo vencido"] und d.existencias == m.existencias
 
-eigenschaft "en los datos de ejemplo hoy es el día 1 y todo se contó el día 1"
+# Ajustada en 9.30: los datos ya no se cuentan todos el día 1; la propiedad fija cada día de conteo.
+eigenschaft "en los datos de ejemplo hoy es el lunes (día 1): CP-400 se contó el martes pasado, VL-220 el jueves pasado, BM-310 el domingo y KT-115 el lunes, y nada está vencido"
     m = mundo_inicial()
-    m.hoy == 1 und todos([ex.contado == 1 für ex in m.existencias]) und todos([hay_que_recontar(m, od) == [] für od in m.ordenes])
+    m.hoy == 1 und [ex.sku für ex in m.existencias] == ["VL-220", "BM-310", "KT-115", "CP-400"] und [ex.contado für ex in m.existencias] == [-3, 0, 1, -5] und todos([nicht vencio(m, ex) für ex in m.existencias]) und todos([hay_que_recontar(m, od) == [] für od in m.ordenes]) und m.recuadro == []
 
 eigenschaft "embarcar descuenta del conteo pero no le cambia el día"
     für alle r: Recorrido, a: Accion
@@ -3713,7 +4210,210 @@ eigenschaft "solo Avanzar día cambia el día; Deshacer lo regresa al de la foto
             AvanzarDia -> d.hoy == m.hoy oder d.hoy == m.hoy + 1
             Deshacer -> d.hoy == m.hoy oder [d.hoy] == [f.hoy für f in erste(m.fotos, 1)]
             Reiniciar -> d.hoy == 1
-            Seleccionar(_) | Editar(_, _) | CerrarAviso -> d.hoy == m.hoy
+            Seleccionar(_) | Editar(_, _) | CerrarAviso | AbrirRecuento(_) | SumarRecuento(_) | GuardarRecuento | CancelarRecuento -> d.hoy == m.hoy
+
+# ---------------------------------------------------------------- recontar (edición 9.30)
+# Cálculos propios para las propiedades del recuento.
+
+# Cuándo se contó, armado de otra forma que en la herramienta: busca el día en una lista de nombres.
+fn p_cuando(c: Gleitkomma) -> Text
+    effekte: keine
+=
+    nombres = ["el domingo", "el lunes", "el martes", "el miércoles", "el jueves", "el viernes", "el sábado"]
+    esta = [n für n, k in nombres wenn k == c]
+    pasada = [n ++ " pasado" für n, k in nombres wenn k > 0 und k == c + 7]
+    gemäß esta ++ pasada
+        [t] -> t
+        _ -> "el día " ++ text(c)
+
+# Vence mañana: hoy no está vencido y con el día siguiente sí.
+fn p_vence_manana(m: Mundo, ex: Existencia) -> Wahrheit
+    effekte: keine
+=
+    nicht vencio(m, ex) und vencio(m mit { hoy: m.hoy + 1 }, ex)
+
+fn p_renglon(m: Mundo, ex: Existencia) -> Text
+    effekte: keine
+=
+    wenn vencio(m, ex)
+        ex.sku ++ " · RECONTAR (contado " ++ p_cuando(ex.contado) ++ ")"
+    sonst wenn p_vence_manana(m, ex)
+        ex.sku ++ " · " ++ text(vigente_o_cero(m, ex)) ++ " pz · contado " ++ p_cuando(ex.contado) ++ " · vence mañana"
+    sonst
+        ex.sku ++ " · " ++ text(vigente_o_cero(m, ex)) ++ " pz · contado " ++ p_cuando(ex.contado)
+
+# Los conteos vigentes de una parte, abiertos con `al`.
+fn p_vigentes(m: Mundo, sku: Text) -> Liste[Gleitkomma]
+    effekte: keine
+=
+    abflachen([p_si_vigente(m, ex) für ex in m.existencias wenn ex.sku == sku])
+
+fn p_si_vigente(m: Mundo, ex: Existencia) -> Liste[Gleitkomma]
+    effekte: keine
+=
+    gemäß ex.a_mano am m.hoy
+        Gueltig(n) -> [n]
+        Abgelaufen(_, _) -> []
+
+# La cantidad que forma quien recuenta: empieza en 0 y cada botón suma su paso sin bajar de 0.
+fn formado(pasos: Liste[Gleitkomma]) -> Gleitkomma
+    effekte: keine
+=
+    summe(letzte([q = 0, max(0, q + d) für d in pasos], 1))
+
+fn recontar_con(m: Mundo, sku: Text, pasos: Liste[Gleitkomma]) -> Mundo
+    effekte: keine
+=
+    correr(m, [AbrirRecuento(sku)] ++ [SumarRecuento(d) für d in pasos])
+
+fn fechas(xs: Liste[Existencia]) -> Liste[Gleitkomma]
+    effekte: keine
+=
+    [ex.contado für ex in xs]
+
+fn sin_conteo(xs: Liste[Existencia]) -> Liste[Existencia]
+    effekte: keine
+=
+    [ex mit { a_mano: 0, contado: 0 } für ex in xs]
+
+fn chequeo_guardar(m: Mundo, sku: Text, pasos: Liste[Gleitkomma]) -> Wahrheit
+    effekte: keine
+=
+    despues = aktualisieren(recontar_con(m, sku, pasos), GuardarRecuento)
+    q = formado(pasos)
+    nuevo = letzte(despues.cambios, 1)
+    p_vigentes(despues, sku) == [q für ex in m.existencias wenn ex.sku == sku] und
+        [ex.contado == m.hoy für ex in despues.existencias wenn ex.sku == sku] == [wahr für ex in m.existencias wenn ex.sku == sku] und
+        [ex für ex in despues.existencias wenn ex.sku != sku] == [ex für ex in m.existencias wenn ex.sku != sku] und
+        sin_conteo(despues.existencias) == sin_conteo(m.existencias) und
+        despues.ordenes == m.ordenes und despues.hoy == m.hoy und despues.recuadro == [] und despues.aviso == [] und despues.seleccion == m.seleccion und
+        despues.fotos == [Foto { ordenes: m.ordenes, existencias: m.existencias, hoy: m.hoy }] ++ m.fotos und
+        despues.cambios == m.cambios ++ nuevo und [c.numero für c in nuevo] == [m.siguiente] und [c.folio für c in nuevo] == [sku] und
+        [c.detalle für c in nuevo] == ["recuento: " ++ text(q) ++ " pz (" ++ nombre_dia(m.hoy) ++ ")"] und
+        despues.siguiente == m.siguiente + 1 und
+        todos([[s für s in hay_que_recontar(despues, od) wenn s == sku] == [] für od in despues.ordenes])
+
+fn chequeo_deshacer_recuento(m: Mundo, sku: Text, pasos: Liste[Gleitkomma]) -> Wahrheit
+    effekte: keine
+=
+    d = aktualisieren(aktualisieren(recontar_con(m, sku, pasos), GuardarRecuento), Deshacer)
+    d.existencias == m.existencias und d.hoy == m.hoy und d.ordenes == m.ordenes und d.fotos == m.fotos
+
+fn botones_recuadro() -> Liste[Evento]
+    effekte: keine
+=
+    [SumarRecuento(-10), SumarRecuento(-1), SumarRecuento(1), SumarRecuento(10), GuardarRecuento, CancelarRecuento]
+
+eigenschaft "sin guardar recuentos, al llegar al viernes con Avanzar día vencen VL-220 y CP-400, el encabezado dice RECONTAR y sus órdenes piden recontar"
+    für alle r: Recorrido
+        pasos = [ev für ev in r wenn ev != GuardarRecuento] ++ [AvanzarDia, AvanzarDia, AvanzarDia, AvanzarDia]
+        m = correr(mundo_inicial(), pasos)
+        figs = zeichnen(m)
+        m.hoy == 5 und
+            [ex.sku für ex in m.existencias wenn vencio(m, ex)] == ["VL-220", "CP-400"] und
+            aparece(figs, "VL-220 · RECONTAR (contado el jueves pasado)") und
+            aparece(figs, "CP-400 · RECONTAR (contado el martes pasado)") und
+            todos([estado(m, od) == Recontar(verbinde(hay_que_recontar(m, od), ", ")) für od in m.ordenes wenn nicht od.embarcada und hay_que_recontar(m, od) != []]) und
+            todos([zonas_de(figs, AbrirRecuento(sku)) == 1 für sku in ["VL-220", "CP-400"]])
+
+eigenschaft "al avanzar la semana, CP-400 avisa «vence mañana» el martes y vence el miércoles; VL-220 avisa el jueves y vence el viernes; BM-310 y KT-115 siguen vigentes"
+    tage = [d = mundo_inicial(), aktualisieren(d, AvanzarDia) für k in [1, 2, 3, 4]]
+    avisos_manana = [[t für t in textos(zeichnen(m)) wenn endet_mit(t, " · vence mañana")] für m in tage]
+    [m.hoy für m in tage] == [1, 2, 3, 4, 5] und
+        [[ex.sku für ex in m.existencias wenn vencio(m, ex)] für m in tage] == [[], [], ["CP-400"], ["CP-400"], ["VL-220", "CP-400"]] und
+        avisos_manana == [[], ["CP-400 · 1100 pz · contado el martes pasado · vence mañana"], [], ["VL-220 · 350 pz · contado el jueves pasado · vence mañana"], []]
+
+eigenschaft "el encabezado dice cuánto hay y cuándo se contó cada parte, de forma legible, y avisa un día antes de que venza"
+    für alle r: Recorrido, rec: Liste[Recuento], k: Gleitkomma zwischen 0 und 12
+        m = envejecer(correr(mundo_inicial(), r), rec) mit { hoy: correr(mundo_inicial(), r).hoy + k }
+        figs = encabezado(m)
+        todos([aparece(figs, p_renglon(m, ex)) für ex in m.existencias])
+
+eigenschaft "el botón Recontar está en el renglón de cada conteo y solo se destaca si el conteo venció"
+    für alle r: Recorrido, rec: Liste[Recuento], k: Gleitkomma zwischen 0 und 12
+        m = envejecer(correr(mundo_inicial(), r), rec) mit { hoy: correr(mundo_inicial(), r).hoy + k }
+        figs = zeichnen(m)
+        todos([zonas_de(figs, AbrirRecuento(ex.sku)) == 1 und
+               alguno([f == Zone(RECONTAR_X, CONTEO_Y + n * CONTEO_PASO - 9, RECONTAR_ANCHO, 12, AbrirRecuento(ex.sku)) für f in figs]) und
+               alguno([f == Kasten(RECONTAR_X, CONTEO_Y + n * CONTEO_PASO - 9, RECONTAR_ANCHO, 12, 3, ROJO) für f in figs]) == vencio(m, ex)
+               für ex, n in m.existencias])
+
+eigenschaft "el recuento empieza en 0, sin importar el conteo viejo ni lo que se había formado"
+    für alle r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todos([aktualisieren(m, AbrirRecuento(ex.sku)) == m mit { recuadro: [Recuadro { sku: ex.sku, cantidad: 0 }] } und
+               aparece(zeichnen(aktualisieren(m, AbrirRecuento(ex.sku))), "0 pz")
+               für ex in m.existencias])
+
+eigenschaft "abrir el recuento de una parte que no está en las existencias no cambia nada"
+    für alle r: Recorrido, sku: Text
+        m = correr(mundo_inicial(), r)
+        länge([ex für ex in m.existencias wenn ex.sku == sku]) > 0 oder aktualisieren(m, AbrirRecuento(sku)) == m
+
+eigenschaft "−10, −1, +1 y +10 solo mueven la cantidad del recuadro, sin bajar de 0"
+    für alle r: Recorrido, d: Gleitkomma
+        m = correr(mundo_inicial(), r)
+        aktualisieren(m, SumarRecuento(d)) == m mit { recuadro: [Recuadro { sku: x.sku, cantidad: max(0, x.cantidad + d) } für x in m.recuadro] }
+
+eigenschaft "tras guardar un recuento la parte queda vigente con la cantidad formada y fecha de hoy, en la bitácora y sin tocar lo demás"
+    für alle r: Recorrido, pasos: Liste[Gleitkomma]
+        m = correr(mundo_inicial(), r)
+        todos([chequeo_guardar(m, ex.sku, pasos) für ex in m.existencias])
+
+eigenschaft "Cancelar cierra el recuadro sin cambiar nada más"
+    für alle r: Recorrido, sku: Text, pasos: Liste[Gleitkomma]
+        m = correr(mundo_inicial(), r)
+        aktualisieren(m, CancelarRecuento) == m mit { recuadro: [] } und
+            aktualisieren(recontar_con(m, sku, pasos), CancelarRecuento) == m mit { recuadro: [] }
+
+eigenschaft "Guardar conteo sin recuadro abierto no cambia nada"
+    für alle r: Recorrido
+        m = correr(mundo_inicial(), r) mit { recuadro: [] }
+        aktualisieren(m, GuardarRecuento) == m
+
+eigenschaft "deshacer tras guardar un recuento regresa el conteo, su fecha y el día de antes"
+    für alle r: Recorrido, pasos: Liste[Gleitkomma]
+        m = correr(mundo_inicial(), r)
+        todos([chequeo_deshacer_recuento(m, ex.sku, pasos) für ex in m.existencias])
+
+eigenschaft "solo Guardar conteo renueva la fecha de un conteo, y solo la de la parte del recuadro; Deshacer la regresa a la de la foto y Reiniciar a la inicial"
+    für alle r: Recorrido, ev: Evento
+        m = correr(mundo_inicial(), r)
+        d = aktualisieren(m, ev)
+        gemäß ev
+            GuardarRecuento ->
+                länge(d.existencias) == länge(m.existencias) und
+                    todos([b.contado == a.contado oder (b.contado == m.hoy und alguno([x.sku == a.sku für x in m.recuadro])) für a, b in m.existencias, d.existencias])
+            Deshacer -> fechas(d.existencias) == fechas(m.existencias) oder [fechas(d.existencias)] == [fechas(f.existencias) für f in erste(m.fotos, 1)]
+            Reiniciar -> fechas(d.existencias) == fechas(mundo_inicial().existencias)
+            Seleccionar(_) | Editar(_, _) | CerrarAviso | AvanzarDia | AbrirRecuento(_) | SumarRecuento(_) | CancelarRecuento -> fechas(d.existencias) == fechas(m.existencias)
+
+eigenschaft "el recuadro abierto muestra la parte, la cantidad y sus seis botones; cerrado no ofrece ninguno"
+    für alle r: Recorrido
+        m = correr(mundo_inicial(), r)
+        figs = zeichnen(m)
+        gemäß m.recuadro
+            [] -> todos([zonas_de(figs, b) == 0 für b in botones_recuadro()])
+            [x] -> todos([zonas_de(figs, b) == 1 für b in botones_recuadro()]) und aparece(figs, "Recontar " ++ x.sku) und aparece(figs, text(x.cantidad) ++ " pz") und aparece(figs, "Guardar conteo") und aparece(figs, "Cancelar")
+            otro -> falsch
+
+eigenschaft "con el recuadro abierto los demás botones hacen lo mismo que sin él"
+    für alle r: Recorrido, ev: Evento
+        m = correr(mundo_inicial(), r)
+        cerrado = m mit { recuadro: [] }
+        gemäß ev
+            AbrirRecuento(_) | SumarRecuento(_) | GuardarRecuento | CancelarRecuento -> wahr
+            Reiniciar -> aktualisieren(m, ev) == mundo_inicial()
+            Seleccionar(_) | Editar(_, _) | Deshacer | CerrarAviso | AvanzarDia -> aktualisieren(m, ev) == aktualisieren(cerrado, ev) mit { recuadro: m.recuadro }
+
+eigenschaft "el viernes, recontar VL-220 con la herramienta (350 piezas) destraba SO-4101 y el encabezado lo muestra contado el viernes"
+    m = correr(mundo_inicial(), [AvanzarDia, AvanzarDia, AvanzarDia, AvanzarDia])
+    m3 = aktualisieren(recontar_con(m, "VL-220", [10 für k in bereich(35)]), GuardarRecuento)
+    [estado(m, od) für od in con_folio(m, "SO-4101")] == [Recontar("VL-220")] und
+        [estado(m3, od) für od in con_folio(m3, "SO-4101")] == [Liste] und
+        [c.detalle für c in letzte(m3.cambios, 1)] == ["recuento: 350 pz (Viernes)"] und
+        aparece(zeichnen(m3), "VL-220 · 350 pz · contado el viernes") und
+        aparece(zeichnen(m3), "CP-400 · RECONTAR (contado el martes pasado)")
 </script>
 <script id="fuenteJs" type="text/plain">"use strict";
 const __host = { mostrar: (t) => console.log(t) };
@@ -3739,6 +4439,12 @@ const C_PANEL_ANCHO = 272;
 const C_PASO_CANTIDAD = 10;
 const C_VIGENCIA_CONTEO = 7;
 const C_ULTIMO_DIA = 5;
+const C_CONTEO_X = 284;
+const C_CONTEO_Y = 20;
+const C_CONTEO_PASO = 13;
+const C_RECONTAR_X = 598;
+const C_RECONTAR_ANCHO = 48;
+const C_RECUADRO_X = 380;
 const C_FONDO = "#f3f1ec";
 const C_TINTA = "#1f2328";
 const C_GRIS = "#6b6f76";
@@ -3767,7 +4473,7 @@ function f_orden(v_folio, v_cliente, v_sku, v_cantidad, v_dia, v_secuencia, v_mo
 }
 function f_mundo_inicial() {
   let __r;
-  try { __r = (() => { let v_ordenes = [f_orden("SO-4101", "Minera del Desierto", "VL-220", 120, 1, 1, "Terrestre", true, true), f_orden("SO-4102", "Agroindustrias Bajío", "BM-310", 40, 1, 2, "Aereo", true, true), ({...f_orden("SO-4103", "Petroquímica Golfo", "KT-115", 600, 2, 3, "Terrestre", true, false), renglones: [({sku: "KT-115", cantidad: 600}), ({sku: "CP-400", cantidad: 100})]}), f_orden("SO-4104", "Constructora Sierra Madre", "VL-220", 200, 2, 4, "Terrestre", true, true), f_orden("SO-4105", "Energía Altiplano", "CP-400", 900, 3, 5, "Maritimo", false, true), f_orden("SO-4106", "Minera del Desierto", "BM-310", 60, 3, 6, "Terrestre", true, true), f_orden("SO-4107", "Agroindustrias Bajío", "VL-220", 80, 4, 7, "Aereo", true, true), f_orden("SO-4108", "Petroquímica Golfo", "CP-400", 400, 4, 8, "Terrestre", true, true), f_orden("SO-4109", "Energía Altiplano", "KT-115", 300, 5, 9, "Terrestre", true, true), f_orden("SO-4110", "Constructora Sierra Madre", "BM-310", 30, 5, 10, "Terrestre", false, false)]; let v_existencias = [({sku: "VL-220", descripcion: "Válvula de compuerta 2 in", a_mano: 350, contado: 1, por_tarima: 20}), ({sku: "BM-310", descripcion: "Bomba centrífuga 3 HP", a_mano: 110, contado: 1, por_tarima: 6}), ({sku: "KT-115", descripcion: "Kit de sellos", a_mano: 1000, contado: 1, por_tarima: 150}), ({sku: "CP-400", descripcion: "Cople bridado 4 in", a_mano: 1100, contado: 1, por_tarima: 80})]; return ({hoy: 1, ordenes: v_ordenes, existencias: v_existencias, seleccion: "SO-4101", cambios: [], fotos: [], aviso: [], siguiente: 1}); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_ordenes = [f_orden("SO-4101", "Minera del Desierto", "VL-220", 120, 1, 1, "Terrestre", true, true), f_orden("SO-4102", "Agroindustrias Bajío", "BM-310", 40, 1, 2, "Aereo", true, true), ({...f_orden("SO-4103", "Petroquímica Golfo", "KT-115", 600, 2, 3, "Terrestre", true, false), renglones: [({sku: "KT-115", cantidad: 600}), ({sku: "CP-400", cantidad: 100})]}), f_orden("SO-4104", "Constructora Sierra Madre", "VL-220", 200, 2, 4, "Terrestre", true, true), f_orden("SO-4105", "Energía Altiplano", "CP-400", 900, 3, 5, "Maritimo", false, true), f_orden("SO-4106", "Minera del Desierto", "BM-310", 60, 3, 6, "Terrestre", true, true), f_orden("SO-4107", "Agroindustrias Bajío", "VL-220", 80, 4, 7, "Aereo", true, true), f_orden("SO-4108", "Petroquímica Golfo", "CP-400", 400, 4, 8, "Terrestre", true, true), f_orden("SO-4109", "Energía Altiplano", "KT-115", 300, 5, 9, "Terrestre", true, true), f_orden("SO-4110", "Constructora Sierra Madre", "BM-310", 30, 5, 10, "Terrestre", false, false)]; let v_existencias = [({sku: "VL-220", descripcion: "Válvula de compuerta 2 in", a_mano: 350, contado: (-3), por_tarima: 20}), ({sku: "BM-310", descripcion: "Bomba centrífuga 3 HP", a_mano: 110, contado: 0, por_tarima: 6}), ({sku: "KT-115", descripcion: "Kit de sellos", a_mano: 1000, contado: 1, por_tarima: 150}), ({sku: "CP-400", descripcion: "Cople bridado 4 in", a_mano: 1100, contado: (-5), por_tarima: 80})]; return ({hoy: 1, ordenes: v_ordenes, existencias: v_existencias, seleccion: "SO-4101", cambios: [], fotos: [], aviso: [], siguiente: 1, recuadro: []}); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_antes_que(v_a, v_b) {
@@ -4005,19 +4711,39 @@ function f_avanzar_dia(v_m) {
   try { __r = ((v_m.hoy >= C_ULTIMO_DIA) ? ({...v_m, aviso: [__unir(__unir("la semana termina el ", f_nombre_dia(C_ULTIMO_DIA)), "; no hay día siguiente")]}) : (() => { let v_antes = ({ordenes: v_m.ordenes, existencias: v_m.existencias, hoy: v_m.hoy}); let v_cambio = ({numero: v_m.siguiente, folio: "", detalle: __unir(__unir(__unir("hoy: ", f_nombre_dia(v_m.hoy)), " → "), f_nombre_dia((v_m.hoy + 1)))}); return ({...v_m, hoy: (v_m.hoy + 1), cambios: __unir(v_m.cambios, [v_cambio]), fotos: __unir([v_antes], v_m.fotos), aviso: [], siguiente: (v_m.siguiente + 1)}); })()); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
+function f_abrir_recuento(v_m, v_sku) {
+  let __r;
+  try { __r = (() => { const __t18 = (v_m.existencias).filter((v_e) => __igual(v_e.sku, v_sku)).map((v_e) => v_e); if ((Array.isArray(__t18) && __t18.length === 0)) {  return v_m; } if (true) {  return ({...v_m, recuadro: [({sku: v_sku, cantidad: 0})]}); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_sumar_recuento(v_m, v_delta) {
+  let __r;
+  try { __r = ({...v_m, recuadro: (v_m.recuadro).map((v_r) => ({...v_r, cantidad: Math.max(0, (v_r.cantidad + v_delta))}))}); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_recontada(v_m, v_e, v_r) {
+  let __r;
+  try { __r = (__igual(v_e.sku, v_r.sku) ? ({...v_e, a_mano: v_r.cantidad, contado: v_m.hoy}) : v_e); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_guardar_recuento(v_m) {
+  let __r;
+  try { __r = (() => { const __t19 = v_m.recuadro; if ((Array.isArray(__t19) && __t19.length === 0)) {  return v_m; } if ((Array.isArray(__t19) && __t19.length >= 1 && true)) { const v_r = __t19[0]; const v__ = __t19.slice(1); return (() => { let v_antes = ({ordenes: v_m.ordenes, existencias: v_m.existencias, hoy: v_m.hoy}); let v_cambio = ({numero: v_m.siguiente, folio: v_r.sku, detalle: __unir(__unir(__unir(__unir("recuento: ", String(v_r.cantidad)), " pz ("), f_nombre_dia(v_m.hoy)), ")")}); return ({...v_m, existencias: (v_m.existencias).map((v_e) => f_recontada(v_m, v_e, v_r)), cambios: __unir(v_m.cambios, [v_cambio]), fotos: __unir([v_antes], v_m.fotos), aviso: [], siguiente: (v_m.siguiente + 1), recuadro: []}); })(); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
 function f_actualizar(v_m, v_e) {
   let __r;
-  try { __r = (() => { const __t18 = v_e; if ((__t18 && __t18.c === "Seleccionar" && true)) { const v_folio = __t18.a[0]; return ({...v_m, seleccion: v_folio, aviso: []}); } if ((__t18 && __t18.c === "Editar" && true && true)) { const v_folio = __t18.a[0]; const v_accion = __t18.a[1]; return f_editar(v_m, v_folio, v_accion); } if (__t18 === "Deshacer") {  return f_deshacer(v_m); } if (__t18 === "Reiniciar") {  return f_mundo_inicial(); } if (__t18 === "CerrarAviso") {  return ({...v_m, aviso: []}); } if (__t18 === "AvanzarDia") {  return f_avanzar_dia(v_m); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t20 = v_e; if ((__t20 && __t20.c === "Seleccionar" && true)) { const v_folio = __t20.a[0]; return ({...v_m, seleccion: v_folio, aviso: []}); } if ((__t20 && __t20.c === "Editar" && true && true)) { const v_folio = __t20.a[0]; const v_accion = __t20.a[1]; return f_editar(v_m, v_folio, v_accion); } if (__t20 === "Deshacer") {  return f_deshacer(v_m); } if (__t20 === "Reiniciar") {  return f_mundo_inicial(); } if (__t20 === "CerrarAviso") {  return ({...v_m, aviso: []}); } if (__t20 === "AvanzarDia") {  return f_avanzar_dia(v_m); } if ((__t20 && __t20.c === "AbrirRecuento" && true)) { const v_sku = __t20.a[0]; return f_abrir_recuento(v_m, v_sku); } if ((__t20 && __t20.c === "SumarRecuento" && true)) { const v_delta = __t20.a[0]; return f_sumar_recuento(v_m, v_delta); } if (__t20 === "GuardarRecuento") {  return f_guardar_recuento(v_m); } if (__t20 === "CancelarRecuento") {  return ({...v_m, recuadro: []}); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_dibujar(v_m) {
   let __r;
-  try { __r = __unir(__unir(__unir(__unir(__unir(__unir(__unir(__unir([({c: "Rect", a: [0, 0, C_ANCHO, C_ALTO, C_FONDO]})], f_encabezado(v_m)), f_avisos(v_m)), f_dia_de_hoy(v_m)), (([1, 2, 3, 4, 5]).map((v_d) => f_columna(v_m, v_d))).flat()), ((v_m.ordenes).filter((v_o) => (v_o.dia <= 5)).map((v_o) => f_tarjeta(v_m, v_o))).flat()), f_proxima_semana(v_m)), f_detalle(v_m)), f_bitacora(v_m)); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = __unir(__unir(__unir(__unir(__unir(__unir(__unir(__unir(__unir([({c: "Rect", a: [0, 0, C_ANCHO, C_ALTO, C_FONDO]})], f_encabezado(v_m)), f_avisos(v_m)), f_recuadro(v_m)), f_dia_de_hoy(v_m)), (([1, 2, 3, 4, 5]).map((v_d) => f_columna(v_m, v_d))).flat()), ((v_m.ordenes).filter((v_o) => (v_o.dia <= 5)).map((v_o) => f_tarjeta(v_m, v_o))).flat()), f_proxima_semana(v_m)), f_detalle(v_m)), f_bitacora(v_m)); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_encabezado(v_m) {
   let __r;
-  try { __r = (() => { let v_pendientes = (v_m.ordenes).filter((v_o) => (!v_o.embarcada)).map((v_o) => v_o); let v_listas = ((v_pendientes).filter((v_o) => __igual(f_estado(v_m, v_o), "Lista")).map((v_o) => v_o)).length; let v_bloqueadas = ((v_pendientes).length - v_listas); let v_embarcadas = ((v_m.ordenes).filter((v_o) => v_o.embarcada).map((v_o) => v_o)).length; let v_total = ((v_pendientes).map((v_o) => f_tarimas(v_m, v_o))).reduce((s, v) => s + v, 0); return __unir(__unir(__unir(__unir(__unir(__unir(__unir([({c: "Rect", a: [0, 0, C_ANCHO, 72, C_OSCURO]}), ({c: "Rect", a: [0, 72, C_ANCHO, 4, C_ACENTO]}), ({c: "Etiqueta", a: [24, 32, "PLAN DE EMBARQUES · SEMANA 51", 13, 700, C_ACENTO]}), ({c: "Etiqueta", a: [24, 56, "Planta de ejemplo · datos inventados", 13, 400, "#b9bcc2"]})], f_conteos(v_m)), f_indicador(560, "listas", String(v_listas), C_VERDE)), f_indicador(680, "bloqueadas", String(v_bloqueadas), C_ROJO)), f_indicador(800, "embarcadas", String(v_embarcadas), C_AZUL)), f_indicador(920, "tarimas por salir", String(v_total), C_ACENTO)), f_boton(1080, 20, 64, 32, "Deshacer", "Deshacer", "#3a3f47", C_BLANCO)), f_boton(1152, 20, 72, 32, "Reiniciar", "Reiniciar", "#3a3f47", C_BLANCO)); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_pendientes = (v_m.ordenes).filter((v_o) => (!v_o.embarcada)).map((v_o) => v_o); let v_listas = ((v_pendientes).filter((v_o) => __igual(f_estado(v_m, v_o), "Lista")).map((v_o) => v_o)).length; let v_bloqueadas = ((v_pendientes).length - v_listas); let v_embarcadas = ((v_m.ordenes).filter((v_o) => v_o.embarcada).map((v_o) => v_o)).length; let v_total = ((v_pendientes).map((v_o) => f_tarimas(v_m, v_o))).reduce((s, v) => s + v, 0); return __unir(__unir(__unir(__unir(__unir(__unir(__unir([({c: "Rect", a: [0, 0, C_ANCHO, 72, C_OSCURO]}), ({c: "Rect", a: [0, 72, C_ANCHO, 4, C_ACENTO]}), ({c: "Etiqueta", a: [24, 32, "PLAN DE EMBARQUES · SEMANA 51", 13, 700, C_ACENTO]}), ({c: "Etiqueta", a: [24, 56, "Planta de ejemplo · datos inventados", 13, 400, "#b9bcc2"]})], f_conteos(v_m)), f_indicador(660, "listas", String(v_listas), C_VERDE)), f_indicador(750, "bloqueadas", String(v_bloqueadas), C_ROJO)), f_indicador(840, "embarcadas", String(v_embarcadas), C_AZUL)), f_indicador(920, "tarimas por salir", String(v_total), C_ACENTO)), f_boton(1080, 20, 64, 32, "Deshacer", "Deshacer", "#3a3f47", C_BLANCO)), f_boton(1152, 20, 72, 32, "Reiniciar", "Reiniciar", "#3a3f47", C_BLANCO)); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_dia_de_hoy(v_m) {
@@ -4027,12 +4753,37 @@ function f_dia_de_hoy(v_m) {
 }
 function f_conteos(v_m) {
   let __r;
-  try { __r = (v_m.existencias).flatMap((v_e, v_k) => (true) ? [f_renglon_conteo(v_m, v_e, (20 + (v_k * 13)))] : []); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = ((v_m.existencias).flatMap((v_e, v_k) => (true) ? [f_renglon_conteo(v_m, v_e, (C_CONTEO_Y + (v_k * C_CONTEO_PASO)))] : [])).flat(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_dia_semana(v_d) {
+  let __r;
+  try { __r = (() => { const __t21 = v_d; if ((__t21 === 0)) {  return "el domingo"; } if ((__t21 === 1)) {  return "el lunes"; } if ((__t21 === 2)) {  return "el martes"; } if ((__t21 === 3)) {  return "el miércoles"; } if ((__t21 === 4)) {  return "el jueves"; } if ((__t21 === 5)) {  return "el viernes"; } if ((__t21 === 6)) {  return "el sábado"; } if (true) { const v_otro = __t21; return __unir("el día ", String(v_otro)); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_cuando_se_conto(v_c) {
+  let __r;
+  try { __r = ((((v_c < 0) && (v_c >= (-6))) && __igual(Math.floor(v_c), v_c)) ? __unir(f_dia_semana((v_c + 7)), " pasado") : f_dia_semana(v_c)); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_vence_manana(v_m, v_e) {
+  let __r;
+  try { __r = ((!f_conteo_vencido(v_m, v_e)) && ((((v_m.hoy + 1) - v_e.contado) <= C_VIGENCIA_CONTEO) ? (() => { let v__ = v_e.a_mano; return false; })() : (() => { let v__ = v_e.a_mano; v__ = ((v_m.hoy + 1) - v_e.contado); return true; })())); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_renglon_conteo(v_m, v_e, v_y) {
   let __r;
-  try { __r = (((v_m.hoy - v_e.contado) <= C_VIGENCIA_CONTEO) ? (() => { let v_q = v_e.a_mano; return ({c: "Etiqueta", a: [300, v_y, __unir(__unir(__unir(__unir(v_e.sku, " · "), String(v_q)), " pz · contado día "), String(v_e.contado)), 10, 400, "#b9bcc2"]}); })() : (() => { let v__ = v_e.a_mano; v__ = (v_m.hoy - v_e.contado); return ({c: "Etiqueta", a: [300, v_y, __unir(__unir(__unir(v_e.sku, " · RECONTAR (contado día "), String(v_e.contado)), ")"), 10, 700, "#f0a39a"]}); })()); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_cuando = f_cuando_se_conto(v_e.contado); let v_letrero = (((v_m.hoy - v_e.contado) <= C_VIGENCIA_CONTEO) ? (() => { let v_q = v_e.a_mano; return (f_vence_manana(v_m, v_e) ? ({c: "Etiqueta", a: [C_CONTEO_X, v_y, __unir(__unir(__unir(__unir(__unir(v_e.sku, " · "), String(v_q)), " pz · contado "), v_cuando), " · vence mañana"), 9, 700, "#f2c46b"]}) : ({c: "Etiqueta", a: [C_CONTEO_X, v_y, __unir(__unir(__unir(__unir(v_e.sku, " · "), String(v_q)), " pz · contado "), v_cuando), 9, 400, "#b9bcc2"]})); })() : (() => { let v__ = v_e.a_mano; v__ = (v_m.hoy - v_e.contado); return ({c: "Etiqueta", a: [C_CONTEO_X, v_y, __unir(__unir(__unir(v_e.sku, " · RECONTAR (contado "), v_cuando), ")"), 9, 700, "#f0a39a"]}); })()); let v_vencido = f_conteo_vencido(v_m, v_e); let v_fondo = (v_vencido ? C_ROJO : "#3a3f47"); let v_color = (v_vencido ? C_BLANCO : "#b9bcc2"); return [v_letrero, ({c: "Caja", a: [C_RECONTAR_X, (v_y - 9), C_RECONTAR_ANCHO, 12, 3, v_fondo]}), ({c: "Letrero", a: [(C_RECONTAR_X + (C_RECONTAR_ANCHO / 2)), v_y, "Recontar", 9, v_color]}), ({c: "Zona", a: [C_RECONTAR_X, (v_y - 9), C_RECONTAR_ANCHO, 12, ({c: "AbrirRecuento", a: [v_e.sku]})]})]; })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_recuadro(v_m) {
+  let __r;
+  try { __r = ((v_m.recuadro).map((v_r) => f_dibujo_recuadro(v_r))).flat(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_dibujo_recuadro(v_r) {
+  let __r;
+  try { __r = (() => { let v_x = C_RECUADRO_X; return __unir(__unir(__unir(__unir(__unir(__unir(__unir([({c: "Caja", a: [v_x, 82, 552, 24, 6, C_AMBAR_SUAVE]}), ({c: "Etiqueta", a: [(v_x + 10), 98, __unir("Recontar ", v_r.sku), 12, 700, C_TINTA]})], f_boton((v_x + 120), 84, 30, 20, "−10", ({c: "SumarRecuento", a: [(-10)]}), "#ebe7df", C_TINTA)), f_boton((v_x + 154), 84, 24, 20, "−1", ({c: "SumarRecuento", a: [(-1)]}), "#ebe7df", C_TINTA)), [({c: "Letrero", a: [(v_x + 212), 98, __unir(String(v_r.cantidad), " pz"), 12, C_TINTA]})]), f_boton((v_x + 246), 84, 24, 20, "+1", ({c: "SumarRecuento", a: [1]}), "#ebe7df", C_TINTA)), f_boton((v_x + 274), 84, 30, 20, "+10", ({c: "SumarRecuento", a: [10]}), "#ebe7df", C_TINTA)), f_boton((v_x + 316), 84, 124, 20, "Guardar conteo", "GuardarRecuento", C_VERDE, C_BLANCO)), f_boton((v_x + 448), 84, 84, 20, "Cancelar", "CancelarRecuento", "#ebe7df", C_TINTA)); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_indicador(v_x, v_nombre, v_valor, v_color) {
@@ -4047,7 +4798,7 @@ function f_boton(v_x, v_y, v_w, v_h, v_rotulo, v_ev, v_fondo, v_color) {
 }
 function f_avisos(v_m) {
   let __r;
-  try { __r = ((v_m.aviso).map((v_t) => [({c: "Caja", a: [C_COL_X, 82, 912, 24, 6, C_ROJO_SUAVE]}), ({c: "Etiqueta", a: [(C_COL_X + 12), 98, v_t, 12, 600, C_ROJO]}), ({c: "Zona", a: [C_COL_X, 82, 912, 24, "CerrarAviso"]})])).flat(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_ancho = (__igual(v_m.recuadro, []) ? 912 : ((C_RECUADRO_X - C_COL_X) - 8)); return ((v_m.aviso).map((v_t) => [({c: "Caja", a: [C_COL_X, 82, v_ancho, 24, 6, C_ROJO_SUAVE]}), ({c: "Etiqueta", a: [(C_COL_X + 12), 98, v_t, 12, 600, C_ROJO]}), ({c: "Zona", a: [C_COL_X, 82, v_ancho, 24, "CerrarAviso"]})])).flat(); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_columna(v_m, v_d) {
@@ -4058,7 +4809,7 @@ function f_columna(v_m, v_d) {
 }
 function f_proxima_semana(v_m) {
   let __r;
-  try { __r = (() => { let v_pasan = (v_m.ordenes).filter((v_o) => __igual(v_o.dia, 6)).map((v_o) => v_o); let v_y = (C_TABLERO_Y + 632); return (() => { const __t19 = v_pasan; if ((Array.isArray(__t19) && __t19.length === 0)) {  return []; } if (true) {  return __unir([({c: "Caja", a: [C_COL_X, v_y, 912, 40, 10, "#ebe7df"]}), ({c: "Etiqueta", a: [(C_COL_X + 12), (v_y + 25), __unir("Próxima semana: ", String((v_pasan).length)), 12, 700, C_TINTA]})], ((v_pasan).map((v_o) => f_ficha_proxima(v_o, ((C_COL_X + 160) + (f_posicion(v_m, v_o) * 96)), (v_y + 7)))).flat()); } throw new Error("segun sin caso"); })(); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_pasan = (v_m.ordenes).filter((v_o) => __igual(v_o.dia, 6)).map((v_o) => v_o); let v_y = (C_TABLERO_Y + 632); return (() => { const __t22 = v_pasan; if ((Array.isArray(__t22) && __t22.length === 0)) {  return []; } if (true) {  return __unir([({c: "Caja", a: [C_COL_X, v_y, 912, 40, 10, "#ebe7df"]}), ({c: "Etiqueta", a: [(C_COL_X + 12), (v_y + 25), __unir("Próxima semana: ", String((v_pasan).length)), 12, 700, C_TINTA]})], ((v_pasan).map((v_o) => f_ficha_proxima(v_o, ((C_COL_X + 160) + (f_posicion(v_m, v_o) * 96)), (v_y + 7)))).flat()); } throw new Error("segun sin caso"); })(); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_ficha_proxima(v_o, v_x, v_y) {
@@ -4080,7 +4831,7 @@ function f_tarjeta(v_m, v_o) {
 }
 function f_detalle(v_m) {
   let __r;
-  try { __r = (() => { let v_fondo = [({c: "Caja", a: [C_PANEL_X, C_TABLERO_Y, C_PANEL_ANCHO, 470, 10, C_BLANCO]}), ({c: "Etiqueta", a: [(C_PANEL_X + 16), (C_TABLERO_Y + 26), "ORDEN SELECCIONADA", 11, 700, C_GRIS]})]; return (() => { const __t20 = (v_m.ordenes).filter((v_o) => __igual(v_o.folio, v_m.seleccion)).map((v_o) => v_o); if ((Array.isArray(__t20) && __t20.length === 1 && true)) { const v_o = __t20[0]; return __unir(v_fondo, f_ficha(v_m, v_o)); } if (true) {  return __unir(v_fondo, [({c: "Etiqueta", a: [(C_PANEL_X + 16), (C_TABLERO_Y + 56), "Elige una orden en el tablero", 13, 400, C_GRIS]})]); } throw new Error("segun sin caso"); })(); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_fondo = [({c: "Caja", a: [C_PANEL_X, C_TABLERO_Y, C_PANEL_ANCHO, 470, 10, C_BLANCO]}), ({c: "Etiqueta", a: [(C_PANEL_X + 16), (C_TABLERO_Y + 26), "ORDEN SELECCIONADA", 11, 700, C_GRIS]})]; return (() => { const __t23 = (v_m.ordenes).filter((v_o) => __igual(v_o.folio, v_m.seleccion)).map((v_o) => v_o); if ((Array.isArray(__t23) && __t23.length === 1 && true)) { const v_o = __t23[0]; return __unir(v_fondo, f_ficha(v_m, v_o)); } if (true) {  return __unir(v_fondo, [({c: "Etiqueta", a: [(C_PANEL_X + 16), (C_TABLERO_Y + 56), "Elige una orden en el tablero", 13, 400, C_GRIS]})]); } throw new Error("segun sin caso"); })(); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_ficha(v_m, v_o) {
@@ -4116,12 +4867,12 @@ function f_renglon(v_c, v_y) {
 function f_cantidad_tras_ajuste(v_q, v_delta) {
   if (!((v_q >= 0))) throw new ContratoRoto("contrato roto: «cantidad_tras_ajuste» requiere q >= 0");
   let __r;
-  try { __r = (() => { const __t21 = f_ajustar_cantidad(f_orden("SO-1", "C", "VL-220", v_q, 1, 1, "Terrestre", true, true), v_delta); if ((__t21.ok === true && true)) { const v_o = __t21.v; return f_cantidad_total(v_o); } if ((__t21.ok === false && true)) { const v_e = __t21.v; return (-1); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t24 = f_ajustar_cantidad(f_orden("SO-1", "C", "VL-220", v_q, 1, 1, "Terrestre", true, true), v_delta); if ((__t24.ok === true && true)) { const v_o = __t24.v; return f_cantidad_total(v_o); } if ((__t24.ok === false && true)) { const v_e = __t24.v; return (-1); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_correr(v_m, v_pasos) {
   let __r;
-  try { __r = (() => { const __t22 = v_pasos; if ((Array.isArray(__t22) && __t22.length === 0)) {  return v_m; } if ((Array.isArray(__t22) && __t22.length >= 1 && true)) { const v_ev = __t22[0]; const v_resto = __t22.slice(1); return f_correr(f_actualizar(v_m, v_ev), v_resto); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t25 = v_pasos; if ((Array.isArray(__t25) && __t25.length === 0)) {  return v_m; } if ((Array.isArray(__t25) && __t25.length >= 1 && true)) { const v_ev = __t25[0]; const v_resto = __t25.slice(1); return f_correr(f_actualizar(v_m, v_ev), v_resto); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_todos(v_bs) {
@@ -4181,7 +4932,7 @@ function f_falta_de_material(v_m, v_od, v_sku) {
 }
 function f_materiales_unicos(v_rs, v_vistos) {
   let __r;
-  try { __r = (() => { const __t23 = v_rs; if ((Array.isArray(__t23) && __t23.length === 0)) {  return v_vistos; } if ((Array.isArray(__t23) && __t23.length >= 1 && true)) { const v_rg = __t23[0]; const v_resto = __t23.slice(1); return f_materiales_unicos(v_resto, __unir(v_vistos, ([1]).filter((v_x) => __igual(((v_vistos).filter((v_v) => __igual(v_v, v_rg.sku)).map((v_v) => v_v)).length, 0)).map((v_x) => v_rg.sku))); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t26 = v_rs; if ((Array.isArray(__t26) && __t26.length === 0)) {  return v_vistos; } if ((Array.isArray(__t26) && __t26.length >= 1 && true)) { const v_rg = __t26[0]; const v_resto = __t26.slice(1); return f_materiales_unicos(v_resto, __unir(v_vistos, ([1]).filter((v_x) => __igual(((v_vistos).filter((v_v) => __igual(v_v, v_rg.sku)).map((v_v) => v_v)).length, 0)).map((v_x) => v_rg.sku))); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_esperado_faltante(v_m, v_od) {
@@ -4191,17 +4942,17 @@ function f_esperado_faltante(v_m, v_od) {
 }
 function f_salen_en_orden(v_m, v_od, v_rs, v_usados) {
   let __r;
-  try { __r = (() => { const __t24 = v_rs; if ((Array.isArray(__t24) && __t24.length === 0)) {  return []; } if ((Array.isArray(__t24) && __t24.length >= 1 && true)) { const v_rg = __t24[0]; const v_resto = __t24.slice(1); return __unir([({...v_rg, cantidad: Math.max(0, Math.min(Math.max(0, v_rg.cantidad), ((f_hay(v_m, v_rg.sku) - f_tomado_antes(v_m, v_od, v_rg.sku)) - ((v_usados).filter((v_u) => __igual(v_u.sku, v_rg.sku)).map((v_u) => v_u.cantidad)).reduce((s, v) => s + v, 0))))})], f_salen_en_orden(v_m, v_od, v_resto, __unir(v_usados, [({...v_rg, cantidad: Math.max(0, v_rg.cantidad)})]))); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t27 = v_rs; if ((Array.isArray(__t27) && __t27.length === 0)) {  return []; } if ((Array.isArray(__t27) && __t27.length >= 1 && true)) { const v_rg = __t27[0]; const v_resto = __t27.slice(1); return __unir([({...v_rg, cantidad: Math.max(0, Math.min(Math.max(0, v_rg.cantidad), ((f_hay(v_m, v_rg.sku) - f_tomado_antes(v_m, v_od, v_rg.sku)) - ((v_usados).filter((v_u) => __igual(v_u.sku, v_rg.sku)).map((v_u) => v_u.cantidad)).reduce((s, v) => s + v, 0))))})], f_salen_en_orden(v_m, v_od, v_resto, __unir(v_usados, [({...v_rg, cantidad: Math.max(0, v_rg.cantidad)})]))); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_faltan_en_orden(v_rs, v_salen) {
   let __r;
-  try { __r = (() => { const __t25 = v_rs; if ((Array.isArray(__t25) && __t25.length === 0)) {  return []; } if ((Array.isArray(__t25) && __t25.length >= 1 && true)) { const v_rg = __t25[0]; const v_resto = __t25.slice(1); return __unir(f_segun_primero(v_rg, v_salen), f_faltan_en_orden(v_resto, __ultimos(v_salen, ((v_salen).length - 1)))); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t28 = v_rs; if ((Array.isArray(__t28) && __t28.length === 0)) {  return []; } if ((Array.isArray(__t28) && __t28.length >= 1 && true)) { const v_rg = __t28[0]; const v_resto = __t28.slice(1); return __unir(f_segun_primero(v_rg, v_salen), f_faltan_en_orden(v_resto, __ultimos(v_salen, ((v_salen).length - 1)))); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_segun_primero(v_rg, v_salen) {
   let __r;
-  try { __r = (() => { const __t26 = v_salen; if ((Array.isArray(__t26) && __t26.length === 0)) {  return [v_rg]; } if ((Array.isArray(__t26) && __t26.length >= 1 && true)) { const v_s = __t26[0]; const v_otros = __t26.slice(1); return [({...v_rg, cantidad: (v_rg.cantidad - v_s.cantidad)})]; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t29 = v_salen; if ((Array.isArray(__t29) && __t29.length === 0)) {  return [v_rg]; } if ((Array.isArray(__t29) && __t29.length >= 1 && true)) { const v_s = __t29[0]; const v_otros = __t29.slice(1); return [({...v_rg, cantidad: (v_rg.cantidad - v_s.cantidad)})]; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_cuenta_falso(v_b) {
@@ -4251,12 +5002,12 @@ function f_restado(v_m, v_ex, v_q) {
 }
 function f_modo_que_sigue(v_modo) {
   let __r;
-  try { __r = (() => { const __t27 = v_modo; if (__t27 === "Terrestre") {  return "Aereo"; } if (__t27 === "Aereo") {  return "Maritimo"; } if (__t27 === "Maritimo") {  return "Terrestre"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t30 = v_modo; if (__t30 === "Terrestre") {  return "Aereo"; } if (__t30 === "Aereo") {  return "Maritimo"; } if (__t30 === "Maritimo") {  return "Terrestre"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_primera_cantidad(v_rs) {
   let __r;
-  try { __r = (() => { const __t28 = v_rs; if ((Array.isArray(__t28) && __t28.length === 0)) {  return []; } if ((Array.isArray(__t28) && __t28.length >= 1 && true)) { const v_rg = __t28[0]; const v_resto = __t28.slice(1); return [v_rg.cantidad]; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t31 = v_rs; if ((Array.isArray(__t31) && __t31.length === 0)) {  return []; } if ((Array.isArray(__t31) && __t31.length >= 1 && true)) { const v_rg = __t31[0]; const v_resto = __t31.slice(1); return [v_rg.cantidad]; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_piezas_por_tarima(v_m, v_sku) {
@@ -4271,12 +5022,12 @@ function f_esperadas_tarimas(v_m, v_od) {
 }
 function f_zonas_de(v_fs, v_ev) {
   let __r;
-  try { __r = (((v_fs).flatMap((__t29) => { if (!(__t29 && __t29.c === "Zona" && true && true && true && true && true)) return []; const v_e = __t29.a[4]; return (true) ? [v_e] : []; })).filter((v_x) => __igual(v_x, v_ev)).map((v_x) => v_x)).length; } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (((v_fs).flatMap((__t32) => { if (!(__t32 && __t32.c === "Zona" && true && true && true && true && true)) return []; const v_e = __t32.a[4]; return (true) ? [v_e] : []; })).filter((v_x) => __igual(v_x, v_ev)).map((v_x) => v_x)).length; } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_texto_de(v_f) {
   let __r;
-  try { __r = (() => { const __t30 = v_f; if ((__t30 && __t30.c === "Zona" && true && true && true && true && true)) { const v_a = __t30.a[0]; const v_b = __t30.a[1]; const v_c = __t30.a[2]; const v_d = __t30.a[3]; const v_ev = __t30.a[4]; return []; } if ((__t30 && __t30.c === "Rect" && true && true && true && true && true)) { const v_a = __t30.a[0]; const v_b = __t30.a[1]; const v_c = __t30.a[2]; const v_d = __t30.a[3]; const v_e = __t30.a[4]; return []; } if ((__t30 && __t30.c === "Circulo" && true && true && true && true)) { const v_a = __t30.a[0]; const v_b = __t30.a[1]; const v_c = __t30.a[2]; const v_d = __t30.a[3]; return []; } if ((__t30 && __t30.c === "Linea" && true && true && true && true && true && true)) { const v_a = __t30.a[0]; const v_b = __t30.a[1]; const v_c = __t30.a[2]; const v_d = __t30.a[3]; const v_e = __t30.a[4]; const v_g = __t30.a[5]; return []; } if ((__t30 && __t30.c === "Letrero" && true && true && true && true && true)) { const v_a = __t30.a[0]; const v_b = __t30.a[1]; const v_t = __t30.a[2]; const v_d = __t30.a[3]; const v_e = __t30.a[4]; return [v_t]; } if ((__t30 && __t30.c === "Etiqueta" && true && true && true && true && true && true)) { const v_a = __t30.a[0]; const v_b = __t30.a[1]; const v_t = __t30.a[2]; const v_d = __t30.a[3]; const v_e = __t30.a[4]; const v_g = __t30.a[5]; return [v_t]; } if ((__t30 && __t30.c === "Caja" && true && true && true && true && true && true)) { const v_a = __t30.a[0]; const v_b = __t30.a[1]; const v_c = __t30.a[2]; const v_d = __t30.a[3]; const v_e = __t30.a[4]; const v_g = __t30.a[5]; return []; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t33 = v_f; if ((__t33 && __t33.c === "Zona" && true && true && true && true && true)) { const v_a = __t33.a[0]; const v_b = __t33.a[1]; const v_c = __t33.a[2]; const v_d = __t33.a[3]; const v_ev = __t33.a[4]; return []; } if ((__t33 && __t33.c === "Rect" && true && true && true && true && true)) { const v_a = __t33.a[0]; const v_b = __t33.a[1]; const v_c = __t33.a[2]; const v_d = __t33.a[3]; const v_e = __t33.a[4]; return []; } if ((__t33 && __t33.c === "Circulo" && true && true && true && true)) { const v_a = __t33.a[0]; const v_b = __t33.a[1]; const v_c = __t33.a[2]; const v_d = __t33.a[3]; return []; } if ((__t33 && __t33.c === "Linea" && true && true && true && true && true && true)) { const v_a = __t33.a[0]; const v_b = __t33.a[1]; const v_c = __t33.a[2]; const v_d = __t33.a[3]; const v_e = __t33.a[4]; const v_g = __t33.a[5]; return []; } if ((__t33 && __t33.c === "Letrero" && true && true && true && true && true)) { const v_a = __t33.a[0]; const v_b = __t33.a[1]; const v_t = __t33.a[2]; const v_d = __t33.a[3]; const v_e = __t33.a[4]; return [v_t]; } if ((__t33 && __t33.c === "Etiqueta" && true && true && true && true && true && true)) { const v_a = __t33.a[0]; const v_b = __t33.a[1]; const v_t = __t33.a[2]; const v_d = __t33.a[3]; const v_e = __t33.a[4]; const v_g = __t33.a[5]; return [v_t]; } if ((__t33 && __t33.c === "Caja" && true && true && true && true && true && true)) { const v_a = __t33.a[0]; const v_b = __t33.a[1]; const v_c = __t33.a[2]; const v_d = __t33.a[3]; const v_e = __t33.a[4]; const v_g = __t33.a[5]; return []; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_textos(v_fs) {
@@ -4296,12 +5047,12 @@ function f_orden_libre(v_folio, v_sku, v_q, v_dia, v_secuencia) {
 }
 function f_texto_material(v_od) {
   let __r;
-  try { __r = (() => { const __t31 = v_od.renglones; if ((Array.isArray(__t31) && __t31.length === 0)) {  return "sin renglones"; } if ((Array.isArray(__t31) && __t31.length === 1 && true)) { const v_rg = __t31[0]; return v_rg.sku; } if ((Array.isArray(__t31) && __t31.length >= 1 && true)) { const v_rg = __t31[0]; const v_resto = __t31.slice(1); return __unir(__unir(v_rg.sku, " +"), String(((v_od.renglones).length - 1))); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t34 = v_od.renglones; if ((Array.isArray(__t34) && __t34.length === 0)) {  return "sin renglones"; } if ((Array.isArray(__t34) && __t34.length === 1 && true)) { const v_rg = __t34[0]; return v_rg.sku; } if ((Array.isArray(__t34) && __t34.length >= 1 && true)) { const v_rg = __t34[0]; const v_resto = __t34.slice(1); return __unir(__unir(v_rg.sku, " +"), String(((v_od.renglones).length - 1))); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_deshacer_todo(v_m) {
   let __r;
-  try { __r = (() => { const __t32 = v_m.fotos; if ((Array.isArray(__t32) && __t32.length === 0)) {  return v_m; } if (true) { const v_otro = __t32; return f_deshacer_todo(f_actualizar(v_m, "Deshacer")); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t35 = v_m.fotos; if ((Array.isArray(__t35) && __t35.length === 0)) {  return v_m; } if (true) { const v_otro = __t35; return f_deshacer_todo(f_actualizar(v_m, "Deshacer")); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_chequeo_embarcar(v_m, v_od) {
@@ -4326,7 +5077,7 @@ function f_chequeo_modo(v_m, v_od) {
 }
 function f_esperado_alternar(v_od, v_accion) {
   let __r;
-  try { __r = (() => { const __t33 = v_accion; if (__t33 === "OkCliente") {  return ({...v_od, ok_cliente: (!v_od.ok_cliente)}); } if (__t33 === "OkComercial") {  return ({...v_od, ok_comercial: (!v_od.ok_comercial)}); } if (__t33 === "PfaGerente") {  return ({...v_od, pfa: ({gerente: (!v_od.pfa.gerente), jefe: v_od.pfa.jefe, director: v_od.pfa.director})}); } if (__t33 === "PfaJefe") {  return ({...v_od, pfa: ({gerente: v_od.pfa.gerente, jefe: (!v_od.pfa.jefe), director: v_od.pfa.director})}); } if (__t33 === "PfaDirector") {  return ({...v_od, pfa: ({gerente: v_od.pfa.gerente, jefe: v_od.pfa.jefe, director: (!v_od.pfa.director)})}); } if (__t33 === "DiaMenos") {  return v_od; } if (__t33 === "DiaMas") {  return v_od; } if (__t33 === "CantidadMenos") {  return v_od; } if (__t33 === "CantidadMas") {  return v_od; } if (__t33 === "CambiarModo") {  return v_od; } if (__t33 === "Embarcar") {  return v_od; } if (__t33 === "EmbarcarParcial") {  return v_od; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t36 = v_accion; if (__t36 === "OkCliente") {  return ({...v_od, ok_cliente: (!v_od.ok_cliente)}); } if (__t36 === "OkComercial") {  return ({...v_od, ok_comercial: (!v_od.ok_comercial)}); } if (__t36 === "PfaGerente") {  return ({...v_od, pfa: ({gerente: (!v_od.pfa.gerente), jefe: v_od.pfa.jefe, director: v_od.pfa.director})}); } if (__t36 === "PfaJefe") {  return ({...v_od, pfa: ({gerente: v_od.pfa.gerente, jefe: (!v_od.pfa.jefe), director: v_od.pfa.director})}); } if (__t36 === "PfaDirector") {  return ({...v_od, pfa: ({gerente: v_od.pfa.gerente, jefe: v_od.pfa.jefe, director: (!v_od.pfa.director)})}); } if (__t36 === "DiaMenos") {  return v_od; } if (__t36 === "DiaMas") {  return v_od; } if (__t36 === "CantidadMenos") {  return v_od; } if (__t36 === "CantidadMas") {  return v_od; } if (__t36 === "CambiarModo") {  return v_od; } if (__t36 === "Embarcar") {  return v_od; } if (__t36 === "EmbarcarParcial") {  return v_od; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_es_alternar(v_accion) {
@@ -4371,7 +5122,7 @@ function f_quedan_esperados(v_m, v_od) {
 }
 function f_parcial_procede(v_m, v_od) {
   let __r;
-  try { __r = ((((!v_od.embarcada) && (f_esperado_faltante(v_m, v_od) > 0)) && f_aprobaciones_completas(v_od)) && (!__igual(f_enviados_esperados(v_m, v_od), []))); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (((((!v_od.embarcada) && __igual(f_hay_que_recontar(v_m, v_od), [])) && (f_esperado_faltante(v_m, v_od) > 0)) && f_aprobaciones_completas(v_od)) && (!__igual(f_enviados_esperados(v_m, v_od), []))); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_chequeo_parcial_rechazado(v_m, v_od) {
@@ -4381,7 +5132,7 @@ function f_chequeo_parcial_rechazado(v_m, v_od) {
 }
 function f_aviso_parcial(v_m, v_od) {
   let __r;
-  try { __r = (v_od.embarcada ? __unir(v_od.folio, ": la orden ya se embarcó y no se puede cambiar") : ((!(f_esperado_faltante(v_m, v_od) > 0)) ? __unir(v_od.folio, ": no le falta material; usa Embarcar") : ((!f_aprobaciones_completas(v_od)) ? __unir(v_od.folio, ": faltan firmas o aprobaciones") : __unir(v_od.folio, ": no hay material a la mano para esta orden")))); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (v_od.embarcada ? __unir(v_od.folio, ": la orden ya se embarcó y no se puede cambiar") : ((!__igual(f_hay_que_recontar(v_m, v_od), [])) ? __unir(__unir(__unir(v_od.folio, ": Recontar "), (f_hay_que_recontar(v_m, v_od)).join(", ")), ": conteo vencido") : ((!(f_esperado_faltante(v_m, v_od) > 0)) ? __unir(v_od.folio, ": no le falta material; usa Embarcar") : ((!f_aprobaciones_completas(v_od)) ? __unir(v_od.folio, ": faltan firmas o aprobaciones") : __unir(v_od.folio, ": no hay material a la mano para esta orden"))))); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_chequeo_aviso_parcial(v_m, v_od) {
@@ -4441,7 +5192,7 @@ function f_hay_que_recontar(v_m, v_od) {
 }
 function f_envejecer(v_m, v_rec) {
   let __r;
-  try { __r = (() => { let v_nuevas = (((__t34) => (v_m.existencias).slice(0, __t34.length).flatMap((v_ex, __i) => { const v_rc = __t34[__i]; return (true) ? [({...v_ex, a_mano: v_rc.cantidad, contado: (v_ex.contado - v_rc.atras)})] : []; }))(v_rec)); return ({...v_m, existencias: __unir(v_nuevas, __ultimos(v_m.existencias, ((v_m.existencias).length - (v_rec).length)))}); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_nuevas = (((__t37) => (v_m.existencias).slice(0, __t37.length).flatMap((v_ex, __i) => { const v_rc = __t37[__i]; return (true) ? [({...v_ex, a_mano: v_rc.cantidad, contado: (v_ex.contado - v_rc.atras)})] : []; }))(v_rec)); return ({...v_m, existencias: __unir(v_nuevas, __ultimos(v_m.existencias, ((v_m.existencias).length - (v_rec).length)))}); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_chequeo_sin_vencidos(v_m, v_od) {
@@ -4449,7 +5200,67 @@ function f_chequeo_sin_vencidos(v_m, v_od) {
   try { __r = (() => { let v_emb = f_actualizar(v_m, ({c: "Editar", a: [v_od.folio, "Embarcar"]})); let v_par = f_actualizar(v_m, ({c: "Editar", a: [v_od.folio, "EmbarcarParcial"]})); return ((((!f_unica(v_m, v_od)) || v_od.embarcada) || __igual(f_hay_que_recontar(v_m, v_od), [])) || (((f_solo_aviso(v_m, v_emb) && f_solo_aviso(v_m, v_par)) && __igual(v_emb.existencias, v_m.existencias)) && __igual(v_par.existencias, v_m.existencias))); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { dibujar: f_dibujar, conteos: f_conteos, firmas_que_faltan: f_firmas_que_faltan, hay_que_recontar: f_hay_que_recontar, falta_de_material: f_falta_de_material, piezas_por_tarima: f_piezas_por_tarima, piezas: f_piezas, vencio: f_vencio, sin_pfa: f_sin_pfa, hay: f_hay, color_estado: f_color_estado, avisos: f_avisos, tarimas: f_tarimas, pfa_faltantes: f_pfa_faltantes, quedan_esperados: f_quedan_esperados, por_recontar: f_por_recontar, ajustar_cantidad: f_ajustar_cantidad, esperado_faltante: f_esperado_faltante, materiales_unicos: f_materiales_unicos, todos: f_todos, dia_de_hoy: f_dia_de_hoy, chequeo_parcial_queda: f_chequeo_parcial_queda, anotar: f_anotar, zonas_de: f_zonas_de, nombre_dia: f_nombre_dia, pendiente: f_pendiente, primera_cantidad: f_primera_cantidad, encabezado: f_encabezado, unica: f_unica, pide: f_pide, chequeo_mover: f_chequeo_mover, texto_error: f_texto_error, fila: f_fila, piezas_de: f_piezas_de, si_no: f_si_no, describir: f_describir, chequeo_sin_vencidos: f_chequeo_sin_vencidos, detalle: f_detalle, vigente_o_cero: f_vigente_o_cero, casilla: f_casilla, tarjeta: f_tarjeta, salen_en_orden: f_salen_en_orden, pfa_botones: f_pfa_botones, antes_que: f_antes_que, embarcar_parcial: f_embarcar_parcial, disponible_con: f_disponible_con, esperado_alternar: f_esperado_alternar, aparece: f_aparece, chequeo_otras_intactas: f_chequeo_otras_intactas, ficha_proxima: f_ficha_proxima, cantidad_tras_ajuste: f_cantidad_tras_ajuste, va_primero: f_va_primero, faltante: f_faltante, orden: f_orden, texto_material: f_texto_material, chequeo_parcial_conserva: f_chequeo_parcial_conserva, descontar_de: f_descontar_de, enviados_esperados: f_enviados_esperados, boton: f_boton, modo_corto: f_modo_corto, chequeo_embarcar: f_chequeo_embarcar, comprometido_antes: f_comprometido_antes, corto: f_corto, registrado: f_registrado, chequeo_deshacer: f_chequeo_deshacer, solo_aviso: f_solo_aviso, mover: f_mover, envejecer: f_envejecer, aprobaciones_completas: f_aprobaciones_completas, chequeo_parcial_sale: f_chequeo_parcial_sale, avisar: f_avisar, indicador: f_indicador, modo_que_sigue: f_modo_que_sigue, es_alternar: f_es_alternar, chequeo_bitacora: f_chequeo_bitacora, cantidad_total: f_cantidad_total, segun_primero: f_segun_primero, bitacora: f_bitacora, restado: f_restado, por_tarima: f_por_tarima, renglon: f_renglon, texto_de: f_texto_de, materiales: f_materiales, chequeo_aviso_parcial: f_chequeo_aviso_parcial, empata: f_empata, conteo_vencido: f_conteo_vencido, fondo_estado: f_fondo_estado, secuencia_resto: f_secuencia_resto, estado: f_estado, nombre_modo: f_nombre_modo, renglon_conteo: f_renglon_conteo, parcial_procede: f_parcial_procede, chequeo_parcial_bitacora: f_chequeo_parcial_bitacora, con_folio: f_con_folio, mundo_inicial: f_mundo_inicial, proxima_semana: f_proxima_semana, chequeo_parcial_rechazado: f_chequeo_parcial_rechazado, avanzar_dia: f_avanzar_dia, descontar: f_descontar, tarimas_del_dia: f_tarimas_del_dia, firmas_completas: f_firmas_completas, chequeo_no_roba: f_chequeo_no_roba, chequeo_alternar: f_chequeo_alternar, correr: f_correr, chequeo_parcial_existencias: f_chequeo_parcial_existencias, a_mano: f_a_mano, descontado: f_descontado, deshacer: f_deshacer, conteo_vigente: f_conteo_vigente, actualizar: f_actualizar, faltan_en_orden: f_faltan_en_orden, chequeo_embarcada_fija: f_chequeo_embarcada_fija, textos: f_textos, chequeo_parcial_deja_pendiente: f_chequeo_parcial_deja_pendiente, aviso_parcial: f_aviso_parcial, aplicar: f_aplicar, orden_libre: f_orden_libre, esperadas_tarimas: f_esperadas_tarimas, surtible: f_surtible, chequeo_modo: f_chequeo_modo, aplicar_y_anotar: f_aplicar_y_anotar, ficha: f_ficha, tomado_antes: f_tomado_antes, columna: f_columna, puede_salir: f_puede_salir, chequeo_cantidad: f_chequeo_cantidad, deshacer_todo: f_deshacer_todo, siguiente_modo: f_siguiente_modo, aprobada: f_aprobada, alguno: f_alguno, editar: f_editar, razon: f_razon, cuenta_falso: f_cuenta_falso, posicion: f_posicion, constantes: { LINEA: C_LINEA, PASO_CANTIDAD: C_PASO_CANTIDAD, COL_ANCHO: C_COL_ANCHO, BLANCO: C_BLANCO, AZUL_SUAVE: C_AZUL_SUAVE, OSCURO: C_OSCURO, COL_X: C_COL_X, ROJO: C_ROJO, COL_PASO: C_COL_PASO, ULTIMO_DIA: C_ULTIMO_DIA, VIGENCIA_CONTEO: C_VIGENCIA_CONTEO, FONDO: C_FONDO, ALTO: C_ALTO, CAPACIDAD_TARIMAS: C_CAPACIDAD_TARIMAS, AMBAR_SUAVE: C_AMBAR_SUAVE, TARJETA_ALTO: C_TARJETA_ALTO, PANEL_X: C_PANEL_X, TINTA: C_TINTA, ACENTO: C_ACENTO, VERDE_SUAVE: C_VERDE_SUAVE, PANEL_ANCHO: C_PANEL_ANCHO, AMBAR: C_AMBAR, TARJETA_PASO: C_TARJETA_PASO, ANCHO: C_ANCHO, VERDE: C_VERDE, TABLERO_Y: C_TABLERO_Y, ROJO_SUAVE: C_ROJO_SUAVE, GRIS: C_GRIS, AZUL: C_AZUL }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
+function f_p_cuando(v_c) {
+  let __r;
+  try { __r = (() => { let v_nombres = ["el domingo", "el lunes", "el martes", "el miércoles", "el jueves", "el viernes", "el sábado"]; let v_esta = (v_nombres).flatMap((v_n, v_k) => (__igual(v_k, v_c)) ? [v_n] : []); let v_pasada = (v_nombres).flatMap((v_n, v_k) => (((v_k > 0) && __igual(v_k, (v_c + 7)))) ? [__unir(v_n, " pasado")] : []); return (() => { const __t38 = __unir(v_esta, v_pasada); if ((Array.isArray(__t38) && __t38.length === 1 && true)) { const v_t = __t38[0]; return v_t; } if (true) {  return __unir("el día ", String(v_c)); } throw new Error("segun sin caso"); })(); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_p_vence_manana(v_m, v_ex) {
+  let __r;
+  try { __r = ((!f_vencio(v_m, v_ex)) && f_vencio(({...v_m, hoy: (v_m.hoy + 1)}), v_ex)); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_p_renglon(v_m, v_ex) {
+  let __r;
+  try { __r = (f_vencio(v_m, v_ex) ? __unir(__unir(__unir(v_ex.sku, " · RECONTAR (contado "), f_p_cuando(v_ex.contado)), ")") : (f_p_vence_manana(v_m, v_ex) ? __unir(__unir(__unir(__unir(__unir(v_ex.sku, " · "), String(f_vigente_o_cero(v_m, v_ex))), " pz · contado "), f_p_cuando(v_ex.contado)), " · vence mañana") : __unir(__unir(__unir(__unir(v_ex.sku, " · "), String(f_vigente_o_cero(v_m, v_ex))), " pz · contado "), f_p_cuando(v_ex.contado)))); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_p_vigentes(v_m, v_sku) {
+  let __r;
+  try { __r = ((v_m.existencias).filter((v_ex) => __igual(v_ex.sku, v_sku)).map((v_ex) => f_p_si_vigente(v_m, v_ex))).flat(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_p_si_vigente(v_m, v_ex) {
+  let __r;
+  try { __r = (((v_m.hoy - v_ex.contado) <= C_VIGENCIA_CONTEO) ? (() => { let v_n = v_ex.a_mano; return [v_n]; })() : (() => { let v__ = v_ex.a_mano; v__ = (v_m.hoy - v_ex.contado); return []; })()); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_formado(v_pasos) {
+  let __r;
+  try { __r = (__ultimos((() => { let v_q = 0; const __t39 = [v_q]; for (const v_d of v_pasos) { v_q = Math.max(0, (v_q + v_d)); __t39.push(v_q); } return __t39; })(), 1)).reduce((s, v) => s + v, 0); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_recontar_con(v_m, v_sku, v_pasos) {
+  let __r;
+  try { __r = f_correr(v_m, __unir([({c: "AbrirRecuento", a: [v_sku]})], (v_pasos).map((v_d) => ({c: "SumarRecuento", a: [v_d]})))); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_fechas(v_xs) {
+  let __r;
+  try { __r = (v_xs).map((v_ex) => v_ex.contado); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_sin_conteo(v_xs) {
+  let __r;
+  try { __r = (v_xs).map((v_ex) => ({...v_ex, a_mano: 0, contado: 0})); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_chequeo_guardar(v_m, v_sku, v_pasos) {
+  let __r;
+  try { __r = (() => { let v_despues = f_actualizar(f_recontar_con(v_m, v_sku, v_pasos), "GuardarRecuento"); let v_q = f_formado(v_pasos); let v_nuevo = __ultimos(v_despues.cambios, 1); return (((((((((((((((__igual(f_p_vigentes(v_despues, v_sku), (v_m.existencias).filter((v_ex) => __igual(v_ex.sku, v_sku)).map((v_ex) => v_q)) && __igual((v_despues.existencias).filter((v_ex) => __igual(v_ex.sku, v_sku)).map((v_ex) => __igual(v_ex.contado, v_m.hoy)), (v_m.existencias).filter((v_ex) => __igual(v_ex.sku, v_sku)).map((v_ex) => true))) && __igual((v_despues.existencias).filter((v_ex) => (!__igual(v_ex.sku, v_sku))).map((v_ex) => v_ex), (v_m.existencias).filter((v_ex) => (!__igual(v_ex.sku, v_sku))).map((v_ex) => v_ex))) && __igual(f_sin_conteo(v_despues.existencias), f_sin_conteo(v_m.existencias))) && __igual(v_despues.ordenes, v_m.ordenes)) && __igual(v_despues.hoy, v_m.hoy)) && __igual(v_despues.recuadro, [])) && __igual(v_despues.aviso, [])) && __igual(v_despues.seleccion, v_m.seleccion)) && __igual(v_despues.fotos, __unir([({ordenes: v_m.ordenes, existencias: v_m.existencias, hoy: v_m.hoy})], v_m.fotos))) && __igual(v_despues.cambios, __unir(v_m.cambios, v_nuevo))) && __igual((v_nuevo).map((v_c) => v_c.numero), [v_m.siguiente])) && __igual((v_nuevo).map((v_c) => v_c.folio), [v_sku])) && __igual((v_nuevo).map((v_c) => v_c.detalle), [__unir(__unir(__unir(__unir("recuento: ", String(v_q)), " pz ("), f_nombre_dia(v_m.hoy)), ")")])) && __igual(v_despues.siguiente, (v_m.siguiente + 1))) && f_todos((v_despues.ordenes).map((v_od) => __igual((f_hay_que_recontar(v_despues, v_od)).filter((v_s) => __igual(v_s, v_sku)).map((v_s) => v_s), [])))); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_chequeo_deshacer_recuento(v_m, v_sku, v_pasos) {
+  let __r;
+  try { __r = (() => { let v_d = f_actualizar(f_actualizar(f_recontar_con(v_m, v_sku, v_pasos), "GuardarRecuento"), "Deshacer"); return (((__igual(v_d.existencias, v_m.existencias) && __igual(v_d.hoy, v_m.hoy)) && __igual(v_d.ordenes, v_m.ordenes)) && __igual(v_d.fotos, v_m.fotos)); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_botones_recuadro() {
+  let __r;
+  try { __r = [({c: "SumarRecuento", a: [(-10)]}), ({c: "SumarRecuento", a: [(-1)]}), ({c: "SumarRecuento", a: [1]}), ({c: "SumarRecuento", a: [10]}), "GuardarRecuento", "CancelarRecuento"]; } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+const Xyn = { p_renglon: f_p_renglon, va_primero: f_va_primero, chequeo_embarcada_fija: f_chequeo_embarcada_fija, parcial_procede: f_parcial_procede, mover: f_mover, descontar: f_descontar, correr: f_correr, razon: f_razon, cantidad_total: f_cantidad_total, botones_recuadro: f_botones_recuadro, embarcar_parcial: f_embarcar_parcial, puede_salir: f_puede_salir, chequeo_alternar: f_chequeo_alternar, chequeo_bitacora: f_chequeo_bitacora, recontada: f_recontada, texto_material: f_texto_material, quedan_esperados: f_quedan_esperados, todos: f_todos, columna: f_columna, orden_libre: f_orden_libre, antes_que: f_antes_que, encabezado: f_encabezado, conteo_vencido: f_conteo_vencido, registrado: f_registrado, vence_manana: f_vence_manana, abrir_recuento: f_abrir_recuento, aviso_parcial: f_aviso_parcial, orden: f_orden, sumar_recuento: f_sumar_recuento, conteos: f_conteos, avisos: f_avisos, por_tarima: f_por_tarima, textos: f_textos, chequeo_guardar: f_chequeo_guardar, chequeo_mover: f_chequeo_mover, descontar_de: f_descontar_de, fila: f_fila, tomado_antes: f_tomado_antes, materiales_unicos: f_materiales_unicos, recuadro: f_recuadro, conteo_vigente: f_conteo_vigente, descontado: f_descontado, primera_cantidad: f_primera_cantidad, boton: f_boton, tarjeta: f_tarjeta, corto: f_corto, actualizar: f_actualizar, tarimas: f_tarimas, dibujo_recuadro: f_dibujo_recuadro, aprobada: f_aprobada, vencio: f_vencio, describir: f_describir, vigente_o_cero: f_vigente_o_cero, anotar: f_anotar, alguno: f_alguno, faltan_en_orden: f_faltan_en_orden, pendiente: f_pendiente, salen_en_orden: f_salen_en_orden, enviados_esperados: f_enviados_esperados, avanzar_dia: f_avanzar_dia, zonas_de: f_zonas_de, es_alternar: f_es_alternar, envejecer: f_envejecer, pfa_botones: f_pfa_botones, comprometido_antes: f_comprometido_antes, dibujar: f_dibujar, chequeo_parcial_conserva: f_chequeo_parcial_conserva, ficha_proxima: f_ficha_proxima, color_estado: f_color_estado, recontar_con: f_recontar_con, chequeo_cantidad: f_chequeo_cantidad, restado: f_restado, chequeo_parcial_sale: f_chequeo_parcial_sale, aprobaciones_completas: f_aprobaciones_completas, avisar: f_avisar, fondo_estado: f_fondo_estado, surtible: f_surtible, hay: f_hay, siguiente_modo: f_siguiente_modo, modo_corto: f_modo_corto, bitacora: f_bitacora, segun_primero: f_segun_primero, texto_error: f_texto_error, aparece: f_aparece, firmas_que_faltan: f_firmas_que_faltan, nombre_modo: f_nombre_modo, estado: f_estado, faltante: f_faltante, materiales: f_materiales, detalle: f_detalle, deshacer_todo: f_deshacer_todo, chequeo_aviso_parcial: f_chequeo_aviso_parcial, dia_semana: f_dia_semana, mundo_inicial: f_mundo_inicial, modo_que_sigue: f_modo_que_sigue, chequeo_parcial_bitacora: f_chequeo_parcial_bitacora, solo_aviso: f_solo_aviso, casilla: f_casilla, firmas_completas: f_firmas_completas, cuando_se_conto: f_cuando_se_conto, indicador: f_indicador, ajustar_cantidad: f_ajustar_cantidad, p_cuando: f_p_cuando, aplicar_y_anotar: f_aplicar_y_anotar, piezas_por_tarima: f_piezas_por_tarima, p_si_vigente: f_p_si_vigente, esperado_faltante: f_esperado_faltante, chequeo_embarcar: f_chequeo_embarcar, hay_que_recontar: f_hay_que_recontar, deshacer: f_deshacer, esperado_alternar: f_esperado_alternar, formado: f_formado, esperadas_tarimas: f_esperadas_tarimas, renglon: f_renglon, aplicar: f_aplicar, chequeo_modo: f_chequeo_modo, por_recontar: f_por_recontar, chequeo_sin_vencidos: f_chequeo_sin_vencidos, cuenta_falso: f_cuenta_falso, cantidad_tras_ajuste: f_cantidad_tras_ajuste, chequeo_otras_intactas: f_chequeo_otras_intactas, pide: f_pide, posicion: f_posicion, chequeo_deshacer_recuento: f_chequeo_deshacer_recuento, proxima_semana: f_proxima_semana, p_vigentes: f_p_vigentes, falta_de_material: f_falta_de_material, dia_de_hoy: f_dia_de_hoy, p_vence_manana: f_p_vence_manana, secuencia_resto: f_secuencia_resto, a_mano: f_a_mano, chequeo_parcial_existencias: f_chequeo_parcial_existencias, fechas: f_fechas, tarimas_del_dia: f_tarimas_del_dia, nombre_dia: f_nombre_dia, chequeo_parcial_queda: f_chequeo_parcial_queda, con_folio: f_con_folio, piezas: f_piezas, chequeo_parcial_rechazado: f_chequeo_parcial_rechazado, editar: f_editar, sin_pfa: f_sin_pfa, unica: f_unica, piezas_de: f_piezas_de, chequeo_deshacer: f_chequeo_deshacer, disponible_con: f_disponible_con, chequeo_parcial_deja_pendiente: f_chequeo_parcial_deja_pendiente, empata: f_empata, pfa_faltantes: f_pfa_faltantes, ficha: f_ficha, si_no: f_si_no, sin_conteo: f_sin_conteo, chequeo_no_roba: f_chequeo_no_roba, guardar_recuento: f_guardar_recuento, renglon_conteo: f_renglon_conteo, texto_de: f_texto_de, constantes: { AMBAR: C_AMBAR, ACENTO: C_ACENTO, AMBAR_SUAVE: C_AMBAR_SUAVE, VERDE_SUAVE: C_VERDE_SUAVE, AZUL: C_AZUL, ALTO: C_ALTO, PASO_CANTIDAD: C_PASO_CANTIDAD, TARJETA_PASO: C_TARJETA_PASO, PANEL_X: C_PANEL_X, ROJO: C_ROJO, CONTEO_X: C_CONTEO_X, CONTEO_Y: C_CONTEO_Y, COL_ANCHO: C_COL_ANCHO, TINTA: C_TINTA, ANCHO: C_ANCHO, COL_X: C_COL_X, AZUL_SUAVE: C_AZUL_SUAVE, BLANCO: C_BLANCO, TABLERO_Y: C_TABLERO_Y, ROJO_SUAVE: C_ROJO_SUAVE, CAPACIDAD_TARIMAS: C_CAPACIDAD_TARIMAS, PANEL_ANCHO: C_PANEL_ANCHO, RECUADRO_X: C_RECUADRO_X, RECONTAR_X: C_RECONTAR_X, COL_PASO: C_COL_PASO, TARJETA_ALTO: C_TARJETA_ALTO, ULTIMO_DIA: C_ULTIMO_DIA, CONTEO_PASO: C_CONTEO_PASO, GRIS: C_GRIS, FONDO: C_FONDO, LINEA: C_LINEA, VERDE: C_VERDE, OSCURO: C_OSCURO, RECONTAR_ANCHO: C_RECONTAR_ANCHO, VIGENCIA_CONTEO: C_VIGENCIA_CONTEO }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
 <script id="fuenteHo" type="text/plain">// Anfitrión genérico para módulos de Xyn con interfaz. No sabe nada de embarques:
 // pinta las figuras que devuelve dibujar, entrega como evento el valor que lleva la Zona donde se hizo clic
 // y guarda el modelo en el navegador para que los cambios sobrevivan a una recarga.
@@ -4523,6 +5334,12 @@ const C_PANEL_ANCHO = 272;
 const C_PASO_CANTIDAD = 10;
 const C_VIGENCIA_CONTEO = 7;
 const C_ULTIMO_DIA = 5;
+const C_CONTEO_X = 284;
+const C_CONTEO_Y = 20;
+const C_CONTEO_PASO = 13;
+const C_RECONTAR_X = 598;
+const C_RECONTAR_ANCHO = 48;
+const C_RECUADRO_X = 380;
 const C_FONDO = "#f3f1ec";
 const C_TINTA = "#1f2328";
 const C_GRIS = "#6b6f76";
@@ -4551,7 +5368,7 @@ function f_orden(v_folio, v_cliente, v_sku, v_cantidad, v_dia, v_secuencia, v_mo
 }
 function f_mundo_inicial() {
   let __r;
-  try { __r = (() => { let v_ordenes = [f_orden("SO-4101", "Minera del Desierto", "VL-220", 120, 1, 1, "Terrestre", true, true), f_orden("SO-4102", "Agroindustrias Bajío", "BM-310", 40, 1, 2, "Aereo", true, true), ({...f_orden("SO-4103", "Petroquímica Golfo", "KT-115", 600, 2, 3, "Terrestre", true, false), renglones: [({sku: "KT-115", cantidad: 600}), ({sku: "CP-400", cantidad: 100})]}), f_orden("SO-4104", "Constructora Sierra Madre", "VL-220", 200, 2, 4, "Terrestre", true, true), f_orden("SO-4105", "Energía Altiplano", "CP-400", 900, 3, 5, "Maritimo", false, true), f_orden("SO-4106", "Minera del Desierto", "BM-310", 60, 3, 6, "Terrestre", true, true), f_orden("SO-4107", "Agroindustrias Bajío", "VL-220", 80, 4, 7, "Aereo", true, true), f_orden("SO-4108", "Petroquímica Golfo", "CP-400", 400, 4, 8, "Terrestre", true, true), f_orden("SO-4109", "Energía Altiplano", "KT-115", 300, 5, 9, "Terrestre", true, true), f_orden("SO-4110", "Constructora Sierra Madre", "BM-310", 30, 5, 10, "Terrestre", false, false)]; let v_existencias = [({sku: "VL-220", descripcion: "Válvula de compuerta 2 in", a_mano: 350, contado: 1, por_tarima: 20}), ({sku: "BM-310", descripcion: "Bomba centrífuga 3 HP", a_mano: 110, contado: 1, por_tarima: 6}), ({sku: "KT-115", descripcion: "Kit de sellos", a_mano: 1000, contado: 1, por_tarima: 150}), ({sku: "CP-400", descripcion: "Cople bridado 4 in", a_mano: 1100, contado: 1, por_tarima: 80})]; return ({hoy: 1, ordenes: v_ordenes, existencias: v_existencias, seleccion: "SO-4101", cambios: [], fotos: [], aviso: [], siguiente: 1}); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_ordenes = [f_orden("SO-4101", "Minera del Desierto", "VL-220", 120, 1, 1, "Terrestre", true, true), f_orden("SO-4102", "Agroindustrias Bajío", "BM-310", 40, 1, 2, "Aereo", true, true), ({...f_orden("SO-4103", "Petroquímica Golfo", "KT-115", 600, 2, 3, "Terrestre", true, false), renglones: [({sku: "KT-115", cantidad: 600}), ({sku: "CP-400", cantidad: 100})]}), f_orden("SO-4104", "Constructora Sierra Madre", "VL-220", 200, 2, 4, "Terrestre", true, true), f_orden("SO-4105", "Energía Altiplano", "CP-400", 900, 3, 5, "Maritimo", false, true), f_orden("SO-4106", "Minera del Desierto", "BM-310", 60, 3, 6, "Terrestre", true, true), f_orden("SO-4107", "Agroindustrias Bajío", "VL-220", 80, 4, 7, "Aereo", true, true), f_orden("SO-4108", "Petroquímica Golfo", "CP-400", 400, 4, 8, "Terrestre", true, true), f_orden("SO-4109", "Energía Altiplano", "KT-115", 300, 5, 9, "Terrestre", true, true), f_orden("SO-4110", "Constructora Sierra Madre", "BM-310", 30, 5, 10, "Terrestre", false, false)]; let v_existencias = [({sku: "VL-220", descripcion: "Válvula de compuerta 2 in", a_mano: 350, contado: (-3), por_tarima: 20}), ({sku: "BM-310", descripcion: "Bomba centrífuga 3 HP", a_mano: 110, contado: 0, por_tarima: 6}), ({sku: "KT-115", descripcion: "Kit de sellos", a_mano: 1000, contado: 1, por_tarima: 150}), ({sku: "CP-400", descripcion: "Cople bridado 4 in", a_mano: 1100, contado: (-5), por_tarima: 80})]; return ({hoy: 1, ordenes: v_ordenes, existencias: v_existencias, seleccion: "SO-4101", cambios: [], fotos: [], aviso: [], siguiente: 1, recuadro: []}); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_antes_que(v_a, v_b) {
@@ -4789,19 +5606,39 @@ function f_avanzar_dia(v_m) {
   try { __r = ((v_m.hoy >= C_ULTIMO_DIA) ? ({...v_m, aviso: [__unir(__unir("la semana termina el ", f_nombre_dia(C_ULTIMO_DIA)), "; no hay día siguiente")]}) : (() => { let v_antes = ({ordenes: v_m.ordenes, existencias: v_m.existencias, hoy: v_m.hoy}); let v_cambio = ({numero: v_m.siguiente, folio: "", detalle: __unir(__unir(__unir("hoy: ", f_nombre_dia(v_m.hoy)), " → "), f_nombre_dia((v_m.hoy + 1)))}); return ({...v_m, hoy: (v_m.hoy + 1), cambios: __unir(v_m.cambios, [v_cambio]), fotos: __unir([v_antes], v_m.fotos), aviso: [], siguiente: (v_m.siguiente + 1)}); })()); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
+function f_abrir_recuento(v_m, v_sku) {
+  let __r;
+  try { __r = (() => { const __t18 = (v_m.existencias).filter((v_e) => __igual(v_e.sku, v_sku)).map((v_e) => v_e); if ((Array.isArray(__t18) && __t18.length === 0)) {  return v_m; } if (true) {  return ({...v_m, recuadro: [({sku: v_sku, cantidad: 0})]}); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_sumar_recuento(v_m, v_delta) {
+  let __r;
+  try { __r = ({...v_m, recuadro: (v_m.recuadro).map((v_r) => ({...v_r, cantidad: Math.max(0, (v_r.cantidad + v_delta))}))}); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_recontada(v_m, v_e, v_r) {
+  let __r;
+  try { __r = (__igual(v_e.sku, v_r.sku) ? ({...v_e, a_mano: v_r.cantidad, contado: v_m.hoy}) : v_e); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_guardar_recuento(v_m) {
+  let __r;
+  try { __r = (() => { const __t19 = v_m.recuadro; if ((Array.isArray(__t19) && __t19.length === 0)) {  return v_m; } if ((Array.isArray(__t19) && __t19.length >= 1 && true)) { const v_r = __t19[0]; const v__ = __t19.slice(1); return (() => { let v_antes = ({ordenes: v_m.ordenes, existencias: v_m.existencias, hoy: v_m.hoy}); let v_cambio = ({numero: v_m.siguiente, folio: v_r.sku, detalle: __unir(__unir(__unir(__unir("recuento: ", String(v_r.cantidad)), " pz ("), f_nombre_dia(v_m.hoy)), ")")}); return ({...v_m, existencias: (v_m.existencias).map((v_e) => f_recontada(v_m, v_e, v_r)), cambios: __unir(v_m.cambios, [v_cambio]), fotos: __unir([v_antes], v_m.fotos), aviso: [], siguiente: (v_m.siguiente + 1), recuadro: []}); })(); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
 function f_actualizar(v_m, v_e) {
   let __r;
-  try { __r = (() => { const __t18 = v_e; if ((__t18 && __t18.c === "Seleccionar" && true)) { const v_folio = __t18.a[0]; return ({...v_m, seleccion: v_folio, aviso: []}); } if ((__t18 && __t18.c === "Editar" && true && true)) { const v_folio = __t18.a[0]; const v_accion = __t18.a[1]; return f_editar(v_m, v_folio, v_accion); } if (__t18 === "Deshacer") {  return f_deshacer(v_m); } if (__t18 === "Reiniciar") {  return f_mundo_inicial(); } if (__t18 === "CerrarAviso") {  return ({...v_m, aviso: []}); } if (__t18 === "AvanzarDia") {  return f_avanzar_dia(v_m); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t20 = v_e; if ((__t20 && __t20.c === "Seleccionar" && true)) { const v_folio = __t20.a[0]; return ({...v_m, seleccion: v_folio, aviso: []}); } if ((__t20 && __t20.c === "Editar" && true && true)) { const v_folio = __t20.a[0]; const v_accion = __t20.a[1]; return f_editar(v_m, v_folio, v_accion); } if (__t20 === "Deshacer") {  return f_deshacer(v_m); } if (__t20 === "Reiniciar") {  return f_mundo_inicial(); } if (__t20 === "CerrarAviso") {  return ({...v_m, aviso: []}); } if (__t20 === "AvanzarDia") {  return f_avanzar_dia(v_m); } if ((__t20 && __t20.c === "AbrirRecuento" && true)) { const v_sku = __t20.a[0]; return f_abrir_recuento(v_m, v_sku); } if ((__t20 && __t20.c === "SumarRecuento" && true)) { const v_delta = __t20.a[0]; return f_sumar_recuento(v_m, v_delta); } if (__t20 === "GuardarRecuento") {  return f_guardar_recuento(v_m); } if (__t20 === "CancelarRecuento") {  return ({...v_m, recuadro: []}); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_dibujar(v_m) {
   let __r;
-  try { __r = __unir(__unir(__unir(__unir(__unir(__unir(__unir(__unir([({c: "Rect", a: [0, 0, C_ANCHO, C_ALTO, C_FONDO]})], f_encabezado(v_m)), f_avisos(v_m)), f_dia_de_hoy(v_m)), (([1, 2, 3, 4, 5]).map((v_d) => f_columna(v_m, v_d))).flat()), ((v_m.ordenes).filter((v_o) => (v_o.dia <= 5)).map((v_o) => f_tarjeta(v_m, v_o))).flat()), f_proxima_semana(v_m)), f_detalle(v_m)), f_bitacora(v_m)); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = __unir(__unir(__unir(__unir(__unir(__unir(__unir(__unir(__unir([({c: "Rect", a: [0, 0, C_ANCHO, C_ALTO, C_FONDO]})], f_encabezado(v_m)), f_avisos(v_m)), f_recuadro(v_m)), f_dia_de_hoy(v_m)), (([1, 2, 3, 4, 5]).map((v_d) => f_columna(v_m, v_d))).flat()), ((v_m.ordenes).filter((v_o) => (v_o.dia <= 5)).map((v_o) => f_tarjeta(v_m, v_o))).flat()), f_proxima_semana(v_m)), f_detalle(v_m)), f_bitacora(v_m)); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_encabezado(v_m) {
   let __r;
-  try { __r = (() => { let v_pendientes = (v_m.ordenes).filter((v_o) => (!v_o.embarcada)).map((v_o) => v_o); let v_listas = ((v_pendientes).filter((v_o) => __igual(f_estado(v_m, v_o), "Lista")).map((v_o) => v_o)).length; let v_bloqueadas = ((v_pendientes).length - v_listas); let v_embarcadas = ((v_m.ordenes).filter((v_o) => v_o.embarcada).map((v_o) => v_o)).length; let v_total = ((v_pendientes).map((v_o) => f_tarimas(v_m, v_o))).reduce((s, v) => s + v, 0); return __unir(__unir(__unir(__unir(__unir(__unir(__unir([({c: "Rect", a: [0, 0, C_ANCHO, 72, C_OSCURO]}), ({c: "Rect", a: [0, 72, C_ANCHO, 4, C_ACENTO]}), ({c: "Etiqueta", a: [24, 32, "PLAN DE EMBARQUES · SEMANA 51", 13, 700, C_ACENTO]}), ({c: "Etiqueta", a: [24, 56, "Planta de ejemplo · datos inventados", 13, 400, "#b9bcc2"]})], f_conteos(v_m)), f_indicador(560, "listas", String(v_listas), C_VERDE)), f_indicador(680, "bloqueadas", String(v_bloqueadas), C_ROJO)), f_indicador(800, "embarcadas", String(v_embarcadas), C_AZUL)), f_indicador(920, "tarimas por salir", String(v_total), C_ACENTO)), f_boton(1080, 20, 64, 32, "Deshacer", "Deshacer", "#3a3f47", C_BLANCO)), f_boton(1152, 20, 72, 32, "Reiniciar", "Reiniciar", "#3a3f47", C_BLANCO)); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_pendientes = (v_m.ordenes).filter((v_o) => (!v_o.embarcada)).map((v_o) => v_o); let v_listas = ((v_pendientes).filter((v_o) => __igual(f_estado(v_m, v_o), "Lista")).map((v_o) => v_o)).length; let v_bloqueadas = ((v_pendientes).length - v_listas); let v_embarcadas = ((v_m.ordenes).filter((v_o) => v_o.embarcada).map((v_o) => v_o)).length; let v_total = ((v_pendientes).map((v_o) => f_tarimas(v_m, v_o))).reduce((s, v) => s + v, 0); return __unir(__unir(__unir(__unir(__unir(__unir(__unir([({c: "Rect", a: [0, 0, C_ANCHO, 72, C_OSCURO]}), ({c: "Rect", a: [0, 72, C_ANCHO, 4, C_ACENTO]}), ({c: "Etiqueta", a: [24, 32, "PLAN DE EMBARQUES · SEMANA 51", 13, 700, C_ACENTO]}), ({c: "Etiqueta", a: [24, 56, "Planta de ejemplo · datos inventados", 13, 400, "#b9bcc2"]})], f_conteos(v_m)), f_indicador(660, "listas", String(v_listas), C_VERDE)), f_indicador(750, "bloqueadas", String(v_bloqueadas), C_ROJO)), f_indicador(840, "embarcadas", String(v_embarcadas), C_AZUL)), f_indicador(920, "tarimas por salir", String(v_total), C_ACENTO)), f_boton(1080, 20, 64, 32, "Deshacer", "Deshacer", "#3a3f47", C_BLANCO)), f_boton(1152, 20, 72, 32, "Reiniciar", "Reiniciar", "#3a3f47", C_BLANCO)); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_dia_de_hoy(v_m) {
@@ -4811,12 +5648,37 @@ function f_dia_de_hoy(v_m) {
 }
 function f_conteos(v_m) {
   let __r;
-  try { __r = (v_m.existencias).flatMap((v_e, v_k) => (true) ? [f_renglon_conteo(v_m, v_e, (20 + (v_k * 13)))] : []); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = ((v_m.existencias).flatMap((v_e, v_k) => (true) ? [f_renglon_conteo(v_m, v_e, (C_CONTEO_Y + (v_k * C_CONTEO_PASO)))] : [])).flat(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_dia_semana(v_d) {
+  let __r;
+  try { __r = (() => { const __t21 = v_d; if ((__t21 === 0)) {  return "el domingo"; } if ((__t21 === 1)) {  return "el lunes"; } if ((__t21 === 2)) {  return "el martes"; } if ((__t21 === 3)) {  return "el miércoles"; } if ((__t21 === 4)) {  return "el jueves"; } if ((__t21 === 5)) {  return "el viernes"; } if ((__t21 === 6)) {  return "el sábado"; } if (true) { const v_otro = __t21; return __unir("el día ", String(v_otro)); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_cuando_se_conto(v_c) {
+  let __r;
+  try { __r = ((((v_c < 0) && (v_c >= (-6))) && __igual(Math.floor(v_c), v_c)) ? __unir(f_dia_semana((v_c + 7)), " pasado") : f_dia_semana(v_c)); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_vence_manana(v_m, v_e) {
+  let __r;
+  try { __r = ((!f_conteo_vencido(v_m, v_e)) && ((((v_m.hoy + 1) - v_e.contado) <= C_VIGENCIA_CONTEO) ? (() => { let v__ = v_e.a_mano; return false; })() : (() => { let v__ = v_e.a_mano; v__ = ((v_m.hoy + 1) - v_e.contado); return true; })())); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_renglon_conteo(v_m, v_e, v_y) {
   let __r;
-  try { __r = (((v_m.hoy - v_e.contado) <= C_VIGENCIA_CONTEO) ? (() => { let v_q = v_e.a_mano; return ({c: "Etiqueta", a: [300, v_y, __unir(__unir(__unir(__unir(v_e.sku, " · "), String(v_q)), " pz · contado día "), String(v_e.contado)), 10, 400, "#b9bcc2"]}); })() : (() => { let v__ = v_e.a_mano; v__ = (v_m.hoy - v_e.contado); return ({c: "Etiqueta", a: [300, v_y, __unir(__unir(__unir(v_e.sku, " · RECONTAR (contado día "), String(v_e.contado)), ")"), 10, 700, "#f0a39a"]}); })()); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_cuando = f_cuando_se_conto(v_e.contado); let v_letrero = (((v_m.hoy - v_e.contado) <= C_VIGENCIA_CONTEO) ? (() => { let v_q = v_e.a_mano; return (f_vence_manana(v_m, v_e) ? ({c: "Etiqueta", a: [C_CONTEO_X, v_y, __unir(__unir(__unir(__unir(__unir(v_e.sku, " · "), String(v_q)), " pz · contado "), v_cuando), " · vence mañana"), 9, 700, "#f2c46b"]}) : ({c: "Etiqueta", a: [C_CONTEO_X, v_y, __unir(__unir(__unir(__unir(v_e.sku, " · "), String(v_q)), " pz · contado "), v_cuando), 9, 400, "#b9bcc2"]})); })() : (() => { let v__ = v_e.a_mano; v__ = (v_m.hoy - v_e.contado); return ({c: "Etiqueta", a: [C_CONTEO_X, v_y, __unir(__unir(__unir(v_e.sku, " · RECONTAR (contado "), v_cuando), ")"), 9, 700, "#f0a39a"]}); })()); let v_vencido = f_conteo_vencido(v_m, v_e); let v_fondo = (v_vencido ? C_ROJO : "#3a3f47"); let v_color = (v_vencido ? C_BLANCO : "#b9bcc2"); return [v_letrero, ({c: "Caja", a: [C_RECONTAR_X, (v_y - 9), C_RECONTAR_ANCHO, 12, 3, v_fondo]}), ({c: "Letrero", a: [(C_RECONTAR_X + (C_RECONTAR_ANCHO / 2)), v_y, "Recontar", 9, v_color]}), ({c: "Zona", a: [C_RECONTAR_X, (v_y - 9), C_RECONTAR_ANCHO, 12, ({c: "AbrirRecuento", a: [v_e.sku]})]})]; })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_recuadro(v_m) {
+  let __r;
+  try { __r = ((v_m.recuadro).map((v_r) => f_dibujo_recuadro(v_r))).flat(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_dibujo_recuadro(v_r) {
+  let __r;
+  try { __r = (() => { let v_x = C_RECUADRO_X; return __unir(__unir(__unir(__unir(__unir(__unir(__unir([({c: "Caja", a: [v_x, 82, 552, 24, 6, C_AMBAR_SUAVE]}), ({c: "Etiqueta", a: [(v_x + 10), 98, __unir("Recontar ", v_r.sku), 12, 700, C_TINTA]})], f_boton((v_x + 120), 84, 30, 20, "−10", ({c: "SumarRecuento", a: [(-10)]}), "#ebe7df", C_TINTA)), f_boton((v_x + 154), 84, 24, 20, "−1", ({c: "SumarRecuento", a: [(-1)]}), "#ebe7df", C_TINTA)), [({c: "Letrero", a: [(v_x + 212), 98, __unir(String(v_r.cantidad), " pz"), 12, C_TINTA]})]), f_boton((v_x + 246), 84, 24, 20, "+1", ({c: "SumarRecuento", a: [1]}), "#ebe7df", C_TINTA)), f_boton((v_x + 274), 84, 30, 20, "+10", ({c: "SumarRecuento", a: [10]}), "#ebe7df", C_TINTA)), f_boton((v_x + 316), 84, 124, 20, "Guardar conteo", "GuardarRecuento", C_VERDE, C_BLANCO)), f_boton((v_x + 448), 84, 84, 20, "Cancelar", "CancelarRecuento", "#ebe7df", C_TINTA)); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_indicador(v_x, v_nombre, v_valor, v_color) {
@@ -4831,7 +5693,7 @@ function f_boton(v_x, v_y, v_w, v_h, v_rotulo, v_ev, v_fondo, v_color) {
 }
 function f_avisos(v_m) {
   let __r;
-  try { __r = ((v_m.aviso).map((v_t) => [({c: "Caja", a: [C_COL_X, 82, 912, 24, 6, C_ROJO_SUAVE]}), ({c: "Etiqueta", a: [(C_COL_X + 12), 98, v_t, 12, 600, C_ROJO]}), ({c: "Zona", a: [C_COL_X, 82, 912, 24, "CerrarAviso"]})])).flat(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_ancho = (__igual(v_m.recuadro, []) ? 912 : ((C_RECUADRO_X - C_COL_X) - 8)); return ((v_m.aviso).map((v_t) => [({c: "Caja", a: [C_COL_X, 82, v_ancho, 24, 6, C_ROJO_SUAVE]}), ({c: "Etiqueta", a: [(C_COL_X + 12), 98, v_t, 12, 600, C_ROJO]}), ({c: "Zona", a: [C_COL_X, 82, v_ancho, 24, "CerrarAviso"]})])).flat(); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_columna(v_m, v_d) {
@@ -4842,7 +5704,7 @@ function f_columna(v_m, v_d) {
 }
 function f_proxima_semana(v_m) {
   let __r;
-  try { __r = (() => { let v_pasan = (v_m.ordenes).filter((v_o) => __igual(v_o.dia, 6)).map((v_o) => v_o); let v_y = (C_TABLERO_Y + 632); return (() => { const __t19 = v_pasan; if ((Array.isArray(__t19) && __t19.length === 0)) {  return []; } if (true) {  return __unir([({c: "Caja", a: [C_COL_X, v_y, 912, 40, 10, "#ebe7df"]}), ({c: "Etiqueta", a: [(C_COL_X + 12), (v_y + 25), __unir("Próxima semana: ", String((v_pasan).length)), 12, 700, C_TINTA]})], ((v_pasan).map((v_o) => f_ficha_proxima(v_o, ((C_COL_X + 160) + (f_posicion(v_m, v_o) * 96)), (v_y + 7)))).flat()); } throw new Error("segun sin caso"); })(); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_pasan = (v_m.ordenes).filter((v_o) => __igual(v_o.dia, 6)).map((v_o) => v_o); let v_y = (C_TABLERO_Y + 632); return (() => { const __t22 = v_pasan; if ((Array.isArray(__t22) && __t22.length === 0)) {  return []; } if (true) {  return __unir([({c: "Caja", a: [C_COL_X, v_y, 912, 40, 10, "#ebe7df"]}), ({c: "Etiqueta", a: [(C_COL_X + 12), (v_y + 25), __unir("Próxima semana: ", String((v_pasan).length)), 12, 700, C_TINTA]})], ((v_pasan).map((v_o) => f_ficha_proxima(v_o, ((C_COL_X + 160) + (f_posicion(v_m, v_o) * 96)), (v_y + 7)))).flat()); } throw new Error("segun sin caso"); })(); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_ficha_proxima(v_o, v_x, v_y) {
@@ -4864,7 +5726,7 @@ function f_tarjeta(v_m, v_o) {
 }
 function f_detalle(v_m) {
   let __r;
-  try { __r = (() => { let v_fondo = [({c: "Caja", a: [C_PANEL_X, C_TABLERO_Y, C_PANEL_ANCHO, 470, 10, C_BLANCO]}), ({c: "Etiqueta", a: [(C_PANEL_X + 16), (C_TABLERO_Y + 26), "ORDEN SELECCIONADA", 11, 700, C_GRIS]})]; return (() => { const __t20 = (v_m.ordenes).filter((v_o) => __igual(v_o.folio, v_m.seleccion)).map((v_o) => v_o); if ((Array.isArray(__t20) && __t20.length === 1 && true)) { const v_o = __t20[0]; return __unir(v_fondo, f_ficha(v_m, v_o)); } if (true) {  return __unir(v_fondo, [({c: "Etiqueta", a: [(C_PANEL_X + 16), (C_TABLERO_Y + 56), "Elige una orden en el tablero", 13, 400, C_GRIS]})]); } throw new Error("segun sin caso"); })(); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_fondo = [({c: "Caja", a: [C_PANEL_X, C_TABLERO_Y, C_PANEL_ANCHO, 470, 10, C_BLANCO]}), ({c: "Etiqueta", a: [(C_PANEL_X + 16), (C_TABLERO_Y + 26), "ORDEN SELECCIONADA", 11, 700, C_GRIS]})]; return (() => { const __t23 = (v_m.ordenes).filter((v_o) => __igual(v_o.folio, v_m.seleccion)).map((v_o) => v_o); if ((Array.isArray(__t23) && __t23.length === 1 && true)) { const v_o = __t23[0]; return __unir(v_fondo, f_ficha(v_m, v_o)); } if (true) {  return __unir(v_fondo, [({c: "Etiqueta", a: [(C_PANEL_X + 16), (C_TABLERO_Y + 56), "Elige una orden en el tablero", 13, 400, C_GRIS]})]); } throw new Error("segun sin caso"); })(); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_ficha(v_m, v_o) {
@@ -4900,12 +5762,12 @@ function f_renglon(v_c, v_y) {
 function f_cantidad_tras_ajuste(v_q, v_delta) {
   if (!((v_q >= 0))) throw new ContratoRoto("contrato roto: «cantidad_tras_ajuste» requiere q >= 0");
   let __r;
-  try { __r = (() => { const __t21 = f_ajustar_cantidad(f_orden("SO-1", "C", "VL-220", v_q, 1, 1, "Terrestre", true, true), v_delta); if ((__t21.ok === true && true)) { const v_o = __t21.v; return f_cantidad_total(v_o); } if ((__t21.ok === false && true)) { const v_e = __t21.v; return (-1); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t24 = f_ajustar_cantidad(f_orden("SO-1", "C", "VL-220", v_q, 1, 1, "Terrestre", true, true), v_delta); if ((__t24.ok === true && true)) { const v_o = __t24.v; return f_cantidad_total(v_o); } if ((__t24.ok === false && true)) { const v_e = __t24.v; return (-1); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_correr(v_m, v_pasos) {
   let __r;
-  try { __r = (() => { const __t22 = v_pasos; if ((Array.isArray(__t22) && __t22.length === 0)) {  return v_m; } if ((Array.isArray(__t22) && __t22.length >= 1 && true)) { const v_ev = __t22[0]; const v_resto = __t22.slice(1); return f_correr(f_actualizar(v_m, v_ev), v_resto); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t25 = v_pasos; if ((Array.isArray(__t25) && __t25.length === 0)) {  return v_m; } if ((Array.isArray(__t25) && __t25.length >= 1 && true)) { const v_ev = __t25[0]; const v_resto = __t25.slice(1); return f_correr(f_actualizar(v_m, v_ev), v_resto); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_todos(v_bs) {
@@ -4965,7 +5827,7 @@ function f_falta_de_material(v_m, v_od, v_sku) {
 }
 function f_materiales_unicos(v_rs, v_vistos) {
   let __r;
-  try { __r = (() => { const __t23 = v_rs; if ((Array.isArray(__t23) && __t23.length === 0)) {  return v_vistos; } if ((Array.isArray(__t23) && __t23.length >= 1 && true)) { const v_rg = __t23[0]; const v_resto = __t23.slice(1); return f_materiales_unicos(v_resto, __unir(v_vistos, ([1]).filter((v_x) => __igual(((v_vistos).filter((v_v) => __igual(v_v, v_rg.sku)).map((v_v) => v_v)).length, 0)).map((v_x) => v_rg.sku))); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t26 = v_rs; if ((Array.isArray(__t26) && __t26.length === 0)) {  return v_vistos; } if ((Array.isArray(__t26) && __t26.length >= 1 && true)) { const v_rg = __t26[0]; const v_resto = __t26.slice(1); return f_materiales_unicos(v_resto, __unir(v_vistos, ([1]).filter((v_x) => __igual(((v_vistos).filter((v_v) => __igual(v_v, v_rg.sku)).map((v_v) => v_v)).length, 0)).map((v_x) => v_rg.sku))); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_esperado_faltante(v_m, v_od) {
@@ -4975,17 +5837,17 @@ function f_esperado_faltante(v_m, v_od) {
 }
 function f_salen_en_orden(v_m, v_od, v_rs, v_usados) {
   let __r;
-  try { __r = (() => { const __t24 = v_rs; if ((Array.isArray(__t24) && __t24.length === 0)) {  return []; } if ((Array.isArray(__t24) && __t24.length >= 1 && true)) { const v_rg = __t24[0]; const v_resto = __t24.slice(1); return __unir([({...v_rg, cantidad: Math.max(0, Math.min(Math.max(0, v_rg.cantidad), ((f_hay(v_m, v_rg.sku) - f_tomado_antes(v_m, v_od, v_rg.sku)) - ((v_usados).filter((v_u) => __igual(v_u.sku, v_rg.sku)).map((v_u) => v_u.cantidad)).reduce((s, v) => s + v, 0))))})], f_salen_en_orden(v_m, v_od, v_resto, __unir(v_usados, [({...v_rg, cantidad: Math.max(0, v_rg.cantidad)})]))); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t27 = v_rs; if ((Array.isArray(__t27) && __t27.length === 0)) {  return []; } if ((Array.isArray(__t27) && __t27.length >= 1 && true)) { const v_rg = __t27[0]; const v_resto = __t27.slice(1); return __unir([({...v_rg, cantidad: Math.max(0, Math.min(Math.max(0, v_rg.cantidad), ((f_hay(v_m, v_rg.sku) - f_tomado_antes(v_m, v_od, v_rg.sku)) - ((v_usados).filter((v_u) => __igual(v_u.sku, v_rg.sku)).map((v_u) => v_u.cantidad)).reduce((s, v) => s + v, 0))))})], f_salen_en_orden(v_m, v_od, v_resto, __unir(v_usados, [({...v_rg, cantidad: Math.max(0, v_rg.cantidad)})]))); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_faltan_en_orden(v_rs, v_salen) {
   let __r;
-  try { __r = (() => { const __t25 = v_rs; if ((Array.isArray(__t25) && __t25.length === 0)) {  return []; } if ((Array.isArray(__t25) && __t25.length >= 1 && true)) { const v_rg = __t25[0]; const v_resto = __t25.slice(1); return __unir(f_segun_primero(v_rg, v_salen), f_faltan_en_orden(v_resto, __ultimos(v_salen, ((v_salen).length - 1)))); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t28 = v_rs; if ((Array.isArray(__t28) && __t28.length === 0)) {  return []; } if ((Array.isArray(__t28) && __t28.length >= 1 && true)) { const v_rg = __t28[0]; const v_resto = __t28.slice(1); return __unir(f_segun_primero(v_rg, v_salen), f_faltan_en_orden(v_resto, __ultimos(v_salen, ((v_salen).length - 1)))); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_segun_primero(v_rg, v_salen) {
   let __r;
-  try { __r = (() => { const __t26 = v_salen; if ((Array.isArray(__t26) && __t26.length === 0)) {  return [v_rg]; } if ((Array.isArray(__t26) && __t26.length >= 1 && true)) { const v_s = __t26[0]; const v_otros = __t26.slice(1); return [({...v_rg, cantidad: (v_rg.cantidad - v_s.cantidad)})]; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t29 = v_salen; if ((Array.isArray(__t29) && __t29.length === 0)) {  return [v_rg]; } if ((Array.isArray(__t29) && __t29.length >= 1 && true)) { const v_s = __t29[0]; const v_otros = __t29.slice(1); return [({...v_rg, cantidad: (v_rg.cantidad - v_s.cantidad)})]; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_cuenta_falso(v_b) {
@@ -5035,12 +5897,12 @@ function f_restado(v_m, v_ex, v_q) {
 }
 function f_modo_que_sigue(v_modo) {
   let __r;
-  try { __r = (() => { const __t27 = v_modo; if (__t27 === "Terrestre") {  return "Aereo"; } if (__t27 === "Aereo") {  return "Maritimo"; } if (__t27 === "Maritimo") {  return "Terrestre"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t30 = v_modo; if (__t30 === "Terrestre") {  return "Aereo"; } if (__t30 === "Aereo") {  return "Maritimo"; } if (__t30 === "Maritimo") {  return "Terrestre"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_primera_cantidad(v_rs) {
   let __r;
-  try { __r = (() => { const __t28 = v_rs; if ((Array.isArray(__t28) && __t28.length === 0)) {  return []; } if ((Array.isArray(__t28) && __t28.length >= 1 && true)) { const v_rg = __t28[0]; const v_resto = __t28.slice(1); return [v_rg.cantidad]; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t31 = v_rs; if ((Array.isArray(__t31) && __t31.length === 0)) {  return []; } if ((Array.isArray(__t31) && __t31.length >= 1 && true)) { const v_rg = __t31[0]; const v_resto = __t31.slice(1); return [v_rg.cantidad]; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_piezas_por_tarima(v_m, v_sku) {
@@ -5055,12 +5917,12 @@ function f_esperadas_tarimas(v_m, v_od) {
 }
 function f_zonas_de(v_fs, v_ev) {
   let __r;
-  try { __r = (((v_fs).flatMap((__t29) => { if (!(__t29 && __t29.c === "Zona" && true && true && true && true && true)) return []; const v_e = __t29.a[4]; return (true) ? [v_e] : []; })).filter((v_x) => __igual(v_x, v_ev)).map((v_x) => v_x)).length; } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (((v_fs).flatMap((__t32) => { if (!(__t32 && __t32.c === "Zona" && true && true && true && true && true)) return []; const v_e = __t32.a[4]; return (true) ? [v_e] : []; })).filter((v_x) => __igual(v_x, v_ev)).map((v_x) => v_x)).length; } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_texto_de(v_f) {
   let __r;
-  try { __r = (() => { const __t30 = v_f; if ((__t30 && __t30.c === "Zona" && true && true && true && true && true)) { const v_a = __t30.a[0]; const v_b = __t30.a[1]; const v_c = __t30.a[2]; const v_d = __t30.a[3]; const v_ev = __t30.a[4]; return []; } if ((__t30 && __t30.c === "Rect" && true && true && true && true && true)) { const v_a = __t30.a[0]; const v_b = __t30.a[1]; const v_c = __t30.a[2]; const v_d = __t30.a[3]; const v_e = __t30.a[4]; return []; } if ((__t30 && __t30.c === "Circulo" && true && true && true && true)) { const v_a = __t30.a[0]; const v_b = __t30.a[1]; const v_c = __t30.a[2]; const v_d = __t30.a[3]; return []; } if ((__t30 && __t30.c === "Linea" && true && true && true && true && true && true)) { const v_a = __t30.a[0]; const v_b = __t30.a[1]; const v_c = __t30.a[2]; const v_d = __t30.a[3]; const v_e = __t30.a[4]; const v_g = __t30.a[5]; return []; } if ((__t30 && __t30.c === "Letrero" && true && true && true && true && true)) { const v_a = __t30.a[0]; const v_b = __t30.a[1]; const v_t = __t30.a[2]; const v_d = __t30.a[3]; const v_e = __t30.a[4]; return [v_t]; } if ((__t30 && __t30.c === "Etiqueta" && true && true && true && true && true && true)) { const v_a = __t30.a[0]; const v_b = __t30.a[1]; const v_t = __t30.a[2]; const v_d = __t30.a[3]; const v_e = __t30.a[4]; const v_g = __t30.a[5]; return [v_t]; } if ((__t30 && __t30.c === "Caja" && true && true && true && true && true && true)) { const v_a = __t30.a[0]; const v_b = __t30.a[1]; const v_c = __t30.a[2]; const v_d = __t30.a[3]; const v_e = __t30.a[4]; const v_g = __t30.a[5]; return []; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t33 = v_f; if ((__t33 && __t33.c === "Zona" && true && true && true && true && true)) { const v_a = __t33.a[0]; const v_b = __t33.a[1]; const v_c = __t33.a[2]; const v_d = __t33.a[3]; const v_ev = __t33.a[4]; return []; } if ((__t33 && __t33.c === "Rect" && true && true && true && true && true)) { const v_a = __t33.a[0]; const v_b = __t33.a[1]; const v_c = __t33.a[2]; const v_d = __t33.a[3]; const v_e = __t33.a[4]; return []; } if ((__t33 && __t33.c === "Circulo" && true && true && true && true)) { const v_a = __t33.a[0]; const v_b = __t33.a[1]; const v_c = __t33.a[2]; const v_d = __t33.a[3]; return []; } if ((__t33 && __t33.c === "Linea" && true && true && true && true && true && true)) { const v_a = __t33.a[0]; const v_b = __t33.a[1]; const v_c = __t33.a[2]; const v_d = __t33.a[3]; const v_e = __t33.a[4]; const v_g = __t33.a[5]; return []; } if ((__t33 && __t33.c === "Letrero" && true && true && true && true && true)) { const v_a = __t33.a[0]; const v_b = __t33.a[1]; const v_t = __t33.a[2]; const v_d = __t33.a[3]; const v_e = __t33.a[4]; return [v_t]; } if ((__t33 && __t33.c === "Etiqueta" && true && true && true && true && true && true)) { const v_a = __t33.a[0]; const v_b = __t33.a[1]; const v_t = __t33.a[2]; const v_d = __t33.a[3]; const v_e = __t33.a[4]; const v_g = __t33.a[5]; return [v_t]; } if ((__t33 && __t33.c === "Caja" && true && true && true && true && true && true)) { const v_a = __t33.a[0]; const v_b = __t33.a[1]; const v_c = __t33.a[2]; const v_d = __t33.a[3]; const v_e = __t33.a[4]; const v_g = __t33.a[5]; return []; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_textos(v_fs) {
@@ -5080,12 +5942,12 @@ function f_orden_libre(v_folio, v_sku, v_q, v_dia, v_secuencia) {
 }
 function f_texto_material(v_od) {
   let __r;
-  try { __r = (() => { const __t31 = v_od.renglones; if ((Array.isArray(__t31) && __t31.length === 0)) {  return "sin renglones"; } if ((Array.isArray(__t31) && __t31.length === 1 && true)) { const v_rg = __t31[0]; return v_rg.sku; } if ((Array.isArray(__t31) && __t31.length >= 1 && true)) { const v_rg = __t31[0]; const v_resto = __t31.slice(1); return __unir(__unir(v_rg.sku, " +"), String(((v_od.renglones).length - 1))); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t34 = v_od.renglones; if ((Array.isArray(__t34) && __t34.length === 0)) {  return "sin renglones"; } if ((Array.isArray(__t34) && __t34.length === 1 && true)) { const v_rg = __t34[0]; return v_rg.sku; } if ((Array.isArray(__t34) && __t34.length >= 1 && true)) { const v_rg = __t34[0]; const v_resto = __t34.slice(1); return __unir(__unir(v_rg.sku, " +"), String(((v_od.renglones).length - 1))); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_deshacer_todo(v_m) {
   let __r;
-  try { __r = (() => { const __t32 = v_m.fotos; if ((Array.isArray(__t32) && __t32.length === 0)) {  return v_m; } if (true) { const v_otro = __t32; return f_deshacer_todo(f_actualizar(v_m, "Deshacer")); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t35 = v_m.fotos; if ((Array.isArray(__t35) && __t35.length === 0)) {  return v_m; } if (true) { const v_otro = __t35; return f_deshacer_todo(f_actualizar(v_m, "Deshacer")); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_chequeo_embarcar(v_m, v_od) {
@@ -5110,7 +5972,7 @@ function f_chequeo_modo(v_m, v_od) {
 }
 function f_esperado_alternar(v_od, v_accion) {
   let __r;
-  try { __r = (() => { const __t33 = v_accion; if (__t33 === "OkCliente") {  return ({...v_od, ok_cliente: (!v_od.ok_cliente)}); } if (__t33 === "OkComercial") {  return ({...v_od, ok_comercial: (!v_od.ok_comercial)}); } if (__t33 === "PfaGerente") {  return ({...v_od, pfa: ({gerente: (!v_od.pfa.gerente), jefe: v_od.pfa.jefe, director: v_od.pfa.director})}); } if (__t33 === "PfaJefe") {  return ({...v_od, pfa: ({gerente: v_od.pfa.gerente, jefe: (!v_od.pfa.jefe), director: v_od.pfa.director})}); } if (__t33 === "PfaDirector") {  return ({...v_od, pfa: ({gerente: v_od.pfa.gerente, jefe: v_od.pfa.jefe, director: (!v_od.pfa.director)})}); } if (__t33 === "DiaMenos") {  return v_od; } if (__t33 === "DiaMas") {  return v_od; } if (__t33 === "CantidadMenos") {  return v_od; } if (__t33 === "CantidadMas") {  return v_od; } if (__t33 === "CambiarModo") {  return v_od; } if (__t33 === "Embarcar") {  return v_od; } if (__t33 === "EmbarcarParcial") {  return v_od; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t36 = v_accion; if (__t36 === "OkCliente") {  return ({...v_od, ok_cliente: (!v_od.ok_cliente)}); } if (__t36 === "OkComercial") {  return ({...v_od, ok_comercial: (!v_od.ok_comercial)}); } if (__t36 === "PfaGerente") {  return ({...v_od, pfa: ({gerente: (!v_od.pfa.gerente), jefe: v_od.pfa.jefe, director: v_od.pfa.director})}); } if (__t36 === "PfaJefe") {  return ({...v_od, pfa: ({gerente: v_od.pfa.gerente, jefe: (!v_od.pfa.jefe), director: v_od.pfa.director})}); } if (__t36 === "PfaDirector") {  return ({...v_od, pfa: ({gerente: v_od.pfa.gerente, jefe: v_od.pfa.jefe, director: (!v_od.pfa.director)})}); } if (__t36 === "DiaMenos") {  return v_od; } if (__t36 === "DiaMas") {  return v_od; } if (__t36 === "CantidadMenos") {  return v_od; } if (__t36 === "CantidadMas") {  return v_od; } if (__t36 === "CambiarModo") {  return v_od; } if (__t36 === "Embarcar") {  return v_od; } if (__t36 === "EmbarcarParcial") {  return v_od; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_es_alternar(v_accion) {
@@ -5155,7 +6017,7 @@ function f_quedan_esperados(v_m, v_od) {
 }
 function f_parcial_procede(v_m, v_od) {
   let __r;
-  try { __r = ((((!v_od.embarcada) && (f_esperado_faltante(v_m, v_od) > 0)) && f_aprobaciones_completas(v_od)) && (!__igual(f_enviados_esperados(v_m, v_od), []))); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (((((!v_od.embarcada) && __igual(f_hay_que_recontar(v_m, v_od), [])) && (f_esperado_faltante(v_m, v_od) > 0)) && f_aprobaciones_completas(v_od)) && (!__igual(f_enviados_esperados(v_m, v_od), []))); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_chequeo_parcial_rechazado(v_m, v_od) {
@@ -5165,7 +6027,7 @@ function f_chequeo_parcial_rechazado(v_m, v_od) {
 }
 function f_aviso_parcial(v_m, v_od) {
   let __r;
-  try { __r = (v_od.embarcada ? __unir(v_od.folio, ": la orden ya se embarcó y no se puede cambiar") : ((!(f_esperado_faltante(v_m, v_od) > 0)) ? __unir(v_od.folio, ": no le falta material; usa Embarcar") : ((!f_aprobaciones_completas(v_od)) ? __unir(v_od.folio, ": faltan firmas o aprobaciones") : __unir(v_od.folio, ": no hay material a la mano para esta orden")))); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (v_od.embarcada ? __unir(v_od.folio, ": la orden ya se embarcó y no se puede cambiar") : ((!__igual(f_hay_que_recontar(v_m, v_od), [])) ? __unir(__unir(__unir(v_od.folio, ": Recontar "), (f_hay_que_recontar(v_m, v_od)).join(", ")), ": conteo vencido") : ((!(f_esperado_faltante(v_m, v_od) > 0)) ? __unir(v_od.folio, ": no le falta material; usa Embarcar") : ((!f_aprobaciones_completas(v_od)) ? __unir(v_od.folio, ": faltan firmas o aprobaciones") : __unir(v_od.folio, ": no hay material a la mano para esta orden"))))); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_chequeo_aviso_parcial(v_m, v_od) {
@@ -5225,7 +6087,7 @@ function f_hay_que_recontar(v_m, v_od) {
 }
 function f_envejecer(v_m, v_rec) {
   let __r;
-  try { __r = (() => { let v_nuevas = (((__t34) => (v_m.existencias).slice(0, __t34.length).flatMap((v_ex, __i) => { const v_rc = __t34[__i]; return (true) ? [({...v_ex, a_mano: v_rc.cantidad, contado: (v_ex.contado - v_rc.atras)})] : []; }))(v_rec)); return ({...v_m, existencias: __unir(v_nuevas, __ultimos(v_m.existencias, ((v_m.existencias).length - (v_rec).length)))}); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_nuevas = (((__t37) => (v_m.existencias).slice(0, __t37.length).flatMap((v_ex, __i) => { const v_rc = __t37[__i]; return (true) ? [({...v_ex, a_mano: v_rc.cantidad, contado: (v_ex.contado - v_rc.atras)})] : []; }))(v_rec)); return ({...v_m, existencias: __unir(v_nuevas, __ultimos(v_m.existencias, ((v_m.existencias).length - (v_rec).length)))}); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_chequeo_sin_vencidos(v_m, v_od) {
@@ -5233,7 +6095,67 @@ function f_chequeo_sin_vencidos(v_m, v_od) {
   try { __r = (() => { let v_emb = f_actualizar(v_m, ({c: "Editar", a: [v_od.folio, "Embarcar"]})); let v_par = f_actualizar(v_m, ({c: "Editar", a: [v_od.folio, "EmbarcarParcial"]})); return ((((!f_unica(v_m, v_od)) || v_od.embarcada) || __igual(f_hay_que_recontar(v_m, v_od), [])) || (((f_solo_aviso(v_m, v_emb) && f_solo_aviso(v_m, v_par)) && __igual(v_emb.existencias, v_m.existencias)) && __igual(v_par.existencias, v_m.existencias))); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { dibujar: f_dibujar, conteos: f_conteos, firmas_que_faltan: f_firmas_que_faltan, hay_que_recontar: f_hay_que_recontar, falta_de_material: f_falta_de_material, piezas_por_tarima: f_piezas_por_tarima, piezas: f_piezas, vencio: f_vencio, sin_pfa: f_sin_pfa, hay: f_hay, color_estado: f_color_estado, avisos: f_avisos, tarimas: f_tarimas, pfa_faltantes: f_pfa_faltantes, quedan_esperados: f_quedan_esperados, por_recontar: f_por_recontar, ajustar_cantidad: f_ajustar_cantidad, esperado_faltante: f_esperado_faltante, materiales_unicos: f_materiales_unicos, todos: f_todos, dia_de_hoy: f_dia_de_hoy, chequeo_parcial_queda: f_chequeo_parcial_queda, anotar: f_anotar, zonas_de: f_zonas_de, nombre_dia: f_nombre_dia, pendiente: f_pendiente, primera_cantidad: f_primera_cantidad, encabezado: f_encabezado, unica: f_unica, pide: f_pide, chequeo_mover: f_chequeo_mover, texto_error: f_texto_error, fila: f_fila, piezas_de: f_piezas_de, si_no: f_si_no, describir: f_describir, chequeo_sin_vencidos: f_chequeo_sin_vencidos, detalle: f_detalle, vigente_o_cero: f_vigente_o_cero, casilla: f_casilla, tarjeta: f_tarjeta, salen_en_orden: f_salen_en_orden, pfa_botones: f_pfa_botones, antes_que: f_antes_que, embarcar_parcial: f_embarcar_parcial, disponible_con: f_disponible_con, esperado_alternar: f_esperado_alternar, aparece: f_aparece, chequeo_otras_intactas: f_chequeo_otras_intactas, ficha_proxima: f_ficha_proxima, cantidad_tras_ajuste: f_cantidad_tras_ajuste, va_primero: f_va_primero, faltante: f_faltante, orden: f_orden, texto_material: f_texto_material, chequeo_parcial_conserva: f_chequeo_parcial_conserva, descontar_de: f_descontar_de, enviados_esperados: f_enviados_esperados, boton: f_boton, modo_corto: f_modo_corto, chequeo_embarcar: f_chequeo_embarcar, comprometido_antes: f_comprometido_antes, corto: f_corto, registrado: f_registrado, chequeo_deshacer: f_chequeo_deshacer, solo_aviso: f_solo_aviso, mover: f_mover, envejecer: f_envejecer, aprobaciones_completas: f_aprobaciones_completas, chequeo_parcial_sale: f_chequeo_parcial_sale, avisar: f_avisar, indicador: f_indicador, modo_que_sigue: f_modo_que_sigue, es_alternar: f_es_alternar, chequeo_bitacora: f_chequeo_bitacora, cantidad_total: f_cantidad_total, segun_primero: f_segun_primero, bitacora: f_bitacora, restado: f_restado, por_tarima: f_por_tarima, renglon: f_renglon, texto_de: f_texto_de, materiales: f_materiales, chequeo_aviso_parcial: f_chequeo_aviso_parcial, empata: f_empata, conteo_vencido: f_conteo_vencido, fondo_estado: f_fondo_estado, secuencia_resto: f_secuencia_resto, estado: f_estado, nombre_modo: f_nombre_modo, renglon_conteo: f_renglon_conteo, parcial_procede: f_parcial_procede, chequeo_parcial_bitacora: f_chequeo_parcial_bitacora, con_folio: f_con_folio, mundo_inicial: f_mundo_inicial, proxima_semana: f_proxima_semana, chequeo_parcial_rechazado: f_chequeo_parcial_rechazado, avanzar_dia: f_avanzar_dia, descontar: f_descontar, tarimas_del_dia: f_tarimas_del_dia, firmas_completas: f_firmas_completas, chequeo_no_roba: f_chequeo_no_roba, chequeo_alternar: f_chequeo_alternar, correr: f_correr, chequeo_parcial_existencias: f_chequeo_parcial_existencias, a_mano: f_a_mano, descontado: f_descontado, deshacer: f_deshacer, conteo_vigente: f_conteo_vigente, actualizar: f_actualizar, faltan_en_orden: f_faltan_en_orden, chequeo_embarcada_fija: f_chequeo_embarcada_fija, textos: f_textos, chequeo_parcial_deja_pendiente: f_chequeo_parcial_deja_pendiente, aviso_parcial: f_aviso_parcial, aplicar: f_aplicar, orden_libre: f_orden_libre, esperadas_tarimas: f_esperadas_tarimas, surtible: f_surtible, chequeo_modo: f_chequeo_modo, aplicar_y_anotar: f_aplicar_y_anotar, ficha: f_ficha, tomado_antes: f_tomado_antes, columna: f_columna, puede_salir: f_puede_salir, chequeo_cantidad: f_chequeo_cantidad, deshacer_todo: f_deshacer_todo, siguiente_modo: f_siguiente_modo, aprobada: f_aprobada, alguno: f_alguno, editar: f_editar, razon: f_razon, cuenta_falso: f_cuenta_falso, posicion: f_posicion, constantes: { LINEA: C_LINEA, PASO_CANTIDAD: C_PASO_CANTIDAD, COL_ANCHO: C_COL_ANCHO, BLANCO: C_BLANCO, AZUL_SUAVE: C_AZUL_SUAVE, OSCURO: C_OSCURO, COL_X: C_COL_X, ROJO: C_ROJO, COL_PASO: C_COL_PASO, ULTIMO_DIA: C_ULTIMO_DIA, VIGENCIA_CONTEO: C_VIGENCIA_CONTEO, FONDO: C_FONDO, ALTO: C_ALTO, CAPACIDAD_TARIMAS: C_CAPACIDAD_TARIMAS, AMBAR_SUAVE: C_AMBAR_SUAVE, TARJETA_ALTO: C_TARJETA_ALTO, PANEL_X: C_PANEL_X, TINTA: C_TINTA, ACENTO: C_ACENTO, VERDE_SUAVE: C_VERDE_SUAVE, PANEL_ANCHO: C_PANEL_ANCHO, AMBAR: C_AMBAR, TARJETA_PASO: C_TARJETA_PASO, ANCHO: C_ANCHO, VERDE: C_VERDE, TABLERO_Y: C_TABLERO_Y, ROJO_SUAVE: C_ROJO_SUAVE, GRIS: C_GRIS, AZUL: C_AZUL }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
+function f_p_cuando(v_c) {
+  let __r;
+  try { __r = (() => { let v_nombres = ["el domingo", "el lunes", "el martes", "el miércoles", "el jueves", "el viernes", "el sábado"]; let v_esta = (v_nombres).flatMap((v_n, v_k) => (__igual(v_k, v_c)) ? [v_n] : []); let v_pasada = (v_nombres).flatMap((v_n, v_k) => (((v_k > 0) && __igual(v_k, (v_c + 7)))) ? [__unir(v_n, " pasado")] : []); return (() => { const __t38 = __unir(v_esta, v_pasada); if ((Array.isArray(__t38) && __t38.length === 1 && true)) { const v_t = __t38[0]; return v_t; } if (true) {  return __unir("el día ", String(v_c)); } throw new Error("segun sin caso"); })(); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_p_vence_manana(v_m, v_ex) {
+  let __r;
+  try { __r = ((!f_vencio(v_m, v_ex)) && f_vencio(({...v_m, hoy: (v_m.hoy + 1)}), v_ex)); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_p_renglon(v_m, v_ex) {
+  let __r;
+  try { __r = (f_vencio(v_m, v_ex) ? __unir(__unir(__unir(v_ex.sku, " · RECONTAR (contado "), f_p_cuando(v_ex.contado)), ")") : (f_p_vence_manana(v_m, v_ex) ? __unir(__unir(__unir(__unir(__unir(v_ex.sku, " · "), String(f_vigente_o_cero(v_m, v_ex))), " pz · contado "), f_p_cuando(v_ex.contado)), " · vence mañana") : __unir(__unir(__unir(__unir(v_ex.sku, " · "), String(f_vigente_o_cero(v_m, v_ex))), " pz · contado "), f_p_cuando(v_ex.contado)))); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_p_vigentes(v_m, v_sku) {
+  let __r;
+  try { __r = ((v_m.existencias).filter((v_ex) => __igual(v_ex.sku, v_sku)).map((v_ex) => f_p_si_vigente(v_m, v_ex))).flat(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_p_si_vigente(v_m, v_ex) {
+  let __r;
+  try { __r = (((v_m.hoy - v_ex.contado) <= C_VIGENCIA_CONTEO) ? (() => { let v_n = v_ex.a_mano; return [v_n]; })() : (() => { let v__ = v_ex.a_mano; v__ = (v_m.hoy - v_ex.contado); return []; })()); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_formado(v_pasos) {
+  let __r;
+  try { __r = (__ultimos((() => { let v_q = 0; const __t39 = [v_q]; for (const v_d of v_pasos) { v_q = Math.max(0, (v_q + v_d)); __t39.push(v_q); } return __t39; })(), 1)).reduce((s, v) => s + v, 0); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_recontar_con(v_m, v_sku, v_pasos) {
+  let __r;
+  try { __r = f_correr(v_m, __unir([({c: "AbrirRecuento", a: [v_sku]})], (v_pasos).map((v_d) => ({c: "SumarRecuento", a: [v_d]})))); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_fechas(v_xs) {
+  let __r;
+  try { __r = (v_xs).map((v_ex) => v_ex.contado); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_sin_conteo(v_xs) {
+  let __r;
+  try { __r = (v_xs).map((v_ex) => ({...v_ex, a_mano: 0, contado: 0})); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_chequeo_guardar(v_m, v_sku, v_pasos) {
+  let __r;
+  try { __r = (() => { let v_despues = f_actualizar(f_recontar_con(v_m, v_sku, v_pasos), "GuardarRecuento"); let v_q = f_formado(v_pasos); let v_nuevo = __ultimos(v_despues.cambios, 1); return (((((((((((((((__igual(f_p_vigentes(v_despues, v_sku), (v_m.existencias).filter((v_ex) => __igual(v_ex.sku, v_sku)).map((v_ex) => v_q)) && __igual((v_despues.existencias).filter((v_ex) => __igual(v_ex.sku, v_sku)).map((v_ex) => __igual(v_ex.contado, v_m.hoy)), (v_m.existencias).filter((v_ex) => __igual(v_ex.sku, v_sku)).map((v_ex) => true))) && __igual((v_despues.existencias).filter((v_ex) => (!__igual(v_ex.sku, v_sku))).map((v_ex) => v_ex), (v_m.existencias).filter((v_ex) => (!__igual(v_ex.sku, v_sku))).map((v_ex) => v_ex))) && __igual(f_sin_conteo(v_despues.existencias), f_sin_conteo(v_m.existencias))) && __igual(v_despues.ordenes, v_m.ordenes)) && __igual(v_despues.hoy, v_m.hoy)) && __igual(v_despues.recuadro, [])) && __igual(v_despues.aviso, [])) && __igual(v_despues.seleccion, v_m.seleccion)) && __igual(v_despues.fotos, __unir([({ordenes: v_m.ordenes, existencias: v_m.existencias, hoy: v_m.hoy})], v_m.fotos))) && __igual(v_despues.cambios, __unir(v_m.cambios, v_nuevo))) && __igual((v_nuevo).map((v_c) => v_c.numero), [v_m.siguiente])) && __igual((v_nuevo).map((v_c) => v_c.folio), [v_sku])) && __igual((v_nuevo).map((v_c) => v_c.detalle), [__unir(__unir(__unir(__unir("recuento: ", String(v_q)), " pz ("), f_nombre_dia(v_m.hoy)), ")")])) && __igual(v_despues.siguiente, (v_m.siguiente + 1))) && f_todos((v_despues.ordenes).map((v_od) => __igual((f_hay_que_recontar(v_despues, v_od)).filter((v_s) => __igual(v_s, v_sku)).map((v_s) => v_s), [])))); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_chequeo_deshacer_recuento(v_m, v_sku, v_pasos) {
+  let __r;
+  try { __r = (() => { let v_d = f_actualizar(f_actualizar(f_recontar_con(v_m, v_sku, v_pasos), "GuardarRecuento"), "Deshacer"); return (((__igual(v_d.existencias, v_m.existencias) && __igual(v_d.hoy, v_m.hoy)) && __igual(v_d.ordenes, v_m.ordenes)) && __igual(v_d.fotos, v_m.fotos)); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_botones_recuadro() {
+  let __r;
+  try { __r = [({c: "SumarRecuento", a: [(-10)]}), ({c: "SumarRecuento", a: [(-1)]}), ({c: "SumarRecuento", a: [1]}), ({c: "SumarRecuento", a: [10]}), "GuardarRecuento", "CancelarRecuento"]; } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+const Xyn = { p_renglon: f_p_renglon, va_primero: f_va_primero, chequeo_embarcada_fija: f_chequeo_embarcada_fija, parcial_procede: f_parcial_procede, mover: f_mover, descontar: f_descontar, correr: f_correr, razon: f_razon, cantidad_total: f_cantidad_total, botones_recuadro: f_botones_recuadro, embarcar_parcial: f_embarcar_parcial, puede_salir: f_puede_salir, chequeo_alternar: f_chequeo_alternar, chequeo_bitacora: f_chequeo_bitacora, recontada: f_recontada, texto_material: f_texto_material, quedan_esperados: f_quedan_esperados, todos: f_todos, columna: f_columna, orden_libre: f_orden_libre, antes_que: f_antes_que, encabezado: f_encabezado, conteo_vencido: f_conteo_vencido, registrado: f_registrado, vence_manana: f_vence_manana, abrir_recuento: f_abrir_recuento, aviso_parcial: f_aviso_parcial, orden: f_orden, sumar_recuento: f_sumar_recuento, conteos: f_conteos, avisos: f_avisos, por_tarima: f_por_tarima, textos: f_textos, chequeo_guardar: f_chequeo_guardar, chequeo_mover: f_chequeo_mover, descontar_de: f_descontar_de, fila: f_fila, tomado_antes: f_tomado_antes, materiales_unicos: f_materiales_unicos, recuadro: f_recuadro, conteo_vigente: f_conteo_vigente, descontado: f_descontado, primera_cantidad: f_primera_cantidad, boton: f_boton, tarjeta: f_tarjeta, corto: f_corto, actualizar: f_actualizar, tarimas: f_tarimas, dibujo_recuadro: f_dibujo_recuadro, aprobada: f_aprobada, vencio: f_vencio, describir: f_describir, vigente_o_cero: f_vigente_o_cero, anotar: f_anotar, alguno: f_alguno, faltan_en_orden: f_faltan_en_orden, pendiente: f_pendiente, salen_en_orden: f_salen_en_orden, enviados_esperados: f_enviados_esperados, avanzar_dia: f_avanzar_dia, zonas_de: f_zonas_de, es_alternar: f_es_alternar, envejecer: f_envejecer, pfa_botones: f_pfa_botones, comprometido_antes: f_comprometido_antes, dibujar: f_dibujar, chequeo_parcial_conserva: f_chequeo_parcial_conserva, ficha_proxima: f_ficha_proxima, color_estado: f_color_estado, recontar_con: f_recontar_con, chequeo_cantidad: f_chequeo_cantidad, restado: f_restado, chequeo_parcial_sale: f_chequeo_parcial_sale, aprobaciones_completas: f_aprobaciones_completas, avisar: f_avisar, fondo_estado: f_fondo_estado, surtible: f_surtible, hay: f_hay, siguiente_modo: f_siguiente_modo, modo_corto: f_modo_corto, bitacora: f_bitacora, segun_primero: f_segun_primero, texto_error: f_texto_error, aparece: f_aparece, firmas_que_faltan: f_firmas_que_faltan, nombre_modo: f_nombre_modo, estado: f_estado, faltante: f_faltante, materiales: f_materiales, detalle: f_detalle, deshacer_todo: f_deshacer_todo, chequeo_aviso_parcial: f_chequeo_aviso_parcial, dia_semana: f_dia_semana, mundo_inicial: f_mundo_inicial, modo_que_sigue: f_modo_que_sigue, chequeo_parcial_bitacora: f_chequeo_parcial_bitacora, solo_aviso: f_solo_aviso, casilla: f_casilla, firmas_completas: f_firmas_completas, cuando_se_conto: f_cuando_se_conto, indicador: f_indicador, ajustar_cantidad: f_ajustar_cantidad, p_cuando: f_p_cuando, aplicar_y_anotar: f_aplicar_y_anotar, piezas_por_tarima: f_piezas_por_tarima, p_si_vigente: f_p_si_vigente, esperado_faltante: f_esperado_faltante, chequeo_embarcar: f_chequeo_embarcar, hay_que_recontar: f_hay_que_recontar, deshacer: f_deshacer, esperado_alternar: f_esperado_alternar, formado: f_formado, esperadas_tarimas: f_esperadas_tarimas, renglon: f_renglon, aplicar: f_aplicar, chequeo_modo: f_chequeo_modo, por_recontar: f_por_recontar, chequeo_sin_vencidos: f_chequeo_sin_vencidos, cuenta_falso: f_cuenta_falso, cantidad_tras_ajuste: f_cantidad_tras_ajuste, chequeo_otras_intactas: f_chequeo_otras_intactas, pide: f_pide, posicion: f_posicion, chequeo_deshacer_recuento: f_chequeo_deshacer_recuento, proxima_semana: f_proxima_semana, p_vigentes: f_p_vigentes, falta_de_material: f_falta_de_material, dia_de_hoy: f_dia_de_hoy, p_vence_manana: f_p_vence_manana, secuencia_resto: f_secuencia_resto, a_mano: f_a_mano, chequeo_parcial_existencias: f_chequeo_parcial_existencias, fechas: f_fechas, tarimas_del_dia: f_tarimas_del_dia, nombre_dia: f_nombre_dia, chequeo_parcial_queda: f_chequeo_parcial_queda, con_folio: f_con_folio, piezas: f_piezas, chequeo_parcial_rechazado: f_chequeo_parcial_rechazado, editar: f_editar, sin_pfa: f_sin_pfa, unica: f_unica, piezas_de: f_piezas_de, chequeo_deshacer: f_chequeo_deshacer, disponible_con: f_disponible_con, chequeo_parcial_deja_pendiente: f_chequeo_parcial_deja_pendiente, empata: f_empata, pfa_faltantes: f_pfa_faltantes, ficha: f_ficha, si_no: f_si_no, sin_conteo: f_sin_conteo, chequeo_no_roba: f_chequeo_no_roba, guardar_recuento: f_guardar_recuento, renglon_conteo: f_renglon_conteo, texto_de: f_texto_de, constantes: { AMBAR: C_AMBAR, ACENTO: C_ACENTO, AMBAR_SUAVE: C_AMBAR_SUAVE, VERDE_SUAVE: C_VERDE_SUAVE, AZUL: C_AZUL, ALTO: C_ALTO, PASO_CANTIDAD: C_PASO_CANTIDAD, TARJETA_PASO: C_TARJETA_PASO, PANEL_X: C_PANEL_X, ROJO: C_ROJO, CONTEO_X: C_CONTEO_X, CONTEO_Y: C_CONTEO_Y, COL_ANCHO: C_COL_ANCHO, TINTA: C_TINTA, ANCHO: C_ANCHO, COL_X: C_COL_X, AZUL_SUAVE: C_AZUL_SUAVE, BLANCO: C_BLANCO, TABLERO_Y: C_TABLERO_Y, ROJO_SUAVE: C_ROJO_SUAVE, CAPACIDAD_TARIMAS: C_CAPACIDAD_TARIMAS, PANEL_ANCHO: C_PANEL_ANCHO, RECUADRO_X: C_RECUADRO_X, RECONTAR_X: C_RECONTAR_X, COL_PASO: C_COL_PASO, TARJETA_ALTO: C_TARJETA_ALTO, ULTIMO_DIA: C_ULTIMO_DIA, CONTEO_PASO: C_CONTEO_PASO, GRIS: C_GRIS, FONDO: C_FONDO, LINEA: C_LINEA, VERDE: C_VERDE, OSCURO: C_OSCURO, RECONTAR_ANCHO: C_RECONTAR_ANCHO, VIGENCIA_CONTEO: C_VIGENCIA_CONTEO }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
 </script>
 <script>
 {

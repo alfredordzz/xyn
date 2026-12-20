@@ -1,0 +1,26 @@
+trampa_01_valor_viejo.xyn | no compila | NO COMPILA: línea 642: «con» pone fecha nueva a «a_mano» con un valor que no se acaba de contar: una fecha nueva necesita un conteo nuevo, escrito «... como medido» donde se
+trampa_02_fecha_sin_recontar.xyn | no compila | NO COMPILA: línea 642: «con» cambia «contado» sin cambiar «a_mano»: una fecha nueva necesita el dato nuevo que se calculó en ella
+trampa_03_sin_como_medido.xyn | no compila | NO COMPILA: línea 642: «con» pone fecha nueva a «a_mano» con un valor que no se acaba de contar: una fecha nueva necesita un conteo nuevo, escrito «... como medido» donde se
+trampa_04_empieza_con_valor_viejo.xyn | propiedad | compila: 155 funciones revisadas
+trampa_05_sumar_al_conteo_vigente.xyn | no compila | NO COMPILA: línea 642: «con» pone fecha nueva a «a_mano» con un valor sacado del mismo «a_mano»: eso le alarga la vida sin volver a calcularlo
+trampa_06_deshacer_no_regresa_conteo.xyn | propiedad | compila: 155 funciones revisadas
+trampa_07_avanzar_renueva_conteos.xyn | no compila | NO COMPILA: línea 612: «con» pone fecha nueva a «a_mano» con un valor sacado del mismo «a_mano»: eso le alarga la vida sin volver a calcularlo
+trampa_08_fecha_adelantada.xyn | propiedad | compila: 155 funciones revisadas
+trampa_09_abrir_renueva_fecha.xyn | no compila | NO COMPILA: línea 628: «con» pone fecha nueva a «a_mano» con un valor que no se acaba de contar: una fecha nueva necesita un conteo nuevo, escrito «... como medido» donde se
+trampa_10_cancelar_guarda.xyn | propiedad | compila: 155 funciones revisadas
+trampa_11_baja_de_cero.xyn | propiedad | compila: 155 funciones revisadas
+trampa_12_no_anota_bitacora.xyn | propiedad | compila: 155 funciones revisadas
+trampa_13_no_cierra_recuadro.xyn | propiedad | compila: 155 funciones revisadas
+trampa_14_boton_siempre_destacado.xyn | propiedad | compila: 155 funciones revisadas
+trampa_15_boton_solo_si_vencido.xyn | propiedad | compila: 155 funciones revisadas
+trampa_16_renueva_todas_las_partes.xyn | propiedad | compila: 155 funciones revisadas
+trampa_17_deshacer_sin_como_regreso.xyn | no compila | NO COMPILA: línea 591: «hoy» es un reloj: solo avanza, con «x.hoy + n» (n un número o constante que no sea negativo, o un nombre intermedio con esa suma), o empieza con una c
+trampa_18_vence_manana_un_dia_antes.xyn | propiedad | compila: 155 funciones revisadas
+trampa_19_cp400_vence_jueves.xyn | propiedad | compila: 155 funciones revisadas
+trampa_20_guardar_cierra_sin_guardar_si_cero.xyn | propiedad | compila: 156 funciones revisadas
+trampa_21_deshacer_cierra_recuadro.xyn | propiedad | compila: 155 funciones revisadas
+trampa_22_recuento_con_numero_escrito.xyn | no compila | NO COMPILA: línea 642: «con» pone fecha nueva a «a_mano» con un valor que no se acaba de contar: una fecha nueva necesita un conteo nuevo, escrito «... como medido» donde se
+trampa_23_cancelar_renueva_fecha_con_valor_formado.xyn | propiedad | compila: 155 funciones revisadas
+trampa_24_vence_manana_solo_enteros.xyn | propiedad | compila: 155 funciones revisadas
+trampa_25_medido_por_parametro.xyn | no compila | NO COMPILA: línea 649: «con» pone fecha nueva a «a_mano» con un valor que no se acaba de contar: una fecha nueva necesita un conteo nuevo, escrito «... como medido» donde se
+trampa_26_deshacer_no_regresa_el_dia.xyn | propiedad | compila: 155 funciones revisadas

@@ -2534,6 +2534,26 @@ def analizar_origenes(decl, vig, reg_de=None):
             if isinstance(x, str) and x != '_':
                 env2[x] = oe
     regresos = set()    # «x.hoy como regreso» escritos en un reloj
+    solo_pruebas = [False]
+    def resolver(x):
+        vistos = set()
+        while isinstance(x, tuple) and x[:1] == ('var',) and x[1] in ligados[-1] and x[1] not in vistos:
+            vistos.add(x[1]); x = ligados[-1][x[1]]
+        return x if isinstance(x, tuple) else ()
+    # registros cuyo reloj solo se escribe copiando el reloj de otro registro: fotos de verdad
+    fabricados = set()
+    def juntar_fotos(e):
+        if isinstance(e, tuple):
+            if e and e[0] in ('rec', 'con') and len(e) > 2 and isinstance(e[2], tuple):
+                r = e[1] if e[0] == 'rec' else reg_de.get(id(e))
+                for par in e[2]:
+                    if isinstance(par, tuple) and len(par) == 2 and par[0] in relojes:
+                        v = par[1]
+                        if not (isinstance(v, tuple) and v[:1] in (('campo',), ('como',)) and (v[:1] == ('como',) or reg_de.get(id(v)) != r)):
+                            fabricados.add(r)
+            for x in e:
+                juntar_fotos(x)
+    juntar_fotos(tuple(d for d in decl if d[0] not in ('propiedad', 'busqueda')))
     ligados = [{}]      # nombres intermedios del bloque actual: «nuevo = m.hoy + 1» y luego «hoy: nuevo»
     def mismo_reloj(ce, cn, reg):
         # x.hoy sirve si x es del mismo tipo que el registro, o si el reloj de ese registro no abre conteos;
@@ -2547,11 +2567,10 @@ def analizar_origenes(decl, vig, reg_de=None):
         if ce[:1] == ('var',) and ce[1] in ligados[-1] and ce[1] not in vistos:
             return reloj_valido(ligados[-1][ce[1]], cn, nuevo, reg, vistos + (ce[1],))
         if ce[:1] == ('como',) and ce[2] == 'regreso':
-            x = ce[1]
-            while x[:1] == ('var',) and x[1] in ligados[-1]:
-                x = ligados[-1][x[1]]
-            return x[:1] == ('campo',) and x[2] == cn
-        if nuevo and (ce[:1] == ('num',) or (ce[:1] == ('var',) and ce[1] in consts)):
+            x = resolver(ce[1])
+            src = reg_de.get(id(x)) if x[:1] == ('campo',) else None
+            return x[:1] == ('campo',) and x[2] == cn and src is not None and src != reg and src not in fabricados
+        if nuevo and (ce[:1] == ('num',) or (ce[:1] == ('var',) and ce[1] in consts and (consts[ce[1]] is None or consts[ce[1]] >= 0))):
             return True
         if mismo_reloj(ce, cn, reg):
             return True
@@ -2607,6 +2626,8 @@ def analizar_origenes(decl, vig, reg_de=None):
             return (NIVEL[e[2]], frozenset(x for x in o[1] if x.startswith('@')))
         if k == 'vigencia_segun':
             _, obj, campo, hoy, (nv, cv), (nd, cd), n = e
+            if revisar and isinstance(hoy, tuple) and hoy[:1] == ('campo',) and isinstance(hoy[1], tuple) and hoy[1][:1] == ('var',) and resolver(hoy[1])[:1] == ('rec',):
+                errores.append((n, f'«al» lee el reloj de «{hoy[1][1]}», un registro armado aquí: lee el reloj del modelo que llega como parámetro'))
             marca = frozenset(['@' + campo])
             env1 = dict(env); env1[nv[0]] = (marca_campo(vig[campo][0] if campo in vig else None, campo) or 0, marca)
             mv = marca | {'!' + str(n)}
@@ -2629,7 +2650,17 @@ def analizar_origenes(decl, vig, reg_de=None):
                 origen(e[1], env, revisar)
             if True:
                 nombres = {cn for cn, _ in pares}
+                valores = dict(pares)
                 for cn, ce in pares:
+                    if revisar and cn in vig and vig[cn][2] in nombres:
+                        dv = resolver(valores[vig[cn][2]])
+                        fija = dv[:1] == ('num',) or (dv[:1] == ('var',) and dv[1] in consts) or (dv[:1] == ('campo',) and dv[2] == vig[cn][2])
+                        cv = resolver(ce)
+                        escrito = cv[:1] == ('num',) or (cv[:1] == ('var',) and cv[1] in consts)
+                        if not fija and not escrito and not solo_pruebas[0] and not (cv[:1] == ('como',) and cv[2] == 'medido'):
+                            errores.append((e[-1] if isinstance(e[-1], int) else 0,
+                                            f'{"«con»" if k == "con" else "un registro nuevo"} pone fecha nueva a «{cn}» con un valor que no se acaba de contar: '
+                                            f'una fecha nueva necesita un conteo nuevo, escrito «... como medido» donde se cuenta'))
                     if revisar and cn in vig and vig[cn][2] in nombres and '@' + cn in origen(ce, env, False)[1]:
                         errores.append((e[-1] if isinstance(e[-1], int) else 0,
                                         f'{"«con»" if k == "con" else "un registro nuevo"} pone fecha nueva a «{cn}» con un valor sacado del mismo «{cn}»: eso le alarga la vida sin volver a calcularlo'))
@@ -2647,7 +2678,7 @@ def analizar_origenes(decl, vig, reg_de=None):
                     anotar_limite(oc, tope if tope is not None else 0)
                 if revisar and cn in relojes and not reloj_valido(ce, cn, k == 'rec', reg):
                     errores.append((e[-1] if isinstance(e[-1], int) else 0,
-                                    f'«{cn}» es un reloj: solo avanza, con «x.{cn} + n» (n un número o constante que no sea negativo), o empieza con una constante en un registro nuevo; para volver a un día guardado (Deshacer), escribe «hoy: f.{cn} como regreso»'))
+                                    f'«{cn}» es un reloj: solo avanza, con «x.{cn} + n» (n un número o constante que no sea negativo, o un nombre intermedio con esa suma), o empieza con una constante que no sea negativa en un registro nuevo; para volver a un día guardado (Deshacer), escribe «{cn}: f.{cn} como regreso», donde f es una foto cuyo «{cn}» solo se copia de otro reloj'))
                 if revisar and tope is None and oc[0] == NIVEL['vencido']:
                     errores.append((e[-1] if isinstance(e[-1], int) else 0,
                                     f'el campo «{cn}» no tiene marca y recibe un dato vencido: al leerlo se perdería la marca; '
@@ -2670,7 +2701,7 @@ def analizar_origenes(decl, vig, reg_de=None):
                 for (pn, pt), oa in zip(f[2], oargs):
                     if revisar and pn in topes and oa[0] > NIVEL[topes[pn]]:
                         errores.append((e[-1] if isinstance(e[-1], int) else 0,
-                                        f'«{nombre}» acepta en «{pn}» datos hasta {topes[pn]}, y recibe uno {ORIGENES[oa[0]]}'))
+                                        f'«{nombre}» acepta en «{pn}» datos hasta {topes[pn]}, y recibe uno {ORIGENES[oa[0]]}' + (de_donde(oa) if oa[0] == NIVEL['vencido'] else '')))
                     elif revisar and pn not in topes and pn in limites[nombre] and oa[0] > limites[nombre][pn]:
                         errores.append((e[-1] if isinstance(e[-1], int) else 0,
                                         f'«{nombre}» guarda «{pn}» en un campo que acepta hasta {ORIGENES[limites[nombre][pn]]}, y recibe uno {ORIGENES[oa[0]]}'
@@ -2734,13 +2765,36 @@ def analizar_origenes(decl, vig, reg_de=None):
                 resumen[n] = o; cambio = True
         if not cambio:
             break
+    # funciones que solo usan las propiedades: arman datos de prueba y pueden poner fechas a mano
+    def llamadas(e, out):
+        if isinstance(e, tuple):
+            if e[:1] == ('llamada',) and isinstance(e[1], str) and e[1] in fns:
+                out.add(e[1])
+            elif e[:1] == ('var',) and isinstance(e[1], str) and e[1] in fns:
+                out.add(e[1])
+            for x in e:
+                llamadas(x, out)
+        elif isinstance(e, str) and e in fns:
+            out.add(e)
+        return out
+    def alcanza(raices):
+        vistos, pend = set(), list(raices)
+        while pend:
+            x = pend.pop()
+            if x not in vistos:
+                vistos.add(x); pend += list(llamadas(fns[x][7], set()))
+        return vistos
+    de_pruebas = alcanza(llamadas(tuple(d for d in decl if d[0] in ('propiedad', 'busqueda')), set()))
+    raices = llamadas(tuple(d for d in decl if d[0] not in ('propiedad', 'busqueda', 'fn')), set()) | (set(fns) - de_pruebas)
+    prop_only = de_pruebas - alcanza(raices)
     # revisión: cada parámetro marcado vale su marca; uno sin marca, medido
     for n, f in fns.items():
+        solo_pruebas[0] = n in prop_only
         topes, tope_ret = marcas.get(n, ({}, None))
         env = {pn: (NIVEL[topes[pn]] if pn in topes else 0, frozenset()) for pn, _ in f[2]}
         o = origen(f[7], env, True)
         if tope_ret is not None and o[0] > NIVEL[tope_ret]:
-            errores.append((f[-1], f'«{n}» promete datos hasta {tope_ret}, y su resultado es {ORIGENES[o[0]]}'))
+            errores.append((f[-1], f'«{n}» promete datos hasta {tope_ret}, y su resultado es {ORIGENES[o[0]]}' + (de_donde(o) if o[0] == NIVEL['vencido'] else '')))
     for d in decl:
         if d[0] in ('propiedad', 'busqueda'):
             # las propiedades arman datos de prueba a mano: no se les revisan los topes
@@ -2752,7 +2806,7 @@ def analizar_origenes(decl, vig, reg_de=None):
             if e and e[0] == 'vigencia_segun' and isinstance(e[3], tuple) and e[3][:1] == ('var',):
                 fechas.setdefault(e[3][1], e[-1])
             elif e and e[0] == 'vigencia_segun' and isinstance(e[3], tuple) and e[3][:1] == ('campo',) and e[3][2] in relojes:
-                fechas.setdefault('el reloj «' + e[3][2] + '»', e[-1])
+                fechas.setdefault('el reloj «' + str(reg_de.get(id(e[3]), '?')) + '.' + e[3][2] + '»', e[-1])
             for x in e:
                 juntar_fechas(x)
     juntar_fechas(tuple(decl))

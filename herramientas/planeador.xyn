@@ -140,6 +140,8 @@ anfitrion
     inicio: mundo_inicial
     actualizar: actualizar
     dibujar: dibujar
+    cuenta: GuardarRecuento
+    regresa: Deshacer
 
 # ---- datos de ejemplo, todos inventados
 
@@ -584,7 +586,7 @@ fn embarcar_parcial(m: Mundo, o: Orden) -> Mundo
         anotar(m, o.folio, [sale, queda], descontar(m, sale), detalle)
 
 fn deshacer(m: Mundo) -> Mundo
-    efectos: ninguno
+    efectos: regresa
 =
     segun m.fotos
         [] -> m con { aviso: ["no hay cambios que deshacer"] }
@@ -636,7 +638,7 @@ fn sumar_recuento(m: Mundo, delta: Flotante) -> Mundo
 # La existencia después del recuento: la cantidad formada es el conteo nuevo, medido hoy.
 # Es el único lugar donde se renueva la fecha de un conteo.
 fn recontada(m: Mundo, e: Existencia, r: Recuadro) -> Existencia
-    efectos: ninguno
+    efectos: cuenta
 =
     si e.sku == r.sku
         e con { a_mano: r.cantidad como medido, contado: m.hoy }
@@ -646,7 +648,7 @@ fn recontada(m: Mundo, e: Existencia, r: Recuadro) -> Existencia
 # Guardar conteo: deja la cantidad formada como conteo de la parte, la anota en la bitácora, guarda la
 # foto de antes (Deshacer regresa el conteo y el día) y cierra el recuadro.
 fn guardar_recuento(m: Mundo) -> Mundo
-    efectos: ninguno
+    efectos: cuenta
 =
     segun m.recuadro
         [] -> m
@@ -663,7 +665,7 @@ fn guardar_recuento(m: Mundo) -> Mundo
             }
 
 fn actualizar(m: Mundo, e: Evento) -> Mundo
-    efectos: ninguno
+    efectos: cuenta, regresa
 =
     segun e
         Seleccionar(folio) -> m con { seleccion: folio, aviso: [] }

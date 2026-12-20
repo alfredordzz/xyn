@@ -159,6 +159,8 @@ anfitrion
     inicio: mundo_inicial
     actualizar: actualizar
     dibujar: dibujar
+    cuenta: GuardarConteo, AvanzarDia
+    regresa: Deshacer
 
 # ---- datos de ejemplo, todos inventados
 
@@ -602,7 +604,7 @@ fn foto(m: Mundo) -> Foto
 # sin recontarlo: queda como estaba, en «Recontar», y lo recibido entra como un renglón aparte de la misma
 # parte, contado el día en que llega, junto al primer renglón de la parte.
 fn recibir(m: Mundo, llegan: Lista[Llegada], cs: Lista[Componente], c: Componente, k: Flotante) -> Lista[Componente]
-    efectos: ninguno
+    efectos: cuenta
 =
     recibido = suma([l.cantidad para l en llegan si l.parte == c.parte]) como medido
     antes = primeros(cs, k)
@@ -623,7 +625,7 @@ fn recibir(m: Mundo, llegan: Lista[Llegada], cs: Lista[Componente], c: Component
 # llega una parte que no estaba en la tabla de componentes, se agrega a la tabla, contada ese día. Una
 # parte que ya estaba conserva la fecha de su conteo: lo recibido no recuenta lo que ya había.
 fn avanzar_dia(m: Mundo) -> Mundo
-    efectos: ninguno
+    efectos: cuenta
 =
     si m.hoy >= ULTIMO_DIA
         m con { aviso: ["la semana ya está en viernes"] }
@@ -661,7 +663,7 @@ fn partes_nuevas(cs: Lista[Componente], partes: Lista[Texto], dia: Flotante) -> 
      si no alguna([c.parte == p para c en cs]) y no alguna([q == p para q en primeros(partes, k)])]
 
 fn deshacer(m: Mundo) -> Mundo
-    efectos: ninguno
+    efectos: regresa
 =
     segun m.fotos
         [] -> m con { aviso: ["no hay cambios que deshacer"] }
@@ -679,7 +681,7 @@ fn deshacer(m: Mundo) -> Mundo
             }
 
 fn actualizar(m: Mundo, e: Evento) -> Mundo
-    efectos: ninguno
+    efectos: cuenta, regresa
 =
     segun e
         Seleccionar(folio) -> m con { seleccion: folio, aviso: [] }
@@ -718,7 +720,7 @@ fn abrir_recuento(m: Mundo, parte: Texto) -> Mundo
 # donde se renueva la fecha de un conteo. Reemplaza todos los renglones de la parte (el conteo vencido y lo
 # recibido aparte) por uno solo, en el lugar del primero: el recuento es de todo lo que hay físicamente.
 fn guardar_conteo(m: Mundo) -> Mundo
-    efectos: ninguno
+    efectos: cuenta
 =
     segun m.recuento
         [] -> m con { aviso: ["no hay un recuento abierto"] }

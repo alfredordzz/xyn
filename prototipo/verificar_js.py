@@ -17,12 +17,15 @@ ARNES = r'''
 const fs = require("fs");
 const datos = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
 function rng(semilla) { let a = semilla >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-const azar = rng(datos.semilla);
 const A = Xyn.anfitrion;
+let azar = rng(datos.semilla);
 function largoAlAzar() { return Math.min(Math.floor(-Math.log(1 - azar()) * 20), 80); }
 let ultimo = [];
-function recorrido() {
-  // clics al azar sobre las zonas que se ven; prefiere los que llevan a un estado nuevo
+function semillaDe(clave) { let h = datos.semilla >>> 0; for (const c of clave) h = Math.imul(h ^ c.charCodeAt(0), 2654435761) >>> 0; return h; }
+function recorrido(clave) {
+  // clics al azar sobre las zonas que se ven; prefiere los que llevan a un estado nuevo.
+  // Cada recorrido tiene su propia semilla: sale igual aunque las propiedades se repartan entre varios procesos.
+  azar = rng(semillaDe(clave));
   let m = A.inicio(); const vistos = [m]; const clics = []; ultimo = clics;
   const largo = largoAlAzar();
   for (let k = 0; k < largo; k++) {
@@ -43,6 +46,7 @@ const recorridos = new Map();
 const salida = [];
 const t0 = Date.now();
 Xyn.propiedades.forEach((p, k) => {
+  if (datos.solo && !datos.solo.includes(k)) return;
   const plan = datos.propiedades[k];
   let falla = null;
   for (let i = 0; i < (plan.vars.length ? datos.casos : 1); i++) {
@@ -53,7 +57,7 @@ Xyn.propiedades.forEach((p, k) => {
       if (v.recorrido) {
         const clave = i + ":" + v.cual;
         if (!recorridos.has(clave)) {
-          try { recorridos.set(clave, recorrido()); } catch (x) { roto = { clics: ultimo, motivo: String(x.message || x) }; break; }
+          try { recorridos.set(clave, recorrido(clave)); } catch (x) { roto = { clics: ultimo, motivo: String(x.message || x) }; break; }
         }
         args.push(recorridos.get(clave));
       } else {
@@ -65,7 +69,7 @@ Xyn.propiedades.forEach((p, k) => {
     try { ok = p.f(...args); } catch (x) { ok = false; }
     if (!ok) { falla = { caso: i, args }; break; }
   }
-  salida.push({ texto: p.texto, falla });
+  salida.push({ k, texto: p.texto, falla });
 });
 fs.writeFileSync(process.argv[3], JSON.stringify({ resultados: salida, ms: Date.now() - t0 }));
 '''
@@ -111,7 +115,7 @@ def desplano(v, t, gen):
     return v
 
 
-def revisar(fuente, casos=300, semilla=2026, locale='es'):
+def revisar(fuente, casos=300, semilla=2026, locale='es', trabajos=None):
     decl = xyn.compilar(fuente, locale)[0]
     js = xyn_js.compilar_js(decl, propiedades=True)
     rng = random.Random(semilla)
@@ -133,13 +137,29 @@ def revisar(fuente, casos=300, semilla=2026, locale='es'):
             gen.nuevo_caso()
             valores.append([None if t == ('Recorrido',) else plano(gen.valor(t)) for v, t in vars_])
         plan.append({'vars': vs, 'valores': valores})
+    # las propiedades se reparten entre varios procesos de node, uno por núcleo
+    trabajos = max(1, min(trabajos or os.cpu_count() or 1, len(props) or 1))
     with tempfile.TemporaryDirectory() as tmp:
-        ruta_js, ruta_in, ruta_out = (os.path.join(tmp, x) for x in ('v.js', 'in.json', 'out.json'))
+        ruta_js = os.path.join(tmp, 'v.js')
         open(ruta_js, 'w').write(js + '\n' + ARNES)
-        json.dump({'semilla': semilla, 'casos': casos, 'propiedades': plan}, open(ruta_in, 'w'))
         t0 = time.time()
-        subprocess.run(['node', '--stack-size=8000', ruta_js, ruta_in, ruta_out], check=True)
-        res = json.load(open(ruta_out))
+        procs = []
+        for w in range(trabajos):
+            ruta_in, ruta_out = os.path.join(tmp, f'in{w}.json'), os.path.join(tmp, f'out{w}.json')
+            solo = list(range(w, len(props), trabajos))
+            with open(ruta_in, 'w') as fh:
+                json.dump({'semilla': semilla, 'casos': casos, 'propiedades': plan, 'solo': solo}, fh)
+            procs.append((subprocess.Popen(['node', '--stack-size=8000', ruta_js, ruta_in, ruta_out]), ruta_out))
+        partes, ms = {}, 0
+        for pr, ruta_out in procs:
+            if pr.wait() != 0:
+                raise subprocess.CalledProcessError(pr.returncode, 'node')
+            with open(ruta_out) as fh:
+                r = json.load(fh)
+            ms = max(ms, r['ms'])
+            for x in r['resultados']:
+                partes[x['k']] = x
+        res = {'resultados': [partes[k] for k in range(len(props))], 'ms': ms}
         segundos_node = time.time() - t0
     it = xyn.Interprete(decl, [])
     gen.it = it

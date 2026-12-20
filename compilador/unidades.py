@@ -1,0 +1,362 @@
+"""Etapa 4, unidades de medida y fechas."""
+import re, math, random, sys
+from math import floor as _piso
+from decimal import Decimal, getcontext
+
+# ---------------------------------------------------------------- unidades
+def u_norm(arriba, abajo=()):
+    exp = {}
+    for x in arriba:
+        exp[x] = exp.get(x, 0) + 1
+    for x in abajo:
+        exp[x] = exp.get(x, 0) - 1
+    return tuple(sorted((k, v) for k, v in exp.items() if v))
+
+def u_mul(a, b, signo=1):
+    exp = dict(a)
+    for k, v in b:
+        exp[k] = exp.get(k, 0) + signo * v
+    return tuple(sorted((k, v) for k, v in exp.items() if v))
+
+FECHA = (('fecha', 1),)
+DIAS = (('dias', 1),)
+
+def en_u(u):
+    """«en pz», o «sin unidad» para un número puro: para que los mensajes se lean bien."""
+    return 'sin unidad' if u == () else 'en ' + u_texto(u)
+
+def u_texto(u):
+    if u is None or u == 'LIT':
+        return 'sin unidad conocida'
+    if u == ():
+        return 'sin unidad'
+    arriba = '·'.join(k if v == 1 else f'{k}^{v}' for k, v in u if v > 0) or '1'
+    abajo = '·'.join(k if v == -1 else f'{k}^{-v}' for k, v in u if v < 0)
+    return arriba + ('/' + abajo if abajo else '')
+
+# efectos que no tocan el exterior pero se declaran: quién dice que contó y quién regresa el día
+MARCAS_COMO = {'medido': 'cuenta', 'regreso': 'regresa'}
+MARCAS = set(MARCAS_COMO.values())
+
+def analizar_unidades(decl, reg_de, solo_pruebas=frozenset(), resueltas=None):
+    """Revisa que no se sumen, comparen ni guarden números de unidades distintas (piezas con días, por ejemplo).
+    Un número sin unidad declarada no se revisa: las unidades se pueden ir poniendo de a poco."""
+    errores = []
+    resueltas = {} if resueltas is None else resueltas
+    ucampos = {(d[1], cn): u for d in decl if d[0] == 'unidad_campos' for cn, u in d[2]}
+    uctor = {(c, i): u for d in decl if d[0] == 'unidad_ctor' for c, i, u in d[2]}
+    ufn = {d[1]: (dict(d[2]), d[3]) for d in decl if d[0] == 'unidad_fn'}
+    uconst = {d[1]: d[2] for d in decl if d[0] == 'unidad_const'}
+    if not (ucampos or uctor or ufn or uconst or any(d[0] == 'conversion' for d in decl)):
+        return []
+    fns = {d[1]: d for d in decl if d[0] == 'fn'}
+    convs = {}
+    for d in decl:
+        if d[0] == 'conversion':
+            _, nueva, f, base_u, _ = d
+            for (o, dd), g in list(convs.items()):
+                if o == base_u and dd != nueva:
+                    convs[(nueva, dd)] = f * g; convs[(dd, nueva)] = 1 / (f * g)
+            convs[(nueva, base_u)] = f; convs[(base_u, nueva)] = 1 / f
+    unidades_decl = {u for d in decl if d[0] == 'unidades' for u in d[1]}
+    ctores_figura = {c for d in decl if d[0] == 'tipo' and d[1] == 'Figura' for c in d[2]}
+    vig = {}
+    for d in decl:
+        if d[0] == 'vigencia':
+            for cn, _, fecha, _ in d[2]:
+                vig[(d[1], cn)] = fecha
+    vistos_err = set()
+    def err(n, msg):
+        if (n, msg) not in vistos_err:
+            vistos_err.add((n, msg)); errores.append((n, msg))
+    def conocida(u):
+        return isinstance(u, tuple)
+    def juntar(a, b, n, que):
+        if conocida(a) and conocida(b) and a != b:
+            if a == () or b == ():
+                otra = u_texto(b if a == () else a)
+                err(n, f'{que} un número sin unidad con {otra}: ponle unidad al número (por ejemplo, «7 {otra}»), '
+                       f'o, si es una posición o una proporción, divide lo que está en {otra} entre una cantidad de la misma unidad')
+            else:
+                err(n, f'{que} {u_texto(a)} con {u_texto(b)}: las unidades no coinciden')
+            return a
+        if conocida(a):
+            return a
+        if conocida(b):
+            return b
+        return 'LIT' if a == 'LIT' and b == 'LIT' else None
+    def dim(u):
+        return () if u == 'LIT' else u
+    def mul(a, b, signo):
+        a, b = dim(a), dim(b)
+        if a is None or b is None:
+            return None
+        return u_mul(a, b, signo)
+    def linea(e):
+        return e[-1] if isinstance(e[-1], int) else 0
+    def ligar_pat(env, pat, u):
+        if not isinstance(pat, tuple) or not pat:
+            return
+        if pat[0] == 'nombre':
+            if pat[1] != '_':
+                env[pat[1]] = u
+        elif pat[0] == 'ctor':
+            for i, sp in enumerate(pat[2]):
+                ligar_pat(env, sp, uctor.get((pat[1], i)))
+        elif pat[0] == 'plista':
+            for sp in pat[1]:
+                ligar_pat(env, sp, u)
+            if len(pat) > 2 and isinstance(pat[2], str) and pat[2] != '_':
+                env[pat[2]] = u
+        elif pat[0] == 'alt':
+            for q in pat[1]:
+                ligar_pat(env, q, u)
+    resumen = {}
+    memo_u, pila_u = {}, []
+    def uni(e, env):
+        if not isinstance(e, tuple) or not e:
+            return None
+        k = e[0]
+        if not isinstance(k, str):
+            for x in e:
+                uni(x, env)
+            return None
+        if k == 'num':
+            return e[2] if len(e) > 2 else 'LIT'
+        if k == 'convierte':
+            u = uni(e[1], env); destino = e[2]
+            if conocida(u) and len(u) == 1 and u[0][1] == 1 and (u[0][0], destino) in convs:
+                resueltas[id(e)] = (convs[(u[0][0], destino)], u[0][0])
+                return ((destino, 1),)
+            if conocida(u):
+                err(e[3], f'«como {destino}» no sabe convertir {u_texto(u)} a {destino}: declara la conversión, o revisa la unidad del número')
+            else:
+                err(e[3], f'«como {destino}» no sabe de qué unidad convierte: el número no tiene unidad conocida; escribe «como {destino} desde ...»')
+            return ((destino, 1),)
+        if k in ('str', 'bool'):
+            return None
+        if k == 'var':
+            return env.get(e[1])
+        if k == 'campo':
+            uni(e[1], env)
+            return ucampos.get((reg_de.get(id(e)), e[2]))
+        if k == 'neg':
+            return uni(e[1], env)
+        if k == 'como':
+            return uni(e[1], env)
+        if k == 'bin' and e[1] == '++':
+            # «texto(x) ++ " pz"»: la unidad escrita junto a un número tiene que ser la suya
+            izq, der = e[2], e[3]
+            while isinstance(izq, tuple) and izq[:2] == ('bin', '++'):
+                izq = izq[3]
+            while isinstance(der, tuple) and der[:2] == ('bin', '++'):
+                der = der[2]
+            if (isinstance(izq, tuple) and izq[:2] == ('llamada', 'texto') and len(izq[2]) == 1
+                    and isinstance(der, tuple) and der[:1] == ('str',)):
+                palabras = der[1].split()
+                escrita = palabras[0] if palabras and der[1][:1] == ' ' else None
+                if escrita is not None:
+                    llana = escrita.lower().translate(str.maketrans('áéíóú', 'aeiou')).strip('.,;:')
+                    escrita = next((u for u in unidades_decl if llana in (u, u + 's', u + 'es') or u in (llana + 's', llana + 'es')), escrita)
+                if escrita in unidades_decl:
+                    u = uni(izq[2][0], env)
+                    if conocida(u) and u != () and u != ((escrita, 1),):
+                        err(e[4], f'el texto pone «{escrita}» junto a un número {en_u(u)}: escribe la unidad que es')
+            return juntar(uni(e[2], env), uni(e[3], env), e[4], 'une una lista de')
+        if k == 'bin':
+            op, a, b = e[1], uni(e[2], env), uni(e[3], env)
+            if op in ('+', '-') and (a == FECHA or b == FECHA):
+                # una fecha más días es una fecha; fecha menos fecha son días; dos fechas no se suman
+                durac = lambda x: x in (DIAS, 'LIT', None)
+                if op == '+' and a == FECHA and b == FECHA:
+                    err(e[4], 'suma dos fechas: a una fecha se le suman días, no otra fecha')
+                    return FECHA
+                if op == '-' and a == FECHA and b == FECHA:
+                    return DIAS
+                if (a == FECHA and durac(b)) or (op == '+' and b == FECHA and durac(a)):
+                    return FECHA
+                if op == '-' and b == FECHA:
+                    err(e[4], f'resta una fecha a {u_texto(a)}: se restan fechas entre sí, o días a una fecha')
+                    return None
+                otro = b if a == FECHA else a
+                err(e[4], f'{"suma" if op == "+" else "resta"} una fecha con {u_texto(otro)}: a una fecha solo se le suman o restan días')
+                return FECHA
+            if op in ('+', '-'):
+                return juntar(a, b, e[4], 'suma' if op == '+' else 'resta')
+            if op in ('<', '>', '<=', '>=', '==', '!='):
+                juntar(a, b, e[4], 'compara')
+                return None
+            if op in ('*', '/') and (a == FECHA or b == FECHA):
+                err(e[4], f'{"multiplica" if op == "*" else "divide"} una fecha: una fecha no se escala; usa los días entre dos fechas')
+                return None
+            if op == '*':
+                return mul(a, b, 1)
+            if op == '/':
+                return mul(a, b, -1)
+            return None
+        if k == 'si':
+            uni(e[1], env)
+            return juntar(uni(e[2], env), uni(e[3], env), e[4], 'una rama da')
+        if k == 'vigencia_segun':
+            _, obj, campo, hoy, (nv, cv), (nd, cd), n = e
+            uni(obj, env)
+            reg = reg_de.get(id(obj)) if isinstance(obj, tuple) and obj[:1] == ('campo',) else None
+            uc = None
+            for (r, c), u in ucampos.items():
+                if c == campo and (reg is None or r == reg):
+                    uc = u
+            fecha = next((f for (r, c), f in vig.items() if c == campo), None)
+            uf = next((u for (r, c), u in ucampos.items() if c == fecha), None) if fecha else None
+            uh = uni(hoy, env)
+            juntar(uh, uf, n, '«al» compara el día')
+            env1 = dict(env); env1[nv[0]] = uc
+            env2 = dict(env); env2[nd[0]] = uc
+            if len(nd) > 1:
+                env2[nd[1]] = DIAS if uf == FECHA else uf     # cuántos días tiene: una duración, no una fecha
+            return juntar(uni(cv, env1), uni(cd, env2), n, 'una rama da')
+        if k == 'bloque':
+            env2 = dict(env); u = None
+            for st in e[1]:
+                if st and st[0] == 'asigna':
+                    env2[st[1]] = uni(st[2], env2)
+                else:
+                    u = uni(st, env2)
+            return u
+        if k in ('rec', 'con'):
+            if k == 'con':
+                uni(e[1], env)
+            reg = e[1] if k == 'rec' else reg_de.get(id(e))
+            for cn, ce in e[2]:
+                u = uni(ce, env)
+                esperado = ucampos.get((reg, cn))
+                if conocida(esperado) and conocida(u) and esperado != u:
+                    err(linea(e), f'«{cn}» se mide {en_u(esperado)} y recibe {u_texto(u)}')
+            return None
+        if k == 'llamada':
+            nombre, args = e[1], e[2]
+            us = [uni(a, env) for a in args]
+            if nombre in ('min', 'max', 'acotar'):
+                u = None
+                for x in us:
+                    u = juntar(u, x, e[-1], f'«{nombre}» junta')
+                return u
+            if nombre in ('abs', 'techo', 'piso', 'redondear', 'suma', 'primero', 'ultimo', 'menor_de', 'mayor_de'):
+                return us[0] if us else None
+            if nombre in fns:
+                params = fns[nombre][2]
+                decl_u = ufn.get(nombre, ({}, None))
+                for (pn, _), u in zip(params, us):
+                    esperado = decl_u[0].get(pn)
+                    if conocida(esperado) and conocida(u) and esperado != u:
+                        err(e[-1], f'«{nombre}» espera «{pn}» {en_u(esperado)} y recibe {u_texto(u)}')
+                if decl_u[1] is not None:
+                    return decl_u[1]
+                if not decl_u[0] and nombre not in solo_pruebas and any(conocida(u) for u in us) and len(pila_u) < 12 and nombre not in pila_u:
+                    # una función sin unidades no lava las de quien la llama: se revisa con las unidades que recibe
+                    clave = (nombre, tuple(us))
+                    if clave not in memo_u:
+                        pila_u.append(nombre)
+                        env2 = dict(base); env2.update({pn: u for (pn, _), u in zip(params, us)})
+                        memo_u[clave] = uni(fns[nombre][7], env2)
+                        pila_u.pop()
+                    return memo_u[clave]
+                return resumen.get(nombre)
+            # una figura se dibuja en la pantalla: sus posiciones y tamaños no se miden en piezas ni en días
+            if nombre in ctores_figura:
+                for i, u in enumerate(us):
+                    if conocida(u) and u != ():
+                        err(e[-1], f'«{nombre}» recibe un número {en_u(u)}: una posición o un tamaño en pantalla no tiene unidad; '
+                                   f'divide entre una cantidad de la misma unidad (por ejemplo, la capacidad) para sacar una proporción')
+                return None
+            # constructor de un caso
+            for i, u in enumerate(us):
+                esperado = uctor.get((nombre, i))
+                if conocida(esperado) and conocida(u) and esperado != u:
+                    err(e[-1], f'el dato {i + 1} de «{nombre}» se mide {en_u(esperado)} y recibe {u_texto(u)}')
+            return None
+        if k == 'lista':
+            u = None
+            for x in e[1]:
+                u = juntar(u, uni(x, env), linea(e), 'una lista junta')
+            return u
+        if k == 'comp':
+            cuerpo, var, fuente, filtro = e[1], e[2], e[3], e[5]
+            env2 = dict(env); env2[var] = uni(fuente, env)
+            if len(e) > 6 and isinstance(e[6], str):
+                env2[e[6]] = None
+            if filtro:
+                uni(filtro, env2)
+            return uni(cuerpo, env2)
+        if k == 'acum':
+            estado, inicio, cuerpo, var, fuente = e[1:6]
+            env2 = dict(env); env2[var] = uni(fuente, env); env2[estado] = uni(inicio, env)
+            return juntar(env2[estado], uni(cuerpo, env2), e[-1], 'una acumulación junta')
+        if k == 'pcomp':
+            primero, pat, fuente, filtro = e[1:5]
+            env2 = dict(env); ligar_pat(env2, pat, uni(fuente, env))
+            if filtro:
+                uni(filtro, env2)
+            return uni(primero, env2)
+        if k == 'par':
+            primero, var, fuente, pos, fuente2, filtro = e[1:7]
+            env2 = dict(env); env2[var] = uni(fuente, env)
+            if isinstance(pos, str):
+                env2[pos] = None
+            if filtro:
+                uni(filtro, env2)
+            return uni(primero, env2)
+        if k == 'segun':
+            us = uni(e[1], env); u = None
+            for caso in e[2]:
+                env2 = dict(env); ligar_pat(env2, caso[0], us)
+                for x in caso[1:]:
+                    if isinstance(x, tuple):
+                        u = juntar(u, uni(x, env2), e[-1], 'una rama da')
+            return u
+        for x in e[1:]:
+            if isinstance(x, tuple):
+                uni(x, env)
+        return None
+    base = dict(uconst)
+    # en un programa con unidades, una constante numérica sin unidad no tiene unidad (anchos, posiciones, proporciones)
+    for d in decl:
+        if d[0] == 'const' and d[1] not in base and d[2] in (('Flotante',), ('Decimal',), ('Entero',)) and unidades_decl:
+            base[d[1]] = ()
+    base_pruebas = {k: v for k, v in base.items() if k in uconst}
+    def env_de(f):
+        env = dict(base_pruebas if f[1] in solo_pruebas else base)
+        env.update({pn: ufn.get(f[1], ({}, None))[0].get(pn) for pn, _ in f[2]})
+        return env
+    # resúmenes de las funciones sin unidad declarada en su resultado
+    guardado = list(errores)
+    for _ in range(3):
+        for n, f in fns.items():
+            resumen[n] = uni(f[7], env_de(f))
+    errores[:] = guardado; vistos_err.clear(); memo_u.clear()
+    for n, f in fns.items():
+        u = uni(f[7], env_de(f))
+        esperado = ufn.get(n, ({}, None))[1]
+        if conocida(esperado) and conocida(u) and esperado != u:
+            err(f[-1], f'«{n}» promete un resultado {en_u(esperado)} y da {u_texto(u)}')
+    # el cuerpo de las propiedades también se revisa: un error de unidades en una prueba la debilita sin avisar
+    for d in decl:
+        if d[0] in ('propiedad', 'busqueda'):
+            uni(d[3], dict(base_pruebas))
+    # «vale N dias desde fecha»: N se mide en días y la fecha también, si hay unidad «dias»
+    if any(d[0] == 'unidades' and 'dias' in d[1] for d in decl):
+        dias = (('dias', 1),)
+        for d in decl:
+            if d[0] == 'vigencia':
+                for cn, n_dias, fecha, n in d[2]:
+                    u = uni(n_dias, dict(base))
+                    if conocida(u) and u != dias:
+                        err(n, f'«vale ... dias» de «{cn}» se mide {en_u(u)}: la vigencia se cuenta en dias')
+                    uf = ucampos.get((d[1], fecha))
+                    if conocida(uf) and uf != FECHA:
+                        err(n, f'«{fecha}», la fecha de «{cn}», se mide {en_u(uf)}: márcala «Flotante fecha»')
+    for d in decl:
+        if d[0] == 'const' and d[1] in uconst:
+            u = uni(d[3], base)
+            if conocida(u) and u != uconst[d[1]]:
+                err(d[-1], f'la constante «{d[1]}» se mide {en_u(uconst[d[1]])} y vale {u_texto(u)}')
+    return errores

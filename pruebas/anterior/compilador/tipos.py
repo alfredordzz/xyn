@@ -264,14 +264,27 @@ class Verificador:
                 if not compatible(t, BOOL):
                     self.err(d[4], f'la propiedad «{d[1]}» debe ser Bool y es {nombre_tipo(t)}')
                 self.en_propiedad = False
+        etapa = [0] * len(self.errores)          # tipos
         for n, msg in analizar_origenes(decl, self.vig, self.reg_de):
             self.err(n, msg)
         self.revisar_marcas(decl)
+        etapa += [2] * (len(self.errores) - len(etapa))     # origen y marcas
         self.conversiones_resueltas = {}
         for n, msg in analizar_unidades(decl, self.reg_de, self.solo_pruebas, self.conversiones_resueltas):
             self.err(n, msg)
+        etapa += [1] * (len(self.errores) - len(etapa))     # unidades
         if self.errores:
-            raise ErrorCompilacion('\n'.join(self.errores))
+            # en el orden del programa; en un mismo renglón, primero la causa: tipos, luego unidades, luego origen.
+            # Un número con la unidad mal puesta también parece un dato que no se contó, y el error de fondo es el primero
+            def clave(i):
+                m = re.match(r'línea (\d+):', self.errores[i])
+                n = int(m.group(1)) if m and int(m.group(1)) > 0 else 10 ** 9
+                # un número escrito sin unidad o una conversión sin prueba no cambian ningún valor: van al final
+                forma = 'escribe la unidad junto al número' in self.errores[i] or 'no tiene una propiedad que la compare' in self.errores[i]
+                return (forma, n, etapa[i], i)
+            orden = sorted(range(len(self.errores)), key=clave)
+            vistos = set()
+            raise ErrorCompilacion('\n'.join(e for e in (self.errores[i] for i in orden) if not (e in vistos or vistos.add(e))))
         return self.revisiones
 
     def revisar_marcas(self, decl):

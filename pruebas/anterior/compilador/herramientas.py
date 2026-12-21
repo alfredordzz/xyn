@@ -3,6 +3,14 @@ import re, math, random, sys
 from math import floor as _piso
 from decimal import Decimal, getcontext
 
+# lo que esta etapa recibe de las otras (fase 6: cada etapa dice qué usa de las demás)
+from .lexico import ErrorCompilacion, tokenizar
+from .sintaxis import P
+
+# su interfaz: lo que entrega a otras etapas y al paquete (ver INTERFACES.md)
+__all__ = ['PRELUDIO', 'leer_pruebas', 'unir_pruebas']
+
+
 # ---------------------------------------------------------------- herramientas
 PRELUDIO = '''
 tipo Figura =

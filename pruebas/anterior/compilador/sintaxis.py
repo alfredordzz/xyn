@@ -3,6 +3,15 @@ import re, math, random, sys
 from math import floor as _piso
 from decimal import Decimal, getcontext
 
+# lo que esta etapa recibe de las otras (fase 6: cada etapa dice qué usa de las demás)
+from .lexico import CONTEXTUALES, EMPIEZA_OPERANDO, ErrorCompilacion, Pos
+from .origen import ORIGENES
+from .unidades import u_norm, u_texto
+
+# su interfaz: lo que entrega a otras etapas y al paquete (ver INTERFACES.md)
+__all__ = ['P', 'texto_expr']
+
+
 # ---------------------------------------------------------------- sintaxis
 class P:
     """Analizador sintáctico de descenso recursivo. Produce tuplas (el árbol canónico)."""
@@ -935,3 +944,22 @@ class P:
         if tk[0] == 'kw':
             raise ErrorCompilacion(f'línea {n}: «{tk[1]}» es palabra reservada y no puede usarse aquí como nombre; usa otro nombre')
         raise ErrorCompilacion(f'línea {n}: expresión inesperada {tk[1] or tk[0]!r}')
+
+
+def texto_expr(e):
+    k = e[0]
+    if k == 'num':
+        return e[1] + (' ' + u_texto(e[2]) if len(e) > 2 else '')
+    if k == 'var':
+        return e[1]
+    if k == 'bin':
+        return f'{texto_expr(e[2])} {e[1]} {texto_expr(e[3])}'
+    if k == 'llamada':
+        return f'{e[1]}(' + ', '.join(texto_expr(a) for a in e[2]) + ')'
+    if k == 'campo':
+        return f'{texto_expr(e[1])}.{e[2]}'
+    if k == 'neg':
+        return f'-{texto_expr(e[1])}'
+    if k == 'como':
+        return f'{texto_expr(e[1])} como {e[2]}'
+    return '…'

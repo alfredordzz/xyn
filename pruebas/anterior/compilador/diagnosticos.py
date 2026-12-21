@@ -6,6 +6,9 @@ y sabe explicar cada código con la sección de la guía que lo cuenta.
 """
 import re
 
+# su interfaz: lo que entrega a otras etapas y al paquete (ver INTERFACES.md)
+__all__ = ['AVISOS', 'AVISOS_SUAVES', 'CODIGOS', 'Diagnostico', 'diagnosticos', 'explicar']
+
 # código, familia, cómo reconocerlo en el mensaje, título, explicación, sección de la guía
 CODIGOS = [
     ('XS01', 'sintaxis', r'palabra reservada|se esperaba|inesperad|índices de lista|no puede ir dentro de otra expresión|funciones como valor',

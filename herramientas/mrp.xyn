@@ -224,7 +224,7 @@ fn transito_inicial() -> Lista[Llegada]
     ]
 
 # Pronóstico por día de la semana (0 = lunes ... 4 = viernes).
-fn pronostico_m25(k: Flotante) -> Flotante motores
+fn pronostico_m25(k: Flotante) -> Flotante motores supuesto
     efectos: ninguno
 =
     segun k
@@ -234,7 +234,7 @@ fn pronostico_m25(k: Flotante) -> Flotante motores
         3 -> 5 motores
         _ -> 3 motores
 
-fn pronostico_m40(k: Flotante) -> Flotante motores
+fn pronostico_m40(k: Flotante) -> Flotante motores supuesto
     efectos: ninguno
 =
     segun k

@@ -43,6 +43,24 @@ def analizar_origenes(decl, vig, reg_de=None):
         vs = [v for (r, cc), v in por_reg.items() if cc == c]
         return max(vs) if vs else None
     relojes = {c for d in decl if d[0] == 'reloj_campos' for c in d[2]}
+    # las constantes que hacen de «hoy» en «al HOY»: poner esa fecha en un cambio es poner la de hoy
+    hoy_consts = set()
+    def junta_hoy(x):
+        if isinstance(x, tuple):
+            if x[:1] == ('vigencia_segun',) and isinstance(x[3], tuple) and x[3][:1] == ('var',):
+                hoy_consts.add(x[3][1])
+            for y in x:
+                junta_hoy(y)
+        elif isinstance(x, list):
+            for y in x:
+                junta_hoy(y)
+    junta_hoy(decl)
+    def texto_corto(x):
+        if isinstance(x, tuple) and x[:1] == ('campo',):
+            return texto_corto(x[1]) + '.' + x[2]
+        if isinstance(x, tuple) and x[:1] == ('var',):
+            return x[1]
+        return '...'
     relojes_al = set()      # registros cuyo reloj abre conteos con «al x.hoy»
     lecturas_vencidas = {}  # línea -> cómo se lee ahí un dato vencido
     def juntar_al(e):
@@ -178,6 +196,10 @@ def analizar_origenes(decl, vig, reg_de=None):
                 return o
             if revisar and o[0] == NIVEL['vencido']:
                 errores.append((e[3], f'«como {e[2]}» no puede tomar un dato vencido: un dato vencido no se vuelve firme por decirlo, hay que recalcularlo'))
+            elif revisar and e[2] == 'medido' and o[0] == NIVEL['supuesto'] and not solo_pruebas[0]:
+                # contar es medir algo de fuera: una estimación no se cuenta, se recalcula (y eso es el efecto «recalcula»)
+                errores.append((e[3], f'«como medido» toma una estimación (supuesto): una estimación no se cuenta, se recalcula. '
+                                      f'Guárdala en un campo «supuesto» sin «como medido»; contar es medir algo de fuera, como lo que llegó o lo que hay en el anaquel'))
             return (NIVEL[e[2]], frozenset(x for x in o[1] if x.startswith('@')))
         if k == 'vigencia_segun':
             _, obj, campo, hoy, (nv, cv), (nd, cd), n = e
@@ -215,10 +237,25 @@ def analizar_origenes(decl, vig, reg_de=None):
                         cv = resolver(ce)
                         copia = any(isinstance(v, tuple) and v[:1] == ('campo',) and reg_de.get(id(v)) == vig[cn][0] for _, v in pares)
                         escrito = k == 'rec' and not copia and (cv[:1] == ('num',) or (cv[:1] == ('var',) and cv[1] in consts))
-                        if not fija and not escrito and not solo_pruebas[0] and not (cv[:1] == ('como',) and cv[2] == 'medido'):
+                        marca_dato = marca_campo(vig[cn][0], cn)
+                        estimado = marca_dato is not None and marca_dato == NIVEL['supuesto']
+                        if revisar and not solo_pruebas[0]:
+                            # la fecha de un dato que vence: en un cambio, solo el reloj; nunca en el futuro
+                            def es_reloj(x):
+                                return isinstance(x, tuple) and x[:1] == ('campo',) and x[2] in relojes
+                            if dv[:2] == ('bin', '+') and es_reloj(resolver(dv[2])):
+                                errores.append((e[-1] if isinstance(e[-1], int) else 0,
+                                                f'«{vig[cn][2]}», la fecha de «{cn}», queda en el futuro: un dato se cuenta o se calcula hoy; '
+                                                f'escribe «{vig[cn][2]}: {texto_corto(resolver(dv[2]))}»'))
+                            elif k == 'con' and (dv[:1] == ('num',) or (dv[:1] == ('var',) and dv[1] in consts and dv[1] not in hoy_consts)) and relojes:
+                                errores.append((e[-1] if isinstance(e[-1], int) else 0,
+                                                f'«con» pone en «{vig[cn][2]}», la fecha de «{cn}», un día escrito: en un cambio, la fecha de un dato que vence '
+                                                f'es el día de hoy, el reloj del modelo («{vig[cn][2]}: m.hoy»); un día escrito solo vale en los datos iniciales'))
+                        if not fija and not escrito and not estimado and not solo_pruebas[0] and not (cv[:1] == ('como',) and cv[2] == 'medido'):
                             errores.append((e[-1] if isinstance(e[-1], int) else 0,
                                             f'{"«con»" if k == "con" else "un registro nuevo"} pone fecha nueva a «{cn}» con un valor que no se acaba de contar: '
-                                            f'una fecha nueva necesita un conteo nuevo, escrito «... como medido» donde se cuenta'
+                                            f'una fecha nueva necesita un conteo nuevo, escrito «... como medido» donde se cuenta; si «{cn}» es una estimación '
+                                            f'que se recalcula (un pronóstico), márcalo «supuesto» en el tipo y escribe el valor recalculado'
                                             + ('; un número escrito solo vale en un registro nuevo que no copia otro del mismo tipo' if cv[:1] == ('num',) or (cv[:1] == ('var',) and cv[1] in consts) else '')))
                     if revisar and cn in vig and vig[cn][2] in nombres and '@' + cn in origen(ce, env, False)[1]:
                         errores.append((e[-1] if isinstance(e[-1], int) else 0,
@@ -249,7 +286,7 @@ def analizar_origenes(decl, vig, reg_de=None):
                 elif revisar and tope is not None and oc[0] > tope:
                     errores.append((e[-1] if isinstance(e[-1], int) else 0,
                                     f'el campo «{cn}» acepta datos hasta {ORIGENES[tope]}, y recibe uno {ORIGENES[oc[0]]}: '
-                                    + ('es un dato vencido' + de_donde(oc) if oc[0] == NIVEL['vencido'] else f'si de verdad se contó, escribe «... como {ORIGENES[tope]}»')))
+                                    + ('es un dato vencido' + de_donde(oc) if oc[0] == NIVEL['vencido'] else f'márcalo «{ORIGENES[oc[0]]}» en el tipo de «{cn}», o, si de verdad se contó, escribe «... como medido» donde se cuenta')))
             return (0, frozenset())
         if k == 'llamada':
             nombre, args = e[1], e[2]
@@ -320,6 +357,11 @@ def analizar_origenes(decl, vig, reg_de=None):
             antes = dict(limites[n]); actual[0] = n
             o = origen(f[7], env, False)
             actual[0] = None
+            # un resultado marcado dice qué es lo que devuelve, como un campo: «-> Flotante supuesto» devuelve estimaciones,
+            # aunque estén escritas a mano en una tabla
+            tope_r = marcas.get(n, ({}, None))[1]
+            if tope_r is not None and NIVEL[tope_r] > o[0]:
+                o = (NIVEL[tope_r], o[1])
             if o != resumen[n] or limites[n] != antes:
                 resumen[n] = o; cambio = True
         if not cambio:
@@ -346,6 +388,38 @@ def analizar_origenes(decl, vig, reg_de=None):
     de_pruebas = alcanza(llamadas(tuple(d for d in decl if d[0] in ('propiedad', 'busqueda')), set()))
     raices = llamadas(tuple(d for d in decl if d[0] not in ('propiedad', 'busqueda', 'fn')), set()) | (set(fns) - de_pruebas)
     prop_only = de_pruebas - alcanza(raices)
+    # en los datos iniciales, nada se contó ni se calculó después del primer día: si el modelo empieza
+    # con el reloj en un día escrito, ninguna fecha escrita de un dato que vence puede pasarlo
+    valores_const = {d[1]: d[3] for d in decl if d[0] == 'const'}
+    def dia_escrito(x):
+        if isinstance(x, tuple) and x[:1] == ('num',):
+            return float(x[1])
+        if isinstance(x, tuple) and x[:1] == ('var',) and x[1] in valores_const:
+            return dia_escrito(valores_const[x[1]])
+        return None
+    def nodos(x):
+        if isinstance(x, tuple):
+            yield x
+            for y in x:
+                yield from nodos(y)
+        elif isinstance(x, list):
+            for y in x:
+                yield from nodos(y)
+    fechas_vig = {(r, f): cn for cn, (r, _, f) in vig.items()}
+    recs_de = {nf: [x for x in nodos(f[7]) if x[:1] == ('rec',)] for nf, f in fns.items() if nf not in prop_only}
+    # solo el reloj que abre los datos que vencen (al m.hoy): un modelo puede tener otros contadores
+    hoy_inicial = [dia_escrito(ce) for rs in recs_de.values() for x in rs if x[1] in relojes_al
+                   for cn, ce in x[2] if cn in relojes and dia_escrito(ce) is not None]
+    h = min(hoy_inicial) if hoy_inicial else None
+    for nf, rs in recs_de.items() if h is not None else ():
+        f = fns[nf]
+        for x in rs:
+            for cn, ce in x[2]:
+                v = dia_escrito(ce)
+                if (x[1], cn) in fechas_vig and v is not None and v > h:
+                    errores.append((x[-1] if isinstance(x[-1], int) else f[-1],
+                                    f'«{cn}: {v:g}», la fecha de «{fechas_vig[(x[1], cn)]}», queda después del día en que empieza el modelo ({h:g}): '
+                                    f'en los datos iniciales, todo se contó o se calculó ese día o antes'))
     # revisión: cada parámetro marcado vale su marca; uno sin marca, medido
     for n, f in fns.items():
         solo_pruebas[0] = n in prop_only

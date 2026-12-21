@@ -203,6 +203,13 @@ class Verificador:
                             msg = 'la fecha de «segun ... al» tiene que ser una constante del programa (como HOY) o un campo declarado «reloj» (como m.hoy): con otra fecha cualquier dato pasaría por vigente'
                         self.err(x[6], msg)
 
+    def efecto_renovar(self, reg, campo, valor=None):
+        # contar (como medido) es «cuenta» aunque el campo sea supuesto: el husillo se lee al cerrar el mantenimiento
+        if isinstance(valor, tuple) and valor[:1] == ('como',) and valor[2] == 'medido':
+            return 'cuenta'
+        supuestos = {(d[1], c) for d in self.decl_todo if d[0] == 'origen_campos' for c, o in d[2] if o == 'supuesto'}
+        return 'recalcula' if (reg, campo) in supuestos else 'cuenta'
+
     def err(self, n, msg):
         self.errores.append(f'línea {n}: {msg}')
         # las columnas de lo que se marca, si se saben: los diagnósticos ponen la marca justo debajo
@@ -232,6 +239,7 @@ class Verificador:
                     self.ef_inferidos[nombre] = tuple(sorted(ef))
 
     def verificar(self, decl):
+        self.decl_todo = decl
         self.inferir_retornos()
         for d in decl:
             if d[0] == 'fn':
@@ -398,7 +406,7 @@ class Verificador:
             for ev in sorted(nombres_pat(pat)):
                 for m in sorted(usa):
                     if ev not in permitidos[m]:
-                        verbo = 'decir que algo se contó' if m == 'cuenta' else 'regresar el día'
+                        verbo = {'cuenta': 'decir que algo se contó', 'regresa': 'regresar el día', 'recalcula': 'recalcular una estimación'}[m]
                         self.err(f[-1], f'el evento «{ev}» llega a «{m}» ({verbo}), y el anfitrión no se lo deja: '
                                         f'escribe «{m}: {ev}» en el anfitrión si de verdad le toca, o quita la llamada de esa rama')
 
@@ -674,6 +682,14 @@ class Verificador:
                 return COMODIN, set()
             esperado, ef = self.registros[nombre], set()
             dados = {cn for cn, _ in campos}
+            # un registro nuevo fechado con el reloj del modelo también renueva el dato: es contarlo o recalcularlo, como con «con»
+            if not getattr(self, 'en_propiedad', False):
+                relojes = {c for d in self.decl_todo if d[0] == 'reloj_campos' for c in d[2]}
+                valores = dict(campos)
+                for campo, (reg, _, fecha) in self.vig.items():
+                    v = valores.get(fecha)
+                    if reg == nombre and isinstance(v, tuple) and v[:1] == ('campo',) and v[2] in relojes:
+                        ef |= {self.efecto_renovar(reg, campo, valores.get(campo))}
             for cn, ce in campos:
                 t, ec = self.expr(ce, env, ret); ef |= ec
                 if cn not in esperado:
@@ -709,12 +725,13 @@ class Verificador:
             for campo, (reg, _, fecha) in self.vig.items():
                 if reg == t[0] and fecha in cambiados and campo not in cambiados and not getattr(self, 'en_propiedad', False):
                     self.err(e[3], f'«con» cambia «{fecha}» sin cambiar «{campo}»: una fecha nueva necesita el dato nuevo que se calculó en ella')
-            # poner fecha nueva a un dato que vence es decir que se acaba de contar: el efecto «cuenta», con o sin «como medido»
+            # poner fecha nueva a un dato que vence es decir que se acaba de contar: el efecto «cuenta», con o sin «como medido».
+            # Si el dato es una estimación (supuesto), es recalcularla: el efecto «recalcula», con su propio permiso
             valores = dict(e[2])
-            if not getattr(self, 'en_propiedad', False) and any(
-                    reg == t[0] and fecha in valores and not (isinstance(valores[fecha], tuple) and valores[fecha][:1] == ('campo',) and valores[fecha][2] == fecha)
-                    for campo, (reg, _, fecha) in self.vig.items()):
-                ef = set(ef) | {'cuenta'}
+            if not getattr(self, 'en_propiedad', False):
+                for campo, (reg, _, fecha) in self.vig.items():
+                    if reg == t[0] and fecha in valores and not (isinstance(valores[fecha], tuple) and valores[fecha][:1] == ('campo',) and valores[fecha][2] == fecha):
+                        ef = set(ef) | {self.efecto_renovar(reg, campo, valores.get(campo))}
             for cn, ce in e[2]:
                 tc, ec = self.expr(ce, env, ret); ef |= ec
                 if cn not in self.registros[t[0]]:

@@ -3,11 +3,32 @@ import re, math, random, sys
 from math import floor as _piso
 from decimal import Decimal, getcontext
 
+ULTIMOS_AVISOS = []
+
+
+def ultimos_avisos():
+    """Los avisos del último programa que compiló: (texto, columnas) por cada uno."""
+    return list(ULTIMOS_AVISOS)
+
+
 def compilar(fuente, locale='es'):
     registro = leer_registro(fuente)
     numeros = leer_numeros(fuente)
     num = 'Flotante' if numeros == 'flotante' else 'Decimal'
-    modulo = P(tokenizar(fuente, locale)).programa()
+    analizador = P(tokenizar(fuente, locale))
+    try:
+        modulo = analizador.programa()
+    except ErrorCompilacion as e:
+        # un error de sintaxis casi siempre está en el token donde se detuvo el analizador: se marcan sus columnas
+        if not getattr(e, 'columnas', None):
+            try:
+                tk = analizador.ver()
+                m = re.match(r'línea (\d+):', str(e))
+                if m and isinstance(tk[2], Linea) and tk[2].desde is not None and int(tk[2]) == int(m.group(1)):
+                    e.columnas = [(tk[2].desde, tk[2].hasta)]
+            except Exception:
+                pass
+        raise
     # Una Zona lleva un valor del tipo de evento que el módulo declara en su frontera:
     # el anfitrión lo devuelve tal cual cuando hay un clic, sin saber qué significa.
     ev = next((dict(d[1]).get('evento') for d in modulo if d[0] == 'anfitrion'), None)
@@ -17,6 +38,9 @@ def compilar(fuente, locale='es'):
     decl = [('numeros', numeros)] + preludio + modulo
     v = Verificador(decl, registro)
     revisadas = v.verificar(decl)
+    # los avisos de un programa que sí compila: «xync revisar» y el verificador los muestran
+    global ULTIMOS_AVISOS
+    ULTIMOS_AVISOS = getattr(v, 'avisos', [])
     resueltas = getattr(v, 'conversiones_resueltas', {})
     if resueltas:
         # «x como s» con varias conversiones posibles: ya se sabe de qué unidad viene; se vuelve una multiplicación

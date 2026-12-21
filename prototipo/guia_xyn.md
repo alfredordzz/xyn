@@ -1,4 +1,4 @@
-# Guía de Xyn · edición 9.44
+# Guía de Xyn · edición 9.45
 
 Xyn es un lenguaje experimental. Sus programas se revisan antes de correr: el verificador comprueba tipos, efectos, casos completos y contratos, y prueba las propiedades con miles de casos al azar. Esta guía describe todo lo que necesitas para escribir programas en Xyn.
 
@@ -294,7 +294,7 @@ La marca va después del tipo (y de la unidad), en un campo, en un parámetro, e
 - Un dato vence cuando pasan más días que su vigencia: con `vale 7 dias desde c`, el día `c + 7` todavía está vigente y el `c + 8` ya no.
 - `m.demanda` ya no se lee suelto. `Vigente(d)` da el valor; `Vencido(d, dias)` da el valor y los días que tiene (una duración), y en esa rama `d` y `dias` son vencidos. Faltar un caso es un error; si una rama no usa los datos, `Vigente(_)`, `Vencido(_, _)` o `Vencido(..)`. Un número escrito en esa rama no hereda nada.
 - Para solo preguntar, `m.demanda al HOY es Vencido` da un `Bool`.
-- Para usar el valor aunque esté vencido, a la vista: `m.demanda aunque vencido`. Lo que salga de ahí es vencido.
+- Para usar el valor aunque esté vencido, a la vista: `m.demanda aunque vencido`. Lo que salga de ahí es vencido. Cuidado: un resultado marcado `vencido` acepta cualquier dato vencido, no solo el que lo hizo vencido; si un cálculo no debe usar un dato vencido (un pronóstico viejo), ábrelo con `segun ... al` y usa solo la rama `Vigente`, y escribe una propiedad que lo compruebe con un recorrido fijo que lo haga vencer.
 - La fecha de la que depende es una `fecha` (el día en que se contó o se calculó), no una duración. Los días de vigencia, mejor en una constante: `vale VIGENCIA dias`.
 - Esa fecha nunca está en el futuro. En un cambio (`con`) es el reloj del modelo, `contado: m.hoy`, o la constante de `al` (`leido: HOY`); `m.hoy + 1` o un día escrito no compilan. En los datos iniciales puede ser un día escrito, pero no después del día en que empieza el reloj.
 - La fecha de `al` es una constante del programa (`HOY`, y ningún nombre local ni parámetro puede llamarse igual), o el reloj del modelo que llega como parámetro (`al m.hoy`). No vale el reloj de una llamada (`mundo_inicial().hoy`) ni el de un registro armado en la misma función, y todas las aperturas usan el reloj del mismo tipo. Para preguntar por un día que viene se suma un número o una constante que no sean negativos: `al (m.hoy + 1)`. Restar no compila: con un día pasado, un dato vencido pasaría por vigente.
@@ -320,6 +320,7 @@ Poner un dato nuevo con fecha nueva es decir que se acaba de contar, y regresar 
         recalcula: Recalcular
         regresa: Deshacer, Reiniciar
 
+- Volver a armar un dato que vence con su día escrito (llamar desde un evento a la función que arma los datos iniciales) es regresar el día: renueva el dato sin contarlo. Pide el permiso `regresa`, como Reiniciar.
 - Una función declara varios efectos separados por comas: `efectos: cuenta, recalcula`. La función de inicio no declara efectos aunque arme el modelo con un día escrito: lo que regresa el día es llamarla (o armar el modelo así) desde una rama de `actualizar`, y eso pide el permiso `regresa`. Avanzar el reloj no es un efecto.
 - **Fecha nueva** quiere decir que la fecha de un dato que vence cambia: en un `con`, que no se deja igual; en un registro nuevo, que es el reloj del modelo. Un día escrito en los datos iniciales no es fecha nueva, pero tiene que estar escrito en el mismo registro (`contado: -3`): un día tomado de otra lista o de una variable no se reconoce como escrito.
 - Llega a `cuenta` una función que escribe `como medido` o que pone fecha nueva a un dato que vence (`m con { husillo: 0 como medido, leido: HOY }`, `Componente { ..., contado: m.hoy }`), y la que llama a una de ellas. Si el dato es una estimación (su campo es `supuesto`) y no se escribe `como medido`, es recalcularla: llega a `recalcula`. Así, el evento que guarda un conteo de almacén no puede, de paso, renovar los pronósticos. Llega a `regresa` la que escribe `como regreso`, la que llama a la función de inicio o arma el modelo con un día escrito (`Mundo { hoy: PRIMER_DIA, ... }`).
@@ -416,6 +417,10 @@ El compilador acepta `o`, `y`, `si` y `no` como nombres, pero junto a los operad
 
 Cuando algo no compila, el verificador dice qué hacer. Por ejemplo: «`tipo` es palabra reservada y no puede ser nombre; usa otro nombre», «Xyn no tiene índices de lista (xs[i]); usa ultimos(xs, n), largo, suma o un recorrido» y «rango recibe 1 argumento: rango(n) da 0, 1, ..., n-1».
 
+Cada mensaje lleva un código (`XU01`, `XV02`...) y el renglón con una marca debajo de lo que señala; `xync explicar XU01` dice qué significa. Salen en el orden del programa, y en un mismo renglón primero la causa.
+
+Algunos son **avisos**: un número escrito sin su unidad (`XU04`) y una conversión sin su propiedad (`XU06`). No cambian ningún valor. En un programa suelto, el verificador los dice y el programa compila; en una herramienta (un módulo con anfitrión) bloquean igual que un error, porque alguien va a decidir con lo que muestra.
+
 
 ## Unidades de medida
 
@@ -433,7 +438,7 @@ Un número puede decir en qué se mide. Las unidades se declaran una vez, antes 
 - Sumar, restar y comparar piden la misma unidad: `o.cantidad - e.contado` (piezas menos días) no compila. `min`, `max`, `acotar`, las ramas de un `si` o de un `segun` y los elementos de una lista también.
 - Multiplicar y dividir combinan las unidades: `o.cantidad / PZ_POR_TARIMA` da tarimas, y piezas entre piezas no tiene unidad. Una unidad compuesta se escribe `pz/tarimas` o `pz*dias`.
 - Un número escrito (`0`, `7`) se acomoda a la unidad con la que se suma o compara, y no tiene unidad al multiplicar. Si lo escribes con su unidad, se revisa como cualquier otro: `7 dias`, `20 tarimas`, `50 pz/tarimas`. Hazlo con los números que significan algo del negocio (`q - 20 pz`), sobre todo al llamar una función.
-- Un número escrito donde va una cantidad con unidad lleva su unidad: al armar un registro (`Parte { a_mano: 25 pz, entrega: 5 dias, ... }`), al llamar una función (`orden("SO-1", "VL-220", 120 pz, ...)`), en los datos de un caso (`SumarRecuento(-10 pz)`) y en lo que devuelve una función que promete una unidad, aunque sea una tabla (`0 -> 2 motores`). `entrega: 1` no compila (XU04): así se ve si son días o semanas. Una cuenta hecha solo con números escritos (`0 + 1`, `20 - 10`, `-(-10)`) es un número escrito y también la pide. El cero, las fechas (`contado: -3`, `hoy: 1`), las constantes (su tipo ya dice la unidad), las propiedades y el código solo de pruebas no la necesitan.
+- Un número escrito donde va una cantidad con unidad lleva su unidad: al armar un registro (`Parte { a_mano: 25 pz, entrega: 5 dias, ... }`), al llamar una función (`orden("SO-1", "VL-220", 120 pz, ...)`), en los datos de un caso (`SumarRecuento(-10 pz)`) y en lo que devuelve una función que promete una unidad, aunque sea una tabla (`0 -> 2 motores`). `entrega: 1` da el aviso XU04 (en una herramienta, no compila): así se ve si son días o semanas. Una cuenta hecha solo con números escritos (`0 + 1`, `20 - 10`, `-(-10)`) es un número escrito y también la pide. El cero, las fechas (`contado: -3`, `hoy: 1`), las constantes (su tipo ya dice la unidad), las propiedades y el código solo de pruebas no la necesitan.
 - Multiplicar o dividir por un uno con unidad (`* 1 pz/motores`, `/ 1 pz`, `* (2 pz/motores - 1 pz/motores)`, o una constante que vale 1 con una unidad compuesta) no compila (XU05), ni pasarlo a una función cuyo parámetro no tiene unidad: no cambia el número, solo esconde que faltaba un dato o una conversión. Una constante de una sola unidad que vale 1, como `UN_DIA: Flotante dias = 1`, sí se vale para contar días o quitarlos: `k * UN_DIA`, `d / UN_DIA`.
 - Una conversión se declara una vez, con su factor, después de la unidad a la que convierte:
 
@@ -443,7 +448,7 @@ Un número puede decir en qué se mide. Las unidades se declaran una vez, antes 
 
   Y se usa con `como`: `UNA_HORA como s` da 3600 s, `m.hora como min` da minutos. Las conversiones se encadenan (de horas a segundos pasa por minutos). Si varias unidades se convierten a la misma, el compilador toma la del número; si el número no tiene unidad conocida, escribe la de origen: `x como dias desde semanas` da días. Si el número ya trae unidad, no escribas `desde`. Usa conversiones en lugar de constantes como `SEG_POR_HORA = 3600`.
 - Cada unidad se declara una sola vez y con una sola conversión: `unidad h = 3000 s` después de `unidad h = 60 min` no compila, ni un círculo de conversiones. El factor es mayor que cero. Una fecha no se convierte (`unidad fecha = ...` o `hoy como h` no compilan); lo que se convierte son los días entre dos fechas.
-- El compilador no sabe si un factor es el correcto: `unidad min = 100 s` compila. Por eso, en un programa con propiedades, cada conversión lleva una propiedad fija que la compara con el hecho escrito a mano, sin usar la misma conversión para su referencia; sin ella no compila (XU06):
+- El compilador no sabe si un factor es el correcto: `unidad min = 100 s` compila. Por eso, en un programa con propiedades, cada conversión lleva una propiedad fija que la compara con el hecho escrito a mano, sin usar la misma conversión para su referencia; sin ella sale el aviso XU06, que en una herramienta no deja compilar:
 
       propiedad "una hora son 3600 segundos y un minuto 60, escritos a mano"
           (1 h como s) == 3600 s y (1 min como s) == 60 s
@@ -461,7 +466,7 @@ Un número puede decir en qué se mide. Las unidades se declaran una vez, antes 
 - «Sin unidad» quiere decir dos cosas. Un resultado sin dimensión, como piezas entre piezas, sí se revisa: no entra donde van piezas. Un número sin unidad declarada (`largo`, una posición en pantalla, una prioridad) no se revisa y entra donde sea.
 - En un programa con unidades, una constante numérica sin unidad no tiene unidad: anchos, posiciones y márgenes de pantalla son números puros. Para convertir días en una distancia, cuenta los días con una constante de un día: `(o.dia - PRIMER_DIA) / UN_DIA * COL_PASO`.
 - Una figura se dibuja en la pantalla: sus posiciones y tamaños no tienen unidad. `Caja(x, y, ANCHO * carga / CAPACIDAD, ...)` compila si `carga` y `CAPACIDAD` se miden igual; con piezas entre tarimas no compila.
-- Una unidad escrita en un texto justo después de un número tiene que ser la suya: `texto(o.cantidad) ++ " pz"` no compila si la cantidad se mide en `ud`. Se reconoce con acento o en plural («días» para `dias`, «tarima» para `tarimas`); una palabra distinta del nombre de la unidad («horas» para `h`) no se revisa. Un número puro, como `texto(p.entrega / UN_DIA) ++ " días"`, puede llevar cualquier palabra.
+- Una unidad escrita en un texto justo después de un número tiene que ser la suya: `texto(o.cantidad) ++ " pz"` no compila si la cantidad se mide en `ud`. Se reconoce con acento o en plural («días» para `dias`, «tarima» para `tarimas`), y con el nombre largo de las unidades de siempre: «hora» u «horas» para `h`, «minutos» para `min`, «segundos» para `s`, «piezas» para `pz`, «kilos» para `kg` y «unidades» para `ud`. Un número puro, como `texto(p.entrega / UN_DIA) ++ " días"`, puede llevar cualquier palabra.
 - Unir dos listas con `++` pide que sus elementos se midan igual.
 - En `Vencido(d, dias)`, `dias` es una duración: se compara con la vigencia, no con una fecha.
 - Lo que no alcanza todavía: un número en un texto sin unidad escrita junto a él (`texto(carga) ++ " de "`) no se revisa.

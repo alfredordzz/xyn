@@ -80,7 +80,9 @@ def analizar_origenes(decl, vig, reg_de=None):
         lugares = [(l, lecturas_vencidas[l]) for l in lineas if l in lecturas_vencidas]
         lugares = [x for x in lugares if 'aunque' in x[1]] or lugares
         donde = (' (sale de ' + ' y '.join(f'{d}, línea {l}' for l, d in lugares[:2]) + ')') if lugares else ''
-        return f'{donde}; marcar el parámetro o el campo no lo arregla: la decisión debe usar el conteo abierto con «segun ... al»'
+        return (f'{donde}. Si este cálculo no debe usar el dato vencido, ábrelo con «segun ... al» y usa solo la rama Vigente; '
+                f'marcar «vencido» el campo, el parámetro o el resultado lo deja compilar, pero entonces todo lo que salga de ahí '
+                f'se declara viejo, y cualquier otro dato vencido entra sin aviso')
     def valor_const(x):
         if x[:1] == ('num',):
             return float(x[1])

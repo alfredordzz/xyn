@@ -79,6 +79,10 @@ CODIGOS = [
 ]
 
 
+# códigos que son avisos: no cambian ningún valor; en una herramienta bloquean igual que un error
+AVISOS = {'XU04', 'XU06'}
+
+
 class Diagnostico:
     def __init__(self, linea, mensaje, columnas=None):
         self.linea, self.mensaje, self.columnas = linea, mensaje, columnas
@@ -88,7 +92,7 @@ class Diagnostico:
                 break
 
     def texto(self, fuente=None):
-        cab = f'línea {self.linea} · {self.codigo} · {self.mensaje}'
+        cab = f'línea {self.linea} · {self.codigo}{" · aviso" if self.codigo in AVISOS else ""} · {self.mensaje}'
         if not fuente or not self.linea:
             return cab
         renglones = fuente.split('\n')

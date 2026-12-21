@@ -19,6 +19,10 @@ def u_mul(a, b, signo=1):
     return tuple(sorted((k, v) for k, v in exp.items() if v))
 
 FECHA = (('fecha', 1),)
+# cómo se escriben en un texto las unidades de siempre: «690 horas» junto a un número en minutos no compila
+NOMBRES_LARGOS = {'h': ('hora', 'horas', 'hr', 'hrs'), 'min': ('minuto', 'minutos'), 's': ('segundo', 'segundos', 'seg'),
+                  'pz': ('pieza', 'piezas'), 'dias': ('dia', 'dias'), 'kg': ('kilo', 'kilos', 'kilogramo', 'kilogramos'),
+                  'ud': ('unidad', 'unidades')}
 DIAS = (('dias', 1),)
 
 def en_u(u):
@@ -292,7 +296,8 @@ def analizar_unidades(decl, reg_de, solo_pruebas=frozenset(), resueltas=None):
                 escrita = palabras[0] if palabras and der[1][:1] == ' ' else None
                 if escrita is not None:
                     llana = escrita.lower().translate(str.maketrans('áéíóú', 'aeiou')).strip('.,;:')
-                    escrita = next((u for u in unidades_decl if llana in (u, u + 's', u + 'es') or u in (llana + 's', llana + 'es')), escrita)
+                    escrita = next((u for u in unidades_decl if llana in (u, u + 's', u + 'es') or u in (llana + 's', llana + 'es')
+                                    or llana in NOMBRES_LARGOS.get(u, ())), escrita)
                 if escrita in unidades_decl:
                     u = uni(izq[2][0], env)
                     if conocida(u) and u != () and u != ((escrita, 1),):

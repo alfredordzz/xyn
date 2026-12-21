@@ -1,0 +1,936 @@
+# registro: produccion
+# numeros: flotante
+
+# Carga contra capacidad por celda. Todos los datos son inventados.
+
+unidad pz, dias, min
+unidad h = 60 min
+
+constante ANCHO: Flotante = 1300
+constante ALTO: Flotante = 880
+
+constante PRIMER_DIA: Flotante fecha = 1
+constante ULTIMO_DIA: Flotante fecha = 10
+constante UN_DIA: Flotante dias = 1
+constante VIG_ESTUDIO: Flotante dias = 180
+constante VIG_PRON: Flotante dias = 7
+constante PRON_CALCULADO: Flotante fecha = -3
+
+constante LIM_VERDE: Flotante = 0.85
+constante LIM_AMARILLO: Flotante = 1
+
+constante VERDE: Texto = "#5cb85c"
+constante AMARILLO: Texto = "#f2c94c"
+constante ROJO: Texto = "#e05252"
+constante GRIS: Texto = "#c8ccd2"
+constante TINTA: Texto = "#1f2933"
+constante SUAVE: Texto = "#6b7280"
+constante FONDO: Texto = "#f4f5f7"
+constante PANEL: Texto = "#ffffff"
+constante BOTON: Texto = "#2f5d8a"
+constante BOTON_APAGADO: Texto = "#9aa5b1"
+constante BLANCO: Texto = "#ffffff"
+constante MARCA: Texto = "#b42318"
+constante RESALTE: Texto = "#dbe7f3"
+
+constante X_TABLA: Flotante = 30
+constante X_DIAS: Flotante = 230
+constante COL: Flotante = 100
+constante Y_ENCAB: Flotante = 190
+constante Y_FILAS: Flotante = 222
+constante FILA: Flotante = 62
+constante Y_BOTONES: Flotante = 92
+constante X_BOTON: Flotante = 30
+constante PASO_BOTON: Flotante = 215
+constante ANCHO_BOTON: Flotante = 200
+constante ALTO_BOTON: Flotante = 38
+constante Y_PANEL: Flotante = 510
+constante X_OPS: Flotante = 820
+constante Y_OPS: Flotante = 572
+constante PASO_OP: Flotante = 34
+
+# ---------------------------------------------------------------
+# Tipos
+
+tipo Celda =
+    | Torneado
+    | Soldadura
+    | Pintura
+    | Ensamble
+
+# Tiempo estándar: se midió en un estudio de tiempos y vale 180 días.
+tipo Operacion = {
+    producto: Texto,
+    celda: Celda,
+    estandar: Flotante min/pz medido vale VIG_ESTUDIO dias desde estudiado,
+    estudiado: Flotante fecha
+}
+
+# La tabla de estudios: lo que el analista mide cuando vuelve a medir.
+tipo Estudio = { producto: Texto, celda: Celda, minutos: Flotante min/pz }
+
+# Horas: las reporta el supervisor. Eficiencia: se estimó con el historial.
+tipo CeldaDato = { celda: Celda, horas: Flotante h reportado, eficiencia: Flotante supuesto }
+
+# Órdenes firmes: están confirmadas en el sistema.
+tipo Orden = { producto: Texto, dia: Flotante fecha, piezas: Flotante pz medido }
+
+# Pronóstico: se calcula con una tabla por día de la semana y vale 7 días.
+tipo Pron = {
+    producto: Texto,
+    dia: Flotante fecha,
+    piezas: Flotante pz supuesto vale VIG_PRON dias desde calculado,
+    calculado: Flotante fecha
+}
+
+tipo Foto = { hoy: Flotante fecha reloj, operaciones: Lista[Operacion], pronostico: Lista[Pron] }
+
+tipo Modelo = {
+    hoy: Flotante fecha reloj,
+    operaciones: Lista[Operacion],
+    pronostico: Lista[Pron],
+    historial: Lista[Foto],
+    hay_sel: Bool,
+    sel_celda: Celda,
+    sel_dia: Flotante fecha,
+    hay_op: Bool,
+    op_producto: Texto,
+    op_celda: Celda
+}
+
+tipo Evento =
+    | Casilla(Celda, Flotante fecha)
+    | ElegirOp(Texto, Celda)
+    | AvanzarDia
+    | Recalcular
+    | RegistrarEstudio
+    | Deshacer
+    | Reiniciar
+
+anfitrion
+    modelo: Modelo
+    evento: Evento
+    inicio: mundo_inicial
+    actualizar: actualizar
+    dibujar: dibujar
+    cuenta: RegistrarEstudio
+    recalcula: Recalcular
+    regresa: Deshacer, Reiniciar
+
+# ---------------------------------------------------------------
+# Datos iniciales (inventados)
+
+fn celdas() -> Lista[Celda]
+    efectos: ninguno
+=
+    [Torneado, Soldadura, Pintura, Ensamble]
+
+fn productos() -> Lista[Texto]
+    efectos: ninguno
+=
+    ["BR-10", "BS-22", "CJ-05"]
+
+fn nombre_celda(c: Celda) -> Texto
+    efectos: ninguno
+=
+    segun c
+        Torneado -> "Torneado"
+        Soldadura -> "Soldadura"
+        Pintura -> "Pintura"
+        Ensamble -> "Ensamble"
+
+fn dias_horizonte() -> Lista[Flotante fecha]
+    efectos: ninguno
+=
+    [PRIMER_DIA + k * UN_DIA para k en rango(10)]
+
+fn tabla_estudios() -> Lista[Estudio]
+    efectos: ninguno
+=
+    [
+        Estudio { producto: "BR-10", celda: Torneado, minutos: 6 min/pz },
+        Estudio { producto: "BR-10", celda: Soldadura, minutos: 9 min/pz },
+        Estudio { producto: "BR-10", celda: Pintura, minutos: 4 min/pz },
+        Estudio { producto: "BS-22", celda: Soldadura, minutos: 12 min/pz },
+        Estudio { producto: "BS-22", celda: Pintura, minutos: 7 min/pz },
+        Estudio { producto: "BS-22", celda: Ensamble, minutos: 15 min/pz },
+        Estudio { producto: "CJ-05", celda: Torneado, minutos: 3.5 min/pz },
+        Estudio { producto: "CJ-05", celda: Ensamble, minutos: 5 min/pz },
+    ]
+
+# Los estudios iniciales, con el día en que se hizo cada uno.
+# BR-10 en Torneado ya está vencido el día 1; BS-22 en Pintura vence dentro del horizonte.
+fn operaciones_iniciales() -> Lista[Operacion]
+    efectos: ninguno
+=
+    [
+        Operacion { producto: "BR-10", celda: Torneado, estandar: 6 min/pz, estudiado: -185 },
+        Operacion { producto: "BR-10", celda: Soldadura, estandar: 9 min/pz, estudiado: -40 },
+        Operacion { producto: "BR-10", celda: Pintura, estandar: 4 min/pz, estudiado: -90 },
+        Operacion { producto: "BS-22", celda: Soldadura, estandar: 12 min/pz, estudiado: -20 },
+        Operacion { producto: "BS-22", celda: Pintura, estandar: 7 min/pz, estudiado: -176 },
+        Operacion { producto: "BS-22", celda: Ensamble, estandar: 15 min/pz, estudiado: -120 },
+        Operacion { producto: "CJ-05", celda: Torneado, estandar: 3.5 min/pz, estudiado: -60 },
+        Operacion { producto: "CJ-05", celda: Ensamble, estandar: 5 min/pz, estudiado: -10 },
+    ]
+
+fn celdas_datos() -> Lista[CeldaDato]
+    efectos: ninguno
+=
+    [
+        CeldaDato { celda: Torneado, horas: 16 h, eficiencia: 0.85 },
+        CeldaDato { celda: Soldadura, horas: 24 h, eficiencia: 0.80 },
+        CeldaDato { celda: Pintura, horas: 12 h, eficiencia: 0.90 },
+        CeldaDato { celda: Ensamble, horas: 22 h, eficiencia: 0.88 },
+    ]
+
+fn ordenes_de(p: Texto, cantidades: Lista[Flotante pz]) -> Lista[Orden]
+    efectos: ninguno
+=
+    [Orden { producto: p, dia: PRIMER_DIA + k * UN_DIA, piezas: q } para q, k en cantidades]
+
+fn ordenes() -> Lista[Orden]
+    efectos: ninguno
+=
+    ordenes_de("BR-10", [50 pz, 40 pz, 60 pz, 30 pz, 45 pz, 20 pz, 55 pz, 35 pz, 25 pz, 40 pz]) ++
+    ordenes_de("BS-22", [20 pz, 30 pz, 25 pz, 35 pz, 15 pz, 40 pz, 20 pz, 30 pz, 10 pz, 25 pz]) ++
+    ordenes_de("CJ-05", [80 pz, 60 pz, 90 pz, 70 pz, 50 pz, 100 pz, 40 pz, 60 pz, 80 pz, 30 pz])
+
+fn base_pron(p: Texto) -> Flotante pz
+    efectos: ninguno
+=
+    segun p
+        "BR-10" -> 20 pz
+        "BS-22" -> 15 pz
+        "CJ-05" -> 30 pz
+        _ -> 0
+
+fn factor_semana(d: Flotante fecha) -> Flotante
+    efectos: ninguno
+=
+    k = (d - PRIMER_DIA) / UN_DIA
+    dia_semana = k - 7 * piso(k / 7)
+    segun dia_semana
+        0 -> 1
+        1 -> 1.1
+        2 -> 1.2
+        3 -> 1
+        4 -> 0.9
+        5 -> 0.5
+        otro -> 0.3
+
+# La tabla del pronóstico: piezas por producto y día de la semana.
+fn tabla_pron(p: Texto, d: Flotante fecha) -> Flotante pz supuesto
+    efectos: ninguno
+=
+    base_pron(p) * factor_semana(d)
+
+fn mundo_inicial() -> Modelo
+    efectos: ninguno
+=
+    Modelo {
+        hoy: PRIMER_DIA,
+        operaciones: operaciones_iniciales(),
+        pronostico: [Pron { producto: p, dia: d, piezas: tabla_pron(p, d), calculado: PRON_CALCULADO }
+                     para p en productos() para d en dias_horizonte()],
+        historial: [],
+        hay_sel: falso,
+        sel_celda: Torneado,
+        sel_dia: PRIMER_DIA,
+        hay_op: falso,
+        op_producto: "",
+        op_celda: Torneado
+    }
+
+# ---------------------------------------------------------------
+# Cálculo
+
+fn eficiencia(c: Celda) -> Flotante supuesto
+    efectos: ninguno
+=
+    segun [cd.eficiencia para cd en celdas_datos() si cd.celda == c]
+        [x, ...resto] -> x
+        [] -> 1
+
+fn capacidad(c: Celda) -> Flotante h reportado
+    efectos: ninguno
+=
+    segun [cd.horas para cd en celdas_datos() si cd.celda == c]
+        [x, ...resto] -> x
+        [] -> 0
+
+fn firmes(p: Texto, d: Flotante fecha) -> Flotante pz medido
+    efectos: ninguno
+=
+    suma([o.piezas para o en ordenes() si o.producto == p y o.dia == d])
+
+fn pron_valor(m: Modelo, pr: Pron) -> Flotante pz supuesto
+    efectos: ninguno
+=
+    segun pr.piezas al m.hoy
+        Vigente(x) -> x
+        Vencido(_, _) -> 0
+
+fn pronosticadas(m: Modelo, p: Texto, d: Flotante fecha) -> Flotante pz supuesto
+    efectos: ninguno
+=
+    suma([pron_valor(m, pr) para pr en m.pronostico si pr.producto == p y pr.dia == d])
+
+fn pron_vencido_dia(m: Modelo, p: Texto, d: Flotante fecha) -> Bool
+    efectos: ninguno
+=
+    alguna([pr.piezas al m.hoy es Vencido para pr en m.pronostico si pr.producto == p y pr.dia == d])
+
+fn pron_vencido(m: Modelo) -> Bool
+    efectos: ninguno
+=
+    alguna([pr.piezas al m.hoy es Vencido para pr en m.pronostico])
+
+fn estudio_vencido(m: Modelo, op: Operacion) -> Bool
+    efectos: ninguno
+=
+    op.estandar al m.hoy es Vencido
+
+fn re_estudiar(m: Modelo, c: Celda) -> Bool
+    efectos: ninguno
+=
+    alguna([estudio_vencido(m, op) para op en m.operaciones si op.celda == c])
+
+fn estudios_vencidos(m: Modelo) -> Flotante
+    efectos: ninguno
+=
+    largo([op para op en m.operaciones si estudio_vencido(m, op)])
+
+# Minutos de trabajo pasados a horas y divididos entre la eficiencia.
+fn horas_de(piezas: Flotante pz, estandar: Flotante min/pz, ef: Flotante) -> Flotante h
+    efectos: ninguno
+    requiere: ef > 0
+=
+    ((piezas * estandar) como h) / ef
+
+fn carga_producto(m: Modelo, op: Operacion, d: Flotante fecha) -> Flotante h vencido
+    efectos: ninguno
+=
+    piezas = firmes(op.producto, d) + pronosticadas(m, op.producto, d)
+    horas_de(piezas, op.estandar aunque vencido, eficiencia(op.celda))
+
+fn carga(m: Modelo, c: Celda, d: Flotante fecha) -> Flotante h vencido
+    efectos: ninguno
+=
+    suma([carga_producto(m, op, d) para op en m.operaciones si op.celda == c])
+
+fn utilizacion(m: Modelo, c: Celda, d: Flotante fecha) -> Flotante vencido
+    efectos: ninguno
+=
+    cap = capacidad(c)
+    q = carga(m, c, d)
+    si cap > 0
+        q / cap
+    sino si q > 0
+        99
+    sino
+        0
+
+fn color_de(u: Flotante) -> Texto
+    efectos: ninguno
+=
+    si u <= LIM_VERDE entonces VERDE sino si u <= LIM_AMARILLO entonces AMARILLO sino ROJO
+
+fn sobrecargas(m: Modelo) -> Flotante
+    efectos: ninguno
+=
+    largo([1 para c en celdas() para d en dias_horizonte() si d >= m.hoy y utilizacion(m, c, d) > 1])
+
+# ---------------------------------------------------------------
+# Eventos
+
+fn guardar(m: Modelo) -> Modelo
+    efectos: ninguno
+=
+    m con { historial: [Foto { hoy: m.hoy, operaciones: m.operaciones, pronostico: m.pronostico }] ++ m.historial }
+
+fn avanzar(m: Modelo) -> Modelo
+    efectos: ninguno
+=
+    si m.hoy < ULTIMO_DIA
+        g = guardar(m)
+        g con { hoy: g.hoy + 1 }
+    sino
+        m
+
+fn recalcular(m: Modelo) -> Modelo
+    efectos: recalcula
+=
+    g = guardar(m)
+    g con { pronostico: [Pron { producto: p, dia: d, piezas: tabla_pron(p, d), calculado: g.hoy }
+                         para p en productos() para d en dias_horizonte()] }
+
+fn es_seleccionada(m: Modelo, op: Operacion) -> Bool
+    efectos: ninguno
+=
+    m.hay_op y op.producto == m.op_producto y op.celda == m.op_celda
+
+fn renovar(m: Modelo, op: Operacion) -> Operacion
+    efectos: cuenta
+=
+    si es_seleccionada(m, op)
+        segun [e.minutos para e en tabla_estudios() si e.producto == op.producto y e.celda == op.celda]
+            [x, ...resto] -> op con { estandar: x como medido, estudiado: m.hoy }
+            [] -> op
+    sino
+        op
+
+fn registrar_estudio(m: Modelo) -> Modelo
+    efectos: cuenta
+=
+    si alguna([es_seleccionada(m, op) para op en m.operaciones])
+        g = guardar(m)
+        g con { operaciones: [renovar(g, op) para op en g.operaciones] }
+    sino
+        m
+
+fn deshacer(m: Modelo) -> Modelo
+    efectos: regresa
+=
+    segun m.historial
+        [] -> m
+        [f, ...resto] -> m con { hoy: f.hoy como regreso, operaciones: f.operaciones, pronostico: f.pronostico, historial: resto }
+
+fn actualizar(m: Modelo, e: Evento) -> Modelo
+    efectos: cuenta, recalcula, regresa
+=
+    segun e
+        Casilla(c, d) -> m con { hay_sel: verdadero, sel_celda: c, sel_dia: d }
+        ElegirOp(p, c) -> m con { hay_op: verdadero, op_producto: p, op_celda: c }
+        AvanzarDia -> avanzar(m)
+        Recalcular -> recalcular(m)
+        RegistrarEstudio -> registrar_estudio(m)
+        Deshacer -> deshacer(m)
+        Reiniciar -> mundo_inicial()
+
+# ---------------------------------------------------------------
+# Dibujo
+
+fn x_dia(k: Flotante) -> Flotante
+    efectos: ninguno
+=
+    X_DIAS + k * COL
+
+fn y_fila(i: Flotante) -> Flotante
+    efectos: ninguno
+=
+    Y_FILAS + i * FILA
+
+fn color_casilla(m: Modelo, c: Celda, d: Flotante fecha) -> Texto
+    efectos: ninguno
+=
+    si d < m.hoy entonces GRIS sino color_de(utilizacion(m, c, d))
+
+fn boton(k: Flotante, rotulo: Texto, activo: Bool, ev: Evento) -> Lista[Figura]
+    efectos: ninguno
+=
+    x = X_BOTON + k * PASO_BOTON
+    [
+        Caja(x, Y_BOTONES, ANCHO_BOTON, ALTO_BOTON, 8, si activo entonces BOTON sino BOTON_APAGADO),
+        Letrero(x + ANCHO_BOTON / 2, Y_BOTONES + 24, rotulo, 15, BLANCO),
+        Zona(x, Y_BOTONES, ANCHO_BOTON, ALTO_BOTON, ev),
+    ]
+
+fn figuras_casilla(m: Modelo, c: Celda, i: Flotante, d: Flotante fecha, k: Flotante) -> Lista[Figura]
+    efectos: ninguno
+=
+    x = x_dia(k)
+    y = y_fila(i)
+    u = utilizacion(m, c, d)
+    pasado = d < m.hoy
+    elegida = m.hay_sel y m.sel_celda == c y m.sel_dia == d
+    marco = si elegida entonces [Caja(x, y - 3, COL, FILA - 2, 8, TINTA)] sino []
+    abajo = si pasado entonces "pasado" sino texto(redondear(carga(m, c, d) como min, 1)) ++ " h"
+    marco ++ [
+        Caja(x + 3, y, COL - 6, FILA - 8, 6, color_casilla(m, c, d)),
+        Letrero(x + COL / 2, y + 23, texto_util(u), 17, TINTA),
+        Letrero(x + COL / 2, y + 43, abajo, 11, TINTA),
+        Zona(x + 3, y, COL - 6, FILA - 8, Casilla(c, d)),
+    ]
+
+fn figuras_fila(m: Modelo, c: Celda, i: Flotante) -> Lista[Figura]
+    efectos: ninguno
+=
+    y = y_fila(i)
+    marca = si re_estudiar(m, c) entonces [Etiqueta(X_TABLA + 8, y + 42, "RE-ESTUDIAR", 12, 700, MARCA)] sino []
+    [
+        Caja(X_TABLA, y, X_DIAS - X_TABLA - 8, FILA - 8, 6, PANEL),
+        Etiqueta(X_TABLA + 8, y + 22, nombre_celda(c) ++ " · " ++ texto(capacidad(c)) ++ " h/día", 15, 600, TINTA),
+    ] ++ marca ++ aplanar([figuras_casilla(m, c, i, d, k) para d, k en dias_horizonte()])
+
+# Una utilización apenas arriba de 1 redondeada a dos decimales se leería «1» en una casilla roja:
+# se muestra con tres, para que el número diga lo mismo que el color.
+fn texto_util(u: Flotante) -> Texto
+    efectos: ninguno
+=
+    si u > LIM_AMARILLO y redondear(u, 2) <= LIM_AMARILLO entonces texto(redondear(u, 3)) sino texto(redondear(u, 2))
+
+fn texto_pron(m: Modelo) -> Texto
+    efectos: ninguno
+=
+    si pron_vencido(m)
+        "Pronóstico VENCIDO: los días se planean solo con órdenes firmes. Usa Recalcular pronóstico."
+    sino
+        "Pronóstico vigente (se calcula con la tabla por día de la semana y vale 7 días)."
+
+fn linea_producto(m: Modelo, op: Operacion, d: Flotante fecha) -> Lista[Texto]
+    efectos: ninguno
+=
+    f = firmes(op.producto, d)
+    p = pronosticadas(m, op.producto, d)
+    parte_pron = si pron_vencido_dia(m, op.producto, d) entonces "pronóstico VENCIDO, no entra" sino "pronóstico " ++ texto(redondear(p, 1)) ++ " pz"
+    estudio = si estudio_vencido(m, op) entonces "estudio VENCIDO del día " ++ texto(op.estudiado) ++ ", se usa el tiempo viejo" sino "estudio vigente del día " ++ texto(op.estudiado)
+    [
+        op.producto ++ ": firme " ++ texto(f) ++ " pz + " ++ parte_pron,
+        "      × " ++ texto(op.estandar aunque vencido) ++ " min/pz (" ++ estudio ++ ") = " ++ texto(redondear(carga_producto(m, op, d), 2)) ++ " h",
+    ]
+
+fn textos_detalle(m: Modelo) -> Lista[Texto]
+    efectos: ninguno
+=
+    si m.hay_sel
+        c = m.sel_celda
+        d = m.sel_dia
+        ops = [op para op en m.operaciones si op.celda == c]
+        encabezado = ["Detalle: " ++ nombre_celda(c) ++ ", día " ++ texto(d)]
+        marca = si re_estudiar(m, c) entonces ["RE-ESTUDIAR: hay un estudio de tiempos vencido en esta celda."] sino []
+        cuerpo = aplanar([linea_producto(m, op, d) para op en ops])
+        pie = [
+            "Carga " ++ texto(redondear(carga(m, c, d), 2)) ++ " h (ya dividida entre la eficiencia " ++ texto(eficiencia(c)) ++ ", supuesta con el historial)",
+            "Capacidad " ++ texto(capacidad(c)) ++ " h (reportada por el supervisor)",
+            "Utilización " ++ texto(redondear(utilizacion(m, c, d), 3)),
+        ]
+        encabezado ++ marca ++ cuerpo ++ pie
+    sino
+        ["Haz clic en una casilla para ver su detalle."]
+
+fn figuras_op(m: Modelo, op: Operacion, j: Flotante) -> Lista[Figura]
+    efectos: ninguno
+=
+    y = Y_OPS + j * PASO_OP
+    fondo = si es_seleccionada(m, op) entonces [Caja(X_OPS, y - 4, 450, PASO_OP - 4, 6, RESALTE)] sino []
+    estado = si estudio_vencido(m, op) entonces "VENCIDO" sino "vigente"
+    fondo ++ [
+        Etiqueta(X_OPS + 8, y + 16, op.producto ++ " · " ++ nombre_celda(op.celda), 13, 600, TINTA),
+        Etiqueta(X_OPS + 170, y + 16, texto(op.estandar aunque vencido) ++ " min/pz", 13, 400, TINTA),
+        Etiqueta(X_OPS + 260, y + 16, "estudio día " ++ texto(op.estudiado), 12, 400, SUAVE),
+        Etiqueta(X_OPS + 380, y + 16, estado, 12, 700, si estudio_vencido(m, op) entonces MARCA sino SUAVE),
+        Zona(X_OPS, y - 4, 450, PASO_OP - 4, ElegirOp(op.producto, op.celda)),
+    ]
+
+fn dibujar(m: Modelo) -> Lista[Figura]
+    efectos: ninguno
+=
+    hay_registro = alguna([es_seleccionada(m, op) para op en m.operaciones])
+    encabezados = [Letrero(x_dia(k) + COL / 2, Y_ENCAB + 18, "Día " ++ texto(d), 13, si d == m.hoy entonces MARCA sino TINTA)
+                   para d, k en dias_horizonte()]
+    filas = aplanar([figuras_fila(m, c, i) para c, i en celdas()])
+    detalle = [Etiqueta(X_TABLA + 14, Y_PANEL + 26 + j * 21, t, 13, 400, TINTA) para t, j en textos_detalle(m)]
+    ops = aplanar([figuras_op(m, op, j) para op, j en m.operaciones])
+    seleccion = si m.hay_op entonces "Seleccionada: " ++ m.op_producto ++ " · " ++ nombre_celda(m.op_celda) sino "Elige una operación para Registrar estudio"
+    [
+        Rect(0, 0, ANCHO, ALTO, FONDO),
+        Etiqueta(30, 42, "Carga contra capacidad por celda", 24, 700, TINTA),
+        Etiqueta(960, 42, "Hoy: día " ++ texto(m.hoy), 22, 700, MARCA),
+        Etiqueta(30, 72, texto_pron(m), 13, 400, si pron_vencido(m) entonces MARCA sino SUAVE),
+    ] ++
+    boton(0, "Avanzar día", m.hoy < ULTIMO_DIA, AvanzarDia) ++
+    boton(1, "Recalcular pronóstico", verdadero, Recalcular) ++
+    boton(2, "Registrar estudio", hay_registro, RegistrarEstudio) ++
+    boton(3, "Deshacer", largo(m.historial) > 0, Deshacer) ++
+    boton(4, "Reiniciar", verdadero, Reiniciar) ++
+    [
+        Etiqueta(1110, 108, "Sobrecargas: " ++ texto(sobrecargas(m)), 14, 700, si sobrecargas(m) > 0 entonces ROJO sino SUAVE),
+        Etiqueta(1110, 126, "Estudios vencidos: " ++ texto(estudios_vencidos(m)), 13, 400, si estudios_vencidos(m) > 0 entonces MARCA sino SUAVE),
+        Etiqueta(30, 165, "Utilización = carga / capacidad, por celda y día.", 13, 400, SUAVE),
+        Caja(420, 152, 16, 16, 3, VERDE),
+        Etiqueta(442, 165, "hasta 0.85", 12, 400, TINTA),
+        Caja(530, 152, 16, 16, 3, AMARILLO),
+        Etiqueta(552, 165, "hasta 1", 12, 400, TINTA),
+        Caja(620, 152, 16, 16, 3, ROJO),
+        Etiqueta(642, 165, "más de 1 (sobrecarga)", 12, 400, TINTA),
+        Caja(810, 152, 16, 16, 3, GRIS),
+        Etiqueta(832, 165, "día pasado", 12, 400, TINTA),
+        Etiqueta(X_TABLA + 8, Y_ENCAB + 18, "Celda · capacidad", 13, 600, SUAVE),
+    ] ++
+    encabezados ++ filas ++
+    [
+        Caja(X_TABLA, Y_PANEL, 770, 350, 8, PANEL),
+        Caja(X_OPS - 10, Y_PANEL, 470, 350, 8, PANEL),
+        Etiqueta(X_OPS, Y_PANEL + 26, "Estudios de tiempos (clic para elegir)", 14, 700, TINTA),
+        Etiqueta(X_OPS, Y_PANEL + 48, seleccion, 12, 400, SUAVE),
+    ] ++
+    detalle ++ ops
+
+# ---------------------------------------------------------------
+# Propiedades
+
+propiedad "una casilla roja nunca muestra una utilización de 1 o menos"
+    para todo u: Flotante entre 0.9 y 1.1
+        u <= LIM_AMARILLO o texto_util(u) != "1"
+
+propiedad "una hora son 60 minutos, escrito a mano"
+    (1 h como min) == 60 min y (2.5 h como min) == 150 min
+
+# --- Funciones de prueba (solo las usan las propiedades)
+
+fn correr(m: Modelo, pasos: Lista[Evento]) -> Modelo
+    efectos: ninguno
+=
+    segun pasos
+        [] -> m
+        [e, ...resto] -> correr(actualizar(m, e), resto)
+
+# Regla de vigencia escrita a mano: un dato calculado el día c vale mientras hoy - c no pase de la vigencia.
+fn o_pron_vigente(m: Modelo, pr: Pron) -> Bool
+    efectos: ninguno
+=
+    m.hoy - pr.calculado <= VIG_PRON
+
+fn o_estudio_vigente(m: Modelo, op: Operacion) -> Bool
+    efectos: ninguno
+=
+    m.hoy - op.estudiado <= VIG_ESTUDIO
+
+fn o_pron_al_dice_vencido(m: Modelo, pr: Pron) -> Bool
+    efectos: ninguno
+=
+    pr.piezas al m.hoy es Vencido
+
+fn o_estudio_al_dice_vencido(m: Modelo, op: Operacion) -> Bool
+    efectos: ninguno
+=
+    op.estandar al m.hoy es Vencido
+
+fn o_firmes(p: Texto, d: Flotante fecha) -> Flotante pz
+    efectos: ninguno
+=
+    suma([o.piezas para o en ordenes() si o.producto == p y o.dia == d])
+
+fn o_pron(m: Modelo, p: Texto, d: Flotante fecha) -> Flotante pz vencido
+    efectos: ninguno
+=
+    suma([(si o_pron_vigente(m, pr) entonces pr.piezas aunque vencido sino 0 pz)
+          para pr en m.pronostico si pr.producto == p y pr.dia == d])
+
+fn o_ef(c: Celda) -> Flotante
+    efectos: ninguno
+=
+    suma([cd.eficiencia para cd en celdas_datos() si cd.celda == c])
+
+fn o_cap(c: Celda) -> Flotante h
+    efectos: ninguno
+=
+    suma([cd.horas para cd en celdas_datos() si cd.celda == c])
+
+# Carga calculada a mano: minutos entre 60 minutos por hora, y entre la eficiencia.
+fn o_carga(m: Modelo, c: Celda, d: Flotante fecha, con_pron: Bool) -> Flotante h vencido
+    efectos: ninguno
+=
+    suma([(o_firmes(op.producto, d) + (si con_pron entonces o_pron(m, op.producto, d) sino 0 pz)) *
+          (op.estandar aunque vencido) / (60 min/h) / o_ef(c)
+          para op en m.operaciones si op.celda == c])
+
+fn o_color(u: Flotante) -> Texto
+    efectos: ninguno
+=
+    si u > 1 entonces "#e05252" sino si u > 0.85 entonces "#f2c94c" sino "#5cb85c"
+
+fn o_hay_texto(figs: Lista[Figura], t: Texto) -> Bool
+    efectos: ninguno
+=
+    alguna([x == t para x en textos_en(figs)])
+
+fn o_algun_texto_incluye(figs: Lista[Figura], t: Texto) -> Bool
+    efectos: ninguno
+=
+    alguna([incluye(x, t) para x en textos_en(figs)])
+
+fn o_hay_zona(figs: Lista[Figura], ev: Evento) -> Bool
+    efectos: ninguno
+=
+    alguna([z == ev para z en zonas_en(figs)])
+
+fn o_es_op(a: Operacion, elegida: Operacion) -> Bool
+    efectos: ninguno
+=
+    a.producto == elegida.producto y a.celda == elegida.celda
+
+fn o_renovada_bien(m: Modelo, a: Operacion) -> Bool
+    efectos: ninguno
+=
+    a.estudiado == m.hoy y alguna([e.minutos == (a.estandar aunque vencido) para e en tabla_estudios() si e.producto == a.producto y e.celda == a.celda])
+
+fn o_registro_correcto(m: Modelo, n: Modelo, elegida: Operacion) -> Bool
+    efectos: ninguno
+=
+    todas([(si o_es_op(a, elegida) entonces o_renovada_bien(m, a) sino a == b)
+           para a, b en n.operaciones, m.operaciones]) y
+    largo(n.operaciones) == largo(m.operaciones) y n.pronostico == m.pronostico y n.hoy == m.hoy
+
+fn o_cabe(f: Figura) -> Bool
+    efectos: ninguno
+=
+    segun f
+        Rect(x, y, an, alto, _) -> x >= 0 y y >= 0 y x + an <= ANCHO y y + alto <= ALTO
+        Caja(x, y, an, alto, _, _) -> x >= 0 y y >= 0 y x + an <= ANCHO y y + alto <= ALTO
+        Zona(x, y, an, alto, _) -> x >= 0 y y >= 0 y x + an <= ANCHO y y + alto <= ALTO
+        Etiqueta(x, y, _, _, _, _) -> x >= 0 y y >= 0 y x <= ANCHO y y <= ALTO
+        Letrero(x, y, _, _, _) -> x >= 0 y y >= 0 y x <= ANCHO y y <= ALTO
+        Circulo(x, y, radio, _) -> x - radio >= 0 y y - radio >= 0 y x + radio <= ANCHO y y + radio <= ALTO
+        Linea(x1, y1, x2, y2, _, _) -> min(x1, x2) >= 0 y min(y1, y2) >= 0 y max(x1, x2) <= ANCHO y max(y1, y2) <= ALTO
+
+# --- Conversión y cálculo
+
+propiedad "120 pz a 5 min/pz son 10 h, y con eficiencia 0.8 son 12.5 h"
+    casi_igual(horas_de(120 pz, 5 min/pz, 1), 10 h) y casi_igual(horas_de(120 pz, 5 min/pz, 0.8), 12.5 h)
+
+propiedad "la carga es la suma de (firmes + pronóstico) por tiempo estándar, en horas y entre la eficiencia"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todas([casi_igual(carga(m, c, d), o_carga(m, c, d, verdadero))
+               para c en celdas() para d en dias_horizonte()])
+
+propiedad "la carga de una celda solo cuenta los productos que pasan por ella"
+    m = mundo_inicial()
+    t = carga(m, Torneado, 1)
+    referencia = ((50 pz + 20 pz) * 6 min/pz + (80 pz + 30 pz) * 3.5 min/pz) / (60 min/h) / 0.85
+    casi_igual(t, referencia)
+
+propiedad "la utilización es carga entre capacidad"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todas([casi_igual(utilizacion(m, c, d), o_carga(m, c, d, verdadero) / o_cap(c))
+               para c en celdas() para d en dias_horizonte()])
+
+propiedad "el color sigue las fronteras: verde hasta 0.85, amarillo hasta 1, rojo arriba"
+    para todo u: Flotante entre 0 y 3
+        color_de(u) == o_color(u)
+
+propiedad "las fronteras exactas del color"
+    color_de(0.85) == VERDE y color_de(0.86) == AMARILLO y color_de(1) == AMARILLO y color_de(1.01) == ROJO y color_de(0) == VERDE
+
+propiedad "cada casilla de hoy en adelante se pinta con el color de su utilización"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        figs = dibujar(m)
+        todas([alguna([f == Caja(x_dia(k) + 3, y_fila(i), COL - 6, FILA - 8, 6, o_color(utilizacion(m, c, d))) para f en figs])
+               para c, i en celdas() para d, k en dias_horizonte() si d >= m.hoy])
+
+propiedad "la utilización nunca es negativa"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todas([utilizacion(m, c, d) >= 0 para c en celdas() para d en dias_horizonte()])
+
+# --- Pronóstico y estudios vencidos
+
+propiedad "la vigencia del pronóstico coincide con la regla escrita a mano"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todas([o_pron_al_dice_vencido(m, pr) == no o_pron_vigente(m, pr) para pr en m.pronostico])
+
+propiedad "la vigencia de los estudios coincide con la regla escrita a mano"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todas([o_estudio_al_dice_vencido(m, op) == no o_estudio_vigente(m, op) para op en m.operaciones])
+
+propiedad "un pronóstico vencido no entra a la carga"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todas([casi_igual(carga(m, c, d), o_carga(m, c, d, falso))
+               para c en celdas() para d en dias_horizonte()
+               si alguna([pron_vencido_dia(m, p, d) para p en productos()])])
+
+propiedad "con el pronóstico vencido, la herramienta lo dice"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        figs = dibujar(m)
+        pron_vencido(m) == o_algun_texto_incluye(figs, "Pronóstico VENCIDO")
+
+propiedad "el detalle de un día con pronóstico vencido dice que no entra"
+    para todo r: Recorrido, c: Celda, k: Flotante entre 0 y 9
+        d = PRIMER_DIA + k * UN_DIA
+        m = actualizar(correr(mundo_inicial(), r), Casilla(c, d))
+        figs = dibujar(m)
+        vencido = alguna([pron_vencido_dia(m, op.producto, d) para op en m.operaciones si op.celda == c])
+        vencido == o_algun_texto_incluye(figs, "pronóstico VENCIDO, no entra")
+
+propiedad "el detalle dice de dónde viene cada número"
+    para todo r: Recorrido, c: Celda, k: Flotante entre 0 y 9
+        d = PRIMER_DIA + k * UN_DIA
+        m = actualizar(correr(mundo_inicial(), r), Casilla(c, d))
+        figs = dibujar(m)
+        o_algun_texto_incluye(figs, "firme") y o_algun_texto_incluye(figs, "reportada por el supervisor") y
+        o_algun_texto_incluye(figs, "supuesta") y o_algun_texto_incluye(figs, "estudio")
+
+propiedad "una celda con un estudio vencido se marca RE-ESTUDIAR"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todas([re_estudiar(m, c) == alguna([no o_estudio_vigente(m, op) para op en m.operaciones si op.celda == c])
+               para c en celdas()])
+
+propiedad "la marca RE-ESTUDIAR aparece en la pantalla tantas veces como celdas marcadas"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        marcadas = largo([c para c en celdas() si alguna([no o_estudio_vigente(m, op) para op en m.operaciones si op.celda == c])])
+        largo([t para t en textos_en(dibujar(m)) si t == "RE-ESTUDIAR"]) == marcadas
+
+propiedad "el estudio vencido se sigue usando con su tiempo viejo"
+    m = correr(mundo_inicial(), [])
+    vencidas = [op para op en m.operaciones si no o_estudio_vigente(m, op)]
+    largo(vencidas) >= 1 y casi_igual(carga(m, Torneado, 1), o_carga(m, Torneado, 1, verdadero)) y carga(m, Torneado, 1) > 0
+
+# --- Reloj, deshacer y reiniciar
+
+propiedad "el reloj solo avanza, salvo con Deshacer o Reiniciar"
+    para todo r: Recorrido, e: Evento cuando no (e es Deshacer | Reiniciar)
+        m = correr(mundo_inicial(), r)
+        actualizar(m, e).hoy >= m.hoy
+
+propiedad "Avanzar día suma exactamente un día, hasta el último día del horizonte"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        n = actualizar(m, AvanzarDia)
+        si m.hoy < ULTIMO_DIA entonces n.hoy == m.hoy + 1 sino n.hoy == m.hoy
+
+propiedad "el reloj nunca sale del horizonte"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        m.hoy >= PRIMER_DIA y m.hoy <= ULTIMO_DIA
+
+propiedad "solo avanzar, recalcular y registrar mueven el reloj hacia adelante; elegir no cambia los datos"
+    para todo r: Recorrido, c: Celda, d: Flotante entre 1 y 10, p: Texto
+        m = correr(mundo_inicial(), r)
+        a = actualizar(m, Casilla(c, d))
+        b = actualizar(m, ElegirOp(p, c))
+        a.hoy == m.hoy y a.operaciones == m.operaciones y a.pronostico == m.pronostico y a.historial == m.historial y
+        b.hoy == m.hoy y b.operaciones == m.operaciones y b.pronostico == m.pronostico y b.historial == m.historial
+
+propiedad "Deshacer vuelve al estado anterior, con su día"
+    para todo r: Recorrido, e: Evento
+        m = correr(mundo_inicial(), r)
+        n = actualizar(m, e)
+        u = actualizar(n, Deshacer)
+        largo(n.historial) != largo(m.historial) + 1 o
+        (u.hoy == m.hoy y u.operaciones == m.operaciones y u.pronostico == m.pronostico y u.historial == m.historial)
+
+propiedad "cada cambio de datos guarda una foto para Deshacer"
+    para todo r: Recorrido, e: Evento cuando e es AvanzarDia | Recalcular | RegistrarEstudio
+        m = correr(mundo_inicial(), r)
+        n = actualizar(m, e)
+        cambio = n.hoy != m.hoy o n.operaciones != m.operaciones o n.pronostico != m.pronostico
+        no cambio o largo(n.historial) == largo(m.historial) + 1
+
+propiedad "Deshacer sin historial no cambia nada"
+    m = mundo_inicial()
+    actualizar(m, Deshacer) == m
+
+propiedad "Reiniciar vuelve al inicio desde cualquier estado"
+    para todo r: Recorrido
+        actualizar(correr(mundo_inicial(), r), Reiniciar) == mundo_inicial()
+
+# --- Solo Recalcular renueva el pronóstico, solo Registrar estudio renueva un estudio
+
+propiedad "ningún evento salvo Recalcular cambia el pronóstico, y Deshacer o Reiniciar nunca lo hacen más nuevo"
+    para todo r: Recorrido, e: Evento cuando no (e es Recalcular)
+        m = correr(mundo_inicial(), r)
+        n = actualizar(m, e)
+        (e es Deshacer | Reiniciar o n.pronostico == m.pronostico) y
+        todas([a.calculado <= b.calculado para a, b en n.pronostico, m.pronostico])
+
+propiedad "ningún evento salvo Registrar estudio cambia un estudio, y Deshacer o Reiniciar nunca lo hacen más nuevo"
+    para todo r: Recorrido, e: Evento cuando no (e es RegistrarEstudio)
+        m = correr(mundo_inicial(), r)
+        n = actualizar(m, e)
+        (e es Deshacer | Reiniciar o n.operaciones == m.operaciones) y
+        todas([a.estudiado <= b.estudiado para a, b en n.operaciones, m.operaciones])
+
+propiedad "Recalcular renueva todo el pronóstico con fecha de hoy y la tabla"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        n = actualizar(m, Recalcular)
+        no pron_vencido(n) y largo(n.pronostico) == 30 y
+        todas([pr.calculado == m.hoy y casi_igual(pr.piezas aunque vencido, tabla_pron(pr.producto, pr.dia)) para pr en n.pronostico])
+
+propiedad "Registrar estudio renueva solo la operación seleccionada, con el valor de la tabla y fecha de hoy"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todas([
+            o_registro_correcto(m, actualizar(actualizar(m, ElegirOp(op.producto, op.celda)), RegistrarEstudio), op)
+            para op en m.operaciones
+        ])
+
+propiedad "Registrar estudio sin una operación válida elegida no cambia nada"
+    para todo r: Recorrido, p: Texto, c: Celda
+        m = actualizar(correr(mundo_inicial(), r), ElegirOp(p, c))
+        existe = alguna([op.producto == p y op.celda == c para op en m.operaciones])
+        existe o actualizar(m, RegistrarEstudio) == m
+
+# --- Pantalla
+
+propiedad "todo lo que se puede hacer está en la pantalla"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        figs = dibujar(m)
+        o_hay_zona(figs, AvanzarDia) y o_hay_zona(figs, Recalcular) y o_hay_zona(figs, RegistrarEstudio) y
+        o_hay_zona(figs, Deshacer) y o_hay_zona(figs, Reiniciar) y
+        todas([o_hay_zona(figs, Casilla(c, d)) para c en celdas() para d en dias_horizonte()]) y
+        todas([o_hay_zona(figs, ElegirOp(op.producto, op.celda)) para op en m.operaciones])
+
+propiedad "el encabezado dice el día de hoy"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        o_hay_texto(dibujar(m), "Hoy: día " ++ texto(m.hoy))
+
+propiedad "el indicador de sobrecargas cuenta las casillas de hoy en adelante arriba de 1"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        n = largo([1 para c en celdas() para d en dias_horizonte()
+                   si d >= m.hoy y o_carga(m, c, d, verdadero) / o_cap(c) > 1])
+        o_hay_texto(dibujar(m), "Sobrecargas: " ++ texto(n))
+
+propiedad "el indicador de estudios vencidos cuenta los estudios vencidos"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        n = largo([op para op en m.operaciones si no o_estudio_vigente(m, op)])
+        o_hay_texto(dibujar(m), "Estudios vencidos: " ++ texto(n))
+
+propiedad "todas las figuras caben en la pantalla de 1300 por 880"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todas([o_cabe(f) para f en dibujar(m)])
+
+# --- Datos iniciales
+
+propiedad "los datos iniciales son razonables: nada en cero"
+    todas([(op.estandar aunque vencido) > 0 para op en operaciones_iniciales()]) y
+    todas([cd.horas > 0 y cd.eficiencia > 0 y cd.eficiencia <= 1 para cd en celdas_datos()]) y
+    todas([largo([cd para cd en celdas_datos() si cd.celda == c]) == 1 para c en celdas()]) y
+    todas([o.piezas > 0 para o en ordenes()]) y
+    todas([e.minutos > 0 para e en tabla_estudios()])
+
+propiedad "las rutas iniciales son las de la especificación y los tiempos son los de la tabla"
+    ops = operaciones_iniciales()
+    largo(ops) == 8 y
+    todas([alguna([e.producto == op.producto y e.celda == op.celda y e.minutos == (op.estandar aunque vencido) para e en tabla_estudios()]) para op en ops]) y
+    largo([op para op en ops si op.producto == "BR-10"]) == 3 y
+    largo([op para op en ops si op.producto == "BS-22"]) == 3 y
+    largo([op para op en ops si op.producto == "CJ-05"]) == 2 y
+    todas([largo([op para op en ops si op.celda == c]) >= 1 para c en celdas()])
+
+propiedad "algún estudio inicial está vencido o vence dentro del horizonte"
+    alguna([op.estudiado + VIG_ESTUDIO < ULTIMO_DIA para op en operaciones_iniciales()])
+
+propiedad "el pronóstico inicial vale el día 1 y vence a media semana"
+    m = mundo_inicial()
+    n = correr(m, [AvanzarDia, AvanzarDia, AvanzarDia, AvanzarDia, AvanzarDia, AvanzarDia])
+    no pron_vencido(m) y pron_vencido(n)
+
+propiedad "el pronóstico cubre cada producto en cada día del horizonte"
+    m = mundo_inicial()
+    todas([largo([pr para pr en m.pronostico si pr.producto == p y pr.dia == d]) == 1 para p en productos() para d en dias_horizonte()])

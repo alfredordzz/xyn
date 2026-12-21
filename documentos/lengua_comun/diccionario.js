@@ -1,4 +1,4 @@
-// Anexo E. Diccionario de Xyn (edición 9.39). La columna «Alemán» sale de la tabla de traducción del prototipo.
+// Anexo E. Diccionario de Xyn (edición 9.45). La columna «Alemán» sale de la tabla de traducción del prototipo.
 const DIC = [
  [
   "Archivo y declaraciones",
@@ -601,6 +601,20 @@ const DIC = [
     "9.32"
    ],
    [
+    "`efectos: recalcula`",
+    "",
+    "Efecto de recalcular una estimación que vence: renovar un dato `supuesto` sin contarlo.",
+    "`fn recalcular(m: Mundo) -> Mundo`",
+    "9.44"
+   ],
+   [
+    "`recalcula:`",
+    "",
+    "En el anfitrión: los eventos que pueden recalcular una estimación.",
+    "`recalcula: Recalcular`",
+    "9.44"
+   ],
+   [
     "`efectos: regresa`",
     "",
     "Efecto de regresar el día: `como regreso`, volver al inicio o armar el modelo con un día escrito.",
@@ -730,7 +744,7 @@ const DIC = [
 module.exports = function (H) {
 const { c, p, h1, h2, tabla, caja, lista } = H;
 c.push(h1('Anexo E. Diccionario de Xyn'));
-c.push(p('Todas las palabras y formas de Xyn en la edición 9.39, agrupadas por lo que hacen. Es un diccionario bilingüe, como el lenguaje: la columna «Alemán» es la palabra que escribe quien programa en alemán, y sale de la tabla de traducción del prototipo, la misma que lleva un programa de un idioma al otro sin cambiar su árbol. «Igual» quiere decir que el signo no se traduce.'));
+c.push(p('Todas las palabras y formas de Xyn en la edición 9.45, agrupadas por lo que hacen. Es un diccionario bilingüe, como el lenguaje: la columna «Alemán» es la palabra que escribe quien programa en alemán, y sale de la tabla de traducción del prototipo, la misma que lleva un programa de un idioma al otro sin cambiar su árbol. «Igual» quiere decir que el signo no se traduce.'));
 c.push(p('La columna «Desde» dice en qué edición entró cada forma, según la bitácora del anexo D. «Base» es el núcleo del diseño, anterior a las herramientas; «antes de 9.5» son las formas que trajeron el juego de Pong y el planeador, que ya estaban cuando se midió el planeador en el ensayo 2; «9.16 o antes» son las que ya estaban en la primera edición del repositorio sin que la bitácora registre cuándo entraron.'));
 c.push(...caja('nota', ['Las palabras van sin acento en el código (`segun`, `anfitrion`, `dias`) para que cualquier teclado las escriba; en alemán sí llevan sus letras propias (`gemäß`, `länge`). Los nombres de varias palabras se unen con guion bajo (`menor_de`). Las palabras clave contextuales, `y`, `o`, `si` y `no`, también pueden ser nombres, porque la inicial de una orden chocaba con la disyunción.'], 'Cómo leer el diccionario'));
 for (const [grupo, filas] of DIC) {

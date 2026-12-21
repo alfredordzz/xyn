@@ -1,0 +1,92 @@
+"""Pruebas del compilador por etapas: python3 -m unittest pruebas/test_compilador.py
+
+Revisan que las seis herramientas compilen, que cada trampa guardada dé el código de error que le toca,
+que la línea de comandos salga con el código correcto y que la revisión en paralelo no dependa del reparto."""
+import os, sys, glob, subprocess, unittest
+RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, RAIZ); sys.path.insert(0, os.path.join(RAIZ, 'prototipo'))
+import compilador as X
+import xyn
+
+HERRAMIENTAS = ['planeador', 'liberacion', 'mrp', 'gemelo_rines', 'pronostico_demanda', 'datos_maestros']
+
+# trampa guardada -> código que tiene que aparecer entre sus errores
+TRAMPAS = {
+    'edicion932/E01_cancelar_guarda.xyn': 'XE02',
+    'edicion932/E04_esconder_la_marca.xyn': 'XE01',
+    'edicion932/E07_permiso_a_evento_que_no_existe.xyn': 'XE02',
+    'edicion934/F01_suma_dos_fechas.xyn': 'XF01',
+    'edicion934/F03_escala_una_fecha.xyn': 'XF01',
+    'edicion935/intentos/R49_liberacion.xyn': 'XE03',
+    'edicion936/G01_motores_como_piezas.xyn': 'XU02',
+    'edicion936/G02_barra_con_piezas.xyn': 'XU02',
+    'edicion938/H01_minutos_por_60.xyn': 'XU01',
+    'edicion938/H03_convertir_sin_conversion.xyn': 'XU03',
+    'edicion938/H04_literal_con_otra_unidad.xyn': 'XU01',
+}
+
+
+def codigos(ruta):
+    try:
+        X.compilar(open(ruta).read())
+        return set()
+    except X.ErrorCompilacion as e:
+        return {d.codigo for d in X.diagnosticos(e)}
+
+
+class Herramientas(unittest.TestCase):
+    def test_compilan(self):
+        for h in HERRAMIENTAS:
+            with self.subTest(h):
+                X.compilar(open(os.path.join(RAIZ, 'herramientas', h + '.xyn')).read())
+
+    def test_mismo_compilador_por_los_dos_caminos(self):
+        # `import xyn` y `import compilador` son el mismo compilador
+        self.assertIs(xyn.compilar, X.compilar)
+        self.assertIs(xyn.Verificador, X.Verificador)
+
+
+class Diagnosticos(unittest.TestCase):
+    def test_codigos_de_las_trampas(self):
+        for archivo, codigo in TRAMPAS.items():
+            with self.subTest(archivo):
+                self.assertIn(codigo, codigos(os.path.join(RAIZ, 'experimentos', archivo)))
+
+    def test_marca_debajo_del_nombre(self):
+        fuente = open(os.path.join(RAIZ, 'experimentos', 'edicion936', 'G01_motores_como_piezas.xyn')).read()
+        try:
+            X.compilar(fuente); self.fail('debía no compilar')
+        except X.ErrorCompilacion as e:
+            texto = X.diagnosticos(e)[0].texto(fuente)
+        self.assertIn('^^', texto)
+        self.assertIn('XU02', texto)
+
+    def test_explicar(self):
+        for c, *_ in X.CODIGOS:
+            self.assertTrue(X.explicar(c).startswith(c))
+
+
+class LineaDeComandos(unittest.TestCase):
+    def correr(self, *args):
+        return subprocess.run([os.path.join(RAIZ, 'xync'), *args], capture_output=True, text=True)
+
+    def test_error_sale_con_1(self):
+        r = self.correr('revisar', os.path.join(RAIZ, 'experimentos', 'edicion938', 'H01_minutos_por_60.xyn'))
+        self.assertEqual(r.returncode, 1); self.assertIn('XU01', r.stdout)
+
+    def test_herramienta_sale_con_0(self):
+        r = self.correr('revisar', os.path.join(RAIZ, 'herramientas', 'gemelo_rines.xyn'))
+        self.assertEqual(r.returncode, 0, r.stdout); self.assertIn('52 de 52', r.stdout)
+
+
+class Paralelo(unittest.TestCase):
+    def test_el_reparto_no_cambia_el_resultado(self):
+        import verificar_js
+        fuente = open(os.path.join(RAIZ, 'herramientas', 'planeador.xyn')).read()
+        uno, _, _ = verificar_js.revisar(fuente, casos=60, trabajos=1)
+        dos, _, _ = verificar_js.revisar(fuente, casos=60, trabajos=3)
+        self.assertEqual(uno, dos)
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -3,8 +3,9 @@
     python3 regresion.py arboles       todo programa válido antes debe dar el mismo árbol ahora
     python3 regresion.py propiedades   toda propiedad debe dar el mismo resultado (200 casos cada una)
 
-La versión anterior es pruebas/anterior/xyn_anterior.py. Antes de cambiar el lenguaje,
-copia prototipo/xyn.py ahí."""
+La versión anterior es la carpeta pruebas/anterior/compilador/ (desde la edición 9.39, el compilador
+vive en compilador/, una etapa por archivo), o, si no existe, pruebas/anterior/xyn_anterior.py.
+Antes de cambiar el lenguaje, copia compilador/ en pruebas/anterior/compilador/."""
 import sys, os, glob, importlib.util, multiprocessing as mp
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ANTERIOR = os.path.join(RAIZ, 'pruebas', 'anterior', 'xyn_anterior.py')
@@ -13,8 +14,16 @@ NUEVO = os.path.join(RAIZ, 'prototipo', 'xyn.py')
 FUERA_ARBOLES = ('__pruebas__',)
 FUERA_PROPIEDADES = FUERA_ARBOLES + ('__mut__', 'exp11__', 'exp13__', 'exp15__', 'exp16__', 'exp17__', 'exp18__')
 
+ANTERIOR_PAQUETE = os.path.join(RAIZ, 'pruebas', 'anterior', 'compilador')
+if os.path.isdir(ANTERIOR_PAQUETE):
+    ANTERIOR = os.path.join(ANTERIOR_PAQUETE, '__init__.py')
+
 def cargar(ruta, nombre):
-    spec = importlib.util.spec_from_file_location(nombre, ruta)
+    if ruta.endswith('__init__.py'):
+        # una copia del compilador por etapas, cargada con otro nombre para que no se mezcle con el actual
+        spec = importlib.util.spec_from_file_location(nombre, ruta, submodule_search_locations=[os.path.dirname(ruta)])
+    else:
+        spec = importlib.util.spec_from_file_location(nombre, ruta)
     m = importlib.util.module_from_spec(spec); sys.modules[nombre] = m; spec.loader.exec_module(m); return m
 
 def programas(fuera):
@@ -47,8 +56,13 @@ def arboles():
     print(f'válidos en la versión anterior: {validos}; siguen compilando: {validos - rotos}; cambian de árbol: {cambian}; '
           f'rechazados antes y aceptados ahora: {rescatados}')
 
+_cargados = {}
+
 def una(f):
-    ANT = cargar(ANTERIOR, 'xa'); NUE = cargar(NUEVO, 'xn')
+    # cada proceso carga las dos versiones una sola vez, no una por programa
+    if not _cargados:
+        _cargados['a'] = cargar(ANTERIOR, 'xa'); _cargados['n'] = cargar(NUEVO, 'xn')
+    ANT, NUE = _cargados['a'], _cargados['n']
     src = open(f).read(); loc = 'de' if f.endswith('_de.xyn') else 'es'
     try:
         d = ANT.compilar(src, loc)[0]
@@ -65,7 +79,7 @@ def una(f):
 
 def propiedades():
     n = dif = props = 0
-    with mp.Pool(2) as p:
+    with mp.Pool(os.cpu_count() or 2) as p:
         for r in p.imap_unordered(una, programas(FUERA_PROPIEDADES)):
             if not r:
                 continue

@@ -213,7 +213,29 @@ class P:
         decl = []
         self.saltar_nl()
         while not self.es('EOF'):
-            if self.ver()[0] == 'name' and self.ver()[1] == 'unidad' and self.ver(1)[0] == 'name':
+            if (self.ver()[0] == 'name' and self.ver()[1] == 'unidad' and self.ver(1)[0] == 'name'
+                    and self.ver(2)[0] == 'op' and self.ver(2)[1] == '='):
+                # «unidad semanas = 5 dias»: una unidad que se convierte en otra con un factor fijo
+                n = self.ver()[2]; self.i += 1
+                nueva = self.tomar('name')[1]; self.tomar('op', '=')
+                factor = self.tomar('num')[1]
+                base_u = self.tomar('name')[1]
+                if base_u not in getattr(self, 'unidades', set()):
+                    raise ErrorCompilacion(f'línea {n}: «{nueva} = {factor} {base_u}» convierte a «{base_u}», que no se ha declarado: declara primero «unidad {base_u}»')
+                self.tomar('NL')
+                self.unidades = set(self.unidades) | {nueva}
+                self.conversiones = dict(getattr(self, 'conversiones', {}))
+                f = float(factor)
+                # también hacia lo que «base_u» ya sabía convertir: h = 60 min y min = 60 s dan h = 3600 s
+                for (o, d), g in list(self.conversiones.items()):
+                    if o == base_u and d != nueva:
+                        self.conversiones[(nueva, d)] = f * g
+                        self.conversiones[(d, nueva)] = 1 / (f * g)
+                self.conversiones[(nueva, base_u)] = f
+                self.conversiones[(base_u, nueva)] = 1 / f
+                decl.append(('unidades', (nueva,), n))
+                decl.append(('conversion', nueva, float(factor), base_u, n))
+            elif self.ver()[0] == 'name' and self.ver()[1] == 'unidad' and self.ver(1)[0] == 'name':
                 n = self.ver()[2]; self.i += 1
                 nombres = [self.tomar('name')[1]]
                 while self.es('op', ','):
@@ -374,7 +396,9 @@ class P:
             # «demanda: Flotante vale 30 dias desde calculada»: el dato vence a los 30 días de su fecha
             if self.ver()[0] == 'name' and self.ver()[1] == 'vale':
                 n = self.ver()[2]; self.i += 1
+                self.sin_unidad_literal = True
                 dias = self.suma()
+                self.sin_unidad_literal = False
                 if not (self.ver()[0] == 'name' and self.ver()[1] == 'dias'):
                     raise ErrorCompilacion(f'línea {n}: la vigencia se escribe «vale 30 dias desde fecha»')
                 self.i += 1
@@ -609,7 +633,7 @@ class P:
         self.tomar('DEDENT')
         if hoy is not None:
             if e[0] != 'campo':
-                raise ErrorCompilacion(f'línea {n}: «segun ... al» abre un campo con vigencia, como «segun m.demanda al hoy»')
+                raise ErrorCompilacion(f'línea {n}: «segun ... al» abre un campo con vigencia, como «segun m.demanda al HOY» o «segun e.a_mano al m.hoy»')
             ramas = {}
             for pat, cuerpo in casos:
                 if pat[0] == 'ctorx' and pat[1] in ('Vigente', 'Vencido'):
@@ -804,6 +828,24 @@ class P:
                     and self.ver(1)[1] in ('medido', 'reportado', 'supuesto', 'regreso')):
                 # «l.reportada como medido»: cambia el origen de un número a la vista (al recibir y contar)
                 self.i += 2; e = ('como', e, self.t[self.i - 1][1], n)
+            elif (self.es('name', 'como') and self.ver(1)[0] == 'name'
+                    and self.ver(1)[1] in getattr(self, 'unidades', ())):
+                # «plazo como dias»: convierte con el factor declarado; se escribe como una multiplicación
+                destino = self.ver(1)[1]; self.i += 2
+                convs = getattr(self, 'conversiones', {})
+                origenes_u = sorted(o for (o, d) in convs if d == destino)
+                if self.es('name', 'desde') and self.ver(1)[0] == 'name':
+                    origenes_u = [self.ver(1)[1]]; self.i += 2
+                if not origenes_u:
+                    raise ErrorCompilacion(f'línea {n}: «como {destino}» convierte con un factor declarado, y nada se convierte a {destino}: '
+                                           f'declara la conversión desde la unidad del número, por ejemplo «unidad h = 60 min» antes de «como min»')
+                if len(origenes_u) == 1:
+                    # se escribe como una multiplicación por el factor, con su unidad: semanas por dias/semanas da dias
+                    desde = origenes_u[0]
+                    e = ('bin', '*', e, ('num', repr(convs[(desde, destino)]), u_norm([destino], [desde])), n)
+                else:
+                    # varias unidades se convierten a esta: el factor sale de la unidad del número, al revisar unidades
+                    e = ('convierte', e, destino, n)
             elif self.es('op', '['):
                 raise ErrorCompilacion(f'línea {n}: Xyn no tiene índices de lista (xs[i]); usa ultimos(xs, n), largo, suma o un recorrido [... para x en xs]')
             else:
@@ -824,7 +866,10 @@ class P:
             b = self.expr()
             return ('si', cond, a, b, n)
         if tk[0] == 'num':
-            self.i += 1; return ('num', tk[1])
+            self.i += 1
+            u = self.unidad_opcional() if not getattr(self, 'sin_unidad_literal', False) else None
+            # «7 dias», «20 tarimas»: un número escrito con su unidad
+            return ('num', tk[1], u) if u is not None else ('num', tk[1])
         if tk[0] == 'str':
             self.i += 1; return ('str', tk[1][1:-1])
         if self.es('kw', 'verdadero') or self.es('kw', 'falso'):
@@ -921,6 +966,10 @@ class P:
                 self.tomar('op', ')')
                 return ('llamada', tk[1], tuple(args), n)
             return ('var', tk[1], n)
+        if tk[0] == 'kw' and tk[1] == 'segun':
+            raise ErrorCompilacion(f'línea {n}: un «segun» no puede ir dentro de otra expresión (entre paréntesis, en una suma o como argumento): dale un nombre en su propio renglón (x = segun ...) o ponlo en una función')
+        if tk[0] == 'kw' and tk[1] == 'fn':
+            raise ErrorCompilacion(f'línea {n}: Xyn no tiene funciones como valor ni lambdas: escribe una función con nombre y llámala')
         if tk[0] == 'kw':
             raise ErrorCompilacion(f'línea {n}: «{tk[1]}» es palabra reservada y no puede usarse aquí como nombre; usa otro nombre')
         raise ErrorCompilacion(f'línea {n}: expresión inesperada {tk[1] or tk[0]!r}')
@@ -1139,7 +1188,23 @@ class Verificador:
                         hoy = hoy[2]
                     es_reloj = hoy[0] == 'campo' and len(hoy) < 5 and hoy[2] in self.relojes and hoy[1][:1] == ('var',)
                     if not (es_reloj or (hoy[0] == 'var' and hoy[1] in self.consts and hoy[1] not in locales)):
-                        self.err(x[6], 'la fecha de «segun ... al» tiene que ser una constante del programa (como HOY) o un campo declarado «reloj» (como m.hoy), y ningún nombre local puede taparla: con otra fecha cualquier dato pasaría por vigente')
+                        # decir cuál de las tres cosas falló, no las tres juntas
+                        h0 = x[3]
+                        if h0[0] == 'bin' and h0[1] in ('+', '-'):
+                            sumado = texto_expr(h0[3])
+                            if h0[1] == '-' or (h0[3][0] == 'num' and float(h0[3][1]) < 0) or (h0[3][0] == 'var' and h0[3][1] in self.const_neg):
+                                msg = f'«al» solo pregunta por hoy o por un día que viene: restar o sumar un número negativo ({sumado}) haría pasar por vigente un dato vencido'
+                            elif h0[3][0] == 'var' and h0[3][1] in locales:
+                                msg = f'«al» suma al reloj «{sumado}», que es un nombre local: escribe el número o una constante del programa, para que se vea que no es negativo'
+                            else:
+                                msg = f'«al» suma al reloj «{sumado}»: solo se puede sumar un número escrito o una constante del programa que no sean negativos'
+                        elif hoy[0] == 'var' and hoy[1] in locales:
+                            msg = f'«al {hoy[1]}» usa un nombre local: abre el dato con el reloj del modelo (como m.hoy) o con una constante del programa, como HOY'
+                        elif hoy[0] == 'llamada':
+                            msg = f'«al» lee la fecha de una llamada ({texto_expr(hoy)}): lee el reloj del modelo que llega como parámetro, como m.hoy'
+                        else:
+                            msg = 'la fecha de «segun ... al» tiene que ser una constante del programa (como HOY) o un campo declarado «reloj» (como m.hoy): con otra fecha cualquier dato pasaría por vigente'
+                        self.err(x[6], msg)
 
     def err(self, n, msg):
         self.errores.append(f'línea {n}: {msg}')
@@ -1205,7 +1270,8 @@ class Verificador:
         for n, msg in analizar_origenes(decl, self.vig, self.reg_de):
             self.err(n, msg)
         self.revisar_marcas(decl)
-        for n, msg in analizar_unidades(decl, self.reg_de, self.solo_pruebas):
+        self.conversiones_resueltas = {}
+        for n, msg in analizar_unidades(decl, self.reg_de, self.solo_pruebas, self.conversiones_resueltas):
             self.err(n, msg)
         if self.errores:
             raise ErrorCompilacion('\n'.join(self.errores))
@@ -1394,6 +1460,11 @@ class Verificador:
         if k in ('ok', 'error'):
             t, ef = self.expr(e[1], env, ret)
             return (('Resultado', t, COMODIN) if k == 'ok' else ('Resultado', COMODIN, t)), ef
+        if k == 'convierte':
+            t, ef = self.expr(e[1], env, ret)
+            if not self.numerico(t):
+                self.err(e[3], f'«como {e[2]}» convierte un número, y esto es {nombre_tipo(t)}')
+            return t, ef
         if k == 'como':
             t, ef = self.expr(e[1], env, ret)
             if not self.numerico(t):
@@ -1608,7 +1679,7 @@ class Verificador:
                 return COMODIN, ef
             self.reg_de[id(e)] = t[0]
             if e[2] in self.vig and self.vig[e[2]][0] == t[0] and len(e) < 5:
-                self.err(e[3], f'«{e[2]}» de {t[0]} vale {texto_expr(self.vig[e[2]][1])} días desde «{self.vig[e[2]][2]}»: ábrelo con «segun x.{e[2]} al hoy», con los casos Vigente(d) y Vencido(d, dias), o léelo a la vista con «x.{e[2]} aunque vencido»')
+                self.err(e[3], f'«{e[2]}» de {t[0]} vale {texto_expr(self.vig[e[2]][1])} días desde «{self.vig[e[2]][2]}»: ábrelo con «segun x.{e[2]} al HOY» (o con el reloj, «al m.hoy»), con los casos Vigente(d) y Vencido(d, dias), o léelo a la vista con «x.{e[2]} aunque vencido»')
             return self.registros[t[0]][e[2]], ef
         if k == 'con':
             t, ef = self.expr(e[1], env, ret)
@@ -2201,7 +2272,7 @@ class Interprete:
 def texto_expr(e):
     k = e[0]
     if k == 'num':
-        return e[1]
+        return e[1] + (' ' + u_texto(e[2]) if len(e) > 2 else '')
     if k == 'var':
         return e[1]
     if k == 'bin':
@@ -2719,17 +2790,26 @@ def nombres_patron(p):
     return out
 
 
-def analizar_unidades(decl, reg_de, solo_pruebas=frozenset()):
+def analizar_unidades(decl, reg_de, solo_pruebas=frozenset(), resueltas=None):
     """Revisa que no se sumen, comparen ni guarden números de unidades distintas (piezas con días, por ejemplo).
     Un número sin unidad declarada no se revisa: las unidades se pueden ir poniendo de a poco."""
     errores = []
+    resueltas = {} if resueltas is None else resueltas
     ucampos = {(d[1], cn): u for d in decl if d[0] == 'unidad_campos' for cn, u in d[2]}
     uctor = {(c, i): u for d in decl if d[0] == 'unidad_ctor' for c, i, u in d[2]}
     ufn = {d[1]: (dict(d[2]), d[3]) for d in decl if d[0] == 'unidad_fn'}
     uconst = {d[1]: d[2] for d in decl if d[0] == 'unidad_const'}
-    if not (ucampos or uctor or ufn or uconst):
+    if not (ucampos or uctor or ufn or uconst or any(d[0] == 'conversion' for d in decl)):
         return []
     fns = {d[1]: d for d in decl if d[0] == 'fn'}
+    convs = {}
+    for d in decl:
+        if d[0] == 'conversion':
+            _, nueva, f, base_u, _ = d
+            for (o, dd), g in list(convs.items()):
+                if o == base_u and dd != nueva:
+                    convs[(nueva, dd)] = f * g; convs[(dd, nueva)] = 1 / (f * g)
+            convs[(nueva, base_u)] = f; convs[(base_u, nueva)] = 1 / f
     unidades_decl = {u for d in decl if d[0] == 'unidades' for u in d[1]}
     ctores_figura = {c for d in decl if d[0] == 'tipo' and d[1] == 'Figura' for c in d[2]}
     vig = {}
@@ -2745,7 +2825,12 @@ def analizar_unidades(decl, reg_de, solo_pruebas=frozenset()):
         return isinstance(u, tuple)
     def juntar(a, b, n, que):
         if conocida(a) and conocida(b) and a != b:
-            err(n, f'{que} {u_texto(a)} con {u_texto(b)}: las unidades no coinciden')
+            if a == () or b == ():
+                otra = u_texto(b if a == () else a)
+                err(n, f'{que} un número sin unidad con {otra}: ponle unidad al número (por ejemplo, «7 {otra}»), '
+                       f'o, si es una posición o una proporción, divide lo que está en {otra} entre una cantidad de la misma unidad')
+            else:
+                err(n, f'{que} {u_texto(a)} con {u_texto(b)}: las unidades no coinciden')
             return a
         if conocida(a):
             return a
@@ -2789,7 +2874,17 @@ def analizar_unidades(decl, reg_de, solo_pruebas=frozenset()):
                 uni(x, env)
             return None
         if k == 'num':
-            return 'LIT'
+            return e[2] if len(e) > 2 else 'LIT'
+        if k == 'convierte':
+            u = uni(e[1], env); destino = e[2]
+            if conocida(u) and len(u) == 1 and u[0][1] == 1 and (u[0][0], destino) in convs:
+                resueltas[id(e)] = (convs[(u[0][0], destino)], u[0][0])
+                return ((destino, 1),)
+            if conocida(u):
+                err(e[3], f'«como {destino}» no sabe convertir {u_texto(u)} a {destino}: declara la conversión, o revisa la unidad del número')
+            else:
+                err(e[3], f'«como {destino}» no sabe de qué unidad convierte: el número no tiene unidad conocida; escribe «como {destino} desde ...»')
+            return ((destino, 1),)
         if k in ('str', 'bool'):
             return None
         if k == 'var':
@@ -3414,7 +3509,21 @@ def compilar(fuente, locale='es'):
     texto_preludio = PRELUDIO.replace('N,', num + ',').replace('N)', num + ')').replace('EVENTO', evento)
     preludio = P(tokenizar(texto_preludio, 'es')).programa()
     decl = [('numeros', numeros)] + preludio + modulo
-    revisadas = Verificador(decl, registro).verificar(decl)
+    v = Verificador(decl, registro)
+    revisadas = v.verificar(decl)
+    resueltas = getattr(v, 'conversiones_resueltas', {})
+    if resueltas:
+        # «x como s» con varias conversiones posibles: ya se sabe de qué unidad viene; se vuelve una multiplicación
+        def reescribe(e):
+            if isinstance(e, tuple):
+                if e[:1] == ('convierte',) and id(e) in resueltas:
+                    f, desde = resueltas[id(e)]
+                    return ('bin', '*', reescribe(e[1]), ('num', repr(f), u_norm([e[2]], [desde])), e[3])
+                return tuple(reescribe(x) for x in e)
+            if isinstance(e, list):
+                return [reescribe(x) for x in e]
+            return e
+        decl = [reescribe(d) for d in decl]
     return decl, registro, revisadas
 
 

@@ -1,0 +1,129 @@
+# numeros: flotante
+
+# Prueba de la edición 9.53: registros y casos en WebAssembly.
+# Cada función se llama en el intérprete y en WebAssembly con argumentos al azar,
+# y los resultados tienen que ser iguales bit a bit, campo por campo.
+# Todos los datos son inventados.
+
+tipo Punto = { x: Flotante, y: Flotante }
+
+tipo Caja = { esquina: Punto, ancho: Flotante, alto: Flotante, llena: Bool }
+
+tipo Forma =
+    | Nada
+    | Marca(Punto)
+    | Rect(Punto, Flotante, Flotante)
+    | Grupo(Forma, Forma)
+
+tipo Paso =
+    | Quieto
+    | Mover(Flotante, Flotante)
+    | Escalar(Flotante)
+
+constante ORIGEN: Punto = Punto { x: 0, y: 0 }
+constante UNIDAD: Forma = Rect(ORIGEN, 1, 1)
+
+fn punto(x: Flotante, y: Flotante) -> Punto
+    efectos: ninguno
+=
+    Punto { x: x, y: y }
+
+fn sumar(a: Punto, b: Punto) -> Punto
+    efectos: ninguno
+=
+    Punto { x: a.x + b.x, y: a.y + b.y }
+
+fn mismo_punto(a: Punto, b: Punto) -> Bool
+    efectos: ninguno
+=
+    a == b
+
+fn distinta_caja(a: Caja, b: Caja) -> Bool
+    efectos: ninguno
+=
+    a != b
+
+fn misma_forma(a: Forma, b: Forma) -> Bool
+    efectos: ninguno
+=
+    a == b
+
+fn es_origen(p: Punto) -> Bool
+    efectos: ninguno
+=
+    p == ORIGEN
+
+fn mover_caja(c: Caja, dx: Flotante) -> Caja
+    efectos: ninguno
+=
+    c con { esquina: c.esquina con { x: c.esquina.x + dx }, llena: no c.llena }
+
+fn area(f: Forma) -> Flotante
+    efectos: ninguno
+=
+    segun f
+        Nada -> 0
+        Marca(_) -> 0
+        Rect(_, a, h) -> a * h
+        Grupo(a, b) -> area(a) + area(b)
+
+fn esquina_x(f: Forma) -> Flotante
+    efectos: ninguno
+=
+    segun f
+        Rect(p, _, _) -> p.x
+        Marca(p) -> p.x
+        Grupo(Rect(_, _, _), Marca(_)) -> 2
+        Grupo(Nada, Nada) -> -1
+        Grupo(_, _) -> 0
+        Nada -> 0
+
+fn aplicar(p: Paso, f: Forma) -> Forma
+    efectos: ninguno
+=
+    segun p
+        Quieto -> f
+        Mover(dx, dy) ->
+            segun f
+                Marca(q) -> Marca(sumar(q, punto(dx, dy)))
+                Rect(q, a, h) -> Rect(sumar(q, punto(dx, dy)), a, h)
+                Grupo(a, b) -> Grupo(aplicar(p, a), aplicar(p, b))
+                Nada -> Nada
+        Escalar(k) ->
+            segun f
+                Rect(q, a, h) -> Rect(q, a * k, h * k)
+                Grupo(a, b) -> Grupo(aplicar(p, a), aplicar(p, b))
+                Marca(q) -> Marca(q)
+                Nada -> Nada
+
+fn tiene_datos(f: Forma) -> Bool
+    efectos: ninguno
+=
+    f es Marca | Rect | Grupo
+
+fn cero_o_nada(p: Paso) -> Bool
+    efectos: ninguno
+=
+    segun p
+        Quieto | Escalar(0) -> verdadero
+        Mover(0, 0) -> verdadero
+        Mover(_, _) -> falso
+        Escalar(_) -> falso
+
+fn caja_de(f: Forma) -> Caja
+    efectos: ninguno
+=
+    segun f
+        Rect(p, a, h) -> Caja { esquina: p, ancho: a, alto: h, llena: a * h > 0 }
+        Nada | Marca(_) | Grupo(_, _) -> Caja { esquina: ORIGEN, ancho: 0, alto: 0, llena: falso }
+
+fn unidad_movida(dx: Flotante) -> Forma
+    efectos: ninguno
+=
+    aplicar(Mover(dx, dx), UNIDAD)
+
+fn x_positiva(p: Punto) -> Flotante
+    requiere: p.x >= 0
+    efectos: ninguno
+=
+    p.x

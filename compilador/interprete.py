@@ -49,7 +49,10 @@ def fmt(v):
 
 
 def _clave(a):
-    if a is None or isinstance(a, (str, float, int, bool, Decimal)):
+    if isinstance(a, float):
+        # 0 y -0 son iguales con ==, pero no son el mismo argumento: 1 / -0 es -infinito
+        return (float, a, math.copysign(1.0, a))
+    if a is None or isinstance(a, (str, int, bool, Decimal)):
         return (type(a), a)
     if isinstance(a, Ctor) and not a.args:
         return ('C', a.nombre)
@@ -57,6 +60,23 @@ def _clave(a):
         # una lista se reconoce por sus elementos: así «resto» en un patrón [x, ...resto] también se recuerda
         return ('L',) + tuple(_clave(x) for x in a)
     return ('id', id(a))
+
+
+def _igual(a, b):
+    """«==» como __igual en JavaScript: el mismo registro, caso o lista es igual a sí mismo; si no, se
+    compara parte por parte, y un NaN nunca es igual a otro (Python, dentro de un diccionario o una
+    tupla, da por igual un número que es el mismo objeto, aunque sea NaN)."""
+    if a is b and not isinstance(a, float):
+        return True
+    if isinstance(a, dict) and isinstance(b, dict):
+        return a.keys() == b.keys() and all(_igual(a[k], b[k]) for k in a)
+    if isinstance(a, Ctor) and isinstance(b, Ctor):
+        return a.nombre == b.nombre and len(a.args) == len(b.args) and all(map(_igual, a.args, b.args))
+    if isinstance(a, list) and isinstance(b, list):
+        return len(a) == len(b) and all(map(_igual, a, b))
+    if isinstance(a, Res) and isinstance(b, Res):
+        return a.ok == b.ok and _igual(a.valor, b.valor)
+    return a == b
 
 
 def _como_js(x, f, signo=None):
@@ -230,7 +250,7 @@ class Interprete:
                 return self.ev(e[2], env) or self.ev(e[3], env)
             a, b = self.ev(e[2], env), self.ev(e[3], env)
             return {'+': lambda: a + b, '-': lambda: a - b, '*': lambda: a * b, '/': lambda: dividir(a, b),
-                    '++': lambda: a + b, '==': lambda: a == b, '!=': lambda: a != b,
+                    '++': lambda: a + b, '==': lambda: _igual(a, b), '!=': lambda: not _igual(a, b),
                     '<': lambda: a < b, '<=': lambda: a <= b, '>': lambda: a > b, '>=': lambda: a >= b}[op]()
         if k == 'lista':
             return [self.ev(x, env) for x in e[1]]

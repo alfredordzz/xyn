@@ -9,7 +9,7 @@ Cómo funciona:
 4. Si algo falla, Python repite ese caso en el intérprete. Si el intérprete también falla, simplifica el
    contraejemplo como siempre; si no, reporta que el intérprete y el navegador no coinciden.
 """
-import json, os, random, subprocess, sys, tempfile, time
+import decimal, json, os, random, subprocess, sys, tempfile, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import xyn, xyn_js
 
@@ -75,18 +75,19 @@ fs.writeFileSync(process.argv[3], JSON.stringify({ resultados: salida, ms: Date.
 '''
 
 
-def plano(v):
-    if isinstance(v, xyn.Ctor):
-        return v.nombre if not v.args else {'c': v.nombre, 'a': [plano(x) for x in v.args]}
+def plano(v, M=None):
+    M = M or xyn  # el compilador cuyos valores se pasan; la regresión usa también el anterior
+    if isinstance(v, M.Ctor):
+        return v.nombre if not v.args else {'c': v.nombre, 'a': [plano(x, M) for x in v.args]}
     if isinstance(v, list):
-        return [plano(x) for x in v]
+        return [plano(x, M) for x in v]
     if isinstance(v, dict):
-        return {k: plano(x) for k, x in v.items()}
-    if isinstance(v, xyn.Res):
-        return {'ok': v.ok, 'v': plano(v.valor)}
+        return {k: plano(x, M) for k, x in v.items()}
+    if isinstance(v, M.Res):
+        return {'ok': v.ok, 'v': plano(v.valor, M)}
     if isinstance(v, bool):
         return v
-    if isinstance(v, (int, float)):
+    if isinstance(v, (int, float, decimal.Decimal)):
         return float(v)
     return v
 
@@ -115,11 +116,14 @@ def desplano(v, t, gen):
     return v
 
 
-def revisar(fuente, casos=300, semilla=2026, locale='es', trabajos=None):
-    decl = xyn.compilar(fuente, locale)[0]
-    js = xyn_js.compilar_js(decl, propiedades=True)
+def correr_en_node(decl, casos=300, semilla=2026, trabajos=None, M=None, J=None, forzar_flotante=False):
+    """Corre las propiedades de un árbol en Node y regresa (props, resultados, ms, segundos, gen).
+    M y J son el compilador y el traductor a usar; por omisión, los actuales. La regresión los cambia
+    por los de la versión anterior."""
+    M = M or xyn; J = J or xyn_js
+    js = J.compilar_js(decl, propiedades=True, **({'forzar_flotante': True} if forzar_flotante else {}))
     rng = random.Random(semilla)
-    gen = xyn.Generador(decl, rng)
+    gen = M.Generador(decl, rng)
     props = [d for d in decl if d[0] == 'propiedad']
     plan = []
     for d in props:
@@ -135,7 +139,7 @@ def revisar(fuente, casos=300, semilla=2026, locale='es', trabajos=None):
         valores = []
         for _ in range(casos):
             gen.nuevo_caso()
-            valores.append([None if t == ('Recorrido',) else plano(gen.valor(t)) for v, t in vars_])
+            valores.append([None if t == ('Recorrido',) else plano(gen.valor(t), M) for v, t in vars_])
         plan.append({'vars': vs, 'valores': valores})
     # las propiedades se reparten entre varios procesos de node, uno por núcleo
     trabajos = max(1, min(trabajos or os.cpu_count() or 1, len(props) or 1))
@@ -161,6 +165,12 @@ def revisar(fuente, casos=300, semilla=2026, locale='es', trabajos=None):
                 partes[x['k']] = x
         res = {'resultados': [partes[k] for k in range(len(props))], 'ms': ms}
         segundos_node = time.time() - t0
+    return props, res, segundos_node, gen
+
+
+def revisar(fuente, casos=300, semilla=2026, locale='es', trabajos=None):
+    decl = xyn.compilar(fuente, locale)[0]
+    props, res, segundos_node, gen = correr_en_node(decl, casos, semilla, trabajos)
     it = xyn.Interprete(decl, [])
     gen.it = it
     out = []

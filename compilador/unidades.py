@@ -75,6 +75,9 @@ def donde(e, n=None):
 def analizar_unidades(decl, reg_de, solo_pruebas=frozenset(), resueltas=None):
     """Revisa que no se sumen, comparen ni guarden números de unidades distintas (piezas con días, por ejemplo).
     Un número sin unidad declarada no se revisa: las unidades se pueden ir poniendo de a poco."""
+    # la unidad del tiempo: «dias», o la de las vigencias («vale 2 h desde contado»); fecha menos fecha da esa unidad
+    tiempo = next((d[1] for d in decl if d[0] == 'tiempo'), None)
+    DIAS = ((tiempo, 1),) if tiempo else (('dias', 1),)
     errores = []
     literales = []   # «entrega: 1» sin unidad: se reportan al final, después de los errores de fondo
     PROPIEDAD = '<propiedad>'
@@ -309,17 +312,21 @@ def analizar_unidades(decl, reg_de, solo_pruebas=frozenset(), resueltas=None):
                 # una fecha más días es una fecha; fecha menos fecha son días; dos fechas no se suman
                 durac = lambda x: x in (DIAS, 'LIT', None)
                 if op == '+' and a == FECHA and b == FECHA:
-                    err(donde(e, e[4]), 'suma dos fechas: a una fecha se le suman días, no otra fecha')
+                    err(donde(e, e[4]), f'suma dos fechas: a una fecha se le suman {u_texto(DIAS)}, no otra fecha')
                     return FECHA
                 if op == '-' and a == FECHA and b == FECHA:
                     return DIAS
                 if (a == FECHA and durac(b)) or (op == '+' and b == FECHA and durac(a)):
                     return FECHA
                 if op == '-' and b == FECHA:
-                    err(donde(e, e[4]), f'resta una fecha a {u_texto(a)}: se restan fechas entre sí, o días a una fecha')
+                    if a == () or not conocida(a):
+                        err(donde(e, e[4]), f'resta una fecha a un número sin unidad: si ese número es un momento, como la hora del modelo o la de un conteo, márcalo «Flotante fecha»; '
+                                            f'si es una cantidad de tiempo, márcala «Flotante {u_texto(DIAS)}»')
+                    else:
+                        err(donde(e, e[4]), f'resta una fecha a {u_texto(a)}: se restan fechas entre sí, o {u_texto(DIAS)} a una fecha')
                     return None
                 otro = b if a == FECHA else a
-                err(donde(e, e[4]), f'{"suma" if op == "+" else "resta"} una fecha con {u_texto(otro)}: a una fecha solo se le suman o restan días')
+                err(donde(e, e[4]), f'{"suma" if op == "+" else "resta"} una fecha con {u_texto(otro)}: a una fecha solo se le suman o restan {u_texto(DIAS)}')
                 return FECHA
             if op in ('+', '-'):
                 return juntar(a, b, e[4], 'suma' if op == '+' else 'resta')
@@ -354,7 +361,11 @@ def analizar_unidades(decl, reg_de, solo_pruebas=frozenset(), resueltas=None):
             fecha = next((f for (r, c), f in vig.items() if c == campo), None)
             uf = next((u for (r, c), u in ucampos.items() if c == fecha), None) if fecha else None
             uh = uni(hoy, env)
-            juntar(uh, uf, n, '«al» compara el día')
+            if conocida(uh) and conocida(uf) and uh != uf:
+                err(n, f'«al» abre «{campo}» con algo ' + ('sin unidad' if uh == () else f'en {u_texto(uh)}') + ', y la fecha de ese dato es ' + ('una fecha' if uf == FECHA else en_u(uf)) + ': «al» lleva el reloj del modelo, que es una fecha'
+                       + (f'; márcalo «Flotante fecha reloj»' if uh in ((), DIAS) else ''))
+            else:
+                juntar(uh, uf, n, '«al» compara la fecha')
             env1 = dict(env); env1[nv[0]] = uc
             env2 = dict(env); env2[nd[0]] = uc
             if len(nd) > 1:
@@ -507,17 +518,17 @@ def analizar_unidades(decl, reg_de, solo_pruebas=frozenset(), resueltas=None):
     errores[:] = guardado; vistos_err.clear(); memo_u.clear()
     # primero la declaración de la vigencia: si está mal, ahí está el error, no en cada «al» que la abre
     # «vale N dias desde fecha»: N se mide en días y la fecha también, si hay unidad «dias»
-    if any(d[0] == 'unidades' and 'dias' in d[1] for d in decl):
-        dias = (('dias', 1),)
+    if tiempo or any(d[0] == 'unidades' and 'dias' in d[1] for d in decl):
+        dias = DIAS
         for d in decl:
             if d[0] == 'vigencia':
                 for cn, n_dias, fecha, n in d[2]:
                     u = uni(n_dias, dict(base))
                     if conocida(u) and u != dias:
-                        err(n, f'«vale ... dias» de «{cn}» se mide {en_u(u)}: la vigencia se cuenta en dias')
+                        err(n, f'«vale ...» de «{cn}» se mide {en_u(u)}: la vigencia se cuenta {en_u(DIAS)}')
                     uf = ucampos.get((d[1], fecha))
                     if uf == DIAS:
-                        err(n, f'«{fecha}», desde donde se cuenta la vigencia de «{cn}», es una duración (dias): '
+                        err(n, f'«{fecha}», desde donde se cuenta la vigencia de «{cn}», es una duración ({u_texto(DIAS)}): '
                                f'la vigencia se cuenta desde una fecha, el día en que se contó o se calculó el dato')
                     elif conocida(uf) and uf != FECHA:
                         err(n, f'«{fecha}», la fecha de «{cn}», se mide {en_u(uf)}: márcala «Flotante fecha»')

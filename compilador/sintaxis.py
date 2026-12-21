@@ -56,6 +56,11 @@ class P:
     # programa
     def programa(self):
         decl = []
+        # las unidades en que se escribe una vigencia («vale 2 h desde contado») miden el tiempo del programa:
+        # con ellas existe «fecha», un momento, como con «dias»
+        self.tiempos = {self.t[k + 2][1] for k in range(len(self.t) - 3)
+                        if self.t[k][:2] == ('name', 'vale') and self.t[k + 1][0] in ('num', 'name')
+                        and self.t[k + 2][0] == 'name' and self.t[k + 3][:2] == ('name', 'desde')} - {'dias'}
         self.saltar_nl()
         while not self.es('EOF'):
             if (self.ver()[0] == 'name' and self.ver()[1] == 'unidad' and self.ver(1)[0] == 'name'
@@ -79,7 +84,7 @@ class P:
                     raise ErrorCompilacion(f'línea {n}: «{nueva} = {factor} {base_u}» convierte a «{base_u}», que no se ha declarado: declara primero «unidad {base_u}»')
                 self.tomar('NL')
                 self.unidades = set(self.unidades) | {nueva}
-                if nueva == 'dias':
+                if nueva == 'dias' or nueva in self.tiempos:
                     self.unidades.add('fecha')     # como en «unidad dias»: con días también hay fechas
                 self.conversiones = dict(getattr(self, 'conversiones', {}))
                 f = float(factor)
@@ -99,7 +104,7 @@ class P:
                     self.i += 1; nombres.append(self.tomar('name')[1])
                 self.tomar('NL')
                 self.unidades = set(getattr(self, 'unidades', set())) | set(nombres)
-                if 'dias' in nombres:
+                if 'dias' in nombres or self.tiempos & set(nombres):
                     self.unidades.add('fecha')     # con «dias», «fecha» es un día del calendario: dias es cuánto dura
                 decl.append(('unidades', tuple(nombres), n))
             elif self.es('kw', 'tipo'):
@@ -167,6 +172,10 @@ class P:
                 tk = self.ver()
                 raise ErrorCompilacion(f'línea {tk[2]}: declaración inesperada {tk[1]!r}')
             self.saltar_nl()
+        tu = getattr(self, 'tiempo_usado', {})
+        if tu and 'dias' not in tu:
+            u, n = next(iter(tu.items()))
+            decl.append(('tiempo', u, n))
         return decl
 
     def tipo(self):
@@ -265,8 +274,17 @@ class P:
                 self.sin_unidad_literal = True
                 dias = self.suma()
                 self.sin_unidad_literal = False
-                if not (self.ver()[0] == 'name' and self.ver()[1] == 'dias'):
-                    raise ErrorCompilacion(f'línea {n}: la vigencia se escribe «vale 30 dias desde fecha»')
+                if not (self.ver()[0] == 'name' and (self.ver()[1] == 'dias' or self.ver()[1] in getattr(self, 'tiempos', ()))):
+                    raise ErrorCompilacion(f'línea {n}: la vigencia se escribe «vale 30 dias desde fecha», o con otra unidad de tiempo declarada: «vale 2 h desde contado»')
+                u_vig = self.ver()[1]
+                if u_vig != 'dias' and u_vig not in getattr(self, 'unidades', set()):
+                    raise ErrorCompilacion(f'línea {n}: la vigencia se mide en «{u_vig}», que no se ha declarado: declara primero «unidad {u_vig}»')
+                self.tiempo_usado = getattr(self, 'tiempo_usado', {})
+                self.tiempo_usado.setdefault(u_vig, n)
+                if len(self.tiempo_usado) > 1:
+                    a, b = sorted(self.tiempo_usado, key=self.tiempo_usado.get)[:2]
+                    raise ErrorCompilacion(f'línea {n}: una vigencia en «{b}» y otra en «{a}» (línea {self.tiempo_usado[a]}): '
+                                           f'un programa mide el tiempo en una sola unidad, la de sus fechas y su reloj')
                 self.i += 1
                 if not (self.ver()[0] == 'name' and self.ver()[1] == 'desde'):
                     raise ErrorCompilacion(f'línea {n}: la vigencia se escribe «vale 30 dias desde fecha»')

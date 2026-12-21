@@ -79,7 +79,7 @@ def analizar_origenes(decl, vig, reg_de=None):
         lineas = sorted(int(x[1:]) for x in o[1] if x.startswith('!'))
         lugares = [(l, lecturas_vencidas[l]) for l in lineas if l in lecturas_vencidas]
         lugares = [x for x in lugares if 'aunque' in x[1]] or lugares
-        donde = (' (sale de ' + ' y '.join(f'{d}, línea {l}' for l, d in lugares[:2]) + ')') if lugares else ''
+        donde = (' (sale ' + ' y '.join(('del ' + d[3:] if d.startswith('el ') else 'de ' + d) + f', línea {l}' for l, d in lugares[:2]) + ')') if lugares else ''
         return (f'{donde}. Si este cálculo no debe usar el dato vencido, ábrelo con «segun ... al» y usa solo la rama Vigente; '
                 f'marcar «vencido» el campo, el parámetro o el resultado lo deja compilar, pero entonces todo lo que salga de ahí '
                 f'se declara viejo, y cualquier otro dato vencido entra sin aviso')
@@ -444,7 +444,7 @@ def analizar_origenes(decl, vig, reg_de=None):
             elif e and e[0] == 'vigencia_segun' and isinstance(e[3], tuple) and (e[3][:1] == ('campo',) or (e[3][:2] == ('bin', '+') and e[3][2][:1] == ('campo',))):
                 h = e[3] if e[3][0] == 'campo' else e[3][2]
                 if h[2] in relojes:
-                    fechas.setdefault('el reloj «' + str(reg_de.get(id(h), '?')) + '.' + h[2] + '»', e[-1])
+                    fechas.setdefault('el reloj ' + str(reg_de.get(id(h), '?')) + '.' + h[2], e[-1])
             for x in e:
                 juntar_fechas(x)
     juntar_fechas(tuple(decl))

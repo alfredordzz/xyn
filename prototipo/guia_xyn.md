@@ -1,4 +1,4 @@
-# Guía de Xyn · edición 9.46
+# Guía de Xyn · edición 9.47
 
 Xyn es un lenguaje experimental. Sus programas se revisan antes de correr: el verificador comprueba tipos, efectos, casos completos y contratos, y prueba las propiedades con miles de casos al azar. Esta guía describe todo lo que necesitas para escribir programas en Xyn.
 
@@ -491,7 +491,7 @@ Un número puede decir en qué se mide. Las unidades se declaran una vez, antes 
 - Una lista se mide en lo que miden sus elementos: `Lista[Flotante pz]`, y lleva su origen igual: `Lista[Flotante pz medido]` (o `Lista[Flotante pz] medido`). Con un reloj, la unidad va antes: `hoy: Flotante dias reloj`.
 - El cuerpo de una propiedad también se revisa: un error de unidades en una prueba la debilita sin avisar. Las variables de `para todo` no llevan unidad en el tipo; la toman de los límites: `h: Flotante entre 0 h y 10 h` se mide en horas, y `entre 0 min y 500 min` en minutos.
 - Los casos escritos de un `segun` se comparan con lo que se revisa: sobre una fecha, `1 dias -> ...` no compila.
-- Si declaras la unidad `dias`, `vale N dias desde fecha` pide que N se mida en días y que la fecha sea `Flotante fecha`: la vigencia se cuenta desde el día en que se contó o calculó el dato, no desde una duración como un tiempo de entrega.
+- Si declaras la unidad `dias`, `vale N dias desde fecha` pide que N se mida en días y que la fecha sea `Flotante fecha`: la vigencia se cuenta desde el día en que se contó o calculó el dato, no desde una duración como un tiempo de entrega. Con otra unidad de tiempo, como horas, mira «El tiempo en otra unidad».
 - «Sin unidad» quiere decir dos cosas. Un resultado sin dimensión, como piezas entre piezas, sí se revisa: no entra donde van piezas. Un número sin unidad declarada (`largo`, una posición en pantalla, una prioridad) no se revisa y entra donde sea.
 - En un programa con unidades, una constante numérica sin unidad no tiene unidad: anchos, posiciones y márgenes de pantalla son números puros. Para convertir días en una distancia, cuenta los días con una constante de un día: `(o.dia - PRIMER_DIA) / UN_DIA * COL_PASO`.
 - Una figura se dibuja en la pantalla: sus posiciones y tamaños no tienen unidad. `Caja(x, y, ANCHO * carga / CAPACIDAD, ...)` compila si `carga` y `CAPACIDAD` se miden igual; con piezas entre tarimas no compila.
@@ -513,6 +513,20 @@ Si declaras `dias`, también existe `fecha`: un día del calendario. `dias` es c
 - Dos fechas no se suman, una fecha no se multiplica ni se divide, y a unos días no se les resta una fecha. Para usar una fecha como posición o como número de semana, réstale la fecha de origen: `(o.dia - PRIMER_DIA) * COL_PASO`.
 - Se comparan fechas con fechas y días con días: `m.hoy - e.contado > VIGENCIA_CONTEO` compila; `m.hoy > VIGENCIA_CONTEO` no.
 - En `vale N dias desde contado`, `contado` se marca `Flotante fecha`.
+
+### El tiempo en otra unidad
+
+Un turno se mide en horas, no en días. Si la vigencia se escribe con otra unidad declarada, esa unidad mide el tiempo del programa y `fecha` es un momento en ella: la hora del turno, la hora en que se contó.
+
+    unidad h, cont
+    constante VIGENCIA_CONTEO: Flotante h = 2
+    tipo Ubicacion = { llenos: Flotante cont medido vale VIGENCIA_CONTEO h desde contado, contado: Flotante fecha, ... }
+    tipo Mundo = { hora: Flotante fecha reloj, ... }
+
+- Las reglas son las de los días: la hora menos la hora del conteo son horas (`m.hora - ub.contado`), una hora más unas horas es una hora (`m.hora + UNA_HORA`), y dos horas del reloj no se suman.
+- Así la cuenta entera se revisa: `c * (m.hora - ub.contado) / k` da contenedores si `c` son piezas por hora y `k` piezas por contenedor. Un reloj sin unidad apaga esa revisión: no lo hagas.
+- Un programa mide el tiempo en una sola unidad: una vigencia en `h` y otra en `dias` no compilan. Si declaras `dias`, el tiempo se mide en días.
+- La unidad se declara antes de usarla en la vigencia (`unidad h`).
 
 ## Programas con interfaz
 

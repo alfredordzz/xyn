@@ -272,10 +272,10 @@ fn mundo_inicial() -> Mundo
     ]
     maquinas = linea_a ++ linea_b
     fallas = [
-        Falla { hora: 2, clave: "B-OP10", motivo: CambioHerramienta },
-        Falla { hora: 3, clave: "B-OP30", motivo: FallaMecanica },
-        Falla { hora: 5, clave: "A-OP40", motivo: ProblemaCalidad },
-        Falla { hora: 6, clave: "A-OP10", motivo: FaltaMaterial },
+        Falla { hora: 2 h, clave: "B-OP10", motivo: CambioHerramienta },
+        Falla { hora: 3 h, clave: "B-OP30", motivo: FallaMecanica },
+        Falla { hora: 5 h, clave: "A-OP40", motivo: ProblemaCalidad },
+        Falla { hora: 6 h, clave: "A-OP10", motivo: FaltaMaterial },
     ]
     Mundo { maquinas: maquinas, fallas: fallas, hora: 0, seleccion: "A-OP10", bitacora: [], aviso: [], siguiente: 1 }
 
@@ -985,6 +985,11 @@ fn mandos() -> Lista[Mando]
 
 # ---- avanzar el tiempo
 
+# Las conversiones se prueban contra lo que dice cualquier reloj, escrito a mano: si un factor está mal
+# declarado, la referencia de las otras propiedades usa el mismo factor y no lo ve.
+propiedad "una hora son 3600 segundos y un minuto 60, escritos a mano"
+    (1 h como s) == 3600 s y (1 min como s) == 60 s y (1 h como min) == 60 min
+
 propiedad "avanzar una hora produce piso(3600 / ciclo real) por máquina corriendo, con su scrap, doble si está vencida"
     para todo r: Recorrido
         m = correr(mundo_inicial(), r)
@@ -1029,7 +1034,7 @@ propiedad "ninguna acción cambia los datos fijos de una máquina: ciclos, scrap
 propiedad "con un ciclo real cualquiera, una hora produce piso(3600 / ciclo real) y el scrap por su tasa"
     para todo r: Recorrido, ciclo: Flotante entre 60 y 150, cada: Flotante entre 2 y 60, h: Flotante entre 0 y 500
         m0 = correr(mundo_inicial(), r)
-        m = m0 con { maquinas: [maq con { ciclo_real: ciclo, ciclo_ideal: ciclo, scrap_cada: cada, husillo: h, limite: 250 } para maq en m0.maquinas] }
+        m = m0 con { maquinas: [maq con { ciclo_real: ciclo, ciclo_ideal: ciclo, scrap_cada: cada, husillo: h, limite: 250 h } para maq en m0.maquinas] }
         d = actualizar(m, AvanzarHora)
         m.hora >= 8 o d.maquinas == [r_hora(m, maq) para maq en m.maquinas]
 
@@ -1477,10 +1482,10 @@ fn mundo_inicial() -> Mundo
     ]
     maquinas = linea_a ++ linea_b
     fallas = [
-        Falla { hora: 2, clave: "B-OP10", motivo: CambioHerramienta },
-        Falla { hora: 3, clave: "B-OP30", motivo: FallaMecanica },
-        Falla { hora: 5, clave: "A-OP40", motivo: ProblemaCalidad },
-        Falla { hora: 6, clave: "A-OP10", motivo: FaltaMaterial },
+        Falla { hora: 2 h, clave: "B-OP10", motivo: CambioHerramienta },
+        Falla { hora: 3 h, clave: "B-OP30", motivo: FallaMecanica },
+        Falla { hora: 5 h, clave: "A-OP40", motivo: ProblemaCalidad },
+        Falla { hora: 6 h, clave: "A-OP10", motivo: FaltaMaterial },
     ]
     Mundo { maquinas: maquinas, fallas: fallas, hora: 0, seleccion: "A-OP10", bitacora: [], aviso: [], siguiente: 1 }
 
@@ -2190,6 +2195,11 @@ fn mandos() -> Liste[Mando]
 
 # ---- avanzar el tiempo
 
+# Las conversiones se prueban contra lo que dice cualquier reloj, escrito a mano: si un factor está mal
+# declarado, la referencia de las otras propiedades usa el mismo factor y no lo ve.
+eigenschaft "una hora son 3600 segundos y un minuto 60, escritos a mano"
+    (1 h als s) == 3600 s und (1 min als s) == 60 s und (1 h als min) == 60 min
+
 eigenschaft "avanzar una hora produce piso(3600 / ciclo real) por máquina corriendo, con su scrap, doble si está vencida"
     für alle r: Recorrido
         m = correr(mundo_inicial(), r)
@@ -2234,7 +2244,7 @@ eigenschaft "ninguna acción cambia los datos fijos de una máquina: ciclos, scr
 eigenschaft "con un ciclo real cualquiera, una hora produce piso(3600 / ciclo real) y el scrap por su tasa"
     für alle r: Recorrido, ciclo: Gleitkomma zwischen 60 und 150, cada: Gleitkomma zwischen 2 und 60, h: Gleitkomma zwischen 0 und 500
         m0 = correr(mundo_inicial(), r)
-        m = m0 mit { maquinas: [maq mit { ciclo_real: ciclo, ciclo_ideal: ciclo, scrap_cada: cada, husillo: h, limite: 250 } für maq in m0.maquinas] }
+        m = m0 mit { maquinas: [maq mit { ciclo_real: ciclo, ciclo_ideal: ciclo, scrap_cada: cada, husillo: h, limite: 250 h } für maq in m0.maquinas] }
         d = aktualisieren(m, AvanzarHora)
         m.hora >= 8 oder d.maquinas == [r_hora(m, maq) für maq in m.maquinas]
 
@@ -2964,7 +2974,7 @@ function f_leida_hace(v_maq, v_edad, v_horas) {
   try { __r = ({clave: v_maq.clave, linea: v_maq.linea, op: v_maq.op, nombre: v_maq.nombre, ciclo_ideal: v_maq.ciclo_ideal, ciclo_real: v_maq.ciclo_real, scrap_cada: v_maq.scrap_cada, husillo: v_horas, leido: (C_HOY - v_edad), limite: v_maq.limite, estado: v_maq.estado, buenos: v_maq.buenos, scrap: v_maq.scrap, min_corriendo: v_maq.min_corriendo, min_detenida: v_maq.min_detenida}); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { sin_cambio: f_sin_cambio, avisos: f_avisos, mandar: f_mandar, pct: f_pct, flecha: f_flecha, rendimiento: f_rendimiento, disponibilidad: f_disponibilidad, colores_caja: f_colores_caja, indicador: f_indicador, producidos: f_producidos, fondo_estado: f_fondo_estado, color_estado: f_color_estado, tarjeta_de: f_tarjeta_de, reemplazar: f_reemplazar, oee_planta: f_oee_planta, panel: f_panel, mandos: f_mandos, r_otras: f_r_otras, nombre_motivo: f_nombre_motivo, r_rend: f_r_rend, dibujar: f_dibujar, registrar: f_registrar, junto: f_junto, r_texto_estado: f_r_texto_estado, pct_turno: f_pct_turno, r_horas: f_r_horas, r_hora: f_r_hora, detalle_estado: f_detalle_estado, actualizar: f_actualizar, boton: f_boton, r_maq: f_r_maq, botones_accion: f_botones_accion, r_mantto: f_r_mantto, ficha: f_ficha, r_cal: f_r_cal, rechazar: f_rechazar, estado_corto: f_estado_corto, correr: f_correr, r_por_ciento: f_r_por_ciento, maquinas_con: f_maquinas_con, minutos_turno: f_minutos_turno, tarjeta: f_tarjeta, r_lectura_vigente: f_r_lectura_vigente, r_oee: f_r_oee, vencida: f_vencida, r_pasa_limite: f_r_pasa_limite, r_corre: f_r_corre, fallas_de: f_fallas_de, r_primer_motivo: f_r_primer_motivo, con_falla: f_con_falla, linea: f_linea, rechazado: f_rechazado, encabezado: f_encabezado, leida_hace: f_leida_hace, r_vencida: f_r_vencida, estado_largo: f_estado_largo, leyenda: f_leyenda, producir: f_producir, r_color: f_r_color, scrap_de_hora: f_scrap_de_hora, r_disp: f_r_disp, mundo_inicial: f_mundo_inicial, dato: f_dato, texto_rechazo: f_texto_rechazo, nombre_corto: f_nombre_corto, bitacora: f_bitacora, oee: f_oee, hacer: f_hacer, r_estado_al_empezar: f_r_estado_al_empezar, r_parada: f_r_parada, envejecer: f_envejecer, calidad: f_calidad, rines_por_hora: f_rines_por_hora, terminados: f_terminados, nombre_mantto: f_nombre_mantto, maquina: f_maquina, renglon: f_renglon, plano: f_plano, avanzar: f_avanzar, panel_de: f_panel_de, constantes: { HOY: C_HOY, ROJO_SUAVE: C_ROJO_SUAVE, VERDE_SUAVE: C_VERDE_SUAVE, GRIS: C_GRIS, PANEL_ANCHO: C_PANEL_ANCHO, VIGENCIA_LECTURA: C_VIGENCIA_LECTURA, AZUL: C_AZUL, BOTON: C_BOTON, LINEA_A_Y: C_LINEA_A_Y, MAQ_ALTO: C_MAQ_ALTO, PANEL_X: C_PANEL_X, BLANCO: C_BLANCO, ACENTO: C_ACENTO, VERDE: C_VERDE, MAQ_PASO: C_MAQ_PASO, MAQ_ANCHO: C_MAQ_ANCHO, GRIS_CLARO: C_GRIS_CLARO, TINTA: C_TINTA, MAX_BITACORA: C_MAX_BITACORA, ROJO: C_ROJO, PLANO_ALTO: C_PLANO_ALTO, ANCHO: C_ANCHO, LINEA_B_Y: C_LINEA_B_Y, ALTO: C_ALTO, FONDO: C_FONDO, BITACORA_Y: C_BITACORA_Y, PLANO_X: C_PLANO_X, PLANO_Y: C_PLANO_Y, MAQ_X: C_MAQ_X, HORAS_TURNO: C_HORAS_TURNO, AZUL_SUAVE: C_AZUL_SUAVE, UNA_HORA: C_UNA_HORA, PLANO_ANCHO: C_PLANO_ANCHO, OSCURO: C_OSCURO }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
+const Xyn = { scrap_de_hora: f_scrap_de_hora, bitacora: f_bitacora, r_oee: f_r_oee, con_falla: f_con_falla, sin_cambio: f_sin_cambio, nombre_mantto: f_nombre_mantto, reemplazar: f_reemplazar, r_vencida: f_r_vencida, r_corre: f_r_corre, terminados: f_terminados, maquina: f_maquina, mundo_inicial: f_mundo_inicial, r_por_ciento: f_r_por_ciento, fallas_de: f_fallas_de, ficha: f_ficha, r_texto_estado: f_r_texto_estado, r_estado_al_empezar: f_r_estado_al_empezar, r_disp: f_r_disp, avisos: f_avisos, flecha: f_flecha, producir: f_producir, disponibilidad: f_disponibilidad, dibujar: f_dibujar, r_parada: f_r_parada, color_estado: f_color_estado, rines_por_hora: f_rines_por_hora, envejecer: f_envejecer, mandos: f_mandos, producidos: f_producidos, nombre_motivo: f_nombre_motivo, maquinas_con: f_maquinas_con, leyenda: f_leyenda, r_mantto: f_r_mantto, panel: f_panel, boton: f_boton, estado_largo: f_estado_largo, pct: f_pct, r_color: f_r_color, r_pasa_limite: f_r_pasa_limite, encabezado: f_encabezado, r_hora: f_r_hora, detalle_estado: f_detalle_estado, botones_accion: f_botones_accion, oee: f_oee, fondo_estado: f_fondo_estado, r_maq: f_r_maq, minutos_turno: f_minutos_turno, renglon: f_renglon, registrar: f_registrar, plano: f_plano, hacer: f_hacer, r_cal: f_r_cal, pct_turno: f_pct_turno, estado_corto: f_estado_corto, avanzar: f_avanzar, correr: f_correr, r_primer_motivo: f_r_primer_motivo, leida_hace: f_leida_hace, junto: f_junto, vencida: f_vencida, dato: f_dato, r_horas: f_r_horas, calidad: f_calidad, oee_planta: f_oee_planta, actualizar: f_actualizar, r_lectura_vigente: f_r_lectura_vigente, r_otras: f_r_otras, tarjeta_de: f_tarjeta_de, texto_rechazo: f_texto_rechazo, r_rend: f_r_rend, linea: f_linea, tarjeta: f_tarjeta, colores_caja: f_colores_caja, indicador: f_indicador, rendimiento: f_rendimiento, mandar: f_mandar, rechazar: f_rechazar, panel_de: f_panel_de, nombre_corto: f_nombre_corto, rechazado: f_rechazado, constantes: { AZUL: C_AZUL, BLANCO: C_BLANCO, PLANO_X: C_PLANO_X, PANEL_ANCHO: C_PANEL_ANCHO, PLANO_ANCHO: C_PLANO_ANCHO, TINTA: C_TINTA, FONDO: C_FONDO, PLANO_ALTO: C_PLANO_ALTO, MAQ_ALTO: C_MAQ_ALTO, MAQ_X: C_MAQ_X, GRIS_CLARO: C_GRIS_CLARO, LINEA_A_Y: C_LINEA_A_Y, ACENTO: C_ACENTO, MAQ_PASO: C_MAQ_PASO, MAX_BITACORA: C_MAX_BITACORA, MAQ_ANCHO: C_MAQ_ANCHO, VERDE: C_VERDE, ROJO: C_ROJO, ALTO: C_ALTO, HORAS_TURNO: C_HORAS_TURNO, OSCURO: C_OSCURO, ROJO_SUAVE: C_ROJO_SUAVE, UNA_HORA: C_UNA_HORA, PANEL_X: C_PANEL_X, HOY: C_HOY, AZUL_SUAVE: C_AZUL_SUAVE, GRIS: C_GRIS, ANCHO: C_ANCHO, VERDE_SUAVE: C_VERDE_SUAVE, VIGENCIA_LECTURA: C_VIGENCIA_LECTURA, BOTON: C_BOTON, LINEA_B_Y: C_LINEA_B_Y, PLANO_Y: C_PLANO_Y, BITACORA_Y: C_BITACORA_Y }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
 <script id="fuenteHo" type="text/plain">// Anfitrión genérico para módulos de Xyn con interfaz. No sabe nada de embarques:
 // pinta las figuras que devuelve dibujar, entrega como evento el valor que lleva la Zona donde se hizo clic
 // y guarda el modelo en el navegador para que los cambios sobrevivan a una recarga.
@@ -3469,7 +3479,7 @@ function f_leida_hace(v_maq, v_edad, v_horas) {
   try { __r = ({clave: v_maq.clave, linea: v_maq.linea, op: v_maq.op, nombre: v_maq.nombre, ciclo_ideal: v_maq.ciclo_ideal, ciclo_real: v_maq.ciclo_real, scrap_cada: v_maq.scrap_cada, husillo: v_horas, leido: (C_HOY - v_edad), limite: v_maq.limite, estado: v_maq.estado, buenos: v_maq.buenos, scrap: v_maq.scrap, min_corriendo: v_maq.min_corriendo, min_detenida: v_maq.min_detenida}); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { sin_cambio: f_sin_cambio, avisos: f_avisos, mandar: f_mandar, pct: f_pct, flecha: f_flecha, rendimiento: f_rendimiento, disponibilidad: f_disponibilidad, colores_caja: f_colores_caja, indicador: f_indicador, producidos: f_producidos, fondo_estado: f_fondo_estado, color_estado: f_color_estado, tarjeta_de: f_tarjeta_de, reemplazar: f_reemplazar, oee_planta: f_oee_planta, panel: f_panel, mandos: f_mandos, r_otras: f_r_otras, nombre_motivo: f_nombre_motivo, r_rend: f_r_rend, dibujar: f_dibujar, registrar: f_registrar, junto: f_junto, r_texto_estado: f_r_texto_estado, pct_turno: f_pct_turno, r_horas: f_r_horas, r_hora: f_r_hora, detalle_estado: f_detalle_estado, actualizar: f_actualizar, boton: f_boton, r_maq: f_r_maq, botones_accion: f_botones_accion, r_mantto: f_r_mantto, ficha: f_ficha, r_cal: f_r_cal, rechazar: f_rechazar, estado_corto: f_estado_corto, correr: f_correr, r_por_ciento: f_r_por_ciento, maquinas_con: f_maquinas_con, minutos_turno: f_minutos_turno, tarjeta: f_tarjeta, r_lectura_vigente: f_r_lectura_vigente, r_oee: f_r_oee, vencida: f_vencida, r_pasa_limite: f_r_pasa_limite, r_corre: f_r_corre, fallas_de: f_fallas_de, r_primer_motivo: f_r_primer_motivo, con_falla: f_con_falla, linea: f_linea, rechazado: f_rechazado, encabezado: f_encabezado, leida_hace: f_leida_hace, r_vencida: f_r_vencida, estado_largo: f_estado_largo, leyenda: f_leyenda, producir: f_producir, r_color: f_r_color, scrap_de_hora: f_scrap_de_hora, r_disp: f_r_disp, mundo_inicial: f_mundo_inicial, dato: f_dato, texto_rechazo: f_texto_rechazo, nombre_corto: f_nombre_corto, bitacora: f_bitacora, oee: f_oee, hacer: f_hacer, r_estado_al_empezar: f_r_estado_al_empezar, r_parada: f_r_parada, envejecer: f_envejecer, calidad: f_calidad, rines_por_hora: f_rines_por_hora, terminados: f_terminados, nombre_mantto: f_nombre_mantto, maquina: f_maquina, renglon: f_renglon, plano: f_plano, avanzar: f_avanzar, panel_de: f_panel_de, constantes: { HOY: C_HOY, ROJO_SUAVE: C_ROJO_SUAVE, VERDE_SUAVE: C_VERDE_SUAVE, GRIS: C_GRIS, PANEL_ANCHO: C_PANEL_ANCHO, VIGENCIA_LECTURA: C_VIGENCIA_LECTURA, AZUL: C_AZUL, BOTON: C_BOTON, LINEA_A_Y: C_LINEA_A_Y, MAQ_ALTO: C_MAQ_ALTO, PANEL_X: C_PANEL_X, BLANCO: C_BLANCO, ACENTO: C_ACENTO, VERDE: C_VERDE, MAQ_PASO: C_MAQ_PASO, MAQ_ANCHO: C_MAQ_ANCHO, GRIS_CLARO: C_GRIS_CLARO, TINTA: C_TINTA, MAX_BITACORA: C_MAX_BITACORA, ROJO: C_ROJO, PLANO_ALTO: C_PLANO_ALTO, ANCHO: C_ANCHO, LINEA_B_Y: C_LINEA_B_Y, ALTO: C_ALTO, FONDO: C_FONDO, BITACORA_Y: C_BITACORA_Y, PLANO_X: C_PLANO_X, PLANO_Y: C_PLANO_Y, MAQ_X: C_MAQ_X, HORAS_TURNO: C_HORAS_TURNO, AZUL_SUAVE: C_AZUL_SUAVE, UNA_HORA: C_UNA_HORA, PLANO_ANCHO: C_PLANO_ANCHO, OSCURO: C_OSCURO }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
+const Xyn = { scrap_de_hora: f_scrap_de_hora, bitacora: f_bitacora, r_oee: f_r_oee, con_falla: f_con_falla, sin_cambio: f_sin_cambio, nombre_mantto: f_nombre_mantto, reemplazar: f_reemplazar, r_vencida: f_r_vencida, r_corre: f_r_corre, terminados: f_terminados, maquina: f_maquina, mundo_inicial: f_mundo_inicial, r_por_ciento: f_r_por_ciento, fallas_de: f_fallas_de, ficha: f_ficha, r_texto_estado: f_r_texto_estado, r_estado_al_empezar: f_r_estado_al_empezar, r_disp: f_r_disp, avisos: f_avisos, flecha: f_flecha, producir: f_producir, disponibilidad: f_disponibilidad, dibujar: f_dibujar, r_parada: f_r_parada, color_estado: f_color_estado, rines_por_hora: f_rines_por_hora, envejecer: f_envejecer, mandos: f_mandos, producidos: f_producidos, nombre_motivo: f_nombre_motivo, maquinas_con: f_maquinas_con, leyenda: f_leyenda, r_mantto: f_r_mantto, panel: f_panel, boton: f_boton, estado_largo: f_estado_largo, pct: f_pct, r_color: f_r_color, r_pasa_limite: f_r_pasa_limite, encabezado: f_encabezado, r_hora: f_r_hora, detalle_estado: f_detalle_estado, botones_accion: f_botones_accion, oee: f_oee, fondo_estado: f_fondo_estado, r_maq: f_r_maq, minutos_turno: f_minutos_turno, renglon: f_renglon, registrar: f_registrar, plano: f_plano, hacer: f_hacer, r_cal: f_r_cal, pct_turno: f_pct_turno, estado_corto: f_estado_corto, avanzar: f_avanzar, correr: f_correr, r_primer_motivo: f_r_primer_motivo, leida_hace: f_leida_hace, junto: f_junto, vencida: f_vencida, dato: f_dato, r_horas: f_r_horas, calidad: f_calidad, oee_planta: f_oee_planta, actualizar: f_actualizar, r_lectura_vigente: f_r_lectura_vigente, r_otras: f_r_otras, tarjeta_de: f_tarjeta_de, texto_rechazo: f_texto_rechazo, r_rend: f_r_rend, linea: f_linea, tarjeta: f_tarjeta, colores_caja: f_colores_caja, indicador: f_indicador, rendimiento: f_rendimiento, mandar: f_mandar, rechazar: f_rechazar, panel_de: f_panel_de, nombre_corto: f_nombre_corto, rechazado: f_rechazado, constantes: { AZUL: C_AZUL, BLANCO: C_BLANCO, PLANO_X: C_PLANO_X, PANEL_ANCHO: C_PANEL_ANCHO, PLANO_ANCHO: C_PLANO_ANCHO, TINTA: C_TINTA, FONDO: C_FONDO, PLANO_ALTO: C_PLANO_ALTO, MAQ_ALTO: C_MAQ_ALTO, MAQ_X: C_MAQ_X, GRIS_CLARO: C_GRIS_CLARO, LINEA_A_Y: C_LINEA_A_Y, ACENTO: C_ACENTO, MAQ_PASO: C_MAQ_PASO, MAX_BITACORA: C_MAX_BITACORA, MAQ_ANCHO: C_MAQ_ANCHO, VERDE: C_VERDE, ROJO: C_ROJO, ALTO: C_ALTO, HORAS_TURNO: C_HORAS_TURNO, OSCURO: C_OSCURO, ROJO_SUAVE: C_ROJO_SUAVE, UNA_HORA: C_UNA_HORA, PANEL_X: C_PANEL_X, HOY: C_HOY, AZUL_SUAVE: C_AZUL_SUAVE, GRIS: C_GRIS, ANCHO: C_ANCHO, VERDE_SUAVE: C_VERDE_SUAVE, VIGENCIA_LECTURA: C_VIGENCIA_LECTURA, BOTON: C_BOTON, LINEA_B_Y: C_LINEA_B_Y, PLANO_Y: C_PLANO_Y, BITACORA_Y: C_BITACORA_Y }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
 </script>
 <script>
 {

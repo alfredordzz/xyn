@@ -165,16 +165,16 @@ fn bom_motor() -> Lista[LineaMotor]
     efectos: ninguno
 =
     [
-        LineaMotor { motor: "M25", parte: "EST-25", por_motor: 1 },
-        LineaMotor { motor: "M25", parte: "ROT-01", por_motor: 1 },
-        LineaMotor { motor: "M25", parte: "CAR-25", por_motor: 1 },
-        LineaMotor { motor: "M25", parte: "ROD-62", por_motor: 2 },
-        LineaMotor { motor: "M25", parte: "TOR-08", por_motor: 12 },
-        LineaMotor { motor: "M40", parte: "EST-40", por_motor: 1 },
-        LineaMotor { motor: "M40", parte: "ROT-01", por_motor: 1 },
-        LineaMotor { motor: "M40", parte: "CAR-40", por_motor: 1 },
-        LineaMotor { motor: "M40", parte: "ROD-62", por_motor: 2 },
-        LineaMotor { motor: "M40", parte: "TOR-08", por_motor: 16 },
+        LineaMotor { motor: "M25", parte: "EST-25", por_motor: 1 pz/motores },
+        LineaMotor { motor: "M25", parte: "ROT-01", por_motor: 1 pz/motores },
+        LineaMotor { motor: "M25", parte: "CAR-25", por_motor: 1 pz/motores },
+        LineaMotor { motor: "M25", parte: "ROD-62", por_motor: 2 pz/motores },
+        LineaMotor { motor: "M25", parte: "TOR-08", por_motor: 12 pz/motores },
+        LineaMotor { motor: "M40", parte: "EST-40", por_motor: 1 pz/motores },
+        LineaMotor { motor: "M40", parte: "ROT-01", por_motor: 1 pz/motores },
+        LineaMotor { motor: "M40", parte: "CAR-40", por_motor: 1 pz/motores },
+        LineaMotor { motor: "M40", parte: "ROD-62", por_motor: 2 pz/motores },
+        LineaMotor { motor: "M40", parte: "TOR-08", por_motor: 16 pz/motores },
     ]
 
 fn bom_sub() -> Lista[LineaSub]
@@ -198,16 +198,16 @@ fn partes_iniciales() -> Lista[Parte]
     efectos: ninguno
 =
     [
-        Parte { clave: "EST-25", nombre: "Estator 25 kW", nivel: 1, comprada: falso, a_mano: 30, contado: 0, entrega: 2, lote_min: 20, multiplo: 10, seguridad: 10 },
-        Parte { clave: "EST-40", nombre: "Estator 40 kW", nivel: 1, comprada: falso, a_mano: 12, contado: 1, entrega: 2, lote_min: 10, multiplo: 5, seguridad: 5 },
-        Parte { clave: "ROT-01", nombre: "Rotor (los dos motores)", nivel: 1, comprada: falso, a_mano: 40, contado: -2, entrega: 2, lote_min: 30, multiplo: 10, seguridad: 10 },
-        Parte { clave: "CAR-25", nombre: "Carcasa 25 kW", nivel: 1, comprada: verdadero, a_mano: 25, contado: -5, entrega: 5, lote_min: 40, multiplo: 20, seguridad: 8 },
-        Parte { clave: "CAR-40", nombre: "Carcasa 40 kW", nivel: 1, comprada: verdadero, a_mano: 20, contado: 0, entrega: 5, lote_min: 20, multiplo: 10, seguridad: 4 },
-        Parte { clave: "ROD-62", nombre: "Rodamiento 62", nivel: 1, comprada: verdadero, a_mano: 150, contado: 1, entrega: 4, lote_min: 200, multiplo: 100, seguridad: 30 },
-        Parte { clave: "TOR-08", nombre: "Tornillería M8", nivel: 2, comprada: verdadero, a_mano: 900, contado: -1, entrega: 3, lote_min: 1000, multiplo: 500, seguridad: 200 },
-        Parte { clave: "LAM-01", nombre: "Lámina de acero eléctrico", nivel: 2, comprada: verdadero, a_mano: 3000, contado: -4, entrega: 4, lote_min: 2000, multiplo: 1000, seguridad: 500 },
-        Parte { clave: "ALA-01", nombre: "Bobina de alambre de cobre", nivel: 2, comprada: verdadero, a_mano: 60, contado: 1, entrega: 6, lote_min: 50, multiplo: 25, seguridad: 20 },
-        Parte { clave: "FLE-01", nombre: "Flecha de rotor", nivel: 2, comprada: verdadero, a_mano: 35, contado: 0, entrega: 5, lote_min: 40, multiplo: 20, seguridad: 10 },
+        Parte { clave: "EST-25", nombre: "Estator 25 kW", nivel: 1, comprada: falso, a_mano: 30 pz, contado: 0, entrega: 2 dias, lote_min: 20 pz, multiplo: 10 pz, seguridad: 10 pz },
+        Parte { clave: "EST-40", nombre: "Estator 40 kW", nivel: 1, comprada: falso, a_mano: 12 pz, contado: 1 fecha, entrega: 2 dias, lote_min: 10 pz, multiplo: 5 pz, seguridad: 5 pz },
+        Parte { clave: "ROT-01", nombre: "Rotor (los dos motores)", nivel: 1, comprada: falso, a_mano: 40 pz, contado: -2, entrega: 2 dias, lote_min: 30 pz, multiplo: 10 pz, seguridad: 10 pz },
+        Parte { clave: "CAR-25", nombre: "Carcasa 25 kW", nivel: 1, comprada: verdadero, a_mano: 25 pz, contado: -5, entrega: 5 dias, lote_min: 40 pz, multiplo: 20 pz, seguridad: 8 pz },
+        Parte { clave: "CAR-40", nombre: "Carcasa 40 kW", nivel: 1, comprada: verdadero, a_mano: 20 pz, contado: 0, entrega: 5 dias, lote_min: 20 pz, multiplo: 10 pz, seguridad: 4 pz },
+        Parte { clave: "ROD-62", nombre: "Rodamiento 62", nivel: 1, comprada: verdadero, a_mano: 150 pz, contado: 1 fecha, entrega: 4 dias, lote_min: 200 pz, multiplo: 100 pz, seguridad: 30 pz },
+        Parte { clave: "TOR-08", nombre: "Tornillería M8", nivel: 2, comprada: verdadero, a_mano: 900 pz, contado: -1, entrega: 3 dias, lote_min: 1000 pz, multiplo: 500 pz, seguridad: 200 pz },
+        Parte { clave: "LAM-01", nombre: "Lámina de acero eléctrico", nivel: 2, comprada: verdadero, a_mano: 3000 pz, contado: -4, entrega: 4 dias, lote_min: 2000 pz, multiplo: 1000 pz, seguridad: 500 pz },
+        Parte { clave: "ALA-01", nombre: "Bobina de alambre de cobre", nivel: 2, comprada: verdadero, a_mano: 60 pz, contado: 1 fecha, entrega: 6 dias, lote_min: 50 pz, multiplo: 25 pz, seguridad: 20 pz },
+        Parte { clave: "FLE-01", nombre: "Flecha de rotor", nivel: 2, comprada: verdadero, a_mano: 35 pz, contado: 0, entrega: 5 dias, lote_min: 40 pz, multiplo: 20 pz, seguridad: 10 pz },
     ]
 
 # FLE-01 llegó el día -1, antes de su conteo (día 0): ya está contada y no se suma otra vez.
@@ -215,12 +215,12 @@ fn transito_inicial() -> Lista[Llegada]
     efectos: ninguno
 =
     [
-        Llegada { parte: "TOR-08", cantidad: 1000, dia: 1 },
-        Llegada { parte: "ROD-62", cantidad: 200, dia: 2 },
-        Llegada { parte: "CAR-25", cantidad: 40, dia: 3 },
-        Llegada { parte: "ALA-01", cantidad: 50, dia: 4 },
-        Llegada { parte: "LAM-01", cantidad: 2000, dia: 5 },
-        Llegada { parte: "FLE-01", cantidad: 20, dia: -1 },
+        Llegada { parte: "TOR-08", cantidad: 1000 pz, dia: 1 fecha },
+        Llegada { parte: "ROD-62", cantidad: 200 pz, dia: 2 fecha },
+        Llegada { parte: "CAR-25", cantidad: 40 pz, dia: 3 fecha },
+        Llegada { parte: "ALA-01", cantidad: 50 pz, dia: 4 fecha },
+        Llegada { parte: "LAM-01", cantidad: 2000 pz, dia: 5 fecha },
+        Llegada { parte: "FLE-01", cantidad: 20 pz, dia: -1 },
     ]
 
 # Pronóstico por día de la semana (0 = lunes ... 4 = viernes).

@@ -184,8 +184,8 @@ fn mundo_inicial() -> Mundo
         orden("SO-4102", "Agroindustrias Bajío", "BM-310", 40, 1, 2, Aereo, verdadero, verdadero),
         orden("SO-4103", "Petroquímica Golfo", "KT-115", 600, 2, 3, Terrestre, verdadero, falso) con {
             renglones: [
-                Renglon { sku: "KT-115", cantidad: 600 },
-                Renglon { sku: "CP-400", cantidad: 100 },
+                Renglon { sku: "KT-115", cantidad: 600 pz },
+                Renglon { sku: "CP-400", cantidad: 100 pz },
             ],
         },
         orden("SO-4104", "Constructora Sierra Madre", "VL-220", 200, 2, 4, Terrestre, verdadero, verdadero),
@@ -200,10 +200,10 @@ fn mundo_inicial() -> Mundo
     # cuando hoy menos `contado` pasa de 7: CP-400 vence el miércoles (3 - (-5) = 8), VL-220 el viernes
     # (5 - (-3) = 8); BM-310 (contado el domingo) y KT-115 (el lunes) siguen vigentes toda la semana.
     existencias = [
-        Existencia { sku: "VL-220", descripcion: "Válvula de compuerta 2 in", a_mano: 350, contado: -3, por_tarima: 20 },
-        Existencia { sku: "BM-310", descripcion: "Bomba centrífuga 3 HP", a_mano: 110, contado: 0, por_tarima: 6 },
-        Existencia { sku: "KT-115", descripcion: "Kit de sellos", a_mano: 1000, contado: 1, por_tarima: 150 },
-        Existencia { sku: "CP-400", descripcion: "Cople bridado 4 in", a_mano: 1100, contado: -5, por_tarima: 80 },
+        Existencia { sku: "VL-220", descripcion: "Válvula de compuerta 2 in", a_mano: 350 pz, contado: -3, por_tarima: 20 pz/tarimas },
+        Existencia { sku: "BM-310", descripcion: "Bomba centrífuga 3 HP", a_mano: 110 pz, contado: 0, por_tarima: 6 pz/tarimas },
+        Existencia { sku: "KT-115", descripcion: "Kit de sellos", a_mano: 1000 pz, contado: 1 fecha, por_tarima: 150 pz/tarimas },
+        Existencia { sku: "CP-400", descripcion: "Cople bridado 4 in", a_mano: 1100 pz, contado: -5, por_tarima: 80 pz/tarimas },
     ]
     Mundo {
         hoy: 1,
@@ -1501,7 +1501,7 @@ propiedad "el material se reparte por día y, dentro del día, por secuencia, si
     para todo d1: Flotante, s1: Flotante, d2: Flotante, s2: Flotante, q: Flotante
         a = orden_libre("A", "ZZ-1", q, d1, s1)
         b = orden_libre("B", "ZZ-1", q, d2, s2)
-        m = mundo_inicial() con { ordenes: [b, a], existencias: [Existencia { sku: "ZZ-1", descripcion: "prueba", a_mano: q, contado: 1, por_tarima: 1 }] }
+        m = mundo_inicial() con { ordenes: [b, a], existencias: [Existencia { sku: "ZZ-1", descripcion: "prueba", a_mano: q, contado: 1, por_tarima: 1 pz/tarimas }] }
         b_primero = d2 < d1 o (d2 == d1 y s2 < s1)
         q <= 0 o d1 < 1 o d1 > 6 o d2 < 1 o d2 > 6 o ((faltante(m, a) == 0) != b_primero y (faltante(m, a) == q) == b_primero)
 
@@ -1509,7 +1509,7 @@ propiedad "las órdenes de la próxima semana toman material después de todas l
     para todo d: Flotante, s1: Flotante, s2: Flotante, q: Flotante
         semana = orden_libre("A", "ZZ-1", q, d, s1)
         proxima = orden_libre("B", "ZZ-1", q, 6, s2)
-        m = mundo_inicial() con { ordenes: [proxima, semana], existencias: [Existencia { sku: "ZZ-1", descripcion: "prueba", a_mano: q, contado: 1, por_tarima: 1 }] }
+        m = mundo_inicial() con { ordenes: [proxima, semana], existencias: [Existencia { sku: "ZZ-1", descripcion: "prueba", a_mano: q, contado: 1, por_tarima: 1 pz/tarimas }] }
         q <= 0 o d < 1 o d > 5 o (faltante(m, semana) == 0 y faltante(m, proxima) == q)
 
 propiedad "las órdenes embarcadas ya no toman material de las existencias"
@@ -1738,7 +1738,7 @@ propiedad "al inicio SO-4108 embarca parcialmente las 100 piezas de CP-400 que l
     m = actualizar(mundo_inicial(), Editar("SO-4108", EmbarcarParcial))
     sale = con_folio(m, "SO-4108")
     queda = con_folio(m, "SO-4108-R")
-    [od.renglones para od en sale] == [[Renglon { sku: "CP-400", cantidad: 100 }]] y [od.embarcada para od en sale] == [verdadero] y [od.renglones para od en queda] == [[Renglon { sku: "CP-400", cantidad: 300 }]] y [od.embarcada para od en queda] == [falso] y [od.secuencia para od en queda] == [8.5] y [od.dia para od en queda] == [4] y hay(m, "CP-400") == 1000
+    [od.renglones para od en sale] == [[Renglon { sku: "CP-400", cantidad: 100 pz }]] y [od.embarcada para od en sale] == [verdadero] y [od.renglones para od en queda] == [[Renglon { sku: "CP-400", cantidad: 300 pz }]] y [od.embarcada para od en queda] == [falso] y [od.secuencia para od en queda] == [8.5] y [od.dia para od en queda] == [4] y hay(m, "CP-400") == 1000
 
 # Lo que se muestra
 
@@ -1786,7 +1786,7 @@ propiedad "el encabezado cuenta las órdenes listas, bloqueadas, embarcadas y la
 
 propiedad "los datos de ejemplo: cada orden con un renglón, salvo SO-4103 con KT-115 600 y CP-400 100"
     m = mundo_inicial()
-    largo(m.ordenes) == 10 y [od.renglones para od en con_folio(m, "SO-4103")] == [[Renglon { sku: "KT-115", cantidad: 600 }, Renglon { sku: "CP-400", cantidad: 100 }]] y todos([largo(od.renglones) == 1 para od en m.ordenes si od.folio != "SO-4103"]) y todos([no od.embarcada y od.pfa == Pfa { gerente: falso, jefe: falso, director: falso } para od en m.ordenes]) y m.cambios == [] y m.fotos == [] y m.siguiente == 1
+    largo(m.ordenes) == 10 y [od.renglones para od en con_folio(m, "SO-4103")] == [[Renglon { sku: "KT-115", cantidad: 600 pz }, Renglon { sku: "CP-400", cantidad: 100 pz }]] y todos([largo(od.renglones) == 1 para od en m.ordenes si od.folio != "SO-4103"]) y todos([no od.embarcada y od.pfa == Pfa { gerente: falso, jefe: falso, director: falso } para od en m.ordenes]) y m.cambios == [] y m.fotos == [] y m.siguiente == 1
 
 
 # ---------------------------------------------------------------- reglas corregidas en la edición 4
@@ -1798,13 +1798,13 @@ propiedad "a una orden nunca le falta más de lo que pide"
 propiedad "con el mismo material en dos renglones, la orden pide la suma de los dos"
     para todo a: Flotante, b: Flotante, q: Flotante
         od = orden_libre("A", "ZZ-1", a, 1, 1) con { renglones: [Renglon { sku: "ZZ-1", cantidad: a }, Renglon { sku: "ZZ-1", cantidad: b }] }
-        m = mundo_inicial() con { ordenes: [od], existencias: [Existencia { sku: "ZZ-1", descripcion: "prueba", a_mano: q, contado: 1, por_tarima: 1 }] }
+        m = mundo_inicial() con { ordenes: [od], existencias: [Existencia { sku: "ZZ-1", descripcion: "prueba", a_mano: q, contado: 1, por_tarima: 1 pz/tarimas }] }
         a < 0 o b < 0 o q < 0 o faltante(m, od) == max(0, a + b - q)
 
 propiedad "embarcar nunca deja existencias negativas, ni con el mismo material en dos renglones"
     para todo a: Flotante, b: Flotante, q: Flotante
         od = orden_libre("A", "ZZ-1", a, 1, 1) con { renglones: [Renglon { sku: "ZZ-1", cantidad: a }, Renglon { sku: "ZZ-1", cantidad: b }] }
-        m = mundo_inicial() con { ordenes: [od], existencias: [Existencia { sku: "ZZ-1", descripcion: "prueba", a_mano: q, contado: 1, por_tarima: 1 }] }
+        m = mundo_inicial() con { ordenes: [od], existencias: [Existencia { sku: "ZZ-1", descripcion: "prueba", a_mano: q, contado: 1, por_tarima: 1 pz/tarimas }] }
         despues = actualizar(m, Editar("A", Embarcar))
         a < 0 o b < 0 o q < 0 o todos([(ex.a_mano aunque vencido) >= 0 para ex en despues.existencias])
 

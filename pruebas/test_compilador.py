@@ -74,6 +74,40 @@ SIN_ANCLA = ['fase3_autorreferencia/P01_seguridad_sin_ancla.xyn',
              'fase3_autorreferencia/P05_ancla_con_largo.xyn']
 
 
+class Etapas(unittest.TestCase):
+    def test_etapas_con_interfaz(self):
+        # fase 6: cada nombre que una etapa usa es suyo, de Python o importado de la interfaz (__all__) de una etapa anterior
+        import ast, builtins
+        orden = list(X.ETAPAS)
+        interfaz = {}
+        for e in orden:
+            t = ast.parse(open(os.path.join(RAIZ, 'compilador', e + '.py')).read())
+            todo = [n for n in t.body if isinstance(n, ast.Assign) and any(isinstance(g, ast.Name) and g.id == '__all__' for g in n.targets)]
+            self.assertTrue(todo, f'{e} no declara __all__')
+            interfaz[e] = set(ast.literal_eval(todo[0].value))
+        for e in orden:
+            with self.subTest(e):
+                t = ast.parse(open(os.path.join(RAIZ, 'compilador', e + '.py')).read())
+                propios = set(dir(builtins))
+                for x in ast.walk(t):
+                    if isinstance(x, ast.ImportFrom) and x.level == 1:
+                        self.assertLess(orden.index(x.module), orden.index(e), f'{e} importa de {x.module}, que va después')
+                        for a in x.names:
+                            self.assertIn(a.name, interfaz[x.module], f'{e} usa {a.name}, que no está en la interfaz de {x.module}')
+                    if isinstance(x, (ast.Import, ast.ImportFrom)):
+                        propios |= {(a.asname or a.name).split('.')[0] for a in x.names}
+                    elif isinstance(x, (ast.FunctionDef, ast.ClassDef)):
+                        propios.add(x.name)
+                    elif isinstance(x, ast.arg):
+                        propios.add(x.arg)
+                    elif isinstance(x, ast.Name) and isinstance(x.ctx, (ast.Store, ast.Del)):
+                        propios.add(x.id)
+                    elif isinstance(x, ast.ExceptHandler) and x.name:
+                        propios.add(x.name)
+                usados = {x.id for x in ast.walk(t) if isinstance(x, ast.Name) and isinstance(x.ctx, ast.Load)}
+                self.assertEqual(usados - propios - {'__file__', '__name__'}, set())
+
+
 class Herramientas(unittest.TestCase):
     def test_sin_avisos(self):
         # lo publicado no lleva avisos, ni siquiera los que no bloquean
@@ -81,6 +115,12 @@ class Herramientas(unittest.TestCase):
             with self.subTest(h):
                 X.compilar(open(os.path.join(RAIZ, 'herramientas', h + '.xyn')).read())
                 self.assertEqual(X.ultimos_avisos(), [])
+
+    def test_pruebas_aparte_del_kanban(self):
+        # las pruebas escritas sin ver el código se pegan a la herramienta sin sus propiedades, y compilan
+        h = open(os.path.join(RAIZ, 'herramientas', 'kanban.xyn')).read()
+        p = open(os.path.join(RAIZ, 'experimentos', 'fase1_kanban', 'pruebas_aparte.xyn')).read()
+        X.compilar(X.unir_pruebas(h, p))
 
     def test_registro_elegido_con_dato_reportado(self):
         # un registro no lleva origen propio: elegirlo con un dato reportado no vuelve reportado el modelo (fase 5)

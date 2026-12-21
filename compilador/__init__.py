@@ -21,20 +21,12 @@ from decimal import getcontext
 
 getcontext().prec = 28
 
-ETAPAS = ('lexico', 'sintaxis', 'tipos', 'unidades', 'origen', 'referencias', 'interprete', 'propiedades',
-          'herramientas', 'etapas', 'diagnosticos')
+# las etapas, en el orden en que se usan: cada una importa de las anteriores solo lo que necesita
+# (fase 6: «from .lexico import ...» al principio de cada archivo) y ninguna ve los nombres de las demás
+ETAPAS = ('lexico', 'diagnosticos', 'unidades', 'origen', 'sintaxis', 'referencias', 'tipos', 'interprete',
+          'propiedades', 'herramientas', 'etapas')
 
-_aqui = os.path.dirname(os.path.abspath(__file__))
-_nombres, _modulos = {}, []
-for _etapa in ETAPAS:
-    _spec = importlib.util.spec_from_file_location(f'{__name__}.{_etapa}', os.path.join(_aqui, f'{_etapa}.py'))
-    _m = importlib.util.module_from_spec(_spec)
-    _m.__dict__.update(_nombres)                 # lo que ya definieron las etapas anteriores
-    sys.modules[_spec.name] = _m
-    _spec.loader.exec_module(_m)
-    _nombres.update({k: v for k, v in vars(_m).items() if not k.startswith('__')})
-    _modulos.append(_m)
-for _m in _modulos:                              # y lo que definieron las de después, para las llamadas
-    for _k, _v in _nombres.items():
-        _m.__dict__.setdefault(_k, _v)
-globals().update(_nombres)
+_modulos = [importlib.import_module(f'.{_etapa}', __name__) for _etapa in ETAPAS]
+for _m in _modulos:
+    # la interfaz del paquete: los nombres públicos de cada etapa, como antes
+    globals().update({k: v for k, v in vars(_m).items() if not k.startswith('_')})

@@ -65,6 +65,17 @@ class Diagnosticos(unittest.TestCase):
             with self.subTest(archivo):
                 self.assertIn(codigo, codigos(os.path.join(RAIZ, 'experimentos', archivo)))
 
+    def test_marca_la_expresion_exacta(self):
+        # desde la 9.43 el compilador sabe qué columnas ocupa lo que señala: la marca cae justo debajo
+        fuente = open(os.path.join(RAIZ, 'experimentos', 'edicion942', 'F01_mrp.xyn')).read()
+        try:
+            X.compilar(fuente); self.fail('debía no compilar')
+        except X.ErrorCompilacion as e:
+            renglones = X.diagnosticos(e)[0].texto(fuente).split('\n')
+        codigo, marca = renglones[1], renglones[2]
+        i = marca.index('^')
+        self.assertEqual(codigo[i:i + marca.count('^')], '1 pz/motores')
+
     def test_marca_debajo_del_nombre(self):
         fuente = open(os.path.join(RAIZ, 'experimentos', 'edicion936', 'G01_motores_como_piezas.xyn')).read()
         try:

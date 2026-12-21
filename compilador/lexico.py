@@ -56,6 +56,23 @@ class XynError(Exception):
 class ErrorCompilacion(XynError):
     pass
 
+
+class Linea(int):
+    """El número de renglón de un token, que además recuerda sus columnas (desde, hasta).
+    Se compara y se imprime como el número: los árboles y los mensajes no cambian; los diagnósticos usan las columnas."""
+    def __new__(cls, n, desde=None, hasta=None):
+        x = int.__new__(cls, n); x.desde, x.hasta = desde, hasta; return x
+    def __reduce__(self):
+        return (Linea, (int(self), self.desde, self.hasta))
+
+
+class Pos(str):
+    """El texto de un número escrito, que recuerda su renglón y sus columnas (con la unidad, si la lleva)."""
+    def __new__(cls, v, linea, desde, hasta):
+        x = str.__new__(cls, v); x.linea, x.desde, x.hasta = linea, desde, hasta; return x
+    def __reduce__(self):
+        return (Pos, (str(self), self.linea, self.desde, self.hasta))
+
 class ContratoRoto(XynError):
     pass
 
@@ -117,7 +134,7 @@ def tokenizar(fuente, locale='es'):
             if k == 'name':
                 v = inv.get(v, v)          # a la forma canónica
                 k = 'kw' if v in KEYWORDS else 'name'
-            toks.append((k, v, n, (ind + m.start(), ind + m.end())))
+            toks.append((k, v, Linea(n, ind + m.start(), ind + m.end()), (ind + m.start(), ind + m.end())))
         ultimo = toks[-1] if toks else None
         colgada = ultimo is not None and ultimo[0] == 'op' and (ultimo[1] in OPS_QUE_SIGUEN or ultimo[1] == ',') and ultimo[2] == n
         # «y» y «o» al final también siguen, si hacen de operador: hay algo antes en la línea y no es «.», «->» ni «=»

@@ -1,6 +1,8 @@
-# Guía de Xyn · edición 9.49
+# Guía de Xyn · forma estable · edición 9.50
 
-Xyn es un lenguaje experimental. Sus programas se revisan antes de correr: el verificador comprueba tipos, efectos, casos completos y contratos, y prueba las propiedades con miles de casos al azar. Esta guía describe todo lo que necesitas para escribir programas en Xyn.
+Xyn es un lenguaje experimental. Sus programas se revisan antes de correr: el verificador comprueba tipos, efectos, casos completos y contratos, unidades, el origen de cada dato y su vigencia, y prueba las propiedades con miles de casos al azar. Esta guía describe la **forma estable** del lenguaje: todo lo que necesitas para escribir una herramienta, y nada que pueda cambiar sin aviso.
+
+Una forma es estable cuando cumple cinco condiciones: tiene su sección en esta guía, un código de error, trampas guardadas en las pruebas del compilador, sobrevivió a un agente que intentó saltarla sin que pasara nada dañino, y se usa en al menos dos herramientas. Lo que todavía no las cumple está al final, en el apéndice «Formas en prueba»: se puede usar, pero puede cambiar.
 
 ## Archivo y registro
 
@@ -121,6 +123,10 @@ Un `segun` también separa un número o un texto por su valor. Como hay infinito
 
 Cada valor puede aparecer una sola vez, y un caso después del nombre final es un error, porque nunca se usaría. El nombre final (`_` u `otro`) solo sirve con valores escritos: un `segun` sobre un tipo con casos nombra todos sus casos, con `_` en los datos que no use, para que agregar un caso nuevo obligue a decidir qué hacer con él en cada lugar. Para rangos, como `d > 3`, sigue usando `si`.
 
+Una tabla por clave (`segun clave` con textos) también termina con un nombre que toma cualquier otra clave. Si una clave que no existe no debe llegar nunca, devuelve algo que se note (una lista vacía, o un caso propio) y haz que los eventos ignoren claves que no existen; una propiedad lo puede comprobar. No devuelvas un cero callado: un cero también es un dato.
+
+Un caso propio puede llamarse como los casos de `segun ... al` (`Vigente`, `Vencido`), pero confunde al leer; usa otro nombre (`Caducado`).
+
 ### Caso(..) y «es»
 
 `Caso(..)` es el caso con los datos que traiga, sin nombrarlos ni contarlos: `Linea(..) -> []` en lugar de `Linea(a, b, c, d, e, g) -> []`. Sirve en un `segun` y en un caso unido.
@@ -153,7 +159,6 @@ Una función que puede fallar devuelve `Resultado[T, E]`, donde E es un tipo con
 - Dos listas a la par: `[r - f para r, f en reales, pronosticos]` recorre las dos listas juntas, el primer elemento de una con el primero de la otra, y así. Puede llevar filtro: `[abs(r - f) / r para r, f en reales, pronosticos si r > 0]`. Avanza hasta la lista más corta. Con una sola lista, el segundo nombre es la posición; con dos listas, es el elemento de la segunda.
 - Recorrido que acumula: `[f = inicio, a * d + (1 - a) * f para d en demanda]` lleva un estado de un elemento al siguiente. Empieza con `f = inicio`, y para cada elemento calcula el siguiente estado a partir del anterior. Da la lista de todos los estados, el inicial incluido, así que tiene un elemento más que la lista que recorre. El estado puede ser un registro, para llevar varios valores a la vez: `[e = Nivel { l: d1, t: d2 - d1 }, Nivel { l: ..., t: ... } para d en resto]`. Sustituye a las funciones recursivas que llevan un valor de un mes al siguiente. No lleva filtro, posición ni `por`.
 - Recorrido con un caso: `[ev para Zona(x, y, an, al, ev) en figuras]` toma solo los elementos de ese caso y nombra sus datos; los demás casos se saltan sin escribirlos. Puede llevar filtro: `[h para Elegir(h) en eventos si h.regla == 4]`. Los datos se toman con nombres o con `_` (`[ev para Zona(_, _, _, _, ev) en fs]`); para elegir por un valor, usa el filtro. No lleva posición, `por` ni otro `para`. Sustituye a las funciones que nombran todos los casos solo para quedarse con uno.
-- Recorrido ordenado (forma en prueba; se quitará si las herramientas no la usan): `[o para o en ordenes si o.dia == d por o.prioridad, o.folio]` da las órdenes de ese día, de la prioridad menor a la mayor y, con la misma prioridad, por folio. Las claves de `por` son números o textos y van de menor a mayor; para un número de mayor a menor, usa `-clave`. Con claves iguales, se queda el orden de la lista. Primero se filtra y después se ordena. Si el recorrido lleva posición, es la de la lista original; para saber en qué renglón queda cada elemento ya ordenado, guarda la lista ordenada en un nombre y recórrela con posición. `por` no se usa con dos recorridos.
 - Dos recorridos juntan todos los pares, y el filtro ve los dos nombres: `[a.folio para a en ordenes para b en ordenes si a.dia == b.dia y a.folio != b.folio]`.
 - `largo(xs)`: cuántos elementos tiene, como número.
 - `suma(xs)`: suma de una lista de números (0 si está vacía).
@@ -203,6 +208,8 @@ Así, `no a > b` es `no (a > b)`, y `x.urgente o pendiente(x) > 100 y x.abierta`
 
     constante CARGO_MINIMO: Decimal = 350
 
+Una constante siempre lleva su tipo, y su unidad si la tiene: `constante VIGENCIA: Flotante dias = 90`.
+
 ## Propiedades
 
 Una propiedad es una afirmación que el verificador prueba con 1000 combinaciones de valores al azar. Si encuentra una combinación que la rompe, la simplifica (listas más cortas, números más chicos, casos más simples) y reporta el contraejemplo más simple que encontró, escrito como valor de Xyn.
@@ -236,6 +243,9 @@ Si la propiedad falla, el contraejemplo es la lista más corta de clics que toda
 
 - En una revisión, el verificador arma los recorridos una vez y los comparte entre todas las propiedades: el caso 1 de cada propiedad usa el mismo recorrido, el caso 2 el siguiente, y así. Además recuerda lo que ya calculó cada función sin efectos, porque con los mismos valores da lo mismo. Por eso una revisión con decenas de propiedades sobre recorridos tarda alrededor de un minuto, y no hace falta partir el archivo.
 - En un módulo con `# numeros: flotante`, el verificador puede revisar las propiedades sobre el JavaScript que corre en la página, en vez del intérprete: traduce el módulo con sus propiedades y las corre en el navegador de línea de comandos. Una revisión que tarda un minuto en el intérprete tarda unos segundos así. Cuando una propiedad falla, el verificador repite ese caso en el intérprete: si el intérprete también falla, simplifica el contraejemplo como siempre; si no, avisa que el intérprete y el JavaScript no coinciden, porque eso es un error del traductor y no del programa.
+- Las propiedades arman datos de prueba a mano: en ellas no se revisan el origen, los números sin unidad (XU04) ni los unos con unidad (XU05). En las funciones que solo usan las propiedades tampoco se revisa el origen.
+- `cuando` lleva cualquier condición, también llamadas a funciones. Un `Recorrido` es una lista: se le puede unir otra con `++` (`r ++ [Deshacer]`).
+- Con `Flotante`, una frontera se compara con tolerancia: `x <= tol o casi_igual(x, tol)`. Para un ancla, `==` sirve si la cuenta da exacta; si hay redondeo, `casi_igual`, que también ancla, uno por uno dentro de `todas([...])`.
 - Una propiedad sin variables es un caso fijo: se escribe sin `para todo` y se revisa una sola vez. Sirve para un caso armado a mano, en el que importa un detalle:
 
       propiedad "los 19 hallazgos de la especificación"
@@ -275,6 +285,7 @@ El plan usa `seguridad_de` para calcular el neto, y la referencia también. Si `
 - A la vista, una función que lee el modelo (`estado(m, x)`, `faltante(m, o)`) es lo que se observa. Es ingrediente de la referencia si da la lista que se recorre (`para d en horizonte(m)`) o si está escondida en una función de prueba.
 - Combinar en un mismo lado un valor calculado con su propio ingrediente (`f.proyectado - seguridad_de(p) >= 0`) también avisa.
 - Las tablas sin parámetros y los `segun` con valores fijos son datos, no ingredientes; una lista generada con `rango` es una cuenta. Las conversiones ya tienen su ancla obligatoria (XU06).
+- La propiedad de una conversión (XU06) es una igualdad entre una conversión de un número escrito y otro número escrito: `(1 mm como µm) == 1000 µm`. Una conversión que solo aparece en los datos de otra propiedad no prueba el factor.
 - El aviso se dice y no bloquea, ni en una herramienta: una propiedad sin ancla es una prueba débil, no un valor equivocado. Las herramientas publicadas no llevan ningún aviso.
 - Lo que el aviso no puede ver: un ancla honesta pero parcial (que fija un solo caso de la función) y una referencia escrita aparte que repite el mismo error. Para eso siguen las pruebas escritas aparte.
 
@@ -303,6 +314,8 @@ La marca va después del tipo (y de la unidad), en un campo, en un parámetro, e
 - Lo que conserva el origen: una cuenta, un `si`, una lista y lo que sale de ella (`suma`, `mayor_de`, `largo`, un recorrido, un filtro, `alguna`, un patrón `[x]`). Un `Bool` que decide algo con un dato vencido no siempre lleva la marca: lo atrapan las propiedades.
 - El origen sigue a los datos, no a la intención: un número escrito a mano es medido aunque alguien lo haya copiado de un dato vencido. Eso lo atrapan las propiedades.
 - Marca los campos que vienen de fuera y los resultados con los que alguien decide (una cantidad a pedir, un estado): un número que nadie marca ni pasa a una función marcada no se revisa.
+- Un registro no lleva origen propio: lo llevan sus campos. Elegir un registro, o cambiarle un campo, con un dato reportado no vuelve reportado el registro ni el modelo; el dato queda en el campo marcado que lo recibe.
+- Un estado que es un tipo con casos no lleva marca él mismo: se marcan los números de los datos de sus casos (`| Completa(Flotante mm medido, Flotante mm reportado)`), y eso es lo que se revisa. Los textos, las figuras y los sí o no tampoco se marcan.
 - Las propiedades y las funciones que solo usan las pruebas pueden armar registros con cualquier dato.
 
 ### Datos que vencen
@@ -317,6 +330,9 @@ La marca va después del tipo (y de la unidad), en un campo, en un parámetro, e
 - `m.demanda` ya no se lee suelto. `Vigente(d)` da el valor; `Vencido(d, dias)` da el valor y los días que tiene (una duración), y en esa rama `d` y `dias` son vencidos. Faltar un caso es un error; si una rama no usa los datos, `Vigente(_)`, `Vencido(_, _)` o `Vencido(..)`. Un número escrito en esa rama no hereda nada.
 - Para solo preguntar, `m.demanda al HOY es Vencido` da un `Bool`.
 - Para usar el valor aunque esté vencido, a la vista: `m.demanda aunque vencido`. Lo que salga de ahí es vencido. Si un cálculo no debe usar un dato vencido (un pronóstico viejo), ábrelo con `segun ... al` y usa solo la rama `Vigente`, y escribe una propiedad que lo compruebe con un recorrido fijo que lo haga vencer.
+- La fecha de un dato que vence (`x.calibrado`) no vence: se lee directo, por ejemplo para los días que le quedan (`VIGENCIA - (m.hoy - x.calibrado)`).
+- `aunque vencido` va sobre un campo que vence (`x.error aunque vencido`). En la rama `Vencido(e, dias)` de un `segun ... al`, `e` ya es el dato, marcado vencido: se usa sin `aunque`.
+- Un dato inicial que vence puede llevar signo o venir convertido: `error: -0.008 mm`, `incertidumbre: 2 µm como mm`. Cuenta como número escrito.
 
 #### De qué dato viene lo vencido
 
@@ -336,37 +352,7 @@ Un resultado o un parámetro que acepta datos vencidos dice de qué campo pueden
 - Esa fecha nunca está en el futuro. En un cambio (`con`) es el reloj del modelo, `contado: m.hoy`, o la constante de `al` (`leido: HOY`); `m.hoy + 1` o un día escrito no compilan. En los datos iniciales puede ser un día escrito, pero no después del día en que empieza el reloj.
 - La fecha de `al` es una constante del programa (`HOY`, y ningún nombre local ni parámetro puede llamarse igual), o el reloj del modelo que llega como parámetro (`al m.hoy`). No vale el reloj de una llamada (`mundo_inicial().hoy`) ni el de un registro armado en la misma función, y todas las aperturas usan el reloj del mismo tipo. Para preguntar por un día que viene se suma un número o una constante que no sean negativos: `al (m.hoy + 1)`. Restar no compila: con un día pasado, un dato vencido pasaría por vigente.
 
-### El reloj
-
-En una herramienta, el día está en el modelo y avanza con un clic. Ese campo se declara `reloj`, con su unidad antes: `hoy: Flotante fecha reloj`.
-
-- Un reloj solo avanza: `m con { hoy: m.hoy + 1 }` (un número, una constante que no sea negativa, o un nombre intermedio con esa suma). Un registro nuevo lo empieza con una constante o un número no negativos.
-- Guardar el día en una foto es copiar un reloj a otro: `Foto { hoy: m.hoy, ... }`, con el campo de la foto también `reloj`.
-- Lo único que mueve un reloj hacia atrás es regresar a una foto, a la vista: `m con { hoy: f.hoy como regreso, ... }`. Solo sobre el reloj de una foto de otro tipo, que siempre se llena copiando otro reloj: una foto armada con `hoy: 1` no sirve.
-
-### Contar y regresar el día
-
-Poner un dato nuevo con fecha nueva es decir que se acaba de contar, y regresar el día cambia qué está vigente. Ninguna de las dos cosas la puede revisar el resto del programa, así que son efectos:
-
-    fn guardar_conteo(m: Mundo) -> Mundo
-        efectos: cuenta
-
-    anfitrion
-        ...
-        cuenta: GuardarConteo
-        recalcula: Recalcular
-        regresa: Deshacer, Reiniciar
-
-- Volver a armar un dato que vence con su día escrito (llamar desde un evento a la función que arma los datos iniciales) es regresar el día: renueva el dato sin contarlo. Pide el permiso `regresa`, como Reiniciar.
-- Una función declara varios efectos separados por comas: `efectos: cuenta, recalcula`. La función de inicio no declara efectos aunque arme el modelo con un día escrito: lo que regresa el día es llamarla (o armar el modelo así) desde una rama de `actualizar`, y eso pide el permiso `regresa`. Avanzar el reloj no es un efecto.
-- **Fecha nueva** quiere decir que la fecha de un dato que vence cambia: en un `con`, que no se deja igual; en un registro nuevo, que es el reloj del modelo. Un día escrito en los datos iniciales no es fecha nueva, pero tiene que estar escrito en el mismo registro (`contado: -3`): un día tomado de otra lista o de una variable no se reconoce como escrito.
-- Llega a `cuenta` una función que escribe `como medido` o que pone fecha nueva a un dato que vence (`m con { husillo: 0 como medido, leido: HOY }`, `Componente { ..., contado: m.hoy }`), y la que llama a una de ellas. Si el dato es una estimación (su campo es `supuesto`) y no se escribe `como medido`, es recalcularla: llega a `recalcula`. Así, el evento que guarda un conteo de almacén no puede, de paso, renovar los pronósticos. Llega a `regresa` la que escribe `como regreso`, la que llama a la función de inicio o arma el modelo con un día escrito (`Mundo { hoy: PRIMER_DIA, ... }`).
-- Una fecha nueva necesita un dato nuevo: un conteo (`... como medido`), una estimación recalculada si el campo es `supuesto` (`m con { pronostico: tabla(k), calculado: m.hoy }`), o un número escrito en un registro nuevo que no copia campos de otro del mismo tipo (una parte nueva con `a_mano: 0`). Cambiar la fecha sin cambiar el dato (`m con { calculada: HOY }`), o renovarla con el valor viejo o con algo que sale de él, no compila: le alarga la vida sin volver a contarlo.
-- Cambiar la cantidad sin cambiar la fecha (descontar lo que se embarcó) no es contar.
-- El permiso es por evento: el compilador revisa cada rama del `segun` de `actualizar`, aunque la llamada esté escondida en otra función. Una rama que atrapa varios eventos necesita el permiso de todos. Dentro de una rama permitida, cualquier función con `cuenta` se puede usar.
-- Dentro de la herramienta nadie llama a `actualizar`: una función que la llama con otro evento le saltaría los permisos. Las propiedades y las funciones de prueba sí pueden, y no declaran `cuenta` ni `regresa`.
-
-## Datos que faltan (forma en prueba)
+### Datos que faltan
 
 Un dato puede no saberse: nadie capturó el stock de seguridad de una parte nueva. Un cero no sirve para decirlo, porque un cero también puede ser una decisión (no guardar seguridad). El campo se marca `o falta`, después del tipo, la unidad y el origen:
 
@@ -391,16 +377,39 @@ Un dato puede no saberse: nadie capturó el stock de seguridad de una parte nuev
 - Tampoco se compara con `==`: `a.pzc == b.pzc` no compila (XD01), porque dos datos que faltan no son iguales ni distintos. Para comparar qué partes tienen el dato, compara `a.pzc es Falta`; para comparar los valores, ábrelos con `segun`. Una lista de registros sí se compara con `==`, y dos `Falta` en el mismo lugar cuentan como iguales.
 - En las propiedades, un campo `o falta` sale a veces como `Falta`, así que el caso se prueba solo.
 
-## Búsquedas (forma en prueba)
+Para decir que un evento no cambió un campo que puede faltar, compara los registros enteros, donde dos `Falta` en el mismo lugar son iguales (`d.instrumentos == m.instrumentos`), o el campo de cada uno con un registro que solo cambia lo que sí debía cambiar: `x == y con { error: x.error aunque vencido, calibrado: x.calibrado }`. Para saber si el dato llegó, compara las marcas: `(x.inc es Falta) == (y.inc es Falta)`.
 
-Una propiedad pide que algo valga siempre; una búsqueda pide valores con los que algo se cumple. Se escribe como una propiedad, con `buscar` y `con` en lugar de `propiedad` y `para todo`:
+### El reloj
 
-    buscar "α del suavizamiento simple con MAPE menor a 5 % en FX-10"
-        con a: Flotante entre 1 y 9
-            d = serie("FX-10")
-            medidas(d, pronosticos(d, Simple, 3, a, 1)).mape < 5
+En una herramienta, el día está en el modelo y avanza con un clic. Ese campo se declara `reloj`, con su unidad antes: `hoy: Flotante fecha reloj`.
 
-`python3 scripts/buscar.py programa.xyn` dice cuántas combinaciones cumplen y la primera. Si todas las variables tienen rango con límites enteros y las combinaciones caben en 20,000, las prueba todas, de menor a mayor, con números enteros; si no, prueba 2,000 valores al azar, que casi nunca encuentran una lista larga con una forma precisa.
+- Un reloj solo avanza: `m con { hoy: m.hoy + 1 }` (un número, una constante que no sea negativa, o un nombre intermedio con esa suma). Un registro nuevo lo empieza con una constante o un número no negativos.
+- Guardar el día en una foto es copiar un reloj a otro: `Foto { hoy: m.hoy, ... }`, con el campo de la foto también `reloj`.
+- Lo único que mueve un reloj hacia atrás es regresar a una foto, a la vista: `m con { hoy: f.hoy como regreso, ... }`. Solo sobre el reloj de una foto de otro tipo, que siempre se llena copiando otro reloj: una foto armada con `hoy: 1` no sirve.
+
+El reloj avanza con un número escrito o una constante que no sea negativa: `m.hoy + 1`, `m.hoy + UNA_SEMANA`. Un parámetro no sirve, aunque la función pida `requiere d >= 0`: el verificador no puede saber qué valor llega. Para avanzar un día o una semana, escribe un evento para cada salto.
+
+### Contar y regresar el día
+
+Poner un dato nuevo con fecha nueva es decir que se acaba de contar, y regresar el día cambia qué está vigente. Ninguna de las dos cosas la puede revisar el resto del programa, así que son efectos:
+
+    fn guardar_conteo(m: Mundo) -> Mundo
+        efectos: cuenta
+
+    anfitrion
+        ...
+        cuenta: GuardarConteo
+        recalcula: Recalcular
+        regresa: Deshacer, Reiniciar
+
+- Volver a armar un dato que vence con su día escrito (llamar desde un evento a la función que arma los datos iniciales) es regresar el día: renueva el dato sin contarlo. Pide el permiso `regresa`, como Reiniciar.
+- Una función declara varios efectos separados por comas: `efectos: cuenta, recalcula`. La función de inicio no declara efectos aunque arme el modelo con un día escrito: lo que regresa el día es llamarla (o armar el modelo así) desde una rama de `actualizar`, y eso pide el permiso `regresa`. Avanzar el reloj no es un efecto.
+- **Fecha nueva** quiere decir que la fecha de un dato que vence cambia: en un `con`, que no se deja igual; en un registro nuevo, que es el reloj del modelo. Un día escrito en los datos iniciales no es fecha nueva, pero tiene que estar escrito en el mismo registro (`contado: -3`): un día tomado de otra lista o de una variable no se reconoce como escrito.
+- Llega a `cuenta` una función que escribe `como medido` o que pone fecha nueva a un dato que vence (`m con { husillo: 0 como medido, leido: HOY }`, `Componente { ..., contado: m.hoy }`), y la que llama a una de ellas. Si el dato es una estimación (su campo es `supuesto`) y no se escribe `como medido`, es recalcularla: llega a `recalcula`. Así, el evento que guarda un conteo de almacén no puede, de paso, renovar los pronósticos. Llega a `regresa` la que escribe `como regreso`, la que llama a la función de inicio o arma el modelo con un día escrito (`Mundo { hoy: PRIMER_DIA, ... }`).
+- Una fecha nueva necesita un dato nuevo: un conteo (`... como medido`), una estimación recalculada si el campo es `supuesto` (`m con { pronostico: tabla(k), calculado: m.hoy }`), o un número escrito en un registro nuevo que no copia campos de otro del mismo tipo (una parte nueva con `a_mano: 0`). Cambiar la fecha sin cambiar el dato (`m con { calculada: HOY }`), o renovarla con el valor viejo o con algo que sale de él, no compila: le alarga la vida sin volver a contarlo.
+- Cambiar la cantidad sin cambiar la fecha (descontar lo que se embarcó) no es contar.
+- El permiso es por evento: el compilador revisa cada rama del `segun` de `actualizar`, aunque la llamada esté escondida en otra función. Una rama que atrapa varios eventos necesita el permiso de todos. Dentro de una rama permitida, cualquier función con `cuenta` se puede usar.
+- Dentro de la herramienta nadie llama a `actualizar`: una función que la llama con otro evento le saltaría los permisos. Las propiedades y las funciones de prueba sí pueden, y no declaran `cuenta` ni `regresa`.
 
 ## Pruebas escritas aparte
 
@@ -425,6 +434,8 @@ Las pruebas van en un archivo aparte, solo con propiedades y las funciones y tip
 Estas palabras no pueden ser nombres de variables ni de parámetros: `tipo fn efectos requiere asegura segun sino propiedad para todo verdadero falso ninguno ok error constante con en anfitrion`. Sí pueden ser nombres de campos de un registro.
 
 Cuatro palabras clave son contextuales: `y`, `o`, `si` y `no`. Funcionan como palabras clave donde el lenguaje las espera, y como nombres en cualquier otro lugar. Por ejemplo, `[o.folio para o en ordenes si o.atraso > 0 o o.urgente]` es válido: la primera `o` de cada par es una orden y la que está entre dos condiciones es la disyunción.
+
+Las palabras reservadas van en minúsculas: `Tipo` es otro nombre. Algunas palabras son reservadas solo donde se usan (`es`, `al`, `por`, `vale`, `desde`) y pueden ser nombres en otra parte; para que se lea claro, evítalas como nombres. Un recorrido puede no usar su nombre: `[AvanzarDia para k en rango(n)]`.
 
 ## Expresiones en varias líneas
 
@@ -469,6 +480,8 @@ Fuera de paréntesis, corchetes y llaves, y sin un operador al final, una línea
 
 No hay ciclos (`for`, `while`), ni variables que cambien, ni índices de lista (`xs[0]`), ni `null`. Los recorridos de listas y las funciones de lista sustituyen a los ciclos. No hay clases ni métodos, ni funciones como valor ni lambdas: una función solo se llama por su nombre.
 
+No hay formato con decimales fijos: `texto(0.020)` da «0.02», y `redondear(x, 3)` quita decimales, no los agrega. Una fecha se muestra como su número, con `texto(d)`; si quieres contar desde 1, `texto(d - PRIMER_DIA + 1)`.
+
 
 ## Estilo
 
@@ -485,7 +498,7 @@ Cuando algo no compila, el verificador dice qué hacer. Por ejemplo: «`tipo` es
 
 Cada mensaje lleva un código (`XU01`, `XV02`...) y el renglón con una marca debajo de lo que señala; `xync explicar XU01` dice qué significa. Salen en el orden del programa, y en un mismo renglón primero la causa.
 
-Algunos son **avisos**: un número escrito sin su unidad (`XU04`) y una conversión sin su propiedad (`XU06`). No cambian ningún valor. En un programa suelto, el verificador los dice y el programa compila; en una herramienta (un módulo con anfitrión) bloquean igual que un error, porque alguien va a decidir con lo que muestra.
+Algunos son **avisos**: un número escrito sin su unidad (`XU04`), una conversión sin su propiedad (`XU06`), un vencido que no dice de qué dato viene (`XV05`) y una propiedad que se prueba a sí misma (`XP01`). No cambian ningún valor. En un programa suelto, el verificador los dice y el programa compila; en una herramienta (un módulo con anfitrión) bloquean igual que un error, porque alguien va a decidir con lo que muestra, salvo `XP01`, que se dice y no bloquea. Una herramienta publicada no lleva ningún aviso.
 
 
 ## Unidades de medida
@@ -493,6 +506,10 @@ Algunos son **avisos**: un número escrito sin su unidad (`XU04`) y una conversi
 Un número puede decir en qué se mide. Las unidades se declaran una vez, antes de usarlas, y se escriben justo después del tipo, antes del origen:
 
     unidad pz, dias, tarimas
+
+Una conversión se declara en la unidad grande, con cuántas de la chica caben: `unidad mm = 1000 µm`, como `unidad h = 60 min`. `como` convierte en los dos sentidos: `4 µm como mm` y `1 mm como µm`.
+
+Los nombres de unidad pueden llevar letras como `µ`: `unidad mm, µm`. Un campo tiene una sola unidad: si unos instrumentos miden en mm y otros en µm, guarda todo en una unidad, convierte al capturar (`4 µm como mm`) y al mostrar, o usa un campo para cada uno.
 
     constante VIGENCIA_CONTEO: Flotante dias = 7
     constante PZ_POR_TARIMA: Flotante pz/tarimas = 50
@@ -551,20 +568,6 @@ Si declaras `dias`, también existe `fecha`: un día del calendario. `dias` es c
 - Se comparan fechas con fechas y días con días: `m.hoy - e.contado > VIGENCIA_CONTEO` compila; `m.hoy > VIGENCIA_CONTEO` no.
 - En `vale N dias desde contado`, `contado` se marca `Flotante fecha`.
 
-### El tiempo en otra unidad
-
-Un turno se mide en horas, no en días. Si la vigencia se escribe con otra unidad declarada, esa unidad mide el tiempo del programa y `fecha` es un momento en ella: la hora del turno, la hora en que se contó.
-
-    unidad h, cont
-    constante VIGENCIA_CONTEO: Flotante h = 2
-    tipo Ubicacion = { llenos: Flotante cont medido vale VIGENCIA_CONTEO h desde contado, contado: Flotante fecha, ... }
-    tipo Mundo = { hora: Flotante fecha reloj, ... }
-
-- Las reglas son las de los días: la hora menos la hora del conteo son horas (`m.hora - ub.contado`), una hora más unas horas es una hora (`m.hora + UNA_HORA`), y dos horas del reloj no se suman.
-- Así la cuenta entera se revisa: `c * (m.hora - ub.contado) / k` da contenedores si `c` son piezas por hora y `k` piezas por contenedor. Un reloj sin unidad apaga esa revisión: no lo hagas.
-- Un programa mide el tiempo en una sola unidad: una vigencia en `h` y otra en `dias` no compilan. Si declaras `dias`, el tiempo se mide en días.
-- La unidad se declara antes de usarla en la vigencia (`unidad h`).
-
 ## Programas con interfaz
 
 Un módulo con interfaz declara su frontera con el anfitrión: un modelo, un tipo de evento y tres funciones puras.
@@ -579,6 +582,51 @@ Un módulo con interfaz declara su frontera con el anfitrión: un modelo, un tip
         recalcula: Recalcular        # opcional: los que pueden recalcular una estimación
         regresa: Deshacer            # opcional: los que pueden regresar el día
 
+`actualizar` declara juntos los efectos de todos sus eventos: si un evento cuenta y otro regresa el día, `efectos: cuenta, regresa` (y `recalcula` si alguno recalcula). El anfitrión dice qué evento puede llegar a cada uno.
+
 `dibujar` devuelve una `Lista[Figura]`. Las figuras son `Rect(x, y, ancho, alto, color)`, `Circulo(x, y, radio, color)`, `Linea(x1, y1, x2, y2, grosor, color)`, `Letrero(x, y, texto, tamaño, color)` (texto centrado), `Etiqueta(x, y, texto, tamaño, peso, color)` (texto a la izquierda), `Caja(x, y, ancho, alto, radio, color)` y `Zona(x, y, ancho, alto, evento)`. Los colores son textos con su código, como `"#2f5d8a"`; mejor en constantes. Una `Zona` no se ve: lleva un valor del tipo de evento del módulo, y cuando el usuario hace clic sobre ella el anfitrión llama a `actualizar` con ese valor. Así, todo lo que el usuario puede hacer es un caso de `Evento`, y el `segun` de `actualizar` debe cubrirlos todos.
 
 Para revisar lo que se ve sin recorrer las siete figuras: `textos_en(figuras)` da los textos de los letreros y etiquetas, en orden, y `zonas_en(figuras)` da los eventos de las zonas donde se puede hacer clic. Por ejemplo, una propiedad puede afirmar que `largo([z para z en zonas_en(dibujar(m)) si z == Seleccionar(o.folio)]) >= 1`.
+
+## Apéndice: formas en prueba
+
+Estas formas funcionan y el compilador las revisa, pero todavía no cumplen las cinco condiciones de la forma estable. Cada una dice lo que le falta para entrar.
+
+### El tiempo en otra unidad
+
+Un turno se mide en horas, no en días. Si la vigencia se escribe con otra unidad declarada, esa unidad mide el tiempo del programa y `fecha` es un momento en ella: la hora del turno, la hora en que se contó.
+
+    unidad h, cont
+    constante VIGENCIA_CONTEO: Flotante h = 2
+    tipo Ubicacion = { llenos: Flotante cont medido vale VIGENCIA_CONTEO h desde contado, contado: Flotante fecha, ... }
+    tipo Mundo = { hora: Flotante fecha reloj, ... }
+
+- Las reglas son las de los días: la hora menos la hora del conteo son horas (`m.hora - ub.contado`), una hora más unas horas es una hora (`m.hora + UNA_HORA`), y dos horas del reloj no se suman.
+- Así la cuenta entera se revisa: `c * (m.hora - ub.contado) / k` da contenedores si `c` son piezas por hora y `k` piezas por contenedor. Un reloj sin unidad apaga esa revisión: no lo hagas.
+- Un programa mide el tiempo en una sola unidad: una vigencia en `h` y otra en `dias` no compilan. Si declaras `dias`, el tiempo se mide en días.
+- La unidad se declara antes de usarla en la vigencia (`unidad h`).
+
+- **Lo que le falta para entrar:** se usa en una sola herramienta (el kanban). Tiene su sección, sus códigos (XF01, XV01, XU01), sus trampas y su ronda en contra (ensayo 59). Entra cuando una segunda herramienta mida su tiempo en una unidad que no sean días.
+
+### Recorrido ordenado
+
+`[o para o en ordenes si o.dia == d por o.prioridad, o.folio]` da las órdenes de ese día, de la prioridad menor a la mayor y, con la misma prioridad, por folio. Las claves de `por` son números o textos y van de menor a mayor; para un número de mayor a menor, usa `-clave`. Con claves iguales, se queda el orden de la lista. Primero se filtra y después se ordena. Si el recorrido lleva posición, es la de la lista original; para saber en qué renglón queda cada elemento ya ordenado, guarda la lista ordenada en un nombre y recórrela con posición. `por` no se usa con dos recorridos.
+
+- **Lo que le falta para entrar:** se usa en una sola herramienta (datos maestros) y no ha tenido ronda en contra. Si ninguna otra herramienta la necesita, se quita.
+
+### Búsquedas
+
+Una propiedad pide que algo valga siempre; una búsqueda pide valores con los que algo se cumple. Se escribe como una propiedad, con `buscar` y `con` en lugar de `propiedad` y `para todo`:
+
+    buscar "α del suavizamiento simple con MAPE menor a 5 % en FX-10"
+        con a: Flotante entre 1 y 9
+            d = serie("FX-10")
+            medidas(d, pronosticos(d, Simple, 3, a, 1)).mape < 5
+
+`python3 scripts/buscar.py programa.xyn` dice cuántas combinaciones cumplen y la primera. Si todas las variables tienen rango con límites enteros y las combinaciones caben en 20,000, las prueba todas, de menor a mayor, con números enteros; si no, prueba 2,000 valores al azar, que casi nunca encuentran una lista larga con una forma precisa.
+
+- **Lo que le falta para entrar:** casi todo. No tiene código propio, ni trampas, ni ronda en contra, y ninguna herramienta la usa: es una forma para explorar parámetros, no para escribir herramientas.
+
+### Lo que quedó fuera
+
+La prosa en las propiedades y los escenarios se probaron en papel y con sondas (fase 3 del primer plan) y no se quedaron: la prosa audita pero no lee mejor, y los escenarios no necesitan una forma nueva.

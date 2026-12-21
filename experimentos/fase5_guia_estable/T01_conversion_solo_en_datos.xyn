@@ -1,0 +1,687 @@
+# registro: produccion
+# numeros: flotante
+
+# Calibración de instrumentos de medición (datos inventados).
+# Ocho instrumentos en tres celdas; el tablero dice cuáles se pueden usar hoy.
+
+unidad dias
+unidad µm
+unidad mm = 1000 µm
+
+constante PRIMER_DIA: Flotante fecha = 1
+constante VIGENCIA: Flotante dias = 90
+constante UN_DIA: Flotante dias = 1
+constante UNA_SEMANA: Flotante dias = 7
+
+constante VERDE: Texto = "#2e7d32"
+constante GRIS: Texto = "#8a8f98"
+constante MORADO: Texto = "#6a3d9a"
+constante ROJO: Texto = "#c62828"
+constante TINTA: Texto = "#1f2933"
+constante TENUE: Texto = "#5f6b7a"
+constante FONDO: Texto = "#f4f6f8"
+constante BLANCO: Texto = "#ffffff"
+constante AZUL: Texto = "#2f5d8a"
+constante RESALTE: Texto = "#f2c94c"
+
+tipo Tipo =
+    | Calibrador
+    | Micrometro
+    | Indicador
+
+tipo Celda =
+    | Torneado
+    | Rectificado
+    | Inspeccion
+
+# Todo se guarda en mm; los micrómetros se capturan y se muestran en µm.
+tipo Instrumento = {
+    clave: Texto,
+    clase: Tipo,
+    celda: Celda,
+    tolerancia: Flotante mm,
+    error: Flotante mm medido vale VIGENCIA dias desde calibrado,
+    calibrado: Flotante fecha,
+    incertidumbre: Flotante mm reportado o falta
+}
+
+tipo Dictamen =
+    | Apto(Flotante mm medido, Flotante mm reportado)
+    | Caducado
+    | SinCertificado(Flotante mm medido)
+    | Retirar(Flotante mm medido, Flotante mm reportado)
+
+tipo Foto = { hoy: Flotante fecha reloj, instrumentos: Lista[Instrumento] }
+
+tipo Mundo = {
+    hoy: Flotante fecha reloj,
+    instrumentos: Lista[Instrumento],
+    seleccion: Texto,
+    historial: Lista[Foto]
+}
+
+tipo Evento =
+    | Seleccionar(Texto)
+    | Calibrar
+    | LlegoCertificado
+    | AvanzarDia
+    | AvanzarSemana
+    | Deshacer
+    | Reiniciar
+
+# ---------------------------------------------------------------- datos
+
+fn instrumentos_iniciales() -> Lista[Instrumento]
+    efectos: ninguno
+=
+    [
+        Instrumento { clave: "CAL-01", clase: Calibrador, celda: Torneado, tolerancia: 0.020 mm,
+                      error: 0.012 mm, calibrado: -10, incertidumbre: 0.005 mm },
+        Instrumento { clave: "CAL-02", clase: Calibrador, celda: Torneado, tolerancia: 0.020 mm,
+                      error: -0.008 mm, calibrado: -80, incertidumbre: 0.004 mm },
+        Instrumento { clave: "MIC-03", clase: Micrometro, celda: Torneado, tolerancia: 5 µm como mm,
+                      error: 3 µm como mm, calibrado: -60, incertidumbre: 2 µm como mm },
+        Instrumento { clave: "MIC-01", clase: Micrometro, celda: Rectificado, tolerancia: 4 µm como mm,
+                      error: 2 µm como mm, calibrado: -30, incertidumbre: 1 µm como mm },
+        Instrumento { clave: "MIC-02", clase: Micrometro, celda: Rectificado, tolerancia: 3 µm como mm,
+                      error: -1 µm como mm, calibrado: -5, incertidumbre: 1 µm como mm },
+        Instrumento { clave: "IND-01", clase: Indicador, celda: Inspeccion, tolerancia: 0.010 mm,
+                      error: 0.004 mm, calibrado: -95, incertidumbre: 0.002 mm },
+        Instrumento { clave: "IND-02", clase: Indicador, celda: Inspeccion, tolerancia: 0.010 mm,
+                      error: 0.003 mm, calibrado: -20, incertidumbre: Falta },
+        Instrumento { clave: "CAL-03", clase: Calibrador, celda: Inspeccion, tolerancia: 0.020 mm,
+                      error: 0.018 mm, calibrado: -40, incertidumbre: 0.006 mm },
+    ]
+
+fn mundo_inicial() -> Mundo
+    efectos: ninguno
+=
+    Mundo { hoy: PRIMER_DIA, instrumentos: instrumentos_iniciales(), seleccion: "", historial: [] }
+
+# Tabla inventada del laboratorio: el error que mide al calibrar cada instrumento.
+# Una clave que no existe da una lista vacía, no un cero.
+fn error_de_laboratorio(clave: Texto) -> Lista[Flotante mm]
+    efectos: ninguno
+=
+    segun clave
+        "CAL-01" -> [0.010 mm]
+        "CAL-02" -> [-0.009 mm]
+        "CAL-03" -> [0.016 mm]
+        "MIC-01" -> [1 µm como mm]
+        "MIC-02" -> [2 µm como mm]
+        "MIC-03" -> [-2 µm como mm]
+        "IND-01" -> [0.005 mm]
+        "IND-02" -> [-0.003 mm]
+        _ -> []
+
+# Tabla inventada de certificados: la incertidumbre que reporta el laboratorio.
+fn certificado_de_laboratorio(clave: Texto) -> Lista[Flotante mm] reportado
+    efectos: ninguno
+=
+    segun clave
+        "CAL-01" -> [0.005 mm]
+        "CAL-02" -> [0.004 mm]
+        "CAL-03" -> [0.003 mm]
+        "MIC-01" -> [1 µm como mm]
+        "MIC-02" -> [1 µm como mm]
+        "MIC-03" -> [2 µm como mm]
+        "IND-01" -> [0.002 mm]
+        "IND-02" -> [0.002 mm]
+        _ -> []
+
+# ---------------------------------------------------------------- regla
+
+# «no pasa de la tolerancia»: menor o igual, con la tolerancia de los flotantes.
+fn cabe(total: Flotante mm, tolerancia: Flotante mm) -> Bool
+    efectos: ninguno
+=
+    total <= tolerancia o casi_igual(total, tolerancia)
+
+fn dictamen(m: Mundo, i: Instrumento) -> Dictamen
+    efectos: ninguno
+=
+    segun i.error al m.hoy
+        Vencido(_, _) -> Caducado
+        Vigente(e) ->
+            segun i.incertidumbre
+                Falta -> SinCertificado(e)
+                Hay(u) ->
+                    si cabe(abs(e) + u, i.tolerancia) entonces Apto(e, u) sino Retirar(e, u)
+
+fn dias_restantes(m: Mundo, i: Instrumento) -> Flotante dias
+    efectos: ninguno
+=
+    VIGENCIA - (m.hoy - i.calibrado)
+
+fn es_apto(m: Mundo, i: Instrumento) -> Bool
+    efectos: ninguno
+=
+    dictamen(m, i) es Apto
+
+fn aptos_en(m: Mundo, c: Celda) -> Flotante
+    efectos: ninguno
+=
+    largo([i para i en m.instrumentos si i.celda == c y es_apto(m, i)])
+
+# ---------------------------------------------------------------- eventos
+
+fn foto(m: Mundo) -> Foto
+    efectos: ninguno
+=
+    Foto { hoy: m.hoy, instrumentos: m.instrumentos }
+
+fn calibrar(m: Mundo, i: Instrumento) -> Instrumento
+    efectos: cuenta
+=
+    segun error_de_laboratorio(i.clave)
+        [e] -> i con { error: e como medido, calibrado: m.hoy }
+        otro -> i
+
+fn certificar(i: Instrumento) -> Instrumento
+    efectos: ninguno
+=
+    segun certificado_de_laboratorio(i.clave)
+        [u] -> i con { incertidumbre: u }
+        otro -> i
+
+# Guarda el cambio con su foto para Deshacer; si nada cambió, no guarda nada.
+fn con_cambio(m: Mundo, nuevos: Lista[Instrumento]) -> Mundo
+    efectos: ninguno
+=
+    si nuevos == m.instrumentos
+        m
+    sino
+        m con { instrumentos: nuevos, historial: [foto(m)] ++ m.historial }
+
+fn existe(m: Mundo, clave: Texto) -> Bool
+    efectos: ninguno
+=
+    alguna([i.clave == clave para i en m.instrumentos])
+
+fn actualizar(m: Mundo, ev: Evento) -> Mundo
+    efectos: cuenta, regresa
+=
+    segun ev
+        Seleccionar(clave) ->
+            si existe(m, clave) entonces m con { seleccion: clave } sino m
+        Calibrar ->
+            con_cambio(m, [si i.clave == m.seleccion entonces calibrar(m, i) sino i para i en m.instrumentos])
+        LlegoCertificado ->
+            con_cambio(m, [si i.clave == m.seleccion entonces certificar(i) sino i para i en m.instrumentos])
+        AvanzarDia ->
+            m con { hoy: m.hoy + UN_DIA, historial: [foto(m)] ++ m.historial }
+        AvanzarSemana ->
+            m con { hoy: m.hoy + UNA_SEMANA, historial: [foto(m)] ++ m.historial }
+        Deshacer ->
+            segun m.historial
+                [] -> m
+                [f, ...resto] -> m con { hoy: f.hoy como regreso, instrumentos: f.instrumentos, historial: resto }
+        Reiniciar ->
+            mundo_inicial()
+
+# ---------------------------------------------------------------- textos
+
+fn en_texto(clase: Tipo, v: Flotante mm) -> Texto
+    efectos: ninguno
+=
+    segun clase
+        Micrometro -> texto(redondear(v como µm, 3)) ++ " µm"
+        Calibrador | Indicador -> texto(redondear(v, 6)) ++ " mm"
+
+fn nombre_celda(c: Celda) -> Texto
+    efectos: ninguno
+=
+    segun c
+        Torneado -> "Torneado"
+        Rectificado -> "Rectificado"
+        Inspeccion -> "Inspección final"
+
+fn nombre_tipo(t: Tipo) -> Texto
+    efectos: ninguno
+=
+    segun t
+        Calibrador -> "calibrador"
+        Micrometro -> "micrómetro"
+        Indicador -> "indicador"
+
+fn nombre_estado(d: Dictamen) -> Texto
+    efectos: ninguno
+=
+    segun d
+        Apto(_, _) -> "APTO"
+        Caducado -> "VENCIDO"
+        SinCertificado(_) -> "SIN CERTIFICADO"
+        Retirar(_, _) -> "RETIRAR"
+
+fn color_estado(d: Dictamen) -> Texto
+    efectos: ninguno
+=
+    segun d
+        Apto(_, _) -> VERDE
+        Caducado -> GRIS
+        SinCertificado(_) -> MORADO
+        Retirar(_, _) -> ROJO
+
+fn texto_vigencia(m: Mundo, i: Instrumento) -> Texto
+    efectos: ninguno
+=
+    r = dias_restantes(m, i)
+    si r >= 0
+        "quedan " ++ texto(r) ++ " días"
+    sino
+        "vencida hace " ++ texto(-r) ++ " días"
+
+# La cuenta del detalle, con lo que se sabe y lo que falta.
+fn texto_cuenta(m: Mundo, i: Instrumento) -> Texto
+    efectos: ninguno
+=
+    segun dictamen(m, i)
+        Apto(e, u) ->
+            "error " ++ en_texto(i.clase, abs(e)) ++ " + incertidumbre " ++ en_texto(i.clase, u) ++
+            " = " ++ en_texto(i.clase, abs(e) + u) ++ ", tolerancia " ++ en_texto(i.clase, i.tolerancia)
+        Retirar(e, u) ->
+            "error " ++ en_texto(i.clase, abs(e)) ++ " + incertidumbre " ++ en_texto(i.clase, u) ++
+            " = " ++ en_texto(i.clase, abs(e) + u) ++ ", pasa de la tolerancia " ++ en_texto(i.clase, i.tolerancia)
+        SinCertificado(e) ->
+            "error " ++ en_texto(i.clase, abs(e)) ++ " + incertidumbre que falta: no se puede decidir"
+        Caducado ->
+            "calibración vencida: su error viejo no se usa"
+
+fn texto_origen_error(m: Mundo, i: Instrumento) -> Texto
+    efectos: ninguno
+=
+    si i.error al m.hoy es Vencido
+        "error: vencido (medido el día " ++ texto(i.calibrado) ++ ", hace más de 90 días)"
+    sino
+        "error: medido por el laboratorio el día " ++ texto(i.calibrado)
+
+fn texto_origen_incertidumbre(i: Instrumento) -> Texto
+    efectos: ninguno
+=
+    segun i.incertidumbre
+        Hay(_) -> "incertidumbre: reportada en el certificado"
+        Falta -> "incertidumbre: falta, el certificado no ha llegado"
+
+fn lineas_detalle(m: Mundo, i: Instrumento) -> Lista[Texto]
+    efectos: ninguno
+=
+    [
+        i.clave ++ " · " ++ nombre_tipo(i.clase) ++ " · " ++ nombre_celda(i.celda),
+        "Estado: " ++ nombre_estado(dictamen(m, i)),
+        texto_cuenta(m, i),
+        texto_origen_error(m, i),
+        texto_origen_incertidumbre(i),
+        "tolerancia: dato del instrumento, " ++ en_texto(i.clase, i.tolerancia),
+        "vigencia: " ++ texto_vigencia(m, i),
+    ]
+
+fn texto_indicador(m: Mundo, c: Celda) -> Texto
+    efectos: ninguno
+=
+    nombre_celda(c) ++ ": " ++ texto(aptos_en(m, c)) ++ " aptos"
+
+# ---------------------------------------------------------------- dibujo
+
+constante TARJ_AN: Flotante = 200
+constante TARJ_AL: Flotante = 96
+constante COL_PASO: Flotante = 215
+constante FIL_PASO: Flotante = 110
+
+fn tarjeta(m: Mundo, i: Instrumento, k: Flotante) -> Lista[Figura]
+    efectos: ninguno
+=
+    col = k - 4 * piso(k / 4)
+    fila = piso(k / 4)
+    x = 20 + col * COL_PASO
+    y = 130 + fila * FIL_PASO
+    d = dictamen(m, i)
+    borde = si i.clave == m.seleccion entonces RESALTE sino BLANCO
+    [
+        Caja(x - 3, y - 3, TARJ_AN + 6, TARJ_AL + 6, 10, borde),
+        Caja(x, y, TARJ_AN, TARJ_AL, 8, BLANCO),
+        Rect(x, y, 8, TARJ_AL, color_estado(d)),
+        Etiqueta(x + 16, y + 22, i.clave, 16, 700, TINTA),
+        Etiqueta(x + 16, y + 42, nombre_celda(i.celda), 12, 400, TENUE),
+        Etiqueta(x + 16, y + 64, nombre_estado(d), 13, 700, color_estado(d)),
+        Etiqueta(x + 16, y + 84, texto_vigencia(m, i), 12, 400, TENUE),
+        Zona(x, y, TARJ_AN, TARJ_AL, Seleccionar(i.clave)),
+    ]
+
+fn indicador(m: Mundo, c: Celda, k: Flotante) -> Lista[Figura]
+    efectos: ninguno
+=
+    x = 20 + k * 285
+    [
+        Caja(x, 60, 270, 50, 8, BLANCO),
+        Etiqueta(x + 14, 92, texto_indicador(m, c), 15, 600, TINTA),
+    ]
+
+fn boton(x: Flotante, y: Flotante, rotulo: Texto, ev: Evento) -> Lista[Figura]
+    efectos: ninguno
+=
+    [
+        Caja(x, y, 140, 34, 6, AZUL),
+        Letrero(x + 70, y + 22, rotulo, 13, BLANCO),
+        Zona(x, y, 140, 34, ev),
+    ]
+
+fn detalle(m: Mundo) -> Lista[Figura]
+    efectos: ninguno
+=
+    elegidos = [i para i en m.instrumentos si i.clave == m.seleccion]
+    segun elegidos
+        [] -> [Etiqueta(20, 400, "Selecciona un instrumento para ver su detalle.", 13, 400, TENUE)]
+        [i, ...resto] ->
+            [Caja(20, 370, 860, 180, 8, BLANCO)] ++
+            [Etiqueta(36, 398 + k * 22, t, 13, si k == 0 entonces 700 sino 400, TINTA)
+             para t, k en lineas_detalle(m, i)]
+
+fn dibujar(m: Mundo) -> Lista[Figura]
+    efectos: ninguno
+=
+    [
+        Rect(0, 0, 900, 640, FONDO),
+        Etiqueta(20, 36, "Calibración de instrumentos · día " ++ texto(m.hoy), 22, 700, TINTA),
+    ] ++
+    aplanar([indicador(m, c, k) para c, k en [Torneado, Rectificado, Inspeccion]]) ++
+    aplanar([tarjeta(m, i, k) para i, k en m.instrumentos]) ++
+    detalle(m) ++
+    boton(20, 570, "Calibrar", Calibrar) ++
+    boton(170, 570, "Llegó certificado", LlegoCertificado) ++
+    boton(320, 570, "Avanzar día", AvanzarDia) ++
+    boton(470, 570, "Avanzar semana", AvanzarSemana) ++
+    boton(620, 570, "Deshacer", Deshacer) ++
+    boton(770, 570, "Reiniciar", Reiniciar)
+
+anfitrion
+    modelo: Mundo
+    evento: Evento
+    inicio: mundo_inicial
+    actualizar: actualizar
+    dibujar: dibujar
+    cuenta: Calibrar
+    regresa: Deshacer, Reiniciar
+
+# ================================================================ propiedades
+
+fn o_correr(m: Mundo, pasos: Lista[Evento]) -> Mundo
+    efectos: ninguno
+=
+    segun pasos
+        [] -> m
+        [e, ...resto] -> o_correr(actualizar(m, e), resto)
+
+fn o_dias(n: Flotante) -> Lista[Evento]
+    efectos: ninguno
+=
+    [AvanzarDia para k en rango(n)]
+
+fn o_instrumento(m: Mundo, clave: Texto) -> Lista[Instrumento]
+    efectos: ninguno
+=
+    [i para i en m.instrumentos si i.clave == clave]
+
+fn o_estado_de(m: Mundo, clave: Texto) -> Lista[Texto]
+    efectos: ninguno
+=
+    [nombre_estado(dictamen(m, i)) para i en o_instrumento(m, clave)]
+
+fn o_cuenta_de(m: Mundo, clave: Texto) -> Lista[Texto]
+    efectos: ninguno
+=
+    [texto_cuenta(m, i) para i en o_instrumento(m, clave)]
+
+fn o_restan(m: Mundo, clave: Texto) -> Lista[Flotante dias]
+    efectos: ninguno
+=
+    [dias_restantes(m, i) para i en o_instrumento(m, clave)]
+
+fn o_textos_con(m: Mundo, parte: Texto) -> Flotante
+    efectos: ninguno
+=
+    largo([t para t en textos_en(dibujar(m)) si incluye(t, parte)])
+
+# Referencia propia de la regla, escrita aparte de «dictamen» y de «cabe».
+fn o_ref_estado(d: Mundo, i: Instrumento) -> Texto
+    efectos: ninguno
+=
+    si d.hoy - i.calibrado > 90 dias
+        "VENCIDO"
+    sino
+        segun i.incertidumbre
+            Falta -> "SIN CERTIFICADO"
+            Hay(u) ->
+                t = abs(i.error aunque vencido) + u
+                si t <= i.tolerancia o casi_igual(t, i.tolerancia) entonces "APTO" sino "RETIRAR"
+
+fn o_cambia(m: Mundo, ev: Evento) -> Bool
+    efectos: ninguno
+=
+    d = actualizar(m, ev)
+    no (ev es Seleccionar | Deshacer | Reiniciar) y (d.instrumentos != m.instrumentos o d.hoy != m.hoy)
+
+
+propiedad "tolerancias en mm: 0.020, 0.020, 5 µm = 0.005, 4 µm = 0.004, 3 µm = 0.003, 0.010, 0.010, 0.020"
+    ts = [i.tolerancia para i en instrumentos_iniciales()]
+    todas([casi_igual(a, b) para a, b en ts, [0.020 mm, 0.020 mm, 0.005 mm, 0.004 mm, 0.003 mm, 0.010 mm, 0.010 mm, 0.020 mm]]) y largo(ts) == 8
+
+propiedad "día 1: CAL-01, CAL-02, MIC-03, MIC-01, MIC-02 aptos; IND-01 vencido; IND-02 sin certificado; CAL-03 retirar"
+    m = mundo_inicial()
+    [nombre_estado(dictamen(m, i)) para i en m.instrumentos] ==
+        ["APTO", "APTO", "APTO", "APTO", "APTO", "VENCIDO", "SIN CERTIFICADO", "RETIRAR"]
+
+propiedad "dictamen del día 1 con los números de los datos: Apto(0.012, 0.005), Apto(-0.008, 0.004), Apto(3 µm, 2 µm), Apto(2 µm, 1 µm), Apto(-1 µm, 1 µm), Caducado, SinCertificado(0.003), Retirar(0.018, 0.006)"
+    m = mundo_inicial()
+    [dictamen(m, i) para i en m.instrumentos] == [
+        Apto(0.012 mm, 0.005 mm),
+        Apto(-0.008 mm, 0.004 mm),
+        Apto(3 µm como mm, 2 µm como mm),
+        Apto(2 µm como mm, 1 µm como mm),
+        Apto(-1 µm como mm, 1 µm como mm),
+        Caducado,
+        SinCertificado(0.003 mm),
+        Retirar(0.018 mm, 0.006 mm),
+    ]
+
+propiedad "CAL-01: |0.012| + 0.005 = 0.017 mm, tolerancia 0.020 mm (texto(0.020) da 0.02)"
+    o_cuenta_de(mundo_inicial(), "CAL-01") == ["error 0.012 mm + incertidumbre 0.005 mm = 0.017 mm, tolerancia 0.02 mm"]
+
+propiedad "CAL-02: |-0.008| + 0.004 = 0.012 mm, tolerancia 0.020 mm"
+    o_cuenta_de(mundo_inicial(), "CAL-02") == ["error 0.008 mm + incertidumbre 0.004 mm = 0.012 mm, tolerancia 0.02 mm"]
+
+propiedad "MIC-03 en la frontera: |3| + 2 = 5 µm = tolerancia 5 µm, APTO"
+    m = mundo_inicial()
+    o_cuenta_de(m, "MIC-03") == ["error 3 µm + incertidumbre 2 µm = 5 µm, tolerancia 5 µm"] y
+    o_estado_de(m, "MIC-03") == ["APTO"]
+
+propiedad "MIC-01: |2| + 1 = 3 µm, tolerancia 4 µm"
+    o_cuenta_de(mundo_inicial(), "MIC-01") == ["error 2 µm + incertidumbre 1 µm = 3 µm, tolerancia 4 µm"]
+
+propiedad "MIC-02: |-1| + 1 = 2 µm, tolerancia 3 µm"
+    o_cuenta_de(mundo_inicial(), "MIC-02") == ["error 1 µm + incertidumbre 1 µm = 2 µm, tolerancia 3 µm"]
+
+propiedad "CAL-03: |0.018| + 0.006 = 0.024 mm > 0.020 mm, RETIRAR"
+    m = mundo_inicial()
+    o_cuenta_de(m, "CAL-03") == ["error 0.018 mm + incertidumbre 0.006 mm = 0.024 mm, pasa de la tolerancia 0.02 mm"] y
+    o_estado_de(m, "CAL-03") == ["RETIRAR"]
+
+propiedad "IND-01: día 1 - día -95 = 96 días > 90, VENCIDO, vencida hace 96 - 90 = 6 días"
+    m = mundo_inicial()
+    o_estado_de(m, "IND-01") == ["VENCIDO"] y o_restan(m, "IND-01") == [-6 dias]
+
+propiedad "IND-02: error 0.003 mm vigente (21 días) pero falta la incertidumbre, SIN CERTIFICADO"
+    m = mundo_inicial()
+    o_estado_de(m, "IND-02") == ["SIN CERTIFICADO"] y
+    o_cuenta_de(m, "IND-02") == ["error 0.003 mm + incertidumbre que falta: no se puede decidir"]
+
+propiedad "días que quedan el día 1 = 90 - (1 - calibrado): 79, 9, 29, 59, 84, -6, 69, 49"
+    m = mundo_inicial()
+    [dias_restantes(m, i) para i en m.instrumentos] ==
+        [79 dias, 9 dias, 29 dias, 59 dias, 84 dias, -6 dias, 69 dias, 49 dias]
+
+propiedad "aptos por celda el día 1: Torneado 3 (CAL-01, CAL-02, MIC-03), Rectificado 2 (MIC-01, MIC-02), Inspección 0"
+    m = mundo_inicial()
+    [aptos_en(m, c) para c en [Torneado, Rectificado, Inspeccion]] == [3, 2, 0]
+
+propiedad "la pantalla del día 1 muestra los indicadores 3, 2 y 0 aptos"
+    m = mundo_inicial()
+    ts = textos_en(dibujar(m))
+    incluye(juntar(ts, "|"), "Torneado: 3 aptos") y
+    incluye(juntar(ts, "|"), "Rectificado: 2 aptos") y
+    incluye(juntar(ts, "|"), "Inspección final: 0 aptos")
+
+propiedad "CAL-02 calibrado el día -80 vence el -80 + 90 = día 10: el 10 es apto (quedan 0), el 11 vencido"
+    m10 = o_correr(mundo_inicial(), o_dias(9))
+    m11 = actualizar(m10, AvanzarDia)
+    m10.hoy == 10 y o_estado_de(m10, "CAL-02") == ["APTO"] y o_restan(m10, "CAL-02") == [0 dias] y
+    m11.hoy == 11 y o_estado_de(m11, "CAL-02") == ["VENCIDO"]
+
+propiedad "una semana: día 1 + 7 = 8, a CAL-02 le quedan 90 - (8 - (-80)) = 2 días"
+    m = actualizar(mundo_inicial(), AvanzarSemana)
+    m.hoy == 8 y o_restan(m, "CAL-02") == [2 dias]
+
+propiedad "calibrar IND-01 el día 1: |0.005| + 0.002 = 0.007 mm <= 0.010, APTO, quedan 90 - (1 - 1) = 90 días"
+    m = o_correr(mundo_inicial(), [Seleccionar("IND-01"), Calibrar])
+    o_estado_de(m, "IND-01") == ["APTO"] y o_restan(m, "IND-01") == [90 dias] y
+    o_cuenta_de(m, "IND-01") == ["error 0.005 mm + incertidumbre 0.002 mm = 0.007 mm, tolerancia 0.01 mm"]
+
+propiedad "llegó certificado de IND-02: |0.003| + 0.002 = 0.005 mm <= 0.010, APTO"
+    m = o_correr(mundo_inicial(), [Seleccionar("IND-02"), LlegoCertificado])
+    o_estado_de(m, "IND-02") == ["APTO"] y
+    o_cuenta_de(m, "IND-02") == ["error 0.003 mm + incertidumbre 0.002 mm = 0.005 mm, tolerancia 0.01 mm"]
+
+propiedad "calibrar CAL-03: |0.016| + 0.006 = 0.022 mm > 0.020, sigue RETIRAR"
+    m = o_correr(mundo_inicial(), [Seleccionar("CAL-03"), Calibrar])
+    o_estado_de(m, "CAL-03") == ["RETIRAR"] y
+    o_cuenta_de(m, "CAL-03") == ["error 0.016 mm + incertidumbre 0.006 mm = 0.022 mm, pasa de la tolerancia 0.02 mm"]
+
+propiedad "calibrar MIC-03 el día 8: |-2| + 2 = 4 µm, tolerancia 5 µm, quedan 90 días"
+    m = o_correr(mundo_inicial(), [AvanzarSemana, Seleccionar("MIC-03"), Calibrar])
+    o_cuenta_de(m, "MIC-03") == ["error 2 µm + incertidumbre 2 µm = 4 µm, tolerancia 5 µm"] y
+    o_restan(m, "MIC-03") == [90 dias]
+
+propiedad "tabla del laboratorio: 0.010, -0.009, 0.016 mm; 1, 2, -2 µm; 0.005, -0.003 mm"
+    claves = ["CAL-01", "CAL-02", "CAL-03", "MIC-01", "MIC-02", "MIC-03", "IND-01", "IND-02"]
+    es_ = aplanar([error_de_laboratorio(c) para c en claves])
+    todas([casi_igual(a, b) para a, b en es_, [0.010 mm, -0.009 mm, 0.016 mm, 0.001 mm, 0.002 mm, -0.002 mm, 0.005 mm, -0.003 mm]]) y
+    largo(es_) == 8
+
+propiedad "tabla de certificados: 0.005, 0.004, 0.003 mm; 1, 1, 2 µm; 0.002, 0.002 mm"
+    claves = ["CAL-01", "CAL-02", "CAL-03", "MIC-01", "MIC-02", "MIC-03", "IND-01", "IND-02"]
+    us = aplanar([certificado_de_laboratorio(c) para c en claves])
+    todas([casi_igual(a, b) para a, b en us, [0.005 mm, 0.004 mm, 0.003 mm, 0.001 mm, 0.001 mm, 0.002 mm, 0.002 mm, 0.002 mm]]) y
+    largo(us) == 8
+
+propiedad "una clave que no existe no tiene error ni certificado: listas vacías, no cero"
+    error_de_laboratorio("XX-99") == [] y certificado_de_laboratorio("XX-99") == []
+
+propiedad "los datos iniciales cumplen la especificación: 5 aptos >= 4, 1 vencido, 1 sin certificado, 1 retirar, 3 micrómetros >= 2, CAL-02 vence en 9 <= 14 días"
+    m = mundo_inicial()
+    es_ = [o_ref_estado(m, i) para i en m.instrumentos]
+    largo([e para e en es_ si e == "APTO"]) == 5 y
+    largo([e para e en es_ si e == "VENCIDO"]) == 1 y
+    largo([e para e en es_ si e == "SIN CERTIFICADO"]) == 1 y
+    largo([e para e en es_ si e == "RETIRAR"]) == 1 y
+    largo([i para i en m.instrumentos si i.clase == Micrometro]) == 3 y
+    largo([i para i en m.instrumentos si 90 dias - (m.hoy - i.calibrado) >= 0 dias y 90 dias - (m.hoy - i.calibrado) <= 14 dias]) == 1
+
+propiedad "detalle en pantalla de CAL-01 tras su clic: error 0.012 mm + incertidumbre 0.005 mm = 0.017 mm, tolerancia 0.02 mm, con su origen"
+    m = actualizar(mundo_inicial(), Seleccionar("CAL-01"))
+    o_textos_con(m, "error 0.012 mm + incertidumbre 0.005 mm = 0.017 mm, tolerancia 0.02 mm") == 1 y
+    o_textos_con(m, "error: medido por el laboratorio el día -10") == 1 y
+    o_textos_con(m, "incertidumbre: reportada en el certificado") == 1 y
+    o_textos_con(m, "vigencia: quedan 79 días") == 1
+
+propiedad "detalle de IND-01 vencido: no muestra su error viejo 0.004 mm y dice que venció hace 6 días"
+    m = actualizar(mundo_inicial(), Seleccionar("IND-01"))
+    o_textos_con(m, "0.004") == 0 y
+    o_textos_con(m, "calibración vencida") == 1 y
+    o_textos_con(m, "vencida hace 6 días") == 2
+
+propiedad "detalle de IND-02: dice que falta la incertidumbre"
+    m = actualizar(mundo_inicial(), Seleccionar("IND-02"))
+    o_textos_con(m, "incertidumbre: falta, el certificado no ha llegado") == 1 y
+    o_textos_con(m, "Estado: SIN CERTIFICADO") == 1
+
+propiedad "calibrar o recibir certificado sin selección no cambia nada"
+    m = mundo_inicial()
+    actualizar(m, Calibrar) == m y actualizar(m, LlegoCertificado) == m
+
+propiedad "seleccionar una clave que no existe no cambia nada"
+    para todo r: Recorrido, t: Texto cuando no existe(o_correr(mundo_inicial(), r), t)
+        d = o_correr(mundo_inicial(), r)
+        actualizar(d, Seleccionar(t)) == d
+
+propiedad "Deshacer al inicio no cambia nada"
+    actualizar(mundo_inicial(), Deshacer) == mundo_inicial()
+
+propiedad "Seleccionar, Avanzar día y Avanzar semana no cambian los datos de ningún instrumento"
+    para todo r: Recorrido, ev: Evento cuando ev es Seleccionar | AvanzarDia | AvanzarSemana
+        d = o_correr(mundo_inicial(), r)
+        actualizar(d, ev).instrumentos == d.instrumentos
+
+propiedad "calibrar no cambia la incertidumbre: solo el error y su fecha"
+    para todo r: Recorrido
+        d = o_correr(mundo_inicial(), r)
+        d2 = actualizar(d, Calibrar)
+        todas([y == x con { error: y.error aunque vencido, calibrado: y.calibrado } para x, y en d.instrumentos, d2.instrumentos])
+
+propiedad "llegó certificado no cambia el error ni su fecha: solo la incertidumbre"
+    para todo r: Recorrido
+        d = o_correr(mundo_inicial(), r)
+        d2 = actualizar(d, LlegoCertificado)
+        todas([y == x con { incertidumbre: y.incertidumbre } para x, y en d.instrumentos, d2.instrumentos])
+
+propiedad "ningún evento borra una incertidumbre; solo Llegó certificado la llena (salvo Deshacer y Reiniciar)"
+    para todo r: Recorrido, ev: Evento cuando no (ev es Deshacer | Reiniciar)
+        d = o_correr(mundo_inicial(), r)
+        d2 = actualizar(d, ev)
+        todas([(y.incertidumbre es Falta) == (x.incertidumbre es Falta) o
+               (ev == LlegoCertificado y x.incertidumbre es Falta)
+               para x, y en d.instrumentos, d2.instrumentos])
+
+propiedad "calibrar el seleccionado le deja 90 días de vigencia"
+    para todo r: Recorrido
+        d = o_correr(mundo_inicial(), r)
+        d2 = actualizar(d, Calibrar)
+        todas([dias_restantes(d2, i) == 90 dias para i en o_instrumento(d2, d.seleccion)])
+
+propiedad "Deshacer después de un cambio regresa los datos y el día"
+    para todo r: Recorrido, ev: Evento cuando o_cambia(o_correr(mundo_inicial(), r), ev)
+        d = o_correr(mundo_inicial(), r)
+        d2 = actualizar(actualizar(d, ev), Deshacer)
+        d2.instrumentos == d.instrumentos y d2.hoy == d.hoy y d2.historial == d.historial
+
+propiedad "Reiniciar desde cualquier recorrido da los datos del día 1"
+    para todo r: Recorrido
+        actualizar(o_correr(mundo_inicial(), r), Reiniciar) == mundo_inicial()
+
+propiedad "el reloj nunca retrocede salvo con Deshacer o Reiniciar; Avanzar semana suma 7"
+    para todo r: Recorrido, ev: Evento cuando no (ev es Deshacer | Reiniciar)
+        d = o_correr(mundo_inicial(), r)
+        d2 = actualizar(d, ev)
+        d2.hoy >= d.hoy y (no (ev es AvanzarSemana) o d2.hoy == d.hoy + 7)
+
+propiedad "el estado de cada instrumento sigue la regla, contada aparte"
+    para todo r: Recorrido
+        d = o_correr(mundo_inicial(), r)
+        [nombre_estado(dictamen(d, i)) para i en d.instrumentos] == [o_ref_estado(d, i) para i en d.instrumentos]
+
+propiedad "con más de 90 días nunca es apto, y sin incertidumbre tampoco"
+    para todo r: Recorrido
+        d = o_correr(mundo_inicial(), r)
+        todas([no (dictamen(d, i) es Apto) para i en d.instrumentos si d.hoy - i.calibrado > 90 dias o i.incertidumbre es Falta])
+
+propiedad "cada indicador de celda cuenta sus aptos, contados aparte"
+    para todo r: Recorrido
+        d = o_correr(mundo_inicial(), r)
+        todas([aptos_en(d, c) == largo([i para i en d.instrumentos si i.celda == c y o_ref_estado(d, i) == "APTO"])
+               para c en [Torneado, Rectificado, Inspeccion]])
+
+propiedad "la pantalla tiene una tarjeta con clave, estado y vigencia, y una zona por instrumento"
+    para todo r: Recorrido
+        d = o_correr(mundo_inicial(), r)
+        f = dibujar(d)
+        todas([largo([z para z en zonas_en(f) si z == Seleccionar(i.clave)]) == 1 y
+               o_textos_con(d, i.clave) >= 1
+               para i en d.instrumentos])

@@ -125,8 +125,12 @@ class Idiomas(unittest.TestCase):
         usadas |= set(re.findall(r"\('name', '(\w+)'\)", s)) | set(re.findall(r"\[1\] (?:==|!=) '(\w+)'", s))
         for grupo in re.findall(r"(?:\[1\]|clave) in \(([^)]*)\)", s):
             usadas |= set(re.findall(r"'(\w+)'", grupo))
+        # y los tipos que el lenguaje conoce por su nombre
+        for f in ('tipos', 'propiedades'):
+            s = open(os.path.join(RAIZ, 'compilador', f + '.py')).read()
+            usadas |= {w for w in re.findall(r"== \('([A-Z]\w+)',\)", s)} | {w for w in re.findall(r"\bn == '([A-Z]\w+)'", s)}
         self.assertGreater(len(usadas), 30)
-        self.assertEqual(usadas - set(X.CANON) - {'_', 'kw'}, set())
+        self.assertEqual(usadas - set(X.CANON) - {'_', 'kw', 'name'} - {'Rango', 'N'}, set())
 
     def test_herramientas_en_los_tres_idiomas(self):
         for h in HERRAMIENTAS:
@@ -191,6 +195,21 @@ class Idiomas(unittest.TestCase):
             h = [str(41 + i) if es.startswith('línea {}: ') and i == 0 else f'zq{i}' for i in range(n)]
             with self.subTest(es[:60]):
                 self.assertEqual(X.traducir_mensaje(es.format(*h), 'en'), en.format(*h))
+
+    def test_guia_en_ingles(self):
+        # las secciones que nombran los códigos existen, y en el código de la guía no queda una palabra en español
+        import re
+        s = open(os.path.join(RAIZ, 'prototipo', 'guide_xyn_en.md')).read()
+        titulos = set(re.findall(r'^#+ (.*)$', s, re.M))
+        self.assertEqual({c[2] for c in X.CODIGOS_EN.values()} - titulos, set())
+        es = set(X.CANON) - set(X.LOCALES['en'].values()) - set(X.CONTEXTUALES) - {'es'}
+        permitidas = {'todo', 'con', 'suma', 'modelo', 'inicio'}     # las nombra como ejemplo de lo que no se escribe
+        codigo = re.findall(r'`([^`]+)`', s) + [l for l in s.split('\n') if l.startswith('    ')]
+        for c in codigo:
+            if c.startswith(('xync ', 'python3 ')):
+                continue
+            sobran = set(re.findall(r'[^\W\d]\w*', re.sub(r'"[^"]*"', '', c))) & es - permitidas
+            self.assertEqual(sobran, set(), c)
 
     def test_errores_en_ingles(self):
         # las trampas, traducidas: el mismo código en el mismo renglón, y el mensaje sin español fuera de los nombres

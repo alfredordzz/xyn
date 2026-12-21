@@ -19,7 +19,7 @@ CANON = ['tipo', 'fn', 'efectos', 'requiere', 'asegura', 'segun', 'si', 'sino',
          'mayusculas', 'palabras', 'juntar', 'cuando', 'buscar', 'casi_igual',
          'vale', 'dias', 'desde', 'al', 'aunque', 'vencido', 'Vigente', 'Vencido',
          'medido', 'reportado', 'supuesto', 'como', 'reloj', 'regreso',
-         'unidad', 'fecha', 'falta', 'Falta', 'Hay', 'cuenta', 'recalcula', 'regresa']
+         'unidad', 'fecha', 'falta', 'Falta', 'Hay', 'cuenta', 'recalcula', 'regresa', 'Recorrido']
 ES = {w: w for w in CANON}
 DE = {'tipo': 'typ', 'fn': 'fn', 'efectos': 'effekte', 'requiere': 'erfordert',
       'asegura': 'sichert', 'segun': 'gemäß', 'si': 'wenn', 'sino': 'sonst',
@@ -44,7 +44,7 @@ DE = {'tipo': 'typ', 'fn': 'fn', 'efectos': 'effekte', 'requiere': 'erfordert',
       'vale': 'gilt', 'dias': 'tage', 'desde': 'ab', 'al': 'am', 'aunque': 'obwohl', 'vencido': 'abgelaufen', 'Vigente': 'Gueltig', 'Vencido': 'Abgelaufen',
       'medido': 'gemessen', 'reportado': 'gemeldet', 'supuesto': 'angenommen', 'como': 'als', 'reloj': 'uhr', 'regreso': 'rückkehr',
       'unidad': 'einheit', 'fecha': 'datum', 'falta': 'fehlt', 'Falta': 'Fehlt', 'Hay': 'Vorhanden',
-      'cuenta': 'zählt', 'recalcula': 'schätzt_neu', 'regresa': 'geht_zurück'}
+      'cuenta': 'zählt', 'recalcula': 'schätzt_neu', 'regresa': 'geht_zurück', 'Recorrido': 'Klickweg'}
 EN = {'tipo': 'type', 'fn': 'fn', 'efectos': 'effects', 'requiere': 'requires', 'asegura': 'ensures',
       'segun': 'match', 'si': 'if', 'sino': 'else', 'propiedad': 'property', 'para': 'for', 'todo': 'all',
       'y': 'and', 'o': 'or', 'no': 'not', 'verdadero': 'true', 'falso': 'false', 'ninguno': 'none',
@@ -64,7 +64,7 @@ EN = {'tipo': 'type', 'fn': 'fn', 'efectos': 'effects', 'requiere': 'requires', 
       'vencido': 'expired', 'Vigente': 'Current', 'Vencido': 'Expired', 'medido': 'measured', 'reportado': 'reported',
       'supuesto': 'assumed', 'como': 'as', 'reloj': 'clock', 'regreso': 'rewind',
       'unidad': 'unit', 'fecha': 'date', 'falta': 'missing', 'Falta': 'Missing', 'Hay': 'Known',
-      'cuenta': 'counts', 'recalcula': 'recalculates', 'regresa': 'rewinds'}
+      'cuenta': 'counts', 'recalcula': 'recalculates', 'regresa': 'rewinds', 'Recorrido': 'Path'}
 LOCALES = {'es': ES, 'de': DE, 'en': EN}
 NOMBRE_IDIOMA = {'es': 'español', 'de': 'alemán', 'en': 'inglés'}
 

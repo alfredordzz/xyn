@@ -8,7 +8,7 @@ sys.path.insert(0, RAIZ); sys.path.insert(0, os.path.join(RAIZ, 'prototipo'))
 import compilador as X
 import xyn
 
-HERRAMIENTAS = ['planeador', 'liberacion', 'mrp', 'gemelo_rines', 'pronostico_demanda', 'datos_maestros']
+HERRAMIENTAS = ['planeador', 'liberacion', 'mrp', 'gemelo_rines', 'pronostico_demanda', 'datos_maestros', 'capacidad']
 
 # trampa guardada -> código que tiene que aparecer entre sus errores
 TRAMPAS = {

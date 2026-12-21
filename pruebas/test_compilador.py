@@ -108,6 +108,21 @@ class Etapas(unittest.TestCase):
                 self.assertEqual(usados - propios - {'__file__', '__name__'}, set())
 
 
+class WebAssembly(unittest.TestCase):
+    def test_igual_que_el_interprete(self):
+        # fase 7: cada función traducida da lo mismo en WebAssembly que en el intérprete, bit a bit
+        import shutil
+        if not shutil.which('node') or not os.path.isdir(os.path.join(RAIZ, 'wasm', 'node_modules', 'wabt')):
+            self.skipTest('falta node o wabt (npm install en wasm/)')
+        sys.path.insert(0, os.path.join(RAIZ, 'scripts'))
+        import comparar_wasm
+        for h in ['mrp', 'capacidad', 'pronostico_demanda', 'kanban']:
+            with self.subTest(h):
+                r = comparar_wasm.comparar(os.path.join(RAIZ, 'herramientas', h + '.xyn'), casos=20)
+                self.assertGreater(r['traducidas'], 0)
+                self.assertEqual(r['difieren'], [])
+
+
 class Herramientas(unittest.TestCase):
     def test_sin_avisos(self):
         # lo publicado no lleva avisos, ni siquiera los que no bloquean

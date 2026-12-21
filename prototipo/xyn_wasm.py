@@ -30,18 +30,40 @@ Edición 9.54, listas y recorridos:
   en sus bordes (NaN, infinitos, fracciones, -0).
 - `segun` casa listas por su forma: `[]`, `[a, b]`, `[x, ...resto]`.
 
-Una función que usa algo más (textos, resultados) no se traduce todavía: `traducir` dice
+Edición 9.55, textos, datos que faltan, vigencia y Resultado:
+- Un texto es la dirección de un bloque: cuántas unidades UTF-16 tiene, en los primeros 8 bytes, y
+  después 2 bytes por unidad, como en JavaScript. Los textos escritos en el programa van en un
+  segmento de datos, una sola vez cada uno.
+- `texto(x)` escribe el número como String(x): los dígitos más cortos que vuelven a dar x, con
+  aritmética exacta (Steele y White, Burger y Dybvig), sin pedirle nada a quien llama.
+- `++`, `==`, `<`, `mayusculas`, `palabras`, `juntar`, `incluye`, `empieza_con`, `termina_con`,
+  `textos_en`, `zonas_en`. `mayusculas` no cambia letras fuera del plano básico de Unicode.
+- `Falta` es un NaN con una marca propia en un campo Flotante, y -1 en los demás.
+- El recorrido ordenado (`por`), estable, por números, textos o sí o no.
+- `ok(v)` y `error(e)` son un bloque de dos espacios; `?` sale de la función con el error.
+
+Una función que usa algo más (`mostrar`, un recorrido sobre algo sin tipo) no se traduce todavía: `traducir` dice
 cuáles quedaron fuera y por qué. Un contrato roto detiene el módulo (`unreachable`), como el error
 que lanza el intérprete.
 """
 import math
 import os
+import re
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from compilador.lexico import FALTA  # noqa: E402
+from compilador.origen import desarmar_vigencia, vigencias_de  # noqa: E402
 from compilador.tipos import caso_suelto  # noqa: E402
 
-FL, BO = ('Flotante',), ('Bool',)
+import wasm_textos  # noqa: E402
+
+FL, BO, TX = ('Flotante',), ('Bool',), ('Texto',)
+FALTA_F64 = 'nan:0x8fa17a0000000'          # la marca de Falta en un campo Flotante
+FALTA_BITS = '0x7ff8fa17a0000000'
+INICIO_DATOS = 1024                        # antes van los números grandes con que trabaja $__texto
+DE_TEXTO = ('mayusculas', 'palabras', 'juntar', 'incluye', 'empieza_con', 'termina_con', 'textos_en', 'zonas_en')
 
 
 class NoSoportado(Exception):
@@ -83,6 +105,15 @@ def _literal(x):
     raise NoSoportado('un caso que no es un número ni un sí o no escrito')
 
 
+def nombre_de(t):
+    """El tipo como lo lee wasm/correr.js: '#F', '#B', '#T', ['L', tipo], ['R', tipo, tipo] o el nombre."""
+    if t[0] == 'Lista':
+        return ['L', nombre_de(t[1])]
+    if t[0] == 'Resultado':
+        return ['R', nombre_de(t[1]), nombre_de(t[2])]
+    return {FL: '#F', BO: '#B', TX: '#T'}.get(t, t[0])
+
+
 class WASM:
     def __init__(self, decl, consts):
         self.fns = {d[1]: d for d in decl if d[0] == 'fn'}
@@ -90,6 +121,11 @@ class WASM:
         self.tipos = {d[1]: tuple(zip(d[2], d[4])) for d in decl if d[0] == 'tipo'}
         self.ctor_de = {c: (t, i, tuple(args)) for t, cs in self.tipos.items() for i, (c, args) in enumerate(cs)}
         # registros y casos que se traducen: todos sus campos se traducen (punto fijo: admite tipos recursivos)
+        self.faltas = {(d[1], c) for d in decl if d[0] == 'falta_campos' for c in d[2]}
+        self.vig = vigencias_de(decl)
+        self.datos = bytearray()                # los textos escritos en el programa
+        self.escritos = {}
+        self.usa_mayusculas = False
         ok = set(self.regs) | set(self.tipos)
         cambio = True
         while cambio:
@@ -112,8 +148,10 @@ class WASM:
     # ------------------------------------------------------------------ tipos
     @staticmethod
     def _base(t, ok):
-        if t in (FL, BO) or (len(t) == 1 and t[0] in ok):
+        if t in (FL, BO, TX) or (len(t) == 1 and t[0] in ok):
             return True
+        if len(t) == 3 and t[0] == 'Resultado':
+            return all(isinstance(u, tuple) and WASM._base(u, ok) for u in t[1:])
         return len(t) == 2 and t[0] == 'Lista' and isinstance(t[1], tuple) and WASM._base(t[1], ok)
 
     def valido(self, t):
@@ -130,17 +168,20 @@ class WASM:
     @staticmethod
     def hueco(t):
         # [] no dice de qué es la lista: su tipo lleva None hasta que otra rama lo diga
-        return t is None or (t[0] == 'Lista' and WASM.hueco(t[1]))
+        return t is None or (t[0] in ('Lista', 'Resultado') and any(WASM.hueco(u) for u in t[1:]))
+
+    @staticmethod
+    def unir(a, b):
+        # lo que una rama no sabe, lo dice la otra: ok(v) no dice el tipo del error, ni error(e) el del valor
+        if a is None or b is None:
+            return b if a is None else a
+        if len(a) > 1 and len(a) == len(b) and a[0] == b[0]:
+            return (a[0],) + tuple(WASM.unir(u, v) for u, v in zip(a[1:], b[1:]))
+        return a
 
     @staticmethod
     def mangle(t):
-        if t == FL:
-            return 'F'
-        if t == BO:
-            return 'B'
-        if t[0] == 'Lista':
-            return 'L_' + WASM.mangle(t[1])
-        return t[0]
+        return '.'.join([t[0]] + [WASM.mangle(u) for u in t[1:]])
 
     def elem(self, t):
         if t is None or t[0] != 'Lista':
@@ -150,11 +191,10 @@ class WASM:
         return t[1]
 
     def mejor(self, tipos):
-        # de varias ramas, el primer tipo completo
-        for t in tipos:
-            if not self.hueco(t):
-                return t
-        return tipos[0]
+        t = None
+        for u in tipos:
+            t = self.unir(t, u)
+        return t
 
     def campo(self, t, nombre):
         if len(t) != 1 or t[0] not in self.regs:
@@ -168,6 +208,21 @@ class WASM:
         k = x[0]
         if k == 'num':
             return FL
+        if k == 'str':
+            return TX
+        if k == 'ok':
+            return ('Resultado', self.tipo(x[1], env), None)
+        if k == 'error':
+            return ('Resultado', None, self.tipo(x[1], env))
+        if k == 'prueba':
+            t = self.tipo(x[1], env)
+            if t[0] != 'Resultado' or t[1] is None:
+                raise NoSoportado('«?» sobre algo que no es un Resultado')
+            return t[1]
+        if k == 'es_falta':
+            return BO
+        if k == 'vigencia_segun':
+            return self.tipo(desarmar_vigencia(x, self.vig), env)
         if k == 'bool':
             return BO
         if k == 'var':
@@ -192,8 +247,8 @@ class WASM:
                 return BO
             if x[1] == '++':
                 t = self.mejor([self.tipo(x[2], env), self.tipo(x[3], env)])
-                if t[0] != 'Lista':
-                    raise NoSoportado('«++» entre textos todavía no se traduce')
+                if t[0] != 'Lista' and t != TX:
+                    raise NoSoportado('«++» entre algo que no es lista ni texto')
                 return t
             raise NoSoportado(f'«{x[1]}» todavía no se traduce')
         if k == 'lista':
@@ -201,8 +256,6 @@ class WASM:
                 return ('Lista', None)
             return ('Lista', self.mejor([self.tipo(y, env) for y in x[1]]))
         if k == 'comp':
-            if len(x) > 7:
-                raise NoSoportado('un recorrido ordenado todavía no se traduce')
             env2 = dict(env)
             env2[x[2]] = self.elem(self.tipo(x[3], env))
             if len(x) > 6 and x[6] is not None:
@@ -226,6 +279,16 @@ class WASM:
                 return FL
             if n == 'casi_igual':
                 return BO
+            if n == 'texto' or (n in ('mayusculas', 'juntar') and n not in self.fns):
+                return TX
+            if n in ('incluye', 'empieza_con', 'termina_con') and n not in self.fns:
+                if self.tipo(x[2][0], env) != TX:
+                    raise NoSoportado(f'«{n}» sobre algo que no es un texto')
+                return BO
+            if n in ('palabras', 'textos_en') and n not in self.fns:
+                return ('Lista', TX)
+            if n == 'zonas_en' and n not in self.fns:
+                return ('Lista', self.valido(self.ctor_de['Zona'][2][4]) if 'Zona' in self.ctor_de else None)
             if n in ('largo', 'suma') or (n in ('menor_de', 'mayor_de') and n not in self.fns):
                 return FL
             if n in ('todas', 'alguna') and n not in self.fns:
@@ -311,6 +374,17 @@ class WASM:
                         pruebas.append(p)
                     ligs += l
             return _y(pruebas), ligs
+        if k in ('ok', 'error'):
+            tv = t[1 if k == 'ok' else 2] if t[0] == 'Resultado' else None
+            if tv is None:
+                raise NoSoportado('un Resultado del que no se sabe el tipo')
+            prueba = f'(i32.eq (i32.load {camino}) (i32.const {int(k == "ok")}))'
+            p, ligs = self.patron(pat[1], tv, f'({self.wt(tv)}.load offset=8 {camino})')
+            return _y([prueba] + ([p] if p is not None else [])), ligs
+        if k == 'str' or (k == 'lit' and pat[1][0] == 'str'):
+            if t != TX:
+                raise NoSoportado('un caso escrito de otro tipo')
+            return f'(call $__eq_Texto {camino} {self.escrito(pat[1] if k == "str" else pat[1][1])})', []
         if k in ('lit', 'num', 'neg', 'bool'):
             lt, v = _literal(pat[1] if k == 'lit' else pat)
             if lt != t:
@@ -359,6 +433,28 @@ class WASM:
             out.append(f'(f64.const {_f64(float(x[1]))})')
         elif k == 'bool':
             out.append(f'(i32.const {1 if x[1] else 0})')
+        elif k == 'str':
+            out.append(self.escrito(x[1]))
+        elif k in ('ok', 'error'):
+            w = self.wt(self.tipo(x[1], self.te(env)))
+            p = self.local(locs, 'res', 'i32')
+            out.append(f'(local.set ${p} (call $__nuevo (i32.const 16))) (i32.store (local.get ${p}) (i32.const {int(k == "ok")}))')
+            out.append(f'({w}.store offset=8 (local.get ${p})'); self.e(x[1], env, out, locs); out.append(f') (local.get ${p})')
+        elif k == 'prueba':
+            # con error, la función termina ahí y da ese mismo error (no se revisa «asegura»)
+            t = self.tipo(x, self.te(env))
+            p = self.local(locs, 'prueba', 'i32')
+            self.e(x[1], env, out, locs)
+            out.append(f'(local.set ${p}) (if (i32.eqz (i32.load (local.get ${p}))) (then (return (local.get ${p}))))')
+            out.append(f'({self.wt(t)}.load offset=8 (local.get ${p}))')
+        elif k == 'es_falta':
+            t = self.tipo(x[1], self.te(env))
+            if t == FL:
+                out.append('(i64.eq (i64.reinterpret_f64'); self.e(x[1], env, out, locs); out.append(f') (i64.const {FALTA_BITS}))')
+            else:
+                out.append('(i32.eq'); self.e(x[1], env, out, locs); out.append('(i32.const -1))')
+        elif k == 'vigencia_segun':
+            self.e(desarmar_vigencia(x, self.vig), env, out, locs)
         elif k == 'var':
             if x[1] in env:
                 out.append(f'(local.get ${env[x[1]][1]})')
@@ -413,7 +509,7 @@ class WASM:
             p = self.local(locs, 'reg', 'i32')
             out.append(f'(local.set ${p} (call $__nuevo (i32.const {8 * len(campos)})))')
             for j, (cn, ct) in enumerate(campos):
-                out.append(f'({self.wt(ct)}.store offset={8 * j} (local.get ${p})'); self.e(dados[cn], env, out, locs); out.append(')')
+                out.append(f'({self.wt(ct)}.store offset={8 * j} (local.get ${p})'); self.dato(dados[cn], ct, env, out, locs); out.append(')')
             out.append(f'(local.get ${p})')
         elif k == 'campo':
             off, ct = self.campo(self.tipo(x[1], self.te(env)), x[2])
@@ -435,13 +531,28 @@ class WASM:
                 w = self.wt(ct)
                 out.append(f'({w}.store offset={8 * j} (local.get ${nuevo})')
                 if cn in dados:
-                    self.e(dados[cn], env, out, locs)
+                    self.dato(dados[cn], ct, env, out, locs)
                 else:
                     out.append(f'({w}.load offset={8 * j} (local.get ${viejo}))')
                 out.append(')')
             out.append(f'(local.get ${nuevo})')
         else:
             raise NoSoportado(f'«{k}» todavía no se traduce')
+
+    def dato(self, x, t, env, out, locs):
+        # el valor de un campo: puede ser Falta
+        if x[0] == 'falta':
+            out.append(f'(f64.const {FALTA_F64})' if t == FL else '(i32.const -1)')
+        else:
+            self.e(x, env, out, locs)
+
+    def escrito(self, v):
+        # la dirección de un texto escrito en el programa (una sola copia de cada uno)
+        if v not in self.escritos:
+            b = v.encode('utf-16-le')
+            self.escritos[v] = INICIO_DATOS + len(self.datos)
+            self.datos += (len(b) // 2).to_bytes(8, 'little') + b + bytes(-len(b) % 8)
+        return f'(i32.const {self.escritos[v]})'
 
     def etiqueta(self):
         self.n_etiq = getattr(self, 'n_etiq', 0) + 1
@@ -460,6 +571,9 @@ class WASM:
         n_ = self.etiqueta()
         i, n, kk, res = (self.local(locs, a, 'i32') for a in ('i', 'n', 'k', 'res'))
         elem = lambda lista, te: f'({self.wt(te)}.load offset=8 (i32.add (local.get ${lista}) (i32.shl (local.get ${i}) (i32.const 3))))'
+        if k == 'comp' and len(x) > 7:
+            self.ordenado(x, t[1], n_, (i, n, kk, res), env, out, locs)
+            return
         env2 = dict(env)
         cuerpo, filtro, ligar, prueba = None, None, [], None
         if k == 'acum':
@@ -534,6 +648,60 @@ class WASM:
         out.append(f'(local.set ${i} (i32.add (local.get ${i}) (i32.const 1))) (br $mas{n_})))')
         out.append(f'(i32.store (local.get ${res}) (local.get ${kk})) (local.get ${res})')
 
+    def ordenado(self, x, tr, n_, locales, env, out, locs):
+        # [f(x) para x, i en l si c por k1, k2]: cada elemento que pasa va a un renglón con su valor, su
+        # posición y sus claves; los renglones se ordenan por inserción (con claves iguales se queda el
+        # orden de la lista) y al final se calcula f de cada uno. Un NaN en una clave no tiene orden definido.
+        i, n, kk, res = locales
+        src, ren, j, otro = (self.local(locs, a, 'i32') for a in ('src', 'ren', 'j', 'otro'))
+        te = self.elem(self.tipo(x[3], self.te(env)))
+        xv, pos = self.local(locs, x[2], self.wt(te)), self.local(locs, x[6] or 'pos', 'f64')
+        env2 = dict(env); env2[x[2]] = (te, xv)
+        if x[6] is not None:
+            env2[x[6]] = (FL, pos)
+        claves = [self.tipo(c, self.te(env2)) for c in x[7]]
+        if any(tc not in (FL, BO, TX) for tc in claves):
+            raise NoSoportado('un orden por algo que no es número, texto ni sí o no')
+        lugar = lambda lista, idx: f'(i32.add (local.get ${lista}) (i32.shl (local.get ${idx}) (i32.const 3)))'
+        self.e(x[3], env, out, locs); out.append(f'(local.set ${src})')
+        out.append(f'(local.set ${n} (i32.load (local.get ${src}))) (local.set ${res} (call $__lista (local.get ${n})))')
+        out.append(f'(local.set ${i} (i32.const 0)) (local.set ${kk} (i32.const 0))')
+        out.append(f'(block $fin{n_} (loop $mas{n_} (br_if $fin{n_} (i32.ge_u (local.get ${i}) (local.get ${n})))')
+        out.append(f'(local.set ${xv} ({self.wt(te)}.load offset=8 {lugar(src, i)})) (local.set ${pos} (f64.convert_i32_u (local.get ${i})))')
+        if x[5] is not None:
+            out.append('(if'); self.e(x[5], env2, out, locs); out.append('(then')
+        out.append(f'(local.set ${ren} (call $__nuevo (i32.const {8 * (2 + len(claves))})))')
+        out.append(f'({self.wt(te)}.store (local.get ${ren}) (local.get ${xv})) (f64.store offset=8 (local.get ${ren}) (local.get ${pos}))')
+        for m, (c, tc) in enumerate(zip(x[7], claves)):
+            out.append(f'({self.wt(tc)}.store offset={8 * (2 + m)} (local.get ${ren})'); self.e(c, env2, out, locs); out.append(')')
+        # va después de todos los que no son mayores que él
+        mayor = '(i32.const 0)'
+        for m, tc in reversed(list(enumerate(claves))):
+            a, b = (f'({self.wt(tc)}.load offset={8 * (2 + m)} (local.get ${q}))' for q in (otro, ren))
+            if tc == TX:
+                gt, lt = (f'(i32.{o} (call $__orden {a} {b}) (i32.const 0))' for o in ('gt_s', 'lt_s'))
+            else:
+                suf = '' if tc == FL else '_u'
+                gt, lt = (f'({self.wt(tc)}.{o}{suf} {a} {b})' for o in ('gt', 'lt'))
+            mayor = f'(if (result i32) {gt} (then (i32.const 1)) (else (if (result i32) {lt} (then (i32.const 0)) (else {mayor}))))'
+        out.append(f'(local.set ${j} (local.get ${kk}))')
+        out.append(f'(block $ya{n_} (loop $baja{n_} (br_if $ya{n_} (i32.eqz (local.get ${j})))')
+        out.append(f'(local.set ${otro} (i32.load {lugar(res, j)}))')      # el anterior: 8 bytes antes de offset=8
+        out.append(f'(br_if $ya{n_} (i32.eqz {mayor}))')
+        out.append(f'(i32.store offset=8 {lugar(res, j)} (local.get ${otro}))')
+        out.append(f'(local.set ${j} (i32.sub (local.get ${j}) (i32.const 1))) (br $baja{n_})))')
+        out.append(f'(i32.store offset=8 {lugar(res, j)} (local.get ${ren})) (local.set ${kk} (i32.add (local.get ${kk}) (i32.const 1)))')
+        if x[5] is not None:
+            out.append('))')
+        out.append(f'(local.set ${i} (i32.add (local.get ${i}) (i32.const 1))) (br $mas{n_})))')
+        out.append(f'(i32.store (local.get ${res}) (local.get ${kk})) (local.set ${i} (i32.const 0))')
+        out.append(f'(block $fino{n_} (loop $maso{n_} (br_if $fino{n_} (i32.ge_u (local.get ${i}) (local.get ${kk})))')
+        out.append(f'(local.set ${ren} (i32.load offset=8 {lugar(res, i)}))')
+        out.append(f'(local.set ${xv} ({self.wt(te)}.load (local.get ${ren}))) (local.set ${pos} (f64.load offset=8 (local.get ${ren})))')
+        out.append(f'({self.wt(tr)}.store offset=8 {lugar(res, i)}'); self.e(x[1], env2, out, locs); out.append(')')
+        out.append(f'(local.set ${i} (i32.add (local.get ${i}) (i32.const 1))) (br $maso{n_})))')
+        out.append(f'(local.get ${res})')
+
     def ctor(self, n, args, env, out, locs):
         tn, i, tipos = self.ctor_de[n]
         p = self.local(locs, 'caso', 'i32')
@@ -554,12 +722,17 @@ class WASM:
                 out.append('(then (i32.const 1)) (else'); self.e(x[3], env, out, locs); out.append('))')
             return
         if op == '++':
-            self.tipo(x, self.te(env))
-            out.append('(call $__unir'); self.e(x[2], env, out, locs); self.e(x[3], env, out, locs); out.append(')')
+            t = self.tipo(x, self.te(env))
+            out.append('(call $__pegar' if t == TX else '(call $__unir'); self.e(x[2], env, out, locs); self.e(x[3], env, out, locs); out.append(')')
             return
         ta = self.mejor([self.tipo(x[2], self.te(env)), self.tipo(x[3], self.te(env))])
         if ta not in (FL, BO):
             if op not in ('==', '!='):
+                if ta == TX:
+                    ins = {'<': 'lt_s', '<=': 'le_s', '>': 'gt_s', '>=': 'ge_s'}[op]
+                    out.append(f'(i32.{ins} (call $__orden'); self.e(x[2], env, out, locs); self.e(x[3], env, out, locs)
+                    out.append(') (i32.const 0))')
+                    return
                 raise NoSoportado(f'«{op}» entre registros, casos o listas')
             if self.hueco(ta):
                 raise NoSoportado('«==» entre listas vacías de las que no se sabe el tipo')
@@ -589,8 +762,10 @@ class WASM:
             out.append(')'); self.e(args[2], env, out, locs); out.append(')')
         elif n in ('redondear', 'casi_igual'):
             out.append(f'(call $__{n}'); self.e(args[0], env, out, locs); self.e(args[1], env, out, locs); out.append(')')
-        elif n in ('largo', 'suma', 'rango', 'ultimos', 'aplanar') or (
+        elif n in ('largo', 'suma', 'rango', 'ultimos', 'aplanar', 'texto') or n in DE_TEXTO and n not in self.fns or (
                 n in ('primeros', 'menor_de', 'mayor_de', 'todas', 'alguna') and n not in self.fns):
+            if n == 'mayusculas':
+                self.usa_mayusculas = True
             out.append(f'(call $__{n}')
             for a in args:
                 self.e(a, env, out, locs)
@@ -655,9 +830,22 @@ class WASM:
                     f'      (local.set $i (i32.add (local.get $i) (i32.const 1))) (br $mas)))\n'
                     f'    (i32.const 1))')
         n = t[0]
-        if n in self.regs:
-            resto = _y([self.igual_de(t, ca(8 * j, t, 'a'), ca(8 * j, t, 'b'), pendientes)
-                        for j, (_, t) in enumerate(self.regs[n])])
+        if n == 'Resultado':
+            resto = (f'(if (result i32) (i32.ne (i32.load (local.get $a)) (i32.load (local.get $b))) (then (i32.const 0)) '
+                     f'(else (if (result i32) (i32.load (local.get $a)) '
+                     f'(then {self.igual_de(t[1], ca(8, t[1], "a"), ca(8, t[1], "b"), pendientes)}) '
+                     f'(else {self.igual_de(t[2], ca(8, t[2], "a"), ca(8, t[2], "b"), pendientes)}))))')
+        elif n in self.regs:
+            def campo(j, cn, t):
+                a, b = ca(8 * j, t, 'a'), ca(8 * j, t, 'b')
+                ig = self.igual_de(t, a, b, pendientes)
+                if (n, cn) not in self.faltas:
+                    return ig
+                # Falta es igual a Falta y a nada más
+                fa, fb = ((f'(i64.eq (i64.load offset={8 * j} (local.get ${q})) (i64.const {FALTA_BITS}))' if t == FL
+                           else f'(i32.eq {v} (i32.const -1))') for q, v in (('a', a), ('b', b)))
+                return f'(if (result i32) (i32.or {fa} {fb}) (then (i32.and {fa} {fb})) (else {ig}))'
+            resto = _y([campo(j, cn, t) for j, (cn, t) in enumerate(self.regs[n])])
         else:
             cadena = '(i32.const 1)'
             for i, (_, args) in reversed(list(enumerate(self.tipos[n]))):
@@ -676,6 +864,10 @@ class WASM:
             out.append(f'(f64.const {_f64(float(v))})')
         elif t == BO:
             out.append(f'(i32.const {1 if v else 0})')
+        elif t == TX:
+            out.append(self.escrito(v))
+        elif t[0] == 'Resultado':
+            raise NoSoportado('una constante que es un Resultado')
         elif t[0] == 'Lista':
             p = self.local(locs, 'lista', 'i32')
             out.append(f'(local.set ${p} (call $__lista (i32.const {len(v)})))')
@@ -687,7 +879,12 @@ class WASM:
             p = self.local(locs, 'reg', 'i32')
             out.append(f'(local.set ${p} (call $__nuevo (i32.const {8 * len(campos)})))')
             for j, (cn, ct) in enumerate(campos):
-                out.append(f'({self.wt(ct)}.store offset={8 * j} (local.get ${p})'); self.valor(v[cn], ct, out, locs); out.append(')')
+                out.append(f'({self.wt(ct)}.store offset={8 * j} (local.get ${p})')
+                if v[cn] is FALTA:
+                    self.dato(('falta',), ct, {}, out, locs)
+                else:
+                    self.valor(v[cn], ct, out, locs)
+                out.append(')')
             out.append(f'(local.get ${p})')
         else:
             tn, i, tipos = self.ctor_de[v.nombre]
@@ -714,8 +911,15 @@ class WASM:
         if aseg is not None:
             locs.append(('resultado', self.wt(ret)))
             cuerpo.append('(local.set $resultado)')
-            env2 = dict(env); env2['resultado'] = (ret, 'resultado')
+            if ret[0] == 'Resultado':
+                # se revisa solo si salió bien, y sobre el valor de adentro
+                locs.append(('valor', self.wt(ret[1])))
+                cuerpo.append('(if (i32.load (local.get $resultado)) (then')
+                cuerpo.append(f'(local.set $valor ({self.wt(ret[1])}.load offset=8 (local.get $resultado)))')
+            env2 = dict(env); env2['resultado'] = (ret[1], 'valor') if ret[0] == 'Resultado' else (ret, 'resultado')
             cuerpo.append('(if (i32.eqz'); self.e(aseg, env2, cuerpo, locs); cuerpo.append(') (then (unreachable)))')
+            if ret[0] == 'Resultado':
+                cuerpo.append('))')
             cuerpo.append('(local.get $resultado)')
         ps = ' '.join(f'(param $p_{p} {self.wt(t)})' for (p, _), t in zip(f[2], params))
         ls = ' '.join(f'(local ${a} {t})' for a, t in locs)
@@ -762,14 +966,19 @@ class WASM:
         # la igualdad de cada registro o caso que se compara, y de los que tienen adentro
         iguales, hechos_eq = [], set()
         pendientes = set(self.eqs)
+        hechos_eq.add(TX)
         while pendientes - hechos_eq:
             n = sorted(pendientes - hechos_eq, key=repr)[0]
             hechos_eq.add(n)
             iguales.append(self.fn_igual(n, pendientes))
+        textos = wasm_textos.ayudas(self)       # puede escribir más textos: va antes de medir los datos
+        tope = INICIO_DATOS + len(self.datos)
+        if self.datos:
+            textos.append(f'  (data (i32.const {INICIO_DATOS}) "' + ''.join(f'\\{b:02x}' for b in self.datos) + '")')
         memoria = [
-            '  (memory (export "memoria") 1)',
-            '  (global $__hp (mut i32) (i32.const 8))',
-            '  (global $__base (mut i32) (i32.const 8))',
+            f'  (memory (export "memoria") {(tope >> 16) + 1})',
+            f'  (global $__hp (mut i32) (i32.const {tope}))',
+            f'  (global $__base (mut i32) (i32.const {tope}))',
             # pide n bytes (múltiplo de 8); la memoria crece si hace falta
             '  (func $__nuevo (export "__nuevo") (param $n i32) (result i32) (local $p i32)',
             '    (local.set $p (global.get $__hp))',
@@ -888,16 +1097,18 @@ class WASM:
             '    (f64.le (f64.abs (f64.sub (local.get $a) (local.get $b)))',
             '            (f64.mul (f64.const 1e-9) (f64.max (f64.const 1) (f64.max (f64.abs (local.get $a)) (f64.abs (local.get $b)))))))',
         ]
-        wat = '(module\n' + '\n'.join(memoria + globales + listas + ayudas + iguales + list(hechas.values())) + '\n)\n'
+        wat = '(module\n' + '\n'.join(memoria + globales + listas + textos + ayudas + iguales + list(hechas.values())) + '\n)\n'
+        # un nombre de Xyn puede llevar letras que WAT no admite en los suyos
+        wat = re.sub(r'\$[^\s()"]+', lambda m: re.sub(r'[^\x21-\x7e]', lambda c: f'.{ord(c[0]):x}.', m[0]), wat)
         return wat, sorted(hechas), fuera
 
     def disposicion(self):
         """Cómo están en memoria los registros y casos que se traducen, para quien llama desde afuera."""
-        nombre = lambda t: 'F' if t == FL else 'B' if t == BO else ['L', nombre(t[1])] if t[0] == 'Lista' else t[0]
+        nombre = nombre_de
         d = {}
         for n in sorted(self.compuestos):
             if n in self.regs:
-                d[n] = {'campos': [[cn, nombre(ct)] for cn, ct in self.regs[n]]}
+                d[n] = {'campos': [[cn, nombre(ct), (n, cn) in self.faltas] for cn, ct in self.regs[n]]}
             else:
                 d[n] = {'ctores': [[c, [nombre(a) for a in args]] for c, args in self.tipos[n]]}
         return d
@@ -914,7 +1125,7 @@ def traducir(decl, interprete, disposicion=False):
                 consts[d[1]] = (BO, v)
             elif d[2] == FL and isinstance(v, (int, float)) and not isinstance(v, bool):
                 consts[d[1]] = (FL, float(v))
-            elif d[2] not in (FL, BO):
+            elif d[2] not in (FL, BO):   # textos, registros, casos y listas
                 consts[d[1]] = (d[2], v)
     w = WASM(decl, consts)
     r = w.modulo()

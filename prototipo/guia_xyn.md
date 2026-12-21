@@ -1,4 +1,4 @@
-# Guía de Xyn · forma estable · edición 9.54
+# Guía de Xyn · forma estable · edición 9.55
 
 Xyn es un lenguaje experimental. Sus programas se revisan antes de correr: el verificador comprueba tipos, efectos, casos completos y contratos, unidades, el origen de cada dato y su vigencia, y prueba las propiedades con miles de casos al azar. Esta guía describe la **forma estable** del lenguaje: todo lo que necesitas para escribir una herramienta, y nada que pueda cambiar sin aviso.
 
@@ -480,7 +480,7 @@ Fuera de paréntesis, corchetes y llaves, y sin un operador al final, una línea
 
 No hay ciclos (`for`, `while`), ni variables que cambien, ni índices de lista (`xs[0]`), ni `null`. Los recorridos de listas y las funciones de lista sustituyen a los ciclos. No hay clases ni métodos, ni funciones como valor ni lambdas: una función solo se llama por su nombre.
 
-No hay formato con decimales fijos: `texto(0.020)` da «0.02», y `redondear(x, 3)` quita decimales, no los agrega. Una fecha se muestra como su número, con `texto(d)`; si quieres contar desde 1, `texto(d - PRIMER_DIA + 1)`.
+Con `Flotante`, `texto(x)` escribe el número como JavaScript: los dígitos más cortos que lo distinguen, y con exponente si es menor que 0.000001 (`1e-7`) o desde 1e21. No hay formato con decimales fijos: `texto(0.020)` da «0.02», y `redondear(x, 3)` quita decimales, no los agrega. Una fecha se muestra como su número, con `texto(d)`; si quieres contar desde 1, `texto(d - PRIMER_DIA + 1)`.
 
 
 ## Estilo

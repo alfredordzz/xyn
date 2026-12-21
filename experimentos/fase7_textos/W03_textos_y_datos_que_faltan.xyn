@@ -1,0 +1,203 @@
+# numeros: flotante
+
+# Prueba de la edición 9.55: textos, datos que faltan, vigencia y Resultado en WebAssembly.
+# Cada función se llama en el intérprete y en WebAssembly con argumentos al azar,
+# y los resultados tienen que ser iguales, unidad por unidad. Todos los datos son inventados.
+
+unidad pz, dias
+
+tipo Figura =
+    | Letrero(Flotante, Flotante, Texto, Flotante, Texto)
+    | Etiqueta(Flotante, Flotante, Texto, Flotante, Flotante, Texto)
+    | Raya(Flotante)
+    | Zona(Flotante, Flotante, Flotante, Flotante, Evento)
+
+tipo Evento =
+    | Nada_
+    | Elegir(Texto)
+
+tipo Parte = {
+    clave: Texto,
+    pz: Flotante pz o falta,
+    vista: Flotante fecha,
+    demanda: Flotante pz vale 30 dias desde vista
+}
+
+tipo Dia = { hoy: Flotante fecha reloj }
+
+tipo Motivo =
+    | SinClave
+    | Rara(Texto)
+
+constante SALUDO: Texto = "Ñandú → «10»"
+constante FIJAS: Lista[Parte] = [
+    Parte { clave: "año", pz: Falta, demanda: 5 pz, vista: 1 fecha },
+    Parte { clave: "", pz: 3 pz, demanda: 7 pz, vista: 2 fecha }]
+
+fn numero(x: Flotante) -> Texto
+    efectos: ninguno
+=
+    texto(x)
+
+fn numero_largo(x: Flotante, y: Flotante) -> Texto
+    efectos: ninguno
+=
+    texto(x / y) ++ "/" ++ texto(x * y * 1000000007) ++ "/" ++ texto(raiz(abs(x)) / 3000000)
+
+fn saludar(t: Texto) -> Texto
+    efectos: ninguno
+=
+    SALUDO ++ t ++ "."
+
+fn mismo(a: Texto, b: Texto) -> Bool
+    efectos: ninguno
+=
+    a == b
+
+fn antes(a: Texto, b: Texto) -> Bool
+    efectos: ninguno
+=
+    a < b
+
+fn no_despues(a: Texto, b: Texto) -> Bool
+    efectos: ninguno
+=
+    a <= b
+
+fn grande(t: Texto) -> Texto
+    efectos: ninguno
+=
+    mayusculas(t)
+
+fn partes_de(t: Texto) -> Lista[Texto]
+    efectos: ninguno
+=
+    palabras(t)
+
+fn unidas(l: Lista[Texto], s: Texto) -> Texto
+    efectos: ninguno
+=
+    juntar(l, s)
+
+fn dentro(a: Texto, b: Texto) -> Bool
+    efectos: ninguno
+=
+    incluye(a, b)
+
+fn al_inicio(a: Texto, b: Texto) -> Bool
+    efectos: ninguno
+=
+    empieza_con(a ++ b, a) y empieza_con(a, b)
+
+fn al_final(a: Texto, b: Texto) -> Bool
+    efectos: ninguno
+=
+    termina_con(a ++ b, b) y termina_con(a, b)
+
+fn precio(t: Texto) -> Flotante
+    efectos: ninguno
+=
+    segun t
+        "a" -> 1
+        "Ñandú" -> 2
+        "" -> 3
+        _ -> 0
+
+fn letras(f: Lista[Figura]) -> Lista[Texto]
+    efectos: ninguno
+=
+    textos_en(f)
+
+fn hay(p: Parte) -> Texto
+    efectos: ninguno
+=
+    segun p.pz
+        Hay(q) -> texto(q) ++ " pz"
+        Falta -> "sin dato de " ++ p.clave
+
+fn borrar(p: Parte) -> Parte
+    efectos: ninguno
+=
+    p con { pz: Falta }
+
+fn otra_clave(p: Parte, t: Texto) -> Parte
+    efectos: ninguno
+=
+    p con { clave: t }
+
+fn misma_parte(a: Parte, b: Parte) -> Bool
+    efectos: ninguno
+=
+    a == b
+
+fn fijas(p: Parte) -> Lista[Parte]
+    efectos: ninguno
+=
+    FIJAS ++ [p]
+
+fn al_dia(p: Parte, m: Dia) -> Texto
+    efectos: ninguno
+=
+    segun p.demanda al m.hoy
+        Vigente(d) -> texto(d)
+        Vencido(d, n) -> texto(d) ++ " hace " ++ texto(n)
+
+fn revisar(p: Parte) -> Resultado[Parte, Motivo]
+    asegura: resultado.clave != "b"
+    efectos: ninguno
+=
+    si p.clave == ""
+        error(SinClave)
+    sino si p.clave == "a"
+        error(Rara(p.clave ++ "?"))
+    sino
+        ok(p)
+
+fn clave_de(p: Parte) -> Resultado[Texto, Motivo]
+    efectos: ninguno
+=
+    q = revisar(p)?
+    ok(mayusculas(q.clave))
+
+fn motivo(m: Motivo) -> Texto
+    efectos: ninguno
+=
+    segun m
+        SinClave -> "sin clave"
+        Rara(t) -> t
+
+fn explicar(p: Parte) -> Texto
+    efectos: ninguno
+=
+    segun clave_de(p)
+        ok(t) -> t
+        error(m) -> motivo(m)
+
+fn mismo_resultado(a: Resultado[Texto, Motivo], b: Resultado[Texto, Motivo]) -> Bool
+    efectos: ninguno
+=
+    a == b
+
+fn por_numero(l: Lista[Parte]) -> Lista[Texto]
+    efectos: ninguno
+=
+    [p.clave ++ texto(i) para p, i en l si p.clave != "b" por p.clave, -p.vista]
+
+fn por_vista(l: Lista[Flotante]) -> Lista[Flotante]
+    efectos: ninguno
+=
+    [x para x en l por piso(x / 10)]
+
+fn cantidad(x: Flotante) -> Resultado[Flotante, Flotante]
+    asegura: resultado >= 0
+    efectos: ninguno
+=
+    si x >= 0
+        ok(x)
+    sino
+        error(x)
+
+fn raiz_de(x: Flotante) -> Flotante
+    efectos: ninguno
+=
+    raiz(x)

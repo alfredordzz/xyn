@@ -119,7 +119,7 @@ class WebAssembly(unittest.TestCase):
         for h in ['mrp', 'capacidad', 'pronostico_demanda', 'kanban']:
             with self.subTest(h):
                 r = comparar_wasm.comparar(os.path.join(RAIZ, 'herramientas', h + '.xyn'), casos=20)
-                self.assertGreater(r['traducidas'], 0)
+                self.assertEqual(r['fuera'], 0)
                 self.assertEqual(r['difieren'], [])
         # 9.53: registros y casos (igualdad con NaN adentro, formas anidadas, «con», constantes de registro)
         r = comparar_wasm.comparar(os.path.join(RAIZ, 'experimentos', 'fase7_registros', 'W01_registros_y_casos.xyn'))
@@ -129,6 +129,29 @@ class WebAssembly(unittest.TestCase):
         r = comparar_wasm.comparar(os.path.join(RAIZ, 'experimentos', 'fase7_listas', 'W02_listas_y_recorridos.xyn'))
         self.assertEqual(r['fuera'], 0)
         self.assertEqual(r['difieren'], [])
+
+        # 9.55: textos, datos que faltan, vigencia, Resultado y recorridos ordenados
+        ruta = os.path.join(RAIZ, 'experimentos', 'fase7_textos', 'W03_textos_y_datos_que_faltan.xyn')
+        r = comparar_wasm.comparar(ruta)
+        self.assertEqual(r['fuera'], 0)
+        self.assertEqual(r['difieren'], [])
+        # texto(x) contra String(x) de Node, con números de bits al azar, potencias de 2 y de 10
+        import tempfile, xyn_wasm
+        decl = X.compilar(open(ruta).read())[0]
+        with tempfile.NamedTemporaryFile('w', suffix='.wat') as f:
+            f.write(xyn_wasm.traducir(decl, X.Interprete(decl, []))[0]); f.flush()
+            p = subprocess.run(['node', os.path.join(RAIZ, 'scripts', 'probar_textos_wasm.js'), f.name, '5000'], capture_output=True, text=True)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+
+    def test_textos_como_javascript(self):
+        # 9.55: el intérprete escribe los números como String(x) y ordena los textos por unidades UTF-16
+        fuente = open(os.path.join(RAIZ, 'experimentos', 'fase7_textos', 'W03_textos_y_datos_que_faltan.xyn')).read()
+        it = X.Interprete(X.compilar(fuente)[0], [])
+        for x, t in [(1e-6, '0.000001'), (1e-7, '1e-7'), (1.5e-7, '1.5e-7'), (1e21, '1e+21'), (1.2345678901234568e20, '123456789012345680000'),
+                     (-0.0, '0'), (float('nan'), 'NaN'), (float('-inf'), '-Infinity'), (-2.5, '-2.5'), (100.0, '100')]:
+            self.assertEqual(it.llamar('numero', [x]), t)
+        self.assertEqual([str(it.llamar('raiz_de', [x])) for x in (-4.0, -0.0, 2.0)], ['nan', '-0.0', '1.4142135623730951'])
+        self.assertTrue(it.llamar('antes', ['z\U0001f600', 'z\uffee']))
 
     def test_listas_como_javascript(self):
         # 9.54: suma de izquierda a derecha, min con NaN y -0, y primeros, ultimos y rango con NaN, infinitos y fracciones

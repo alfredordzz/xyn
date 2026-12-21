@@ -706,6 +706,7 @@ c.push(...caja('nota', ['La edición 9.16 dejó una regla que vale más que la f
 
 require('./version15.js').atlas(H);
 require('./version16.js').atlas(H);
+require('./version17.js').atlas(H);
 
 c.push(h2('Lo que Xyn rechaza'));
 c.push(...tabla(['Rechaza', 'Por qué', 'En su lugar'], [

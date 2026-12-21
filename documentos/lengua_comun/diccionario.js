@@ -1,4 +1,4 @@
-// Anexo E. Diccionario de Xyn (edición 9.29). La columna «Alemán» sale de la tabla de traducción del prototipo.
+// Anexo E. Diccionario de Xyn (edición 9.39). La columna «Alemán» sale de la tabla de traducción del prototipo.
 const DIC = [
  [
   "Archivo y declaraciones",
@@ -592,6 +592,69 @@ const DIC = [
     "Lo único que regresa un reloj: el día guardado en una foto, en Deshacer.",
     "`hoy: f.hoy como regreso`",
     "9.29"
+   ],
+   [
+    "`efectos: cuenta`",
+    "",
+    "Efecto de decir que algo se contó (`como medido`) o de poner fecha nueva a un dato que vence.",
+    "`fn guardar_conteo(m: Mundo) -> Mundo`",
+    "9.32"
+   ],
+   [
+    "`efectos: regresa`",
+    "",
+    "Efecto de regresar el día: `como regreso`, volver al inicio o armar el modelo con un día escrito.",
+    "`fn deshacer(m: Mundo) -> Mundo`",
+    "9.32"
+   ],
+   [
+    "`cuenta:` / `regresa:`",
+    "",
+    "En el anfitrión: los eventos que pueden llegar a cada efecto.",
+    "`cuenta: GuardarConteo`",
+    "9.32"
+   ],
+   [
+    "`unidad pz, dias`",
+    "",
+    "Declara unidades de medida; con `dias` también existe `fecha`.",
+    "`unidad pz, dias, tarimas`",
+    "9.33"
+   ],
+   [
+    "`Flotante pz`",
+    "",
+    "Un número que se mide en piezas; también `pz/tarimas`, `Lista[Flotante pz]`.",
+    "`a_mano: Flotante pz medido`",
+    "9.33"
+   ],
+   [
+    "`Flotante fecha`",
+    "",
+    "Un día del calendario: más días da una fecha; menos otra fecha da días.",
+    "`contado: Flotante fecha`",
+    "9.34"
+   ],
+   [
+    "`7 dias`",
+    "",
+    "Un número escrito con su unidad, que se revisa como cualquier otro.",
+    "`q - 20 pz`",
+    "9.38"
+   ],
+   [
+    "`unidad h = 60 min`",
+    "",
+    "Declara una conversión con su factor; se encadenan.",
+    "`unidad min = 60 s`",
+    "9.38"
+   ],
+   [
+    "`x como s`",
+    "",
+    "Convierte con el factor declarado; si hace falta, `como dias desde semanas`.",
+    "`UNA_HORA como s`",
+    "9.38"
    ]
   ]
  ],
@@ -667,7 +730,7 @@ const DIC = [
 module.exports = function (H) {
 const { c, p, h1, h2, tabla, caja, lista } = H;
 c.push(h1('Anexo E. Diccionario de Xyn'));
-c.push(p('Todas las palabras y formas de Xyn en la edición 9.29, agrupadas por lo que hacen. Es un diccionario bilingüe, como el lenguaje: la columna «Alemán» es la palabra que escribe quien programa en alemán, y sale de la tabla de traducción del prototipo, la misma que lleva un programa de un idioma al otro sin cambiar su árbol. «Igual» quiere decir que el signo no se traduce.'));
+c.push(p('Todas las palabras y formas de Xyn en la edición 9.39, agrupadas por lo que hacen. Es un diccionario bilingüe, como el lenguaje: la columna «Alemán» es la palabra que escribe quien programa en alemán, y sale de la tabla de traducción del prototipo, la misma que lleva un programa de un idioma al otro sin cambiar su árbol. «Igual» quiere decir que el signo no se traduce.'));
 c.push(p('La columna «Desde» dice en qué edición entró cada forma, según la bitácora del anexo D. «Base» es el núcleo del diseño, anterior a las herramientas; «antes de 9.5» son las formas que trajeron el juego de Pong y el planeador, que ya estaban cuando se midió el planeador en el ensayo 2; «9.16 o antes» son las que ya estaban en la primera edición del repositorio sin que la bitácora registre cuándo entraron.'));
 c.push(...caja('nota', ['Las palabras van sin acento en el código (`segun`, `anfitrion`, `dias`) para que cualquier teclado las escriba; en alemán sí llevan sus letras propias (`gemäß`, `länge`). Los nombres de varias palabras se unen con guion bajo (`menor_de`). Las palabras clave contextuales, `y`, `o`, `si` y `no`, también pueden ser nombres, porque la inicial de una orden chocaba con la disyunción.'], 'Cómo leer el diccionario'));
 for (const [grupo, filas] of DIC) {

@@ -8,7 +8,7 @@ c.push(new Paragraph({ spacing: { before: 2400, after: 200 }, border: { left: { 
 c.push(new Paragraph({ spacing: { after: 300 }, border: { bottom: { style: BorderStyle.SINGLE, size: 36, color: AMARILLO, space: 10 } }, children: [new TextRun({ text: 'La lengua común', bold: true, size: 64, color: NEG })] }));
 c.push(new Paragraph({ spacing: { after: 200 }, children: [new TextRun({ text: 'De Babel a Pentecostés: lo que catorce lenguajes de programación, diecinueve lenguas humanas, la lengua de las matemáticas y tres sistemas operativos enseñan sobre cómo se entienden muchas lenguas sin volverse una, y por qué la lengua común de esta época es una traducción que se puede verificar, hasta donde la verificación es posible.', size: 28, color: GRIS })] }));
 c.push(new Paragraph({ spacing: { before: 700, after: 80 }, children: [new TextRun({ text: 'Alfredo Rodríguez Villarreal', size: 24, color: GRIS })] }));
-c.push(new Paragraph({ spacing: { after: 80 }, children: [new TextRun({ text: 'Monterrey, diciembre de 2026 · Versión 16', size: 22, color: GRIS })] }));
+c.push(new Paragraph({ spacing: { after: 80 }, children: [new TextRun({ text: 'Monterrey, diciembre de 2026 · Versión 17', size: 22, color: GRIS })] }));
 c.push(new Paragraph({ spacing: { before: 500 }, children: [new TextRun({ text: 'Este texto se redactó con ayuda de Claude, un modelo de Anthropic. Varios de los casos citados involucran a esa empresa, y conviene leerlo con esa salvedad. Todos los datos de los ejemplos son inventados.', italics: true, size: 20, color: GRIS })] }));
 
 c.push(new Paragraph({ pageBreakBefore: true, spacing: { after: 200 }, children: [new TextRun({ text: 'Contenido', bold: true, size: 36, color: NEG })] }));
@@ -123,16 +123,29 @@ c.push(...tabla(['Versión', 'Ensayo', 'Edición', 'Pregunta y resultado'], [
   ['16', '39', '9.28', 'La regla en el plan de embarques: ninguna de 24 trampas pasa, pero la semana de ejemplo nunca llega a vencer un conteo'],
   ['16', '40', '9.29', '`como regreso` y errores que señalan el dato vencido: 21 de 29 trampas no compilan, ninguna pasa'],
 ], [1000, 1000, 1000, 6360], { primeraCol: true }));
+c.push(h2('Medir lo que se cuenta, y un compilador por etapas'));
+c.push(...tabla(['Versión', 'Ensayo', 'Edición', 'Pregunta y resultado'], [
+  ['17', '41', '9.30', 'Un agente que solo leyó la guía: de 39 intentos pasaban 6; quedan 29 que no compilan y 1 sin efecto'],
+  ['17', '42', '9.31', 'Conteos que vencen a media semana y un botón para recontar; ninguna de 53 trampas pasa'],
+  ['17', '43', '9.32', '`cuenta` y `regresa` como efectos, permitidos por evento en el anfitrión'],
+  ['17', '44', '9.33', 'Unidades de medida; un error real en las pruebas del tablero'],
+  ['17', '45', '9.34', 'Fechas y duraciones: dos fechas no se suman'],
+  ['17', '46', '9.35', 'La puerta trasera de actualizar; de 53 intentos pasan 2, en texto y dibujo'],
+  ['17', '47', '9.36', 'Unidades en figuras y textos; el tablero mostraba motores como «pz»'],
+  ['17', '48', '9.37', 'Un MRP desde cero y las reglas en las seis herramientas; 75 trampas, 4 pasan'],
+  ['17', '49', '9.38', 'Números con unidad, conversiones declaradas y seis mensajes reescritos'],
+  ['17', '50', '9.39', 'Un compilador por etapas: diez archivos, errores con código, xync; nada cambió de significado'],
+], [1000, 1000, 1000, 6360], { primeraCol: true }));
 c.push(h2('Lo que existe hoy'));
 c.push(...tabla(['Pieza', 'Estado'], [
-  ['Intérprete y verificador', 'Unas 2,860 líneas de Python: léxico, árbol, verificador de tipos, efectos, contratos, casos completos, vigencia y origen, intérprete, generador de casos para las propiedades y búsqueda'],
+  ['Intérprete y verificador', 'Un compilador por etapas en Python, unas 3,750 líneas en diez archivos: léxico, sintaxis, tipos y efectos, unidades y fechas, origen y vigencia, intérprete, propiedades, herramientas, etapas y diagnósticos con código; la línea de comandos xync y pruebas propias'],
   ['Traductor a JavaScript', 'Unas 300 líneas; traduce también las propiedades, que se revisan sobre el código de la página'],
   ['Dos idiomas', 'Español y alemán, con el mismo árbol en la ida y la vuelta'],
-  ['Programas escritos', '300 programas distintos en el corpus; en la edición 9.29, los 272 válidos compilan, 270 dan el mismo árbol que en la 9.28 (las dos herramientas con Deshacer cambiaron una línea) y 2,005 propiedades de 222 programas el mismo resultado'],
-  ['Herramientas publicadas', 'Cinco: plan de embarques (76 propiedades), liberación a piso (55), gemelo digital de rines (45), pronóstico de demanda (45) y revisión de datos maestros (43). El pronóstico y los datos maestros tienen además pruebas ocultas, escritas por revisores que no vieron el código'],
-  ['Guía', 'Edición 9.29, unas 420 líneas: lo único que lee un agente antes de escribir Xyn'],
+  ['Programas escritos', '300 programas distintos en el corpus; en la edición 9.39, los 273 válidos dan el mismo árbol que en la 9.38 y 2,211 propiedades de 225 programas el mismo resultado'],
+  ['Herramientas publicadas', 'Seis: plan de embarques (91 propiedades), liberación a piso (71), MRP (33), gemelo digital de rines (52), pronóstico de demanda (47) y revisión de datos maestros (45). El pronóstico y los datos maestros tienen además pruebas escritas aparte, que pasan completas'],
+  ['Guía', 'Edición 9.38, unas 500 líneas: lo único que lee un agente antes de escribir Xyn'],
   ['Repositorio', 'alfredordzz/xyn, con cada cambio en una rama propia y su revisión'],
-  ['Siguiente paso', 'Decidir qué de la fase 3 entra a la forma estable: la vigencia y el origen ya viven en dos de las cinco herramientas; y decidir cómo se hace visible la regla en el plan de embarques, donde la semana de ejemplo no llega a vencer un conteo'],
+  ['Siguiente paso', 'Que un agente que solo leyó la guía intente rodear los números con unidad y las conversiones; una regresión más rápida, sobre el JavaScript generado; y decidir qué de la fase 3 entra a la forma estable del lenguaje'],
 ], [2600, 6760], { primeraCol: true }));
 
 // ---------- Anexo E ----------
@@ -247,4 +260,4 @@ const doc = new Document({
     children: c,
   }],
 });
-Packer.toBuffer(doc).then(buf => { fs.writeFileSync('La lengua comun - lenguajes de programacion (v16).docx', buf); console.log('ok'); });
+Packer.toBuffer(doc).then(buf => { fs.writeFileSync('La lengua comun - lenguajes de programacion (v17).docx', buf); console.log('ok'); });

@@ -4,7 +4,9 @@ Xyn is an experimental language. Its programs are checked before they run: the c
 
 A form is stable when it meets five conditions: it has its section in this guide, an error code, traps kept in the compiler's tests, it survived an agent that tried to get around it with nothing harmful passing, and it is used in at least two tools. What does not meet them yet is at the end, in the appendix «Forms on trial»: you can use it, but it may change.
 
-Xyn can be written in Spanish, German or English: the words change and the program is the same. This guide is the English one. A program in English goes in a file whose name ends in `_en.xyn`, such as `planner_en.xyn`; that is how the compiler knows its language. Check it with `xync revisar planner_en.xyn`.
+Xyn can be written in Spanish, German or English: the words change and the program is the same. This guide is the English one. A program in English goes in a file whose name ends in `_en.xyn`, such as `planner_en.xyn`; that is how the compiler knows its language. Check it with `xync check planner_en.xyn`.
+
+The commands: `xync check` compiles a program and tests its properties, `xync explain XU01` says what an error code means, `xync translate --to es` writes the program in another language, and `xync words` lists the words. There is a whole small tool to copy from at the end of «Programs with an interface».
 
 ## File and register
 
@@ -199,7 +201,7 @@ From what is evaluated first to what is evaluated last:
 3. `*` and `/`.
 4. `+` and `-`.
 5. `++` (joining texts).
-6. Comparisons: `==`, `!=`, `<`, `<=`, `>`, `>=`.
+6. Comparisons: `==`, `!=`, `<`, `<=`, `>`, `>=`, and `is` with all its cases: `not e is Undo | Restart` is `not (e is Undo | Restart)`.
 7. `not`.
 8. `and`.
 9. `or`.
@@ -214,7 +216,7 @@ A constant always carries its type, and its unit if it has one: `constant LIFETI
 
 ## Properties
 
-A property is a statement that the checker tests with 1000 combinations of random values. If it finds a combination that breaks it, it simplifies it (shorter lists, smaller numbers, simpler cases) and reports the simplest counterexample it found, written as a Xyn value.
+A property is a statement that the checker tests with 300 combinations of random values (`xync check tool_en.xyn --casos 1000` tries more). If it finds a combination that breaks it, it simplifies it (shorter lists, smaller numbers, simpler cases) and reports the simplest counterexample it found, written as a Xyn value.
 
     property "a shipment with no weight is always an error"
         for all k: Decimal
@@ -245,7 +247,7 @@ If the property fails, the counterexample is the shortest list of clicks that st
 
 - In one check, the checker builds the paths once and shares them among all the properties: case 1 of each property uses the same path, case 2 the next, and so on. It also remembers what each function without effects has already calculated, because with the same values it gives the same. That is why a check with dozens of properties over paths takes about a minute, and there is no need to split the file.
 - In a module with `# numbers: float`, the checker can check the properties on the JavaScript that runs in the page, instead of the interpreter: it translates the module with its properties and runs them in the command-line browser. A check that takes a minute in the interpreter takes a few seconds this way. When a property fails, the checker repeats that case in the interpreter: if the interpreter fails too, it simplifies the counterexample as always; if not, it warns that the interpreter and the JavaScript do not agree, because that is a bug in the translator and not in the program.
-- Properties build test data by hand: in them, the origin, numbers without a unit (XU04) and ones with a unit (XU05) are not checked. In the functions that only the properties use, the origin is not checked either.
+- Properties build test data by hand: in them, the origin, numbers without a unit (XU04) and ones with a unit (XU05) are not checked. In the functions that only the properties use, the origin is not checked either; in a file without a page (`host`), where nobody but the properties uses the rules, a function with marks in its signature is checked.
 - `when` takes any condition, function calls included. A `Path` is a list: another can be joined to it with `++` (`r ++ [Undo]`).
 - With `Float`, a boundary is compared with tolerance: `x <= tol or almost_equal(x, tol)`. For an anchor, `==` works if the calculation is exact; if there is rounding, `almost_equal`, which also anchors, one by one inside `every([...])`.
 - A property without variables is a fixed case: it is written without `for all` and checked only once. It is for a case built by hand, in which a detail matters:
@@ -318,7 +320,7 @@ The mark goes after the type (and the unit), on a field, on a parameter, on the 
 - Mark the fields that come from outside and the results that someone decides with (a quantity to order, a state): a number that nobody marks or passes to a marked function is not checked.
 - A record does not carry an origin of its own: its fields do. Choosing a record, or changing one of its fields, with a reported value does not make the record or the model reported; the value stays in the marked field that takes it.
 - A state that is a type with cases does not carry a mark itself: you mark the numbers in the data of its cases (`| Complete(Float mm measured, Float mm reported)`), and that is what is checked. Texts, figures and yes-or-no values are not marked either.
-- Properties, and the functions that only the tests use, can build records with any value.
+- Properties, and the functions that only the tests use, can build records with any value (in a file without a page, only if their signature has no marks).
 
 ### Values that expire
 
@@ -370,6 +372,7 @@ A value may be unknown: nobody entered the safety stock of a new part. A zero is
           Missing -> 0 pcs
 
   `Known(s)` gives the value, with its unit and its origin; `Missing` gives nothing. If a branch does not use the value, `Known(_)`.
+- When the value arrives, it is set like any other: `p with { safety: 12 pcs }`.
 - Deciding what to do when it is missing is part of the program, in plain sight: plan with zero and say so on the screen, do not plan that part, ask for the value. Write a property that checks it.
 - Just to ask, `p.safety is Missing` (or `is Known`) gives a `Bool`.
 - Copying the field as it is to another field that may be missing keeps it: `Part { ..., safety: p.safety }`. Apart from that, the value does not leave the field without being opened: to carry the decision to other functions, turn it into a type of your own with cases, like `| Usable(Float) | NoHours`, and let each place decide with its `match`.
@@ -417,7 +420,7 @@ Setting a new value with a new date is saying that it was just counted, and goin
 
 The properties of a tool are usually written by whoever writes the tool, and they can share its mistakes: if the tool and the property use the same wrong idea, the property passes. That is why a tool can take tests that someone else writes, without seeing its code.
 
-The tool declares in its header which functions those tests can use:
+The tool declares in its header, if it wants to take such tests, which functions they can use (the line is optional; it is only read when tests are attached):
 
     # tests: base_materials, base_suppliers, normalize, findings_of, index_of
 
@@ -443,7 +446,7 @@ Reserved words are lowercase: `Type` is another name. Some words are reserved on
 
 The words of the language change; the program is the same tree, with the same meaning. The language comes from the name of the file: `mrp_en.xyn` is in English, `mrp_de.xyn` in German, and with no suffix, in Spanish.
 
-- `xync palabras` gives the full list of words in the three languages, and `xync traducir mrp_en.xyn --a es` writes the program in another one. Names, texts and comments stay as they are.
+- `xync words` gives the full list of words in the three languages, and `xync translate mrp_en.xyn --to es` writes the program in another one. Names, texts and comments stay as they are.
 - A program uses the words of a single language. A Spanish word of Xyn in an English program (`todo`, `con`, `suma`, `modelo`, `inicio`...) is an error that says what to write; if it was a name of yours, choose another. `y`, `o`, `si` and `no` are the exception: they are ordinary names in English, and `y` can be a coordinate.
 - A name of yours cannot be a word of the language you translate to: the translator says which ones they are and on which line, so that you can choose others.
 
@@ -490,7 +493,17 @@ Outside parentheses, brackets and braces, and without an operator at the end, a 
 
 There are no loops (`while`, or a `for` that repeats statements), no variables that change, no list indexes (`xs[0]`) and no `null`. List comprehensions and list functions replace loops. There are no classes or methods, no functions as values and no lambdas: a function is only called by its name.
 
-With `Float`, `text(x)` writes the number like JavaScript: the shortest digits that tell it apart, and with an exponent if it is smaller than 0.000001 (`1e-7`) or from 1e21 on. There is no format with fixed decimals: `text(0.020)` gives «0.02», and `round(x, 3)` removes decimals, it does not add them. A date is shown as its number, with `text(d)`; if you want to count from 1, `text(d - FIRST_DAY + 1)`.
+With `Float`, `text(x)` writes the number like JavaScript: the shortest digits that tell it apart, and with an exponent if it is smaller than 0.000001 (`1e-7`) or from 1e21 on. There is no format with fixed decimals: `text(0.020)` gives «0.02», and `round(x, 3)` removes decimals, it does not add them. If the screen needs them, write them yourself; for three decimals and a number that is not negative:
+
+    fn three_decimals(x: Float) -> Text
+        effects: none
+    =
+        n = round(x * 1000, 0)
+        rest = n - floor(n / 1000) * 1000
+        zeros = if rest < 10 then "00" else if rest < 100 then "0" else ""
+        text(floor(n / 1000)) ++ "." ++ zeros ++ text(rest)
+
+ A date is shown as its number, with `text(d)`; if you want to count from 1, `text(d - FIRST_DAY + 1)`.
 
 ## Style
 
@@ -505,7 +518,7 @@ Prefer a whole name to a single letter when the variable appears more than once 
 
 When something does not compile, the checker says what to do. For example: «`type` is a reserved word and cannot be a name; use another name», «Xyn has no list indexes (xs[i]); use last(xs, n), length, sum or a comprehension» and «range takes 1 argument: range(n) gives 0, 1, ..., n-1».
 
-Each message carries a code (`XU01`, `XV02`...) and the line with a mark under what it points at; `xync explicar XU01 --en` says what it means. They come out in the order of the program, and on one line the cause first.
+Each message carries a code (`XU01`, `XV02`...) and the line with a mark under what it points at; `xync explain XU01` says what it means. They come out in the order of the program, and on one line the cause first.
 
 Some are **warnings**: a number written without its unit (`XU04`), a conversion without its property (`XU06`), an expired value that does not say which value it comes from (`XV05`) and a property that tests itself (`XP01`). They do not change any value. In a standalone program, the checker says them and the program compiles; in a tool (a module with a host) they block just like an error, because someone is going to decide with what it shows, except `XP01`, which is said and does not block. A finished tool carries no warnings at all.
 
@@ -594,7 +607,200 @@ A module with an interface declares its boundary with the host: a model, an even
 
 `draw` returns a `List[Figure]`. The figures are `Rect(x, y, width, height, color)`, `Circle(x, y, radius, color)`, `Line(x1, y1, x2, y2, thickness, color)`, `Sign(x, y, text, size, color)` (centred text), `Label(x, y, text, size, weight, color)` (left-aligned text), `Box(x, y, width, height, radius, color)` and `Zone(x, y, width, height, event)`. Colors are texts with their code, like `"#2f5d8a"`; better in constants. A `Zone` cannot be seen: it carries a value of the module's event type, and when the user clicks on it the host calls `update` with that value. So everything the user can do is a case of `Event`, and the `match` of `update` must cover them all.
 
+The size of the screen is given by two constants of the module, `WIDTH` and `HEIGHT`. It does not scroll: what is drawn outside is not seen. Figures are painted in order, the last one on top, and where two zones overlap the click goes to the one on top. The `y` of a `Sign` or a `Label` is the line the letters stand on, and the language does not measure how wide a text is: leave room.
+
 To check what is on the screen without going over the seven figures: `texts_in(figures)` gives the texts of the signs and labels, in order, and `zones_in(figures)` gives the events of the zones where one can click. For example, a property can state that `length([z for z in zones_in(draw(m)) if z == Select(o.folio)]) >= 1`.
+
+### A whole small tool
+
+Three scales that are checked every week. It has a value that expires, one that may be missing, an event that measures one record of a list and dates it today, and its properties. It compiles as it is.
+
+    # register: production
+    # numbers: float
+
+    # A small complete tool: three scales, their last check and today's date. Made-up data.
+
+    unit g, days
+
+    constant WIDTH: Float = 640
+    constant HEIGHT: Float = 260
+    constant FIRST_DAY: Float date = 1
+    constant LIFETIME: Float days = 7
+    constant ONE_DAY: Float days = 1
+    constant INK: Text = "#22313f"
+    constant GREEN: Text = "#3f7d4e"
+    constant RED: Text = "#b23a30"
+    constant GRAY: Text = "#7a8590"
+    constant BLUE: Text = "#2f5d8a"
+
+    # deviation: what the scale showed for a 100 g weight, minus 100 g
+    type Scale = {
+        key: Text,
+        limit: Float g,
+        deviation: Float g measured valid LIFETIME days since checked,
+        checked: Float date,
+        weight: Float g reported or missing
+    }
+
+    type World = { today: Float date clock, scales: List[Scale], selected: Text }
+
+    type Event =
+        | Select(Text)
+        | Check
+        | WeightArrived
+        | NextDay
+        | Restart
+
+    type State =
+        | Good
+        | Off
+        | Lapsed
+
+    host
+        model: World
+        event: Event
+        start: initial_world
+        update: update
+        draw: draw
+        counts: Check
+        rewinds: Restart
+
+    fn initial_world() -> World
+        effects: none
+    =
+        World {
+            today: FIRST_DAY,
+            scales: [
+                Scale { key: "S-1", limit: 0.5 g, deviation: 0.2 g, checked: 0, weight: 100 g },
+                Scale { key: "S-2", limit: 0.5 g, deviation: -0.8 g, checked: -2, weight: 100 g },
+                Scale { key: "S-3", limit: 0.3 g, deviation: 0.1 g, checked: -9, weight: Missing },
+            ],
+            selected: "S-1"
+        }
+
+    # What the weight shows today when someone puts it on the scale: a made-up table.
+    fn reading(key: Text) -> Float g measured
+        effects: none
+    =
+        match key
+            "S-1" -> 0.3 g
+            "S-2" -> 0.1 g
+            "S-3" -> -0.2 g
+            _ -> 0 g
+
+    fn state(m: World, s: Scale) -> State
+        effects: none
+    =
+        match s.deviation at m.today
+            Current(d) -> if abs(d) <= s.limit then Good else Off
+            Expired(_, _) -> Lapsed
+
+    # The most common event: measure one record of a list and date it today. The others stay as they were.
+    fn check_one(m: World, s: Scale) -> Scale
+        effects: counts
+    =
+        if s.key == m.selected then s with { deviation: reading(s.key) as measured, checked: m.today } else s
+
+    fn weigh_one(m: World, s: Scale) -> Scale
+        effects: none
+    =
+        if s.key == m.selected then s with { weight: 100 g } else s
+
+    fn update(m: World, e: Event) -> World
+        effects: counts, rewinds
+    =
+        match e
+            Select(k) -> m with { selected: k }
+            Check -> m with { scales: [check_one(m, s) for s in m.scales] }
+            WeightArrived -> m with { scales: [weigh_one(m, s) for s in m.scales] }
+            NextDay -> m with { today: m.today + 1 }
+            Restart -> initial_world()
+
+    fn state_text(e: State) -> Text
+        effects: none
+    =
+        match e
+            Good -> "good"
+            Off -> "off"
+            Lapsed -> "check again"
+
+    fn state_color(e: State) -> Text
+        effects: none
+    =
+        match e
+            Good -> GREEN
+            Off -> RED
+            Lapsed -> GRAY
+
+    fn weight_text(s: Scale) -> Text
+        effects: none
+    =
+        match s.weight
+            Known(w) -> "weight " ++ text(w) ++ " g"
+            Missing -> "weight not known"
+
+    fn row(m: World, s: Scale, y: Float) -> List[Figure]
+        effects: none
+    =
+        e = state(m, s)
+        [
+            Box(20, y, 600, 40, 8, if s.key == m.selected then BLUE else GRAY),
+            Box(22, y + 2, 596, 36, 7, "#ffffff"),
+            Label(36, y + 25, s.key ++ " · " ++ weight_text(s), 14, 600, INK),
+            Label(420, y + 25, state_text(e), 14, 600, state_color(e)),
+            Zone(20, y, 600, 40, Select(s.key)),
+        ]
+
+    fn button(x: Float, caption: Text, e: Event) -> List[Figure]
+        effects: none
+    =
+        [Box(x, 205, 140, 36, 8, BLUE), Sign(x + 70, 228, caption, 14, "#ffffff"), Zone(x, 205, 140, 36, e)]
+
+    fn draw(m: World) -> List[Figure]
+        effects: none
+    =
+        [Rect(0, 0, WIDTH, HEIGHT, "#f4f1ea"), Label(20, 32, "Day " ++ text(m.today), 18, 700, INK)] ++
+        flatten([row(m, s, 50 + k * 48) for s, k in m.scales]) ++
+        button(20, "Check", Check) ++ button(170, "Weight arrived", WeightArrived) ++
+        button(320, "Next day", NextDay) ++ button(470, "Restart", Restart)
+
+    # ---------- properties ----------
+
+    fn o_run(m: World, steps: List[Event]) -> World
+        effects: none
+    =
+        match steps
+            [] -> m
+            [e, ...rest] -> o_run(update(m, e), rest)
+
+    property "at the start, by hand: 0.2 <= 0.5 good, 0.8 > 0.5 off, 10 days old lapsed"
+        m = initial_world()
+        [state(m, s) for s in m.scales] == [Good, Off, Lapsed]
+
+    property "only Check and Restart change a deviation or its date"
+        for all p: Path, e: Event when not e is Check | Restart
+            m = o_run(initial_world(), p)
+            after = update(m, e)
+            [s.checked for s in after.scales] == [s.checked for s in m.scales] and
+            [s.deviation though expired for s in after.scales] == [s.deviation though expired for s in m.scales]
+
+    property "eight days after a check with no other, the scale has to be checked again"
+        m = o_run(initial_world(), [Check] ++ [NextDay for k in range(8)])
+        state(m, Scale { key: "S-1", limit: 0.5 g, deviation: 0.3 g, checked: 1, weight: Missing }) == Lapsed
+
+    property "the clock only goes back with Restart"
+        for all p: Path, e: Event when e != Restart
+            m = o_run(initial_world(), p)
+            update(m, e).today >= m.today
+
+    property "every event can be clicked"
+        zs = zones_in(draw(initial_world()))
+        every([contains_event(zs, e) for e in [Select("S-1"), Select("S-2"), Select("S-3"), Check, WeightArrived, NextDay, Restart]])
+
+    fn contains_event(zs: List[Event], e: Event) -> Bool
+        effects: none
+    =
+        any([z == e for z in zs])
 
 ## Appendix: forms on trial
 

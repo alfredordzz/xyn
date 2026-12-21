@@ -48,11 +48,11 @@ EN = {
     'línea {}: «{}» es palabra reservada y no puede usarse aquí como nombre; usa otro nombre':
         'line {0}: «{1}» is a reserved word and cannot be used here as a name; use another name',
     'línea {}: falta el caso {}: un dato que puede faltar puede estar o no, y hay que decir qué hacer en los dos':
-        'line {0}: the case {1} is missing: a value that may be missing can be there or not, and you have to say what to do in both',
+        'line {0}: there is no case for {1}: a value that may be missing can be there or not, and you have to say what to do in both',
     'línea {}: «segun ... al» abre un campo con vigencia, como «segun m.demanda al HOY» o «segun e.a_mano al m.hoy»':
         'line {0}: «match ... at» opens a field that expires, like «match m.demand at TODAY» or «match e.on_hand at m.today»',
     'línea {}: falta el caso {}: un dato con vigencia puede estar vigente o vencido, y hay que decir qué hacer en los dos':
-        'line {0}: the case {1} is missing: a value that expires can be current or expired, and you have to say what to do in both',
+        'line {0}: there is no case for {1}: a value that expires can be current or expired, and you have to say what to do in both',
     'línea {}: el elemento y su posición necesitan nombres distintos':
         'line {0}: the element and its position need different names',
     'línea {}: falta «entonces» en el «si» de una línea':
@@ -130,7 +130,7 @@ EN = {
     '{} un número sin unidad con {}: ponle unidad al número (por ejemplo, «7 {}»), o, si es una posición o una proporción, divide lo que está en {} entre una cantidad de la misma unidad':
         '{0} a number with no unit with {1}: give the number a unit (for example, «7 {2}»), or, if it is a position or a proportion, divide what is in {3} by a quantity of the same unit',
     '{} {} con {}: las unidades no coinciden':
-        '{0} {1} with {2}: the units do not match',
+        '{0} {1} and {2}: the units do not match',
     ': hay un número en {} donde va uno en {}; conviértelo con «como {}» (un factor escrito a mano, como {}, no cambia la unidad)':
         ': there is a number in {0} where one in {1} goes; convert it with «as {2}» (a factor written by hand, like {3}, does not change the unit)',
     '«como {}» sobre una fecha: una fecha es un día del calendario y no se convierte; convierte los días entre dos fechas':
@@ -462,9 +462,11 @@ EN = {
     '«segun» no cubre todos los casos; faltan: {}':
         '«match» does not cover every case; missing: {0}',
     'la constante «{}» declara {} y vale {}':
-        'the constant «{0}» declares {1} and is worth {2}',
+        'the constant «{0}» is declared {1} and its value is {2}',
     'el evento «{}» llega a «{}» ({}), y el anfitrión no se lo deja: escribe «{}: {}» en el anfitrión si de verdad le toca, o quita la llamada de esa rama':
         'the event «{0}» reaches «{1}» ({2}), and the host does not allow it: write «{3}: {4}» in the host if it really should, or remove the call from that branch',
+    ' (los textos se unen con ++)':
+        ' (texts are joined with ++)',
     'la operación {} necesita un número y recibió {}{}':
         'the operation {0} needs a number and got {1}{2}',
     '++ une textos y recibió {}':
@@ -569,6 +571,8 @@ EN = {
         'range: the list does not fit',
     'contrato roto: «{}» asegura {} y devolvió {}':
         'contract broken: «{0}» ensures {1} and returned {2}',
+    'una función se llama a sí misma sin terminar':
+        'a function calls itself without ending',
     'no sé generar valores de tipo {}':
         'I do not know how to generate values of type {0}',
     'la herramienta no declara su interfaz de pruebas: falta una línea «# pruebas: f, g» en su cabecera':
@@ -594,7 +598,7 @@ EN_TROZOS = {
     'sin unidad': 'no unit', 'suma': 'adds', 'resta': 'subtracts', 'compara': 'compares', 'multiplica': 'multiplies',
     'divide': 'divides', 'inglés': 'English', "'NL'": 'the end of the line', "'INDENT'": 'an indented block', "'DEDENT'": 'the end of the block',
     "'EOF'": 'the end of the program', "'name'": 'a name', "'num'": 'a number', "'str'": 'a text',
-    'alemán': 'German', 'español': 'Spanish', 'el programa': 'the program', 'recorrido': 'path',
+    'alemán': 'German', 'español': 'Spanish', 'el programa': 'the program', 'recorrido': 'path', 'motivo': 'reason',
 }
 EN_ARMADOS = {
     'en {}': 'in {0}',
@@ -603,6 +607,8 @@ EN_ARMADOS = {
     'del caso Vencido de «segun ... .{} al», línea {}': 'from the Expired case of «match ... .{0} at», line {1}',
     'de «.{} aunque vencido», línea {} y {}': 'from «.{0} though expired», line {1} and {2}',
     'de «.{} aunque vencido», línea {}': 'from «.{0} though expired», line {1}',
+    'contrato roto: «{}» requiere {}': 'contract broken: «{0}» requires {1}',
+    'contrato roto: «{}» asegura {}': 'contract broken: «{0}» ensures {1}',
     'listas de {} elementos': 'lists of {0} elements',
     '; la conversión se usa en la línea {}': '; the conversion is used on line {0}',
     '; la conversión se usa en las líneas {}': '; the conversion is used on lines {0}',

@@ -1,0 +1,186 @@
+# register: production
+# numbers: float
+
+# A small complete tool: three scales, their last check and today's date. Made-up data.
+
+unit g, days
+
+constant WIDTH: Float = 640
+constant HEIGHT: Float = 260
+constant FIRST_DAY: Float date = 1
+constant LIFETIME: Float days = 7
+constant ONE_DAY: Float days = 1
+constant INK: Text = "#22313f"
+constant GREEN: Text = "#3f7d4e"
+constant RED: Text = "#b23a30"
+constant GRAY: Text = "#7a8590"
+constant BLUE: Text = "#2f5d8a"
+
+# deviation: what the scale showed for a 100 g weight, minus 100 g
+type Scale = {
+    key: Text,
+    limit: Float g,
+    deviation: Float g measured valid LIFETIME days since checked,
+    checked: Float date,
+    weight: Float g reported or missing
+}
+
+type World = { today: Float date clock, scales: List[Scale], selected: Text }
+
+type Event =
+    | Select(Text)
+    | Check
+    | WeightArrived
+    | NextDay
+    | Restart
+
+type State =
+    | Good
+    | Off
+    | Lapsed
+
+host
+    model: World
+    event: Event
+    start: initial_world
+    update: update
+    draw: draw
+    counts: Check
+    rewinds: Restart
+
+fn initial_world() -> World
+    effects: none
+=
+    World {
+        today: FIRST_DAY,
+        scales: [
+            Scale { key: "S-1", limit: 0.5 g, deviation: 0.2 g, checked: 0, weight: 100 g },
+            Scale { key: "S-2", limit: 0.5 g, deviation: -0.8 g, checked: -2, weight: 100 g },
+            Scale { key: "S-3", limit: 0.3 g, deviation: 0.1 g, checked: -9, weight: Missing },
+        ],
+        selected: "S-1"
+    }
+
+# What the weight shows today when someone puts it on the scale: a made-up table.
+fn reading(key: Text) -> Float g measured
+    effects: none
+=
+    match key
+        "S-1" -> 0.3 g
+        "S-2" -> 0.1 g
+        "S-3" -> -0.2 g
+        _ -> 0 g
+
+fn state(m: World, s: Scale) -> State
+    effects: none
+=
+    match s.deviation at m.today
+        Current(d) -> if abs(d) <= s.limit then Good else Off
+        Expired(_, _) -> Lapsed
+
+# The most common event: measure one record of a list and date it today. The others stay as they were.
+fn check_one(m: World, s: Scale) -> Scale
+    effects: counts
+=
+    if s.key == m.selected then s with { deviation: reading(s.key) as measured, checked: m.today } else s
+
+fn weigh_one(m: World, s: Scale) -> Scale
+    effects: none
+=
+    if s.key == m.selected then s with { weight: 100 g } else s
+
+fn update(m: World, e: Event) -> World
+    effects: counts, rewinds
+=
+    match e
+        Select(k) -> m with { selected: k }
+        Check -> m with { scales: [check_one(m, s) for s in m.scales] }
+        WeightArrived -> m with { scales: [weigh_one(m, s) for s in m.scales] }
+        NextDay -> m with { today: m.today + 1 }
+        Restart -> initial_world()
+
+fn state_text(e: State) -> Text
+    effects: none
+=
+    match e
+        Good -> "good"
+        Off -> "off"
+        Lapsed -> "check again"
+
+fn state_color(e: State) -> Text
+    effects: none
+=
+    match e
+        Good -> GREEN
+        Off -> RED
+        Lapsed -> GRAY
+
+fn weight_text(s: Scale) -> Text
+    effects: none
+=
+    match s.weight
+        Known(w) -> "weight " ++ text(w) ++ " g"
+        Missing -> "weight not known"
+
+fn row(m: World, s: Scale, y: Float) -> List[Figure]
+    effects: none
+=
+    e = state(m, s)
+    [
+        Box(20, y, 600, 40, 8, if s.key == m.selected then BLUE else GRAY),
+        Box(22, y + 2, 596, 36, 7, "#ffffff"),
+        Label(36, y + 25, s.key ++ " · " ++ weight_text(s), 14, 600, INK),
+        Label(420, y + 25, state_text(e), 14, 600, state_color(e)),
+        Zone(20, y, 600, 40, Select(s.key)),
+    ]
+
+fn button(x: Float, caption: Text, e: Event) -> List[Figure]
+    effects: none
+=
+    [Box(x, 205, 140, 36, 8, BLUE), Sign(x + 70, 228, caption, 14, "#ffffff"), Zone(x, 205, 140, 36, e)]
+
+fn draw(m: World) -> List[Figure]
+    effects: none
+=
+    [Rect(0, 0, WIDTH, HEIGHT, "#f4f1ea"), Label(20, 32, "Day " ++ text(m.today), 18, 700, INK)] ++
+    flatten([row(m, s, 50 + k * 48) for s, k in m.scales]) ++
+    button(20, "Check", Check) ++ button(170, "Weight arrived", WeightArrived) ++
+    button(320, "Next day", NextDay) ++ button(470, "Restart", Restart)
+
+# ---------- properties ----------
+
+fn o_run(m: World, steps: List[Event]) -> World
+    effects: none
+=
+    match steps
+        [] -> m
+        [e, ...rest] -> o_run(update(m, e), rest)
+
+property "at the start, by hand: 0.2 <= 0.5 good, 0.8 > 0.5 off, 10 days old lapsed"
+    m = initial_world()
+    [state(m, s) for s in m.scales] == [Good, Off, Lapsed]
+
+property "only Check and Restart change a deviation or its date"
+    for all p: Path, e: Event when not e is Check | Restart
+        m = o_run(initial_world(), p)
+        after = update(m, e)
+        [s.checked for s in after.scales] == [s.checked for s in m.scales] and
+        [s.deviation though expired for s in after.scales] == [s.deviation though expired for s in m.scales]
+
+property "eight days after a check with no other, the scale has to be checked again"
+    m = o_run(initial_world(), [Check] ++ [NextDay for k in range(8)])
+    state(m, Scale { key: "S-1", limit: 0.5 g, deviation: 0.3 g, checked: 1, weight: Missing }) == Lapsed
+
+property "the clock only goes back with Restart"
+    for all p: Path, e: Event when e != Restart
+        m = o_run(initial_world(), p)
+        update(m, e).today >= m.today
+
+property "every event can be clicked"
+    zs = zones_in(draw(initial_world()))
+    every([contains_event(zs, e) for e in [Select("S-1"), Select("S-2"), Select("S-3"), Check, WeightArrived, NextDay, Restart]])
+
+fn contains_event(zs: List[Event], e: Event) -> Bool
+    effects: none
+=
+    any([z == e for z in zs])

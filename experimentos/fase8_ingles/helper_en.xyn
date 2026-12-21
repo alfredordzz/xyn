@@ -1,0 +1,39 @@
+# numbers: float
+
+unit g, days
+
+type S = { d: Float g measured valid 7 days since c, c: Float date }
+type World = { today: Float clock, s: S }
+type Event =
+    | Tick
+
+host
+    model: World
+    event: Event
+    start: initial
+    update: update
+    draw: draw
+
+fn initial() -> World
+    effects: none
+=
+    World { today: 2, s: S { d: 1 g, c: 1 } }
+
+fn update(m: World, e: Event) -> World
+    effects: none
+=
+    match e
+        Tick -> m with { today: m.today + 1 }
+
+fn draw(m: World) -> List[Figure]
+    effects: none
+=
+    [Rect(0, 0, 640, 360, "#ffffff"), Zone(20, 20, 80, 40, Tick)]
+
+fn mk(d: Float g, c: Float date) -> S
+    effects: none
+=
+    S { d: d, c: c }
+
+property "x"
+    mk(1 g, 2).c == 2

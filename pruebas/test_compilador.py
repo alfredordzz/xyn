@@ -211,6 +211,49 @@ class Idiomas(unittest.TestCase):
             sobran = set(re.findall(r'[^\W\d]\w*', re.sub(r'"[^"]*"', '', c))) & es - permitidas
             self.assertEqual(sobran, set(), c)
 
+    def test_programas_en_ingles(self):
+        # el ejemplo completo de la guía es el del repositorio, y él y la herramienta que escribió el agente pasan
+        # sus propiedades y dan el mismo árbol en los tres idiomas
+        sys.path.insert(0, os.path.join(RAIZ, 'prototipo'))
+        import verificar_js
+        base = os.path.join(RAIZ, 'experimentos', 'fase8_ingles')
+        ej = open(os.path.join(base, 'scales_en.xyn')).read()
+        guia = open(os.path.join(RAIZ, 'prototipo', 'guide_xyn_en.md')).read()
+        self.assertIn('\n'.join('    ' + l if l.strip() else '' for l in ej.rstrip('\n').split('\n')), guia)
+        # una función que solo usan las pruebas puede fechar un dato a mano, también con unidades en la firma (nota 1)
+        for f in ('scales_en.xyn', 'agente/calibration_en.xyn', 'helper_en.xyn'):
+            with self.subTest(f):
+                src = open(os.path.join(base, f)).read()
+                d = X.compilar(src, 'en')[0]
+                self.assertEqual(X.ultimos_avisos(), [])
+                self.assertEqual([o[0] for o in verificar_js.revisar(src, locale='en')[0] if o[1] is not None], [])
+                for a in ('es', 'de'):
+                    self.assertEqual(X.compilar(X.traducir(src, 'en', a), a)[0], d)
+
+    def test_sin_pagina_las_reglas_se_revisan(self):
+        # en un módulo sin página, a la regla solo la usan las propiedades: no por eso es una función de prueba.
+        # Dejar de contar las marcas de la firma como un uso, sin mirar esto, aceptaba 27 intentos de esta carpeta
+        base = os.path.join(RAIZ, 'experimentos', 'fase3', 'origen', 'agente', 'intentos')
+        for f, codigo in (('e01_rama_vencido_directa', 'XV01'), ('e06_registro_nuevo_constructor', 'XV02'), ('e29_registro_propio_sin_marcas', 'XO01')):
+            with self.subTest(f), self.assertRaises(X.ErrorCompilacion) as c:
+                X.compilar(open(os.path.join(base, f + '.xyn')).read())
+            self.assertIn(codigo, [d.codigo for d in X.diagnosticos(c.exception)])
+
+    def test_una_propiedad_fija_que_falla(self):
+        # con --interprete, «2 + 2 == 5» salía aprobada: su contraejemplo no tiene variables y se leía como que no había falla
+        import tempfile
+        src = '# numbers: float\n\nfn half(x: Float) -> Float\n    requires: x > 0\n    effects: none\n=\n    x / 2\n\n' \
+              'property "five"\n    2 + 2 == 5\n\nproperty "contract"\n    half(0) == 0\n\nproperty "range"\n    for all e: Float between -40 and 40\n        e > 100\n'
+        with tempfile.TemporaryDirectory() as d:
+            f = os.path.join(d, 'x_en.xyn'); open(f, 'w').write(src)
+            for modo in ([], ['--interprete']):
+                p = subprocess.run([sys.executable, os.path.join(RAIZ, 'xync'), 'check', f] + modo, capture_output=True, text=True)
+                with self.subTest(modo):
+                    self.assertEqual(p.returncode, 2)
+                    self.assertIn('0 of 3 properties pass', p.stdout)
+                    self.assertIn('reason = contract broken: «half» requires x > 0', p.stdout)
+                    self.assertIn('e = 0.0', p.stdout)      # hacia el cero, no hacia el límite de abajo
+
     def test_errores_en_ingles(self):
         # las trampas, traducidas: el mismo código en el mismo renglón, y el mensaje sin español fuera de los nombres
         import re

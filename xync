@@ -15,6 +15,8 @@
 El idioma de un archivo sale de su nombre: planeador_en.xyn está en inglés, planeador_de.xyn en alemán,
 y sin sufijo, en español.
 
+En inglés: check, translate --to, explain, codes, words y stages son las mismas órdenes.
+
 Sale con 0 si todo compila y pasa, 1 si hay errores de compilación y 2 si falla una propiedad.
 """
 import os, sys, time, argparse, signal
@@ -44,7 +46,7 @@ def compilar_o_explicar(fuente, loc):
             partes.append(f'{len(errores)} {varios if len(errores) != 1 else uno} ({", ".join(sorted({d.codigo for d in errores}))})')
         if avisos:
             partes.append(f'{len(avisos)} {aviso}{"s" if len(avisos) != 1 else ""} ({", ".join(sorted({d.codigo for d in avisos}))})')
-        print(f'{" and ".join(partes)}. «xync explicar {familias[0]} --en» says what it means.' if loc == 'en'
+        print(f'{" and ".join(partes)}. «xync explain {familias[0]}» says what it means.' if loc == 'en'
               else ' y '.join(partes) + f'. «xync explicar {familias[0]}» dice qué significa.')
         return None
 
@@ -70,9 +72,11 @@ def revisar(a):
     falla = 'FAILS' if en else 'FALLA'
     if a.interprete:
         res = [(t, fl) for t, n, fl in X.probar_propiedades(decl, casos=a.casos)]
-        fallan = [(t, fl) for t, fl in res if fl]
+        fallan = [(t, fl) for t, fl in res if fl is not None]      # {} es una falla sin variables
         for t, fl in fallan:
-            print(f'{falla} «{t}»\n    {X.traducir_valor(str(fl), loc)}')
+            print(f'{falla} «{t}»')
+            for k, v in fl.items():
+                print(f'    {X.traducir_valor(str(k), loc)} = {X.traducir_valor(str(v), loc)}')
         total = len(res)
     else:
         import verificar_js
@@ -114,12 +118,15 @@ def traducir(a):
 
 
 def explicar(a):
-    print(X.explicar(a.codigo, 'en' if a.en else 'es')); return 0
+    print(X.explicar(a.codigo, 'en' if a.en or a.orden == 'explain' else 'es')); return 0
 
 
 def codigos(a):
     for c, familia, _, titulo, _, seccion in X.CODIGOS:
-        print(f'{c}  {familia:<9} {titulo}  (guía: «{seccion}»)')
+        if a.orden == 'codes':
+            print(f'{c}  {X.CODIGOS_EN[c][0]}  (guide: «{X.CODIGOS_EN[c][2]}»)')
+        else:
+            print(f'{c}  {familia:<9} {titulo}  (guía: «{seccion}»)')
     return 0
 
 
@@ -145,14 +152,15 @@ def etapas(a):
 def main():
     p = argparse.ArgumentParser(prog='xync', description='El compilador de Xyn.')
     sub = p.add_subparsers(dest='orden', required=True)
-    r = sub.add_parser('revisar'); r.add_argument('archivo'); r.add_argument('--casos', type=int, default=300)
+    # los nombres de las órdenes también en inglés, y con ellos la respuesta de «explain»
+    r = sub.add_parser('revisar', aliases=['check']); r.add_argument('archivo'); r.add_argument('--casos', type=int, default=300)
     r.add_argument('--trabajos', type=int, default=None); r.add_argument('--interprete', action='store_true'); r.set_defaults(f=revisar)
     j = sub.add_parser('js'); j.add_argument('archivo'); j.add_argument('-o'); j.set_defaults(f=js)
-    t = sub.add_parser('traducir'); t.add_argument('archivo'); t.add_argument('--a', default='de', choices=sorted(X.LOCALES)); t.set_defaults(f=traducir)
-    x = sub.add_parser('explicar'); x.add_argument('codigo'); x.add_argument('--en', action='store_true'); x.set_defaults(f=explicar)
-    sub.add_parser('codigos').set_defaults(f=codigos)
-    sub.add_parser('palabras').set_defaults(f=palabras)
-    sub.add_parser('etapas').set_defaults(f=etapas)
+    t = sub.add_parser('traducir', aliases=['translate']); t.add_argument('archivo'); t.add_argument('--a', '--to', dest='a', default='de', choices=sorted(X.LOCALES)); t.set_defaults(f=traducir)
+    x = sub.add_parser('explicar', aliases=['explain']); x.add_argument('codigo'); x.add_argument('--en', action='store_true'); x.set_defaults(f=explicar)
+    sub.add_parser('codigos', aliases=['codes']).set_defaults(f=codigos)
+    sub.add_parser('palabras', aliases=['words']).set_defaults(f=palabras)
+    sub.add_parser('etapas', aliases=['stages']).set_defaults(f=etapas)
     a = p.parse_args()
     sys.exit(a.f(a))
 

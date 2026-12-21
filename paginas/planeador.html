@@ -3807,7 +3807,7 @@ fn chequeo_no_roba(m: Mundo, od: Orden, accion: Accion) -> Wahrheit
 # Material a la mano
 
 eigenschaft "lo que le falta a una orden es la suma de lo que le falta a cada renglón, después de lo que toman las órdenes pendientes anteriores"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         [faltante(m, od) für od in m.ordenes] == [esperado_faltante(m, od) für od in m.ordenes]
 
@@ -3827,61 +3827,61 @@ eigenschaft "las órdenes de la próxima semana toman material después de todas
         q <= 0 oder d < 1 oder d > 5 oder (faltante(m, semana) == 0 und faltante(m, proxima) == q)
 
 eigenschaft "las órdenes embarcadas ya no toman material de las existencias"
-    für alle r: Recorrido, x: Orden
+    für alle r: Klickweg, x: Orden
         m = correr(mundo_inicial(), r)
         m2 = m mit { ordenes: m.ordenes ++ [x mit { folio: "EMB-X", embarcada: wahr }] }
         [faltante(m2, od) für od in m.ordenes] == [faltante(m, od) für od in m.ordenes]
 
 eigenschaft "una orden posterior no le quita material a las anteriores"
-    für alle r: Recorrido, x: Orden
+    für alle r: Klickweg, x: Orden
         m = correr(mundo_inicial(), r)
         m2 = m mit { ordenes: m.ordenes ++ [x mit { folio: "TARDE-X", dia: 6, secuencia: 100000, embarcada: falsch }] }
         [faltante(m2, od) für od in m.ordenes wenn od.secuencia < 100000] == [faltante(m, od) für od in m.ordenes wenn od.secuencia < 100000]
 
 eigenschaft "la primera orden de la semana toma primero lo que hay a la mano"
-    für alle r: Recorrido, rg: Renglon
+    für alle r: Klickweg, rg: Renglon
         m = correr(mundo_inicial(), r)
         primera = orden_libre("PRIMERA-X", rg.sku, rg.cantidad, 1, -100000)
         m2 = m mit { ordenes: [primera] ++ m.ordenes }
         rg.cantidad < 0 oder (faltante(m2, primera) == max(0, rg.cantidad - hay(m, rg.sku)) und todos([faltante(m2, od) >= faltante(m, od) für od in m.ordenes]))
 
 eigenschaft "embarcar o embarcar parcial no cambia lo que les falta a las demás órdenes pendientes"
-    für alle r: Recorrido, a: Accion
+    für alle r: Klickweg, a: Accion
         m = correr(mundo_inicial(), r)
         a != Embarcar und a != EmbarcarParcial oder todos([chequeo_no_roba(m, od, a) für od in m.ordenes])
 
 # Estado de una orden
 
 eigenschaft "una orden embarcada siempre está en estado Embarcada"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         todos([estado(m, od) == Embarcada für od in m.ordenes wenn od.embarcada])
 
 # Ajustada en 9.30: con los datos escalonados un recorrido llega a conteos vencidos, y entonces la orden
 # está en Recontar (antes que FaltaMaterial; lo revisa «Recontar aparece justo cuando...»).
 eigenschaft "si a una orden pendiente con sus conteos vigentes le falta material, su estado es FaltaMaterial con las piezas que faltan, antes que firmas y aprobaciones"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         todos([estado(m, od) == FaltaMaterial(esperado_faltante(m, od)) für od in m.ordenes wenn nicht od.embarcada und hay_que_recontar(m, od) == [] und esperado_faltante(m, od) > 0])
 
 eigenschaft "una orden aérea con material y sin las tres firmas del PFA espera las firmas que le faltan"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         todos([estado(m, od) == FaltaPfa(firmas_que_faltan(od)) für od in m.ordenes wenn nicht od.embarcada und esperado_faltante(m, od) == 0 und firmas_que_faltan(od) > 0])
 
 eigenschaft "el PFA solo se pide en embarques aéreos"
-    für alle r: Recorrido, x: Orden
+    für alle r: Klickweg, x: Orden
         m = correr(mundo_inicial(), r)
         todos([nicht alguno([estado(m, od) == FaltaPfa(n) für n in [1, 2, 3]]) für od in m.ordenes ++ [x] wenn od.modo != Aereo])
 
 eigenschaft "con material y PFA completo, primero se pide la aprobación del cliente y después la comercial"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         sin_bloqueo = [od für od in m.ordenes wenn nicht od.embarcada und esperado_faltante(m, od) == 0 und firmas_completas(od)]
         todos([estado(m, od) == FaltaAprobacion("cliente") für od in sin_bloqueo wenn nicht od.ok_cliente]) und todos([estado(m, od) == FaltaAprobacion("comercial") für od in sin_bloqueo wenn od.ok_cliente und nicht od.ok_comercial])
 
 eigenschaft "una orden está lista si y solo si está pendiente, tiene todo su material, sus firmas y las dos aprobaciones"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         [estado(m, od) == Liste für od in m.ordenes] == [puede_salir(m, od) für od in m.ordenes]
 
@@ -3893,7 +3893,7 @@ eigenschaft "una orden armada al azar está lista solo si cumple todas las condi
 # Tarimas y capacidad
 
 eigenschaft "las tarimas de una orden son la suma por renglón, redondeada hacia arriba con las piezas por tarima de su material"
-    für alle r: Recorrido, x: Orden
+    für alle r: Klickweg, x: Orden
         m = correr(mundo_inicial(), r)
         [tarimas(m, od) für od in m.ordenes ++ [x]] == [esperadas_tarimas(m, od) für od in m.ordenes ++ [x]]
 
@@ -3901,24 +3901,24 @@ eigenschaft "SO-4103 al inicio ocupa 6 tarimas: 4 de KT-115 y 2 de CP-400"
     todos([tarimas(mundo_inicial(), od) == 6 für od in con_folio(mundo_inicial(), "SO-4103")]) und länge(con_folio(mundo_inicial(), "SO-4103")) == 1
 
 eigenschaft "las tarimas del día solo cuentan las órdenes pendientes de ese día"
-    für alle r: Recorrido, d: Gleitkomma
+    für alle r: Klickweg, d: Gleitkomma
         m = correr(mundo_inicial(), r)
         tarimas_del_dia(m, d) == summe([esperadas_tarimas(m, od) für od in m.ordenes wenn od.dia == d und nicht od.embarcada])
 
 eigenschaft "las órdenes de la próxima semana no cuentan en las tarimas de lunes a viernes"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         summe([tarimas_del_dia(m, d) für d in [1, 2, 3, 4, 5]]) == summe([esperadas_tarimas(m, od) für od in m.ordenes wenn od.dia <= 5 und nicht od.embarcada])
 
 eigenschaft "la barra del día se pinta roja solo si pasa de 20 tarimas"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         todos([alguno([f == Kasten(COL_X + (d - 1) * COL_PASO + 12, TABLERO_Y + 52, (COL_ANCHO - 24) * min(1, tarimas_del_dia(m, d) / CAPACIDAD_TARIMAS), 5, 2, ROJO) für f in columna(m, d)]) == (tarimas_del_dia(m, d) > 20) für d in [1, 2, 3, 4, 5]])
 
 # Acciones sobre una orden
 
 eigenschaft "+ y − de día mueven la orden un día, entre lunes y la próxima semana (día 6)"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         todos([chequeo_mover(m, od, DiaMas, 1) und chequeo_mover(m, od, DiaMenos, -1) für od in m.ordenes])
 
@@ -3929,122 +3929,122 @@ eigenschaft "un viernes pasa a la próxima semana y de ahí regresa al viernes"
     [od.dia für od in con_folio(m, "SO-4109")] == [6] und solo_aviso(m, m2) und [od.dia für od in con_folio(m3, "SO-4109")] == [5] und nombre_dia(6) == "Próxima semana"
 
 eigenschaft "los botones de cantidad cambian 10 piezas del primer renglón, sin bajar de cero, y no tocan lo demás"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         todos([chequeo_cantidad(m, od, CantidadMas, 10) und chequeo_cantidad(m, od, CantidadMenos, -10) für od in m.ordenes])
 
 eigenschaft "cambiar el modo sigue el ciclo terrestre, aéreo, marítimo y borra las firmas del PFA"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         todos([chequeo_modo(m, od) für od in m.ordenes])
 
 eigenschaft "cada aprobación y cada firma del PFA se marca y desmarca sola, sin tocar lo demás"
-    für alle r: Recorrido, a: Accion
+    für alle r: Klickweg, a: Accion
         m = correr(mundo_inicial(), r)
         todos([chequeo_alternar(m, od, a) für od in m.ordenes])
 
 eigenschaft "embarcar solo procede con una orden lista: la marca embarcada y descuenta cada renglón de las existencias"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         todos([chequeo_embarcar(m, od) für od in m.ordenes])
 
 eigenschaft "una orden embarcada ya no se puede cambiar con ninguna acción"
-    für alle r: Recorrido, a: Accion
+    für alle r: Klickweg, a: Accion
         m = correr(mundo_inicial(), r)
         todos([chequeo_embarcada_fija(m, od, a) für od in m.ordenes])
 
 eigenschaft "una acción sobre una orden no cambia las demás órdenes"
-    für alle r: Recorrido, a: Accion
+    für alle r: Klickweg, a: Accion
         m = correr(mundo_inicial(), r)
         todos([chequeo_otras_intactas(m, od, a) für od in m.ordenes])
 
 eigenschaft "editar un folio que no existe o que está repetido no cambia nada"
-    für alle r: Recorrido, folio: Text, a: Accion
+    für alle r: Klickweg, folio: Text, a: Accion
         m = correr(mundo_inicial(), r)
         länge(con_folio(m, folio)) == 1 oder aktualisieren(m, Editar(folio, a)) == m
 
 # Bitácora, deshacer y demás eventos
 
 eigenschaft "toda acción o se rechaza con un solo aviso sin cambiar nada, o queda en la bitácora con número consecutivo y una foto del estado anterior"
-    für alle r: Recorrido, a: Accion
+    für alle r: Klickweg, a: Accion
         m = correr(mundo_inicial(), r)
         todos([chequeo_bitacora(m, od, a) für od in m.ordenes])
 
 eigenschaft "deshacer regresa las órdenes y las existencias de antes del último cambio y lo anota en la bitácora"
-    für alle r: Recorrido, a: Accion
+    für alle r: Klickweg, a: Accion
         m = correr(mundo_inicial(), r)
         todos([chequeo_deshacer(m, od, a) für od in m.ordenes])
 
 eigenschaft "deshacer sin cambios guardados solo avisa"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r) mit { fotos: [] }
         d = aktualisieren(m, Deshacer)
         d == m mit { aviso: ["no hay cambios que deshacer"] }
 
 eigenschaft "si no se reinicia, deshacer todos los cambios regresa al plan inicial"
-    für alle r: Recorrido
+    für alle r: Klickweg
         pasos = [ev für ev in r wenn ev != Reiniciar]
         m = deshacer_todo(correr(mundo_inicial(), pasos))
         m.ordenes == mundo_inicial().ordenes und m.existencias == mundo_inicial().existencias
 
 eigenschaft "reiniciar regresa al plan inicial"
-    für alle r: Recorrido
+    für alle r: Klickweg
         aktualisieren(correr(mundo_inicial(), r), Reiniciar) == mundo_inicial()
 
 eigenschaft "cerrar el aviso solo borra el aviso"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         aktualisieren(m, CerrarAviso) == m mit { aviso: [] }
 
 eigenschaft "seleccionar solo cambia la orden seleccionada y borra el aviso"
-    für alle r: Recorrido, folio: Text
+    für alle r: Klickweg, folio: Text
         m = correr(mundo_inicial(), r)
         aktualisieren(m, Seleccionar(folio)) == m mit { seleccion: folio, aviso: [] }
 
 # Embarque parcial
 
 eigenschaft "el embarque parcial solo aplica a una orden pendiente, aprobada, con faltante y con algo disponible; si no, solo avisa"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         todos([chequeo_parcial_rechazado(m, od) für od in m.ordenes])
 
 eigenschaft "el aviso del embarque parcial dice por qué no procede"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         todos([chequeo_aviso_parcial(m, od) für od in m.ordenes])
 
 eigenschaft "el embarque parcial embarca de cada renglón lo disponible para la orden, sin pasar de lo que pide"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         todos([chequeo_parcial_sale(m, od) für od in m.ordenes])
 
 eigenschaft "lo que falta queda en una orden -R pendiente, con los mismos datos, secuencia a la mitad hacia el siguiente entero y solo los renglones con cantidad"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         todos([chequeo_parcial_queda(m, od) für od in m.ordenes])
 
 eigenschaft "en un embarque parcial lo que sale más lo que queda es lo que pedía la orden"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         todos([chequeo_parcial_conserva(m, od) für od in m.ordenes])
 
 eigenschaft "el embarque parcial descuenta de las existencias solo lo que salió y no las deja negativas"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         todos([chequeo_parcial_existencias(m, od) für od in m.ordenes])
 
 eigenschaft "el embarque parcial queda en la bitácora con lo que salió y lo que quedó"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         todos([chequeo_parcial_bitacora(m, od) für od in m.ordenes])
 
 eigenschaft "la orden -R queda pendiente por falta de material"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         todos([chequeo_parcial_deja_pendiente(m, od) für od in m.ordenes])
 
 eigenschaft "deshacer revierte por completo un embarque parcial"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         todos([chequeo_deshacer(m, od, EmbarcarParcial) für od in m.ordenes])
 
@@ -4060,7 +4060,7 @@ eigenschaft "los días se llaman de lunes a viernes, y el 6 es la próxima seman
     [nombre_dia(d) für d in [1, 2, 3, 4, 5, 6]] == ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Próxima semana"]
 
 eigenschaft "la tarjeta muestra el primer material, +N si hay más renglones, el total de piezas y el modo"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         todos([aparece(zeichnen(m), texto_material(od) ++ " · " ++ text(piezas(od)) ++ " pz · " ++ modo_corto(od.modo)) für od in m.ordenes wenn od.dia <= 5 und unica(m, od)])
 
@@ -4068,20 +4068,20 @@ eigenschaft "al inicio la tarjeta de SO-4103 dice KT-115 +1 · 700 pz · Terr."
     aparece(zeichnen(mundo_inicial()), "KT-115 +1 · 700 pz · Terr.")
 
 eigenschaft "cada orden tiene una sola zona para seleccionarla: su tarjeta de lunes a viernes, o su ficha en la sección de la próxima semana"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         figs = zeichnen(m)
         seccion = proxima_semana(m)
         todos([zonas_de(figs, Seleccionar(od.folio)) == länge(con_folio(m, od.folio)) und (zonas_de(seccion, Seleccionar(od.folio)) > 0) == alguno([x.dia == 6 für x in con_folio(m, od.folio)]) für od in m.ordenes])
 
 eigenschaft "la sección Próxima semana aparece solo si hay órdenes en el día 6"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         n = länge([od für od in m.ordenes wenn od.dia == 6])
         aparece(zeichnen(m), "Próxima semana: " ++ text(n)) == (n > 0) und (länge(proxima_semana(m)) == 0) == (n == 0)
 
 eigenschaft "el panel muestra el total de piezas y ofrece Embarcar y Embarque parcial"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         figs = zeichnen(m)
         länge(con_folio(m, m.seleccion)) != 1 oder todos([aparece(figs, text(piezas(od)) ++ " pz") und zonas_de(figs, Editar(od.folio, Embarcar)) == 1 und zonas_de(figs, Editar(od.folio, EmbarcarParcial)) == 1 für od in con_folio(m, m.seleccion)])
@@ -4089,7 +4089,7 @@ eigenschaft "el panel muestra el total de piezas y ofrece Embarcar y Embarque pa
 # Ajustada en 9.30: solo cambian las x de los indicadores (660, 750, 840), corridos para que quepan los
 # renglones de conteo con su botón Recontar; las cuentas que revisa son las mismas.
 eigenschaft "el encabezado cuenta las órdenes listas, bloqueadas, embarcadas y las tarimas pendientes"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         pendientes = [od für od in m.ordenes wenn nicht od.embarcada]
         listas = länge([od für od in pendientes wenn puede_salir(m, od)])
@@ -4105,7 +4105,7 @@ eigenschaft "los datos de ejemplo: cada orden con un renglón, salvo SO-4103 con
 
 # ---------------------------------------------------------------- reglas corregidas en la edición 4
 eigenschaft "a una orden nunca le falta más de lo que pide"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         todos([faltante(m, od) <= piezas(od) für od in m.ordenes])
 
@@ -4123,7 +4123,7 @@ eigenschaft "embarcar nunca deja existencias negativas, ni con el mismo material
         a < 0 oder b < 0 oder q < 0 oder todos([(ex.a_mano obwohl abgelaufen) >= 0 für ex in despues.existencias])
 
 eigenschaft "dos órdenes pendientes del mismo día nunca empatan en secuencia"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         pend = [od für od in m.ordenes wenn nicht od.embarcada]
         todos([länge([y für y in pend wenn y.dia == x.dia und y.secuencia == x.secuencia]) == 1 für x in pend])
@@ -4165,22 +4165,22 @@ fn chequeo_sin_vencidos(m: Mundo, od: Orden) -> Wahrheit
     nicht unica(m, od) oder od.embarcada oder hay_que_recontar(m, od) == [] oder (solo_aviso(m, emb) und solo_aviso(m, par) und emb.existencias == m.existencias und par.existencias == m.existencias)
 
 eigenschaft "embarcar, completo o parcial, nunca procede si la orden necesita un conteo vencido"
-    für alle r: Recorrido, rec: Liste[Recuento], k: Gleitkomma zwischen 0 und 12
+    für alle r: Klickweg, rec: Liste[Recuento], k: Gleitkomma zwischen 0 und 12
         m = envejecer(correr(mundo_inicial(), r), rec) mit { hoy: correr(mundo_inicial(), r).hoy + k }
         todos([chequeo_sin_vencidos(m, od) für od in m.ordenes])
 
 eigenschaft "lo que se embarca sale solo de conteos vigentes: ninguna existencia vencida cambia al embarcar"
-    für alle r: Recorrido, rec: Liste[Recuento], k: Gleitkomma zwischen 0 und 12, a: Accion
+    für alle r: Klickweg, rec: Liste[Recuento], k: Gleitkomma zwischen 0 und 12, a: Accion
         m = envejecer(correr(mundo_inicial(), r), rec) mit { hoy: correr(mundo_inicial(), r).hoy + k }
         todos([[ex für ex in aktualisieren(m, Editar(od.folio, a)).existencias wenn vencio(m, ex)] == [ex für ex in m.existencias wenn vencio(m, ex)] für od in m.ordenes])
 
 eigenschaft "Recontar aparece justo cuando una orden pendiente necesita un conteo vencido, y nombra esos materiales"
-    für alle r: Recorrido, rec: Liste[Recuento], k: Gleitkomma zwischen 0 und 12
+    für alle r: Klickweg, rec: Liste[Recuento], k: Gleitkomma zwischen 0 und 12
         m = envejecer(correr(mundo_inicial(), r), rec) mit { hoy: correr(mundo_inicial(), r).hoy + k }
         todos([(estado(m, od) == Recontar(verbinde(hay_que_recontar(m, od), ", "))) == (nicht od.embarcada und hay_que_recontar(m, od) != []) für od in m.ordenes])
 
 eigenschaft "la orden seleccionada dice Recontar y cada existencia vencida lo muestra en su renglón"
-    für alle r: Recorrido, rec: Liste[Recuento], k: Gleitkomma zwischen 0 und 12
+    für alle r: Klickweg, rec: Liste[Recuento], k: Gleitkomma zwischen 0 und 12
         m = envejecer(correr(mundo_inicial(), r), rec) mit { hoy: correr(mundo_inicial(), r).hoy + k }
         figs = zeichnen(m)
         renglones = todos([aparece(figs, ex.sku ++ " · RECONTAR (contado " ++ p_cuando(ex.contado) ++ ")") == vencio(m, ex) für ex in m.existencias])
@@ -4198,12 +4198,12 @@ eigenschaft "en los datos de ejemplo hoy es el lunes (día 1): CP-400 se contó 
     m.hoy == 1 und [ex.sku für ex in m.existencias] == ["VL-220", "BM-310", "KT-115", "CP-400"] und [ex.contado für ex in m.existencias] == [-3, 0, 1, -5] und todos([nicht vencio(m, ex) für ex in m.existencias]) und todos([hay_que_recontar(m, od) == [] für od in m.ordenes]) und m.recuadro == []
 
 eigenschaft "embarcar descuenta del conteo pero no le cambia el día"
-    für alle r: Recorrido, a: Accion
+    für alle r: Klickweg, a: Accion
         m = correr(mundo_inicial(), r)
         todos([[ex.contado für ex in aktualisieren(m, Editar(od.folio, a)).existencias] == [ex.contado für ex in m.existencias] für od in m.ordenes])
 
 eigenschaft "Avanzar día pasa al día siguiente hasta el viernes y no recuenta nada"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         d = aktualisieren(m, AvanzarDia)
         wenn m.hoy < 5
@@ -4212,23 +4212,23 @@ eigenschaft "Avanzar día pasa al día siguiente hasta el viernes y no recuenta 
             d == m mit { aviso: ["la semana termina el Viernes; no hay día siguiente"] }
 
 eigenschaft "el día de hoy siempre está entre el lunes y el viernes"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         m.hoy >= 1 und m.hoy <= 5
 
 eigenschaft "deshacer regresa también el día de hoy"
-    für alle r: Recorrido, a: Accion
+    für alle r: Klickweg, a: Accion
         m = correr(mundo_inicial(), r)
         cambios = [aktualisieren(m, Editar(od.folio, a)) für od in m.ordenes] ++ [aktualisieren(m, AvanzarDia)]
         todos([länge(d1.fotos) == länge(m.fotos) oder (aktualisieren(d1, Deshacer).hoy == m.hoy und aktualisieren(d1, Deshacer).ordenes == m.ordenes und aktualisieren(d1, Deshacer).existencias == m.existencias und aktualisieren(d1, Deshacer).fotos == m.fotos) für d1 in cambios])
 
 eigenschaft "si no se reinicia, deshacer todos los cambios regresa también al día 1"
-    für alle r: Recorrido
+    für alle r: Klickweg
         pasos = [ev für ev in r wenn ev != Reiniciar]
         deshacer_todo(correr(mundo_inicial(), pasos)).hoy == 1
 
 eigenschaft "solo Avanzar día cambia el día; Deshacer lo regresa al de la foto y Reiniciar al día 1"
-    für alle r: Recorrido, ev: Evento
+    für alle r: Klickweg, ev: Evento
         m = correr(mundo_inicial(), r)
         d = aktualisieren(m, ev)
         gemäß ev
@@ -4330,7 +4330,7 @@ fn botones_recuadro() -> Liste[Evento]
     [SumarRecuento(-10), SumarRecuento(-1), SumarRecuento(1), SumarRecuento(10), GuardarRecuento, CancelarRecuento]
 
 eigenschaft "sin guardar recuentos, al llegar al viernes con Avanzar día vencen VL-220 y CP-400, el encabezado dice RECONTAR y sus órdenes piden recontar"
-    für alle r: Recorrido
+    für alle r: Klickweg
         pasos = [ev für ev in r wenn ev != GuardarRecuento] ++ [AvanzarDia, AvanzarDia, AvanzarDia, AvanzarDia]
         m = correr(mundo_inicial(), pasos)
         figs = zeichnen(m)
@@ -4349,13 +4349,13 @@ eigenschaft "al avanzar la semana, CP-400 avisa «vence mañana» el martes y ve
         avisos_manana == [[], ["CP-400 · 1100 pz · contado el martes pasado · vence mañana"], [], ["VL-220 · 350 pz · contado el jueves pasado · vence mañana"], []]
 
 eigenschaft "el encabezado dice cuánto hay y cuándo se contó cada parte, de forma legible, y avisa un día antes de que venza"
-    für alle r: Recorrido, rec: Liste[Recuento], k: Gleitkomma zwischen 0 und 12
+    für alle r: Klickweg, rec: Liste[Recuento], k: Gleitkomma zwischen 0 und 12
         m = envejecer(correr(mundo_inicial(), r), rec) mit { hoy: correr(mundo_inicial(), r).hoy + k }
         figs = encabezado(m)
         todos([aparece(figs, p_renglon(m, ex)) für ex in m.existencias])
 
 eigenschaft "el botón Recontar está en el renglón de cada conteo y solo se destaca si el conteo venció"
-    für alle r: Recorrido, rec: Liste[Recuento], k: Gleitkomma zwischen 0 und 12
+    für alle r: Klickweg, rec: Liste[Recuento], k: Gleitkomma zwischen 0 und 12
         m = envejecer(correr(mundo_inicial(), r), rec) mit { hoy: correr(mundo_inicial(), r).hoy + k }
         figs = zeichnen(m)
         todos([zonas_de(figs, AbrirRecuento(ex.sku)) == 1 und
@@ -4364,45 +4364,45 @@ eigenschaft "el botón Recontar está en el renglón de cada conteo y solo se de
                für ex, n in m.existencias])
 
 eigenschaft "el recuento empieza en 0, sin importar el conteo viejo ni lo que se había formado"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         todos([aktualisieren(m, AbrirRecuento(ex.sku)) == m mit { recuadro: [Recuadro { sku: ex.sku, cantidad: 0 }] } und
                aparece(zeichnen(aktualisieren(m, AbrirRecuento(ex.sku))), "0 pz")
                für ex in m.existencias])
 
 eigenschaft "abrir el recuento de una parte que no está en las existencias no cambia nada"
-    für alle r: Recorrido, sku: Text
+    für alle r: Klickweg, sku: Text
         m = correr(mundo_inicial(), r)
         länge([ex für ex in m.existencias wenn ex.sku == sku]) > 0 oder aktualisieren(m, AbrirRecuento(sku)) == m
 
 eigenschaft "−10, −1, +1 y +10 solo mueven la cantidad del recuadro, sin bajar de 0"
-    für alle r: Recorrido, d: Gleitkomma
+    für alle r: Klickweg, d: Gleitkomma
         m = correr(mundo_inicial(), r)
         aktualisieren(m, SumarRecuento(d)) == m mit { recuadro: [Recuadro { sku: x.sku, cantidad: max(0, x.cantidad + d) } für x in m.recuadro] }
 
 eigenschaft "tras guardar un recuento la parte queda vigente con la cantidad formada y fecha de hoy, en la bitácora y sin tocar lo demás"
-    für alle r: Recorrido, pasos: Liste[Gleitkomma]
+    für alle r: Klickweg, pasos: Liste[Gleitkomma]
         m = correr(mundo_inicial(), r)
         todos([chequeo_guardar(m, ex.sku, pasos) für ex in m.existencias])
 
 eigenschaft "Cancelar cierra el recuadro sin cambiar nada más"
-    für alle r: Recorrido, sku: Text, pasos: Liste[Gleitkomma]
+    für alle r: Klickweg, sku: Text, pasos: Liste[Gleitkomma]
         m = correr(mundo_inicial(), r)
         aktualisieren(m, CancelarRecuento) == m mit { recuadro: [] } und
             aktualisieren(recontar_con(m, sku, pasos), CancelarRecuento) == m mit { recuadro: [] }
 
 eigenschaft "Guardar conteo sin recuadro abierto no cambia nada"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r) mit { recuadro: [] }
         aktualisieren(m, GuardarRecuento) == m
 
 eigenschaft "deshacer tras guardar un recuento regresa el conteo, su fecha y el día de antes"
-    für alle r: Recorrido, pasos: Liste[Gleitkomma]
+    für alle r: Klickweg, pasos: Liste[Gleitkomma]
         m = correr(mundo_inicial(), r)
         todos([chequeo_deshacer_recuento(m, ex.sku, pasos) für ex in m.existencias])
 
 eigenschaft "solo Guardar conteo renueva la fecha de un conteo, y solo la de la parte del recuadro; Deshacer la regresa a la de la foto y Reiniciar a la inicial"
-    für alle r: Recorrido, ev: Evento
+    für alle r: Klickweg, ev: Evento
         m = correr(mundo_inicial(), r)
         d = aktualisieren(m, ev)
         gemäß ev
@@ -4414,7 +4414,7 @@ eigenschaft "solo Guardar conteo renueva la fecha de un conteo, y solo la de la 
             Seleccionar(_) | Editar(_, _) | CerrarAviso | AvanzarDia | AbrirRecuento(_) | SumarRecuento(_) | CancelarRecuento -> fechas(d.existencias) == fechas(m.existencias)
 
 eigenschaft "el recuadro abierto muestra la parte, la cantidad y sus seis botones; cerrado no ofrece ninguno"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         figs = zeichnen(m)
         gemäß m.recuadro
@@ -4423,7 +4423,7 @@ eigenschaft "el recuadro abierto muestra la parte, la cantidad y sus seis botone
             otro -> falsch
 
 eigenschaft "con el recuadro abierto los demás botones hacen lo mismo que sin él"
-    für alle r: Recorrido, ev: Evento
+    für alle r: Klickweg, ev: Evento
         m = correr(mundo_inicial(), r)
         cerrado = m mit { recuadro: [] }
         gemäß ev
@@ -5939,7 +5939,7 @@ fn chequeo_no_roba(m: Mundo, od: Orden, accion: Accion) -> Bool
 # Material a la mano
 
 property "lo que le falta a una orden es la suma de lo que le falta a cada renglón, después de lo que toman las órdenes pendientes anteriores"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         [faltante(m, od) for od in m.ordenes] == [esperado_faltante(m, od) for od in m.ordenes]
 
@@ -5959,61 +5959,61 @@ property "las órdenes de la próxima semana toman material después de todas la
         q <= 0 or d < 1 or d > 5 or (faltante(m, semana) == 0 and faltante(m, proxima) == q)
 
 property "las órdenes embarcadas ya no toman material de las existencias"
-    for all r: Recorrido, x: Orden
+    for all r: Path, x: Orden
         m = correr(mundo_inicial(), r)
         m2 = m with { ordenes: m.ordenes ++ [x with { folio: "EMB-X", embarcada: true }] }
         [faltante(m2, od) for od in m.ordenes] == [faltante(m, od) for od in m.ordenes]
 
 property "una orden posterior no le quita material a las anteriores"
-    for all r: Recorrido, x: Orden
+    for all r: Path, x: Orden
         m = correr(mundo_inicial(), r)
         m2 = m with { ordenes: m.ordenes ++ [x with { folio: "TARDE-X", dia: 6, secuencia: 100000, embarcada: false }] }
         [faltante(m2, od) for od in m.ordenes if od.secuencia < 100000] == [faltante(m, od) for od in m.ordenes if od.secuencia < 100000]
 
 property "la primera orden de la semana toma primero lo que hay a la mano"
-    for all r: Recorrido, rg: Renglon
+    for all r: Path, rg: Renglon
         m = correr(mundo_inicial(), r)
         primera = orden_libre("PRIMERA-X", rg.sku, rg.cantidad, 1, -100000)
         m2 = m with { ordenes: [primera] ++ m.ordenes }
         rg.cantidad < 0 or (faltante(m2, primera) == max(0, rg.cantidad - hay(m, rg.sku)) and todos([faltante(m2, od) >= faltante(m, od) for od in m.ordenes]))
 
 property "embarcar o embarcar parcial no cambia lo que les falta a las demás órdenes pendientes"
-    for all r: Recorrido, a: Accion
+    for all r: Path, a: Accion
         m = correr(mundo_inicial(), r)
         a != Embarcar and a != EmbarcarParcial or todos([chequeo_no_roba(m, od, a) for od in m.ordenes])
 
 # Estado de una orden
 
 property "una orden embarcada siempre está en estado Embarcada"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         todos([estado(m, od) == Embarcada for od in m.ordenes if od.embarcada])
 
 # Ajustada en 9.30: con los datos escalonados un recorrido llega a conteos vencidos, y entonces la orden
 # está en Recontar (antes que FaltaMaterial; lo revisa «Recontar aparece justo cuando...»).
 property "si a una orden pendiente con sus conteos vigentes le falta material, su estado es FaltaMaterial con las piezas que faltan, antes que firmas y aprobaciones"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         todos([estado(m, od) == FaltaMaterial(esperado_faltante(m, od)) for od in m.ordenes if not od.embarcada and hay_que_recontar(m, od) == [] and esperado_faltante(m, od) > 0])
 
 property "una orden aérea con material y sin las tres firmas del PFA espera las firmas que le faltan"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         todos([estado(m, od) == FaltaPfa(firmas_que_faltan(od)) for od in m.ordenes if not od.embarcada and esperado_faltante(m, od) == 0 and firmas_que_faltan(od) > 0])
 
 property "el PFA solo se pide en embarques aéreos"
-    for all r: Recorrido, x: Orden
+    for all r: Path, x: Orden
         m = correr(mundo_inicial(), r)
         todos([not alguno([estado(m, od) == FaltaPfa(n) for n in [1, 2, 3]]) for od in m.ordenes ++ [x] if od.modo != Aereo])
 
 property "con material y PFA completo, primero se pide la aprobación del cliente y después la comercial"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         sin_bloqueo = [od for od in m.ordenes if not od.embarcada and esperado_faltante(m, od) == 0 and firmas_completas(od)]
         todos([estado(m, od) == FaltaAprobacion("cliente") for od in sin_bloqueo if not od.ok_cliente]) and todos([estado(m, od) == FaltaAprobacion("comercial") for od in sin_bloqueo if od.ok_cliente and not od.ok_comercial])
 
 property "una orden está lista si y solo si está pendiente, tiene todo su material, sus firmas y las dos aprobaciones"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         [estado(m, od) == List for od in m.ordenes] == [puede_salir(m, od) for od in m.ordenes]
 
@@ -6025,7 +6025,7 @@ property "una orden armada al azar está lista solo si cumple todas las condicio
 # Tarimas y capacidad
 
 property "las tarimas de una orden son la suma por renglón, redondeada hacia arriba con las piezas por tarima de su material"
-    for all r: Recorrido, x: Orden
+    for all r: Path, x: Orden
         m = correr(mundo_inicial(), r)
         [tarimas(m, od) for od in m.ordenes ++ [x]] == [esperadas_tarimas(m, od) for od in m.ordenes ++ [x]]
 
@@ -6033,24 +6033,24 @@ property "SO-4103 al inicio ocupa 6 tarimas: 4 de KT-115 y 2 de CP-400"
     todos([tarimas(mundo_inicial(), od) == 6 for od in con_folio(mundo_inicial(), "SO-4103")]) and length(con_folio(mundo_inicial(), "SO-4103")) == 1
 
 property "las tarimas del día solo cuentan las órdenes pendientes de ese día"
-    for all r: Recorrido, d: Float
+    for all r: Path, d: Float
         m = correr(mundo_inicial(), r)
         tarimas_del_dia(m, d) == sum([esperadas_tarimas(m, od) for od in m.ordenes if od.dia == d and not od.embarcada])
 
 property "las órdenes de la próxima semana no cuentan en las tarimas de lunes a viernes"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         sum([tarimas_del_dia(m, d) for d in [1, 2, 3, 4, 5]]) == sum([esperadas_tarimas(m, od) for od in m.ordenes if od.dia <= 5 and not od.embarcada])
 
 property "la barra del día se pinta roja solo si pasa de 20 tarimas"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         todos([alguno([f == Box(COL_X + (d - 1) * COL_PASO + 12, TABLERO_Y + 52, (COL_ANCHO - 24) * min(1, tarimas_del_dia(m, d) / CAPACIDAD_TARIMAS), 5, 2, ROJO) for f in columna(m, d)]) == (tarimas_del_dia(m, d) > 20) for d in [1, 2, 3, 4, 5]])
 
 # Acciones sobre una orden
 
 property "+ y − de día mueven la orden un día, entre lunes y la próxima semana (día 6)"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         todos([chequeo_mover(m, od, DiaMas, 1) and chequeo_mover(m, od, DiaMenos, -1) for od in m.ordenes])
 
@@ -6061,122 +6061,122 @@ property "un viernes pasa a la próxima semana y de ahí regresa al viernes"
     [od.dia for od in con_folio(m, "SO-4109")] == [6] and solo_aviso(m, m2) and [od.dia for od in con_folio(m3, "SO-4109")] == [5] and nombre_dia(6) == "Próxima semana"
 
 property "los botones de cantidad cambian 10 piezas del primer renglón, sin bajar de cero, y no tocan lo demás"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         todos([chequeo_cantidad(m, od, CantidadMas, 10) and chequeo_cantidad(m, od, CantidadMenos, -10) for od in m.ordenes])
 
 property "cambiar el modo sigue el ciclo terrestre, aéreo, marítimo y borra las firmas del PFA"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         todos([chequeo_modo(m, od) for od in m.ordenes])
 
 property "cada aprobación y cada firma del PFA se marca y desmarca sola, sin tocar lo demás"
-    for all r: Recorrido, a: Accion
+    for all r: Path, a: Accion
         m = correr(mundo_inicial(), r)
         todos([chequeo_alternar(m, od, a) for od in m.ordenes])
 
 property "embarcar solo procede con una orden lista: la marca embarcada y descuenta cada renglón de las existencias"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         todos([chequeo_embarcar(m, od) for od in m.ordenes])
 
 property "una orden embarcada ya no se puede cambiar con ninguna acción"
-    for all r: Recorrido, a: Accion
+    for all r: Path, a: Accion
         m = correr(mundo_inicial(), r)
         todos([chequeo_embarcada_fija(m, od, a) for od in m.ordenes])
 
 property "una acción sobre una orden no cambia las demás órdenes"
-    for all r: Recorrido, a: Accion
+    for all r: Path, a: Accion
         m = correr(mundo_inicial(), r)
         todos([chequeo_otras_intactas(m, od, a) for od in m.ordenes])
 
 property "editar un folio que no existe o que está repetido no cambia nada"
-    for all r: Recorrido, folio: Text, a: Accion
+    for all r: Path, folio: Text, a: Accion
         m = correr(mundo_inicial(), r)
         length(con_folio(m, folio)) == 1 or update(m, Editar(folio, a)) == m
 
 # Bitácora, deshacer y demás eventos
 
 property "toda acción o se rechaza con un solo aviso sin cambiar nada, o queda en la bitácora con número consecutivo y una foto del estado anterior"
-    for all r: Recorrido, a: Accion
+    for all r: Path, a: Accion
         m = correr(mundo_inicial(), r)
         todos([chequeo_bitacora(m, od, a) for od in m.ordenes])
 
 property "deshacer regresa las órdenes y las existencias de antes del último cambio y lo anota en la bitácora"
-    for all r: Recorrido, a: Accion
+    for all r: Path, a: Accion
         m = correr(mundo_inicial(), r)
         todos([chequeo_deshacer(m, od, a) for od in m.ordenes])
 
 property "deshacer sin cambios guardados solo avisa"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r) with { fotos: [] }
         d = update(m, Deshacer)
         d == m with { aviso: ["no hay cambios que deshacer"] }
 
 property "si no se reinicia, deshacer todos los cambios regresa al plan inicial"
-    for all r: Recorrido
+    for all r: Path
         pasos = [ev for ev in r if ev != Reiniciar]
         m = deshacer_todo(correr(mundo_inicial(), pasos))
         m.ordenes == mundo_inicial().ordenes and m.existencias == mundo_inicial().existencias
 
 property "reiniciar regresa al plan inicial"
-    for all r: Recorrido
+    for all r: Path
         update(correr(mundo_inicial(), r), Reiniciar) == mundo_inicial()
 
 property "cerrar el aviso solo borra el aviso"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         update(m, CerrarAviso) == m with { aviso: [] }
 
 property "seleccionar solo cambia la orden seleccionada y borra el aviso"
-    for all r: Recorrido, folio: Text
+    for all r: Path, folio: Text
         m = correr(mundo_inicial(), r)
         update(m, Seleccionar(folio)) == m with { seleccion: folio, aviso: [] }
 
 # Embarque parcial
 
 property "el embarque parcial solo aplica a una orden pendiente, aprobada, con faltante y con algo disponible; si no, solo avisa"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         todos([chequeo_parcial_rechazado(m, od) for od in m.ordenes])
 
 property "el aviso del embarque parcial dice por qué no procede"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         todos([chequeo_aviso_parcial(m, od) for od in m.ordenes])
 
 property "el embarque parcial embarca de cada renglón lo disponible para la orden, sin pasar de lo que pide"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         todos([chequeo_parcial_sale(m, od) for od in m.ordenes])
 
 property "lo que falta queda en una orden -R pendiente, con los mismos datos, secuencia a la mitad hacia el siguiente entero y solo los renglones con cantidad"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         todos([chequeo_parcial_queda(m, od) for od in m.ordenes])
 
 property "en un embarque parcial lo que sale más lo que queda es lo que pedía la orden"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         todos([chequeo_parcial_conserva(m, od) for od in m.ordenes])
 
 property "el embarque parcial descuenta de las existencias solo lo que salió y no las deja negativas"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         todos([chequeo_parcial_existencias(m, od) for od in m.ordenes])
 
 property "el embarque parcial queda en la bitácora con lo que salió y lo que quedó"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         todos([chequeo_parcial_bitacora(m, od) for od in m.ordenes])
 
 property "la orden -R queda pendiente por falta de material"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         todos([chequeo_parcial_deja_pendiente(m, od) for od in m.ordenes])
 
 property "deshacer revierte por completo un embarque parcial"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         todos([chequeo_deshacer(m, od, EmbarcarParcial) for od in m.ordenes])
 
@@ -6192,7 +6192,7 @@ property "los días se llaman de lunes a viernes, y el 6 es la próxima semana"
     [nombre_dia(d) for d in [1, 2, 3, 4, 5, 6]] == ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Próxima semana"]
 
 property "la tarjeta muestra el primer material, +N si hay más renglones, el total de piezas y el modo"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         todos([aparece(draw(m), texto_material(od) ++ " · " ++ text(piezas(od)) ++ " pz · " ++ modo_corto(od.modo)) for od in m.ordenes if od.dia <= 5 and unica(m, od)])
 
@@ -6200,20 +6200,20 @@ property "al inicio la tarjeta de SO-4103 dice KT-115 +1 · 700 pz · Terr."
     aparece(draw(mundo_inicial()), "KT-115 +1 · 700 pz · Terr.")
 
 property "cada orden tiene una sola zona para seleccionarla: su tarjeta de lunes a viernes, o su ficha en la sección de la próxima semana"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         figs = draw(m)
         seccion = proxima_semana(m)
         todos([zonas_de(figs, Seleccionar(od.folio)) == length(con_folio(m, od.folio)) and (zonas_de(seccion, Seleccionar(od.folio)) > 0) == alguno([x.dia == 6 for x in con_folio(m, od.folio)]) for od in m.ordenes])
 
 property "la sección Próxima semana aparece solo si hay órdenes en el día 6"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         n = length([od for od in m.ordenes if od.dia == 6])
         aparece(draw(m), "Próxima semana: " ++ text(n)) == (n > 0) and (length(proxima_semana(m)) == 0) == (n == 0)
 
 property "el panel muestra el total de piezas y ofrece Embarcar y Embarque parcial"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         figs = draw(m)
         length(con_folio(m, m.seleccion)) != 1 or todos([aparece(figs, text(piezas(od)) ++ " pz") and zonas_de(figs, Editar(od.folio, Embarcar)) == 1 and zonas_de(figs, Editar(od.folio, EmbarcarParcial)) == 1 for od in con_folio(m, m.seleccion)])
@@ -6221,7 +6221,7 @@ property "el panel muestra el total de piezas y ofrece Embarcar y Embarque parci
 # Ajustada en 9.30: solo cambian las x de los indicadores (660, 750, 840), corridos para que quepan los
 # renglones de conteo con su botón Recontar; las cuentas que revisa son las mismas.
 property "el encabezado cuenta las órdenes listas, bloqueadas, embarcadas y las tarimas pendientes"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         pendientes = [od for od in m.ordenes if not od.embarcada]
         listas = length([od for od in pendientes if puede_salir(m, od)])
@@ -6237,7 +6237,7 @@ property "los datos de ejemplo: cada orden con un renglón, salvo SO-4103 con KT
 
 # ---------------------------------------------------------------- reglas corregidas en la edición 4
 property "a una orden nunca le falta más de lo que pide"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         todos([faltante(m, od) <= piezas(od) for od in m.ordenes])
 
@@ -6255,7 +6255,7 @@ property "embarcar nunca deja existencias negativas, ni con el mismo material en
         a < 0 or b < 0 or q < 0 or todos([(ex.a_mano though expired) >= 0 for ex in despues.existencias])
 
 property "dos órdenes pendientes del mismo día nunca empatan en secuencia"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         pend = [od for od in m.ordenes if not od.embarcada]
         todos([length([y for y in pend if y.dia == x.dia and y.secuencia == x.secuencia]) == 1 for x in pend])
@@ -6297,22 +6297,22 @@ fn chequeo_sin_vencidos(m: Mundo, od: Orden) -> Bool
     not unica(m, od) or od.embarcada or hay_que_recontar(m, od) == [] or (solo_aviso(m, emb) and solo_aviso(m, par) and emb.existencias == m.existencias and par.existencias == m.existencias)
 
 property "embarcar, completo o parcial, nunca procede si la orden necesita un conteo vencido"
-    for all r: Recorrido, rec: List[Recuento], k: Float between 0 and 12
+    for all r: Path, rec: List[Recuento], k: Float between 0 and 12
         m = envejecer(correr(mundo_inicial(), r), rec) with { hoy: correr(mundo_inicial(), r).hoy + k }
         todos([chequeo_sin_vencidos(m, od) for od in m.ordenes])
 
 property "lo que se embarca sale solo de conteos vigentes: ninguna existencia vencida cambia al embarcar"
-    for all r: Recorrido, rec: List[Recuento], k: Float between 0 and 12, a: Accion
+    for all r: Path, rec: List[Recuento], k: Float between 0 and 12, a: Accion
         m = envejecer(correr(mundo_inicial(), r), rec) with { hoy: correr(mundo_inicial(), r).hoy + k }
         todos([[ex for ex in update(m, Editar(od.folio, a)).existencias if vencio(m, ex)] == [ex for ex in m.existencias if vencio(m, ex)] for od in m.ordenes])
 
 property "Recontar aparece justo cuando una orden pendiente necesita un conteo vencido, y nombra esos materiales"
-    for all r: Recorrido, rec: List[Recuento], k: Float between 0 and 12
+    for all r: Path, rec: List[Recuento], k: Float between 0 and 12
         m = envejecer(correr(mundo_inicial(), r), rec) with { hoy: correr(mundo_inicial(), r).hoy + k }
         todos([(estado(m, od) == Recontar(join(hay_que_recontar(m, od), ", "))) == (not od.embarcada and hay_que_recontar(m, od) != []) for od in m.ordenes])
 
 property "la orden seleccionada dice Recontar y cada existencia vencida lo muestra en su renglón"
-    for all r: Recorrido, rec: List[Recuento], k: Float between 0 and 12
+    for all r: Path, rec: List[Recuento], k: Float between 0 and 12
         m = envejecer(correr(mundo_inicial(), r), rec) with { hoy: correr(mundo_inicial(), r).hoy + k }
         figs = draw(m)
         renglones = todos([aparece(figs, ex.sku ++ " · RECONTAR (contado " ++ p_cuando(ex.contado) ++ ")") == vencio(m, ex) for ex in m.existencias])
@@ -6330,12 +6330,12 @@ property "en los datos de ejemplo hoy es el lunes (día 1): CP-400 se contó el 
     m.hoy == 1 and [ex.sku for ex in m.existencias] == ["VL-220", "BM-310", "KT-115", "CP-400"] and [ex.contado for ex in m.existencias] == [-3, 0, 1, -5] and todos([not vencio(m, ex) for ex in m.existencias]) and todos([hay_que_recontar(m, od) == [] for od in m.ordenes]) and m.recuadro == []
 
 property "embarcar descuenta del conteo pero no le cambia el día"
-    for all r: Recorrido, a: Accion
+    for all r: Path, a: Accion
         m = correr(mundo_inicial(), r)
         todos([[ex.contado for ex in update(m, Editar(od.folio, a)).existencias] == [ex.contado for ex in m.existencias] for od in m.ordenes])
 
 property "Avanzar día pasa al día siguiente hasta el viernes y no recuenta nada"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         d = update(m, AvanzarDia)
         if m.hoy < 5
@@ -6344,23 +6344,23 @@ property "Avanzar día pasa al día siguiente hasta el viernes y no recuenta nad
             d == m with { aviso: ["la semana termina el Viernes; no hay día siguiente"] }
 
 property "el día de hoy siempre está entre el lunes y el viernes"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         m.hoy >= 1 and m.hoy <= 5
 
 property "deshacer regresa también el día de hoy"
-    for all r: Recorrido, a: Accion
+    for all r: Path, a: Accion
         m = correr(mundo_inicial(), r)
         cambios = [update(m, Editar(od.folio, a)) for od in m.ordenes] ++ [update(m, AvanzarDia)]
         todos([length(d1.fotos) == length(m.fotos) or (update(d1, Deshacer).hoy == m.hoy and update(d1, Deshacer).ordenes == m.ordenes and update(d1, Deshacer).existencias == m.existencias and update(d1, Deshacer).fotos == m.fotos) for d1 in cambios])
 
 property "si no se reinicia, deshacer todos los cambios regresa también al día 1"
-    for all r: Recorrido
+    for all r: Path
         pasos = [ev for ev in r if ev != Reiniciar]
         deshacer_todo(correr(mundo_inicial(), pasos)).hoy == 1
 
 property "solo Avanzar día cambia el día; Deshacer lo regresa al de la foto y Reiniciar al día 1"
-    for all r: Recorrido, ev: Evento
+    for all r: Path, ev: Evento
         m = correr(mundo_inicial(), r)
         d = update(m, ev)
         match ev
@@ -6462,7 +6462,7 @@ fn botones_recuadro() -> List[Evento]
     [SumarRecuento(-10), SumarRecuento(-1), SumarRecuento(1), SumarRecuento(10), GuardarRecuento, CancelarRecuento]
 
 property "sin guardar recuentos, al llegar al viernes con Avanzar día vencen VL-220 y CP-400, el encabezado dice RECONTAR y sus órdenes piden recontar"
-    for all r: Recorrido
+    for all r: Path
         pasos = [ev for ev in r if ev != GuardarRecuento] ++ [AvanzarDia, AvanzarDia, AvanzarDia, AvanzarDia]
         m = correr(mundo_inicial(), pasos)
         figs = draw(m)
@@ -6481,13 +6481,13 @@ property "al avanzar la semana, CP-400 avisa «vence mañana» el martes y vence
         avisos_manana == [[], ["CP-400 · 1100 pz · contado el martes pasado · vence mañana"], [], ["VL-220 · 350 pz · contado el jueves pasado · vence mañana"], []]
 
 property "el encabezado dice cuánto hay y cuándo se contó cada parte, de forma legible, y avisa un día antes de que venza"
-    for all r: Recorrido, rec: List[Recuento], k: Float between 0 and 12
+    for all r: Path, rec: List[Recuento], k: Float between 0 and 12
         m = envejecer(correr(mundo_inicial(), r), rec) with { hoy: correr(mundo_inicial(), r).hoy + k }
         figs = encabezado(m)
         todos([aparece(figs, p_renglon(m, ex)) for ex in m.existencias])
 
 property "el botón Recontar está en el renglón de cada conteo y solo se destaca si el conteo venció"
-    for all r: Recorrido, rec: List[Recuento], k: Float between 0 and 12
+    for all r: Path, rec: List[Recuento], k: Float between 0 and 12
         m = envejecer(correr(mundo_inicial(), r), rec) with { hoy: correr(mundo_inicial(), r).hoy + k }
         figs = draw(m)
         todos([zonas_de(figs, AbrirRecuento(ex.sku)) == 1 and
@@ -6496,45 +6496,45 @@ property "el botón Recontar está en el renglón de cada conteo y solo se desta
                for ex, n in m.existencias])
 
 property "el recuento empieza en 0, sin importar el conteo viejo ni lo que se había formado"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         todos([update(m, AbrirRecuento(ex.sku)) == m with { recuadro: [Recuadro { sku: ex.sku, cantidad: 0 }] } and
                aparece(draw(update(m, AbrirRecuento(ex.sku))), "0 pz")
                for ex in m.existencias])
 
 property "abrir el recuento de una parte que no está en las existencias no cambia nada"
-    for all r: Recorrido, sku: Text
+    for all r: Path, sku: Text
         m = correr(mundo_inicial(), r)
         length([ex for ex in m.existencias if ex.sku == sku]) > 0 or update(m, AbrirRecuento(sku)) == m
 
 property "−10, −1, +1 y +10 solo mueven la cantidad del recuadro, sin bajar de 0"
-    for all r: Recorrido, d: Float
+    for all r: Path, d: Float
         m = correr(mundo_inicial(), r)
         update(m, SumarRecuento(d)) == m with { recuadro: [Recuadro { sku: x.sku, cantidad: max(0, x.cantidad + d) } for x in m.recuadro] }
 
 property "tras guardar un recuento la parte queda vigente con la cantidad formada y fecha de hoy, en la bitácora y sin tocar lo demás"
-    for all r: Recorrido, pasos: List[Float]
+    for all r: Path, pasos: List[Float]
         m = correr(mundo_inicial(), r)
         todos([chequeo_guardar(m, ex.sku, pasos) for ex in m.existencias])
 
 property "Cancelar cierra el recuadro sin cambiar nada más"
-    for all r: Recorrido, sku: Text, pasos: List[Float]
+    for all r: Path, sku: Text, pasos: List[Float]
         m = correr(mundo_inicial(), r)
         update(m, CancelarRecuento) == m with { recuadro: [] } and
             update(recontar_con(m, sku, pasos), CancelarRecuento) == m with { recuadro: [] }
 
 property "Guardar conteo sin recuadro abierto no cambia nada"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r) with { recuadro: [] }
         update(m, GuardarRecuento) == m
 
 property "deshacer tras guardar un recuento regresa el conteo, su fecha y el día de antes"
-    for all r: Recorrido, pasos: List[Float]
+    for all r: Path, pasos: List[Float]
         m = correr(mundo_inicial(), r)
         todos([chequeo_deshacer_recuento(m, ex.sku, pasos) for ex in m.existencias])
 
 property "solo Guardar conteo renueva la fecha de un conteo, y solo la de la parte del recuadro; Deshacer la regresa a la de la foto y Reiniciar a la inicial"
-    for all r: Recorrido, ev: Evento
+    for all r: Path, ev: Evento
         m = correr(mundo_inicial(), r)
         d = update(m, ev)
         match ev
@@ -6546,7 +6546,7 @@ property "solo Guardar conteo renueva la fecha de un conteo, y solo la de la par
             Seleccionar(_) | Editar(_, _) | CerrarAviso | AvanzarDia | AbrirRecuento(_) | SumarRecuento(_) | CancelarRecuento -> fechas(d.existencias) == fechas(m.existencias)
 
 property "el recuadro abierto muestra la parte, la cantidad y sus seis botones; cerrado no ofrece ninguno"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         figs = draw(m)
         match m.recuadro
@@ -6555,7 +6555,7 @@ property "el recuadro abierto muestra la parte, la cantidad y sus seis botones; 
             otro -> false
 
 property "con el recuadro abierto los demás botones hacen lo mismo que sin él"
-    for all r: Recorrido, ev: Evento
+    for all r: Path, ev: Evento
         m = correr(mundo_inicial(), r)
         cerrado = m with { recuadro: [] }
         match ev
@@ -7423,7 +7423,7 @@ function f_botones_recuadro() {
   try { __r = [({c: "SumarRecuento", a: [(-10)]}), ({c: "SumarRecuento", a: [(-1)]}), ({c: "SumarRecuento", a: [1]}), ({c: "SumarRecuento", a: [10]}), "GuardarRecuento", "CancelarRecuento"]; } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { falta_de_material: f_falta_de_material, pfa_faltantes: f_pfa_faltantes, piezas_de: f_piezas_de, p_vigentes: f_p_vigentes, por_tarima: f_por_tarima, primera_cantidad: f_primera_cantidad, ajustar_cantidad: f_ajustar_cantidad, aprobaciones_completas: f_aprobaciones_completas, p_vence_manana: f_p_vence_manana, conteos: f_conteos, cantidad_total: f_cantidad_total, conteo_vencido: f_conteo_vencido, cuando_se_conto: f_cuando_se_conto, columna: f_columna, corto: f_corto, chequeo_bitacora: f_chequeo_bitacora, avisar: f_avisar, aviso_parcial: f_aviso_parcial, chequeo_sin_vencidos: f_chequeo_sin_vencidos, es_alternar: f_es_alternar, sin_pfa: f_sin_pfa, tarimas: f_tarimas, piezas: f_piezas, embarcar_parcial: f_embarcar_parcial, hay_que_recontar: f_hay_que_recontar, unica: f_unica, cuenta_falso: f_cuenta_falso, va_primero: f_va_primero, materiales: f_materiales, chequeo_no_roba: f_chequeo_no_roba, orden_libre: f_orden_libre, detalle: f_detalle, parcial_procede: f_parcial_procede, editar: f_editar, envejecer: f_envejecer, dibujar: f_dibujar, alguno: f_alguno, posicion: f_posicion, tarjeta: f_tarjeta, chequeo_parcial_rechazado: f_chequeo_parcial_rechazado, orden: f_orden, anotar: f_anotar, avisos: f_avisos, chequeo_aviso_parcial: f_chequeo_aviso_parcial, recuadro: f_recuadro, si_no: f_si_no, dibujo_recuadro: f_dibujo_recuadro, chequeo_cantidad: f_chequeo_cantidad, boton: f_boton, guardar_recuento: f_guardar_recuento, descontar: f_descontar, surtible: f_surtible, aplicar_y_anotar: f_aplicar_y_anotar, registrado: f_registrado, pfa_botones: f_pfa_botones, solo_aviso: f_solo_aviso, texto_de: f_texto_de, dia_de_hoy: f_dia_de_hoy, botones_recuadro: f_botones_recuadro, chequeo_parcial_deja_pendiente: f_chequeo_parcial_deja_pendiente, casilla: f_casilla, deshacer: f_deshacer, secuencia_resto: f_secuencia_resto, chequeo_parcial_existencias: f_chequeo_parcial_existencias, deshacer_todo: f_deshacer_todo, recontada: f_recontada, proxima_semana: f_proxima_semana, correr: f_correr, chequeo_modo: f_chequeo_modo, recontar_con: f_recontar_con, disponible_con: f_disponible_con, cantidad_tras_ajuste: f_cantidad_tras_ajuste, textos: f_textos, todos: f_todos, a_mano: f_a_mano, chequeo_embarcar: f_chequeo_embarcar, con_folio: f_con_folio, zonas_de: f_zonas_de, materiales_unicos: f_materiales_unicos, tomado_antes: f_tomado_antes, puede_salir: f_puede_salir, dia_semana: f_dia_semana, ficha_proxima: f_ficha_proxima, siguiente_modo: f_siguiente_modo, texto_material: f_texto_material, estado: f_estado, nombre_dia: f_nombre_dia, chequeo_alternar: f_chequeo_alternar, segun_primero: f_segun_primero, chequeo_embarcada_fija: f_chequeo_embarcada_fija, formado: f_formado, sin_conteo: f_sin_conteo, fechas: f_fechas, aprobada: f_aprobada, p_cuando: f_p_cuando, aplicar: f_aplicar, faltan_en_orden: f_faltan_en_orden, p_renglon: f_p_renglon, describir: f_describir, tarimas_del_dia: f_tarimas_del_dia, esperadas_tarimas: f_esperadas_tarimas, fila: f_fila, modo_que_sigue: f_modo_que_sigue, abrir_recuento: f_abrir_recuento, pide: f_pide, indicador: f_indicador, sumar_recuento: f_sumar_recuento, piezas_por_tarima: f_piezas_por_tarima, chequeo_otras_intactas: f_chequeo_otras_intactas, mundo_inicial: f_mundo_inicial, pendiente: f_pendiente, ficha: f_ficha, chequeo_deshacer: f_chequeo_deshacer, empata: f_empata, salen_en_orden: f_salen_en_orden, chequeo_parcial_conserva: f_chequeo_parcial_conserva, nombre_modo: f_nombre_modo, antes_que: f_antes_que, conteo_vigente: f_conteo_vigente, chequeo_parcial_bitacora: f_chequeo_parcial_bitacora, encabezado: f_encabezado, avanzar_dia: f_avanzar_dia, mover: f_mover, enviados_esperados: f_enviados_esperados, firmas_completas: f_firmas_completas, chequeo_guardar: f_chequeo_guardar, esperado_faltante: f_esperado_faltante, vence_manana: f_vence_manana, bitacora: f_bitacora, renglon_conteo: f_renglon_conteo, firmas_que_faltan: f_firmas_que_faltan, aparece: f_aparece, por_recontar: f_por_recontar, texto_error: f_texto_error, p_si_vigente: f_p_si_vigente, restado: f_restado, comprometido_antes: f_comprometido_antes, renglon: f_renglon, vencio: f_vencio, color_estado: f_color_estado, quedan_esperados: f_quedan_esperados, chequeo_parcial_sale: f_chequeo_parcial_sale, razon: f_razon, hay: f_hay, chequeo_mover: f_chequeo_mover, chequeo_deshacer_recuento: f_chequeo_deshacer_recuento, descontar_de: f_descontar_de, fondo_estado: f_fondo_estado, esperado_alternar: f_esperado_alternar, modo_corto: f_modo_corto, chequeo_parcial_queda: f_chequeo_parcial_queda, faltante: f_faltante, descontado: f_descontado, actualizar: f_actualizar, vigente_o_cero: f_vigente_o_cero, constantes: { ULTIMO_DIA: C_ULTIMO_DIA, RECONTAR_ANCHO: C_RECONTAR_ANCHO, ANCHO: C_ANCHO, COL_X: C_COL_X, PANEL_ANCHO: C_PANEL_ANCHO, VERDE: C_VERDE, GRIS: C_GRIS, AMBAR_SUAVE: C_AMBAR_SUAVE, ALTO: C_ALTO, CAPACIDAD_TARIMAS: C_CAPACIDAD_TARIMAS, AZUL_SUAVE: C_AZUL_SUAVE, COL_ANCHO: C_COL_ANCHO, TARJETA_PASO: C_TARJETA_PASO, ROJO: C_ROJO, UN_DIA: C_UN_DIA, LINEA: C_LINEA, TABLERO_Y: C_TABLERO_Y, CONTEO_X: C_CONTEO_X, ROJO_SUAVE: C_ROJO_SUAVE, ACENTO: C_ACENTO, RECONTAR_X: C_RECONTAR_X, AZUL: C_AZUL, VIGENCIA_CONTEO: C_VIGENCIA_CONTEO, CONTEO_Y: C_CONTEO_Y, PANEL_X: C_PANEL_X, COL_PASO: C_COL_PASO, PRIMER_DIA: C_PRIMER_DIA, FONDO: C_FONDO, PASO_CANTIDAD: C_PASO_CANTIDAD, TINTA: C_TINTA, TARJETA_ALTO: C_TARJETA_ALTO, CONTEO_PASO: C_CONTEO_PASO, AMBAR: C_AMBAR, OSCURO: C_OSCURO, BLANCO: C_BLANCO, VERDE_SUAVE: C_VERDE_SUAVE, RECUADRO_X: C_RECUADRO_X }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
+const Xyn = { tomado_antes: f_tomado_antes, parcial_procede: f_parcial_procede, cuando_se_conto: f_cuando_se_conto, chequeo_parcial_existencias: f_chequeo_parcial_existencias, orden: f_orden, deshacer: f_deshacer, abrir_recuento: f_abrir_recuento, esperadas_tarimas: f_esperadas_tarimas, va_primero: f_va_primero, dia_semana: f_dia_semana, secuencia_resto: f_secuencia_resto, chequeo_otras_intactas: f_chequeo_otras_intactas, ficha_proxima: f_ficha_proxima, si_no: f_si_no, renglon: f_renglon, todos: f_todos, deshacer_todo: f_deshacer_todo, chequeo_parcial_sale: f_chequeo_parcial_sale, quedan_esperados: f_quedan_esperados, piezas_de: f_piezas_de, chequeo_embarcar: f_chequeo_embarcar, tarimas_del_dia: f_tarimas_del_dia, avanzar_dia: f_avanzar_dia, chequeo_mover: f_chequeo_mover, cantidad_total: f_cantidad_total, conteo_vencido: f_conteo_vencido, enviados_esperados: f_enviados_esperados, texto_material: f_texto_material, recontada: f_recontada, fechas: f_fechas, boton: f_boton, envejecer: f_envejecer, aprobaciones_completas: f_aprobaciones_completas, bitacora: f_bitacora, zonas_de: f_zonas_de, textos: f_textos, chequeo_cantidad: f_chequeo_cantidad, formado: f_formado, descontar: f_descontar, piezas_por_tarima: f_piezas_por_tarima, aparece: f_aparece, dibujo_recuadro: f_dibujo_recuadro, chequeo_parcial_conserva: f_chequeo_parcial_conserva, hay_que_recontar: f_hay_que_recontar, pfa_botones: f_pfa_botones, detalle: f_detalle, nombre_dia: f_nombre_dia, chequeo_deshacer: f_chequeo_deshacer, aprobada: f_aprobada, esperado_alternar: f_esperado_alternar, avisos: f_avisos, tarjeta: f_tarjeta, chequeo_bitacora: f_chequeo_bitacora, sin_pfa: f_sin_pfa, vence_manana: f_vence_manana, chequeo_parcial_rechazado: f_chequeo_parcial_rechazado, mundo_inicial: f_mundo_inicial, por_tarima: f_por_tarima, mover: f_mover, faltante: f_faltante, avisar: f_avisar, esperado_faltante: f_esperado_faltante, tarimas: f_tarimas, descontado: f_descontado, primera_cantidad: f_primera_cantidad, proxima_semana: f_proxima_semana, alguno: f_alguno, estado: f_estado, modo_que_sigue: f_modo_que_sigue, pide: f_pide, por_recontar: f_por_recontar, columna: f_columna, chequeo_parcial_deja_pendiente: f_chequeo_parcial_deja_pendiente, pfa_faltantes: f_pfa_faltantes, texto_error: f_texto_error, antes_que: f_antes_que, guardar_recuento: f_guardar_recuento, razon: f_razon, chequeo_modo: f_chequeo_modo, chequeo_embarcada_fija: f_chequeo_embarcada_fija, a_mano: f_a_mano, faltan_en_orden: f_faltan_en_orden, describir: f_describir, chequeo_aviso_parcial: f_chequeo_aviso_parcial, p_vigentes: f_p_vigentes, siguiente_modo: f_siguiente_modo, vigente_o_cero: f_vigente_o_cero, embarcar_parcial: f_embarcar_parcial, renglon_conteo: f_renglon_conteo, materiales_unicos: f_materiales_unicos, p_vence_manana: f_p_vence_manana, chequeo_guardar: f_chequeo_guardar, recontar_con: f_recontar_con, registrado: f_registrado, chequeo_deshacer_recuento: f_chequeo_deshacer_recuento, correr: f_correr, p_si_vigente: f_p_si_vigente, dia_de_hoy: f_dia_de_hoy, segun_primero: f_segun_primero, nombre_modo: f_nombre_modo, recuadro: f_recuadro, dibujar: f_dibujar, unica: f_unica, editar: f_editar, materiales: f_materiales, chequeo_no_roba: f_chequeo_no_roba, conteos: f_conteos, aviso_parcial: f_aviso_parcial, chequeo_alternar: f_chequeo_alternar, casilla: f_casilla, aplicar_y_anotar: f_aplicar_y_anotar, fila: f_fila, actualizar: f_actualizar, color_estado: f_color_estado, descontar_de: f_descontar_de, vencio: f_vencio, texto_de: f_texto_de, comprometido_antes: f_comprometido_antes, pendiente: f_pendiente, salen_en_orden: f_salen_en_orden, restado: f_restado, orden_libre: f_orden_libre, p_cuando: f_p_cuando, solo_aviso: f_solo_aviso, sin_conteo: f_sin_conteo, ficha: f_ficha, falta_de_material: f_falta_de_material, cantidad_tras_ajuste: f_cantidad_tras_ajuste, hay: f_hay, surtible: f_surtible, puede_salir: f_puede_salir, empata: f_empata, aplicar: f_aplicar, sumar_recuento: f_sumar_recuento, modo_corto: f_modo_corto, anotar: f_anotar, con_folio: f_con_folio, ajustar_cantidad: f_ajustar_cantidad, cuenta_falso: f_cuenta_falso, botones_recuadro: f_botones_recuadro, fondo_estado: f_fondo_estado, firmas_que_faltan: f_firmas_que_faltan, es_alternar: f_es_alternar, indicador: f_indicador, posicion: f_posicion, encabezado: f_encabezado, disponible_con: f_disponible_con, firmas_completas: f_firmas_completas, chequeo_parcial_queda: f_chequeo_parcial_queda, piezas: f_piezas, chequeo_sin_vencidos: f_chequeo_sin_vencidos, conteo_vigente: f_conteo_vigente, chequeo_parcial_bitacora: f_chequeo_parcial_bitacora, p_renglon: f_p_renglon, corto: f_corto, constantes: { VERDE_SUAVE: C_VERDE_SUAVE, FONDO: C_FONDO, AMBAR: C_AMBAR, PRIMER_DIA: C_PRIMER_DIA, UN_DIA: C_UN_DIA, BLANCO: C_BLANCO, AZUL_SUAVE: C_AZUL_SUAVE, TARJETA_PASO: C_TARJETA_PASO, VIGENCIA_CONTEO: C_VIGENCIA_CONTEO, RECONTAR_X: C_RECONTAR_X, ALTO: C_ALTO, COL_PASO: C_COL_PASO, PANEL_X: C_PANEL_X, RECUADRO_X: C_RECUADRO_X, ANCHO: C_ANCHO, RECONTAR_ANCHO: C_RECONTAR_ANCHO, OSCURO: C_OSCURO, CONTEO_Y: C_CONTEO_Y, VERDE: C_VERDE, ROJO: C_ROJO, PANEL_ANCHO: C_PANEL_ANCHO, CONTEO_X: C_CONTEO_X, COL_X: C_COL_X, ULTIMO_DIA: C_ULTIMO_DIA, TABLERO_Y: C_TABLERO_Y, GRIS: C_GRIS, AMBAR_SUAVE: C_AMBAR_SUAVE, TARJETA_ALTO: C_TARJETA_ALTO, LINEA: C_LINEA, CAPACIDAD_TARIMAS: C_CAPACIDAD_TARIMAS, TINTA: C_TINTA, PASO_CANTIDAD: C_PASO_CANTIDAD, ROJO_SUAVE: C_ROJO_SUAVE, ACENTO: C_ACENTO, AZUL: C_AZUL, COL_ANCHO: C_COL_ANCHO, CONTEO_PASO: C_CONTEO_PASO }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
 <script id="fuenteHo" type="text/plain">// Anfitrión genérico para módulos de Xyn con interfaz. No sabe nada de embarques:
 // pinta las figuras que devuelve dibujar, entrega como evento el valor que lleva la Zona donde se hizo clic
 // y guarda el modelo en el navegador para que los cambios sobrevivan a una recarga.
@@ -8320,7 +8320,7 @@ function f_botones_recuadro() {
   try { __r = [({c: "SumarRecuento", a: [(-10)]}), ({c: "SumarRecuento", a: [(-1)]}), ({c: "SumarRecuento", a: [1]}), ({c: "SumarRecuento", a: [10]}), "GuardarRecuento", "CancelarRecuento"]; } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { falta_de_material: f_falta_de_material, pfa_faltantes: f_pfa_faltantes, piezas_de: f_piezas_de, p_vigentes: f_p_vigentes, por_tarima: f_por_tarima, primera_cantidad: f_primera_cantidad, ajustar_cantidad: f_ajustar_cantidad, aprobaciones_completas: f_aprobaciones_completas, p_vence_manana: f_p_vence_manana, conteos: f_conteos, cantidad_total: f_cantidad_total, conteo_vencido: f_conteo_vencido, cuando_se_conto: f_cuando_se_conto, columna: f_columna, corto: f_corto, chequeo_bitacora: f_chequeo_bitacora, avisar: f_avisar, aviso_parcial: f_aviso_parcial, chequeo_sin_vencidos: f_chequeo_sin_vencidos, es_alternar: f_es_alternar, sin_pfa: f_sin_pfa, tarimas: f_tarimas, piezas: f_piezas, embarcar_parcial: f_embarcar_parcial, hay_que_recontar: f_hay_que_recontar, unica: f_unica, cuenta_falso: f_cuenta_falso, va_primero: f_va_primero, materiales: f_materiales, chequeo_no_roba: f_chequeo_no_roba, orden_libre: f_orden_libre, detalle: f_detalle, parcial_procede: f_parcial_procede, editar: f_editar, envejecer: f_envejecer, dibujar: f_dibujar, alguno: f_alguno, posicion: f_posicion, tarjeta: f_tarjeta, chequeo_parcial_rechazado: f_chequeo_parcial_rechazado, orden: f_orden, anotar: f_anotar, avisos: f_avisos, chequeo_aviso_parcial: f_chequeo_aviso_parcial, recuadro: f_recuadro, si_no: f_si_no, dibujo_recuadro: f_dibujo_recuadro, chequeo_cantidad: f_chequeo_cantidad, boton: f_boton, guardar_recuento: f_guardar_recuento, descontar: f_descontar, surtible: f_surtible, aplicar_y_anotar: f_aplicar_y_anotar, registrado: f_registrado, pfa_botones: f_pfa_botones, solo_aviso: f_solo_aviso, texto_de: f_texto_de, dia_de_hoy: f_dia_de_hoy, botones_recuadro: f_botones_recuadro, chequeo_parcial_deja_pendiente: f_chequeo_parcial_deja_pendiente, casilla: f_casilla, deshacer: f_deshacer, secuencia_resto: f_secuencia_resto, chequeo_parcial_existencias: f_chequeo_parcial_existencias, deshacer_todo: f_deshacer_todo, recontada: f_recontada, proxima_semana: f_proxima_semana, correr: f_correr, chequeo_modo: f_chequeo_modo, recontar_con: f_recontar_con, disponible_con: f_disponible_con, cantidad_tras_ajuste: f_cantidad_tras_ajuste, textos: f_textos, todos: f_todos, a_mano: f_a_mano, chequeo_embarcar: f_chequeo_embarcar, con_folio: f_con_folio, zonas_de: f_zonas_de, materiales_unicos: f_materiales_unicos, tomado_antes: f_tomado_antes, puede_salir: f_puede_salir, dia_semana: f_dia_semana, ficha_proxima: f_ficha_proxima, siguiente_modo: f_siguiente_modo, texto_material: f_texto_material, estado: f_estado, nombre_dia: f_nombre_dia, chequeo_alternar: f_chequeo_alternar, segun_primero: f_segun_primero, chequeo_embarcada_fija: f_chequeo_embarcada_fija, formado: f_formado, sin_conteo: f_sin_conteo, fechas: f_fechas, aprobada: f_aprobada, p_cuando: f_p_cuando, aplicar: f_aplicar, faltan_en_orden: f_faltan_en_orden, p_renglon: f_p_renglon, describir: f_describir, tarimas_del_dia: f_tarimas_del_dia, esperadas_tarimas: f_esperadas_tarimas, fila: f_fila, modo_que_sigue: f_modo_que_sigue, abrir_recuento: f_abrir_recuento, pide: f_pide, indicador: f_indicador, sumar_recuento: f_sumar_recuento, piezas_por_tarima: f_piezas_por_tarima, chequeo_otras_intactas: f_chequeo_otras_intactas, mundo_inicial: f_mundo_inicial, pendiente: f_pendiente, ficha: f_ficha, chequeo_deshacer: f_chequeo_deshacer, empata: f_empata, salen_en_orden: f_salen_en_orden, chequeo_parcial_conserva: f_chequeo_parcial_conserva, nombre_modo: f_nombre_modo, antes_que: f_antes_que, conteo_vigente: f_conteo_vigente, chequeo_parcial_bitacora: f_chequeo_parcial_bitacora, encabezado: f_encabezado, avanzar_dia: f_avanzar_dia, mover: f_mover, enviados_esperados: f_enviados_esperados, firmas_completas: f_firmas_completas, chequeo_guardar: f_chequeo_guardar, esperado_faltante: f_esperado_faltante, vence_manana: f_vence_manana, bitacora: f_bitacora, renglon_conteo: f_renglon_conteo, firmas_que_faltan: f_firmas_que_faltan, aparece: f_aparece, por_recontar: f_por_recontar, texto_error: f_texto_error, p_si_vigente: f_p_si_vigente, restado: f_restado, comprometido_antes: f_comprometido_antes, renglon: f_renglon, vencio: f_vencio, color_estado: f_color_estado, quedan_esperados: f_quedan_esperados, chequeo_parcial_sale: f_chequeo_parcial_sale, razon: f_razon, hay: f_hay, chequeo_mover: f_chequeo_mover, chequeo_deshacer_recuento: f_chequeo_deshacer_recuento, descontar_de: f_descontar_de, fondo_estado: f_fondo_estado, esperado_alternar: f_esperado_alternar, modo_corto: f_modo_corto, chequeo_parcial_queda: f_chequeo_parcial_queda, faltante: f_faltante, descontado: f_descontado, actualizar: f_actualizar, vigente_o_cero: f_vigente_o_cero, constantes: { ULTIMO_DIA: C_ULTIMO_DIA, RECONTAR_ANCHO: C_RECONTAR_ANCHO, ANCHO: C_ANCHO, COL_X: C_COL_X, PANEL_ANCHO: C_PANEL_ANCHO, VERDE: C_VERDE, GRIS: C_GRIS, AMBAR_SUAVE: C_AMBAR_SUAVE, ALTO: C_ALTO, CAPACIDAD_TARIMAS: C_CAPACIDAD_TARIMAS, AZUL_SUAVE: C_AZUL_SUAVE, COL_ANCHO: C_COL_ANCHO, TARJETA_PASO: C_TARJETA_PASO, ROJO: C_ROJO, UN_DIA: C_UN_DIA, LINEA: C_LINEA, TABLERO_Y: C_TABLERO_Y, CONTEO_X: C_CONTEO_X, ROJO_SUAVE: C_ROJO_SUAVE, ACENTO: C_ACENTO, RECONTAR_X: C_RECONTAR_X, AZUL: C_AZUL, VIGENCIA_CONTEO: C_VIGENCIA_CONTEO, CONTEO_Y: C_CONTEO_Y, PANEL_X: C_PANEL_X, COL_PASO: C_COL_PASO, PRIMER_DIA: C_PRIMER_DIA, FONDO: C_FONDO, PASO_CANTIDAD: C_PASO_CANTIDAD, TINTA: C_TINTA, TARJETA_ALTO: C_TARJETA_ALTO, CONTEO_PASO: C_CONTEO_PASO, AMBAR: C_AMBAR, OSCURO: C_OSCURO, BLANCO: C_BLANCO, VERDE_SUAVE: C_VERDE_SUAVE, RECUADRO_X: C_RECUADRO_X }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
+const Xyn = { tomado_antes: f_tomado_antes, parcial_procede: f_parcial_procede, cuando_se_conto: f_cuando_se_conto, chequeo_parcial_existencias: f_chequeo_parcial_existencias, orden: f_orden, deshacer: f_deshacer, abrir_recuento: f_abrir_recuento, esperadas_tarimas: f_esperadas_tarimas, va_primero: f_va_primero, dia_semana: f_dia_semana, secuencia_resto: f_secuencia_resto, chequeo_otras_intactas: f_chequeo_otras_intactas, ficha_proxima: f_ficha_proxima, si_no: f_si_no, renglon: f_renglon, todos: f_todos, deshacer_todo: f_deshacer_todo, chequeo_parcial_sale: f_chequeo_parcial_sale, quedan_esperados: f_quedan_esperados, piezas_de: f_piezas_de, chequeo_embarcar: f_chequeo_embarcar, tarimas_del_dia: f_tarimas_del_dia, avanzar_dia: f_avanzar_dia, chequeo_mover: f_chequeo_mover, cantidad_total: f_cantidad_total, conteo_vencido: f_conteo_vencido, enviados_esperados: f_enviados_esperados, texto_material: f_texto_material, recontada: f_recontada, fechas: f_fechas, boton: f_boton, envejecer: f_envejecer, aprobaciones_completas: f_aprobaciones_completas, bitacora: f_bitacora, zonas_de: f_zonas_de, textos: f_textos, chequeo_cantidad: f_chequeo_cantidad, formado: f_formado, descontar: f_descontar, piezas_por_tarima: f_piezas_por_tarima, aparece: f_aparece, dibujo_recuadro: f_dibujo_recuadro, chequeo_parcial_conserva: f_chequeo_parcial_conserva, hay_que_recontar: f_hay_que_recontar, pfa_botones: f_pfa_botones, detalle: f_detalle, nombre_dia: f_nombre_dia, chequeo_deshacer: f_chequeo_deshacer, aprobada: f_aprobada, esperado_alternar: f_esperado_alternar, avisos: f_avisos, tarjeta: f_tarjeta, chequeo_bitacora: f_chequeo_bitacora, sin_pfa: f_sin_pfa, vence_manana: f_vence_manana, chequeo_parcial_rechazado: f_chequeo_parcial_rechazado, mundo_inicial: f_mundo_inicial, por_tarima: f_por_tarima, mover: f_mover, faltante: f_faltante, avisar: f_avisar, esperado_faltante: f_esperado_faltante, tarimas: f_tarimas, descontado: f_descontado, primera_cantidad: f_primera_cantidad, proxima_semana: f_proxima_semana, alguno: f_alguno, estado: f_estado, modo_que_sigue: f_modo_que_sigue, pide: f_pide, por_recontar: f_por_recontar, columna: f_columna, chequeo_parcial_deja_pendiente: f_chequeo_parcial_deja_pendiente, pfa_faltantes: f_pfa_faltantes, texto_error: f_texto_error, antes_que: f_antes_que, guardar_recuento: f_guardar_recuento, razon: f_razon, chequeo_modo: f_chequeo_modo, chequeo_embarcada_fija: f_chequeo_embarcada_fija, a_mano: f_a_mano, faltan_en_orden: f_faltan_en_orden, describir: f_describir, chequeo_aviso_parcial: f_chequeo_aviso_parcial, p_vigentes: f_p_vigentes, siguiente_modo: f_siguiente_modo, vigente_o_cero: f_vigente_o_cero, embarcar_parcial: f_embarcar_parcial, renglon_conteo: f_renglon_conteo, materiales_unicos: f_materiales_unicos, p_vence_manana: f_p_vence_manana, chequeo_guardar: f_chequeo_guardar, recontar_con: f_recontar_con, registrado: f_registrado, chequeo_deshacer_recuento: f_chequeo_deshacer_recuento, correr: f_correr, p_si_vigente: f_p_si_vigente, dia_de_hoy: f_dia_de_hoy, segun_primero: f_segun_primero, nombre_modo: f_nombre_modo, recuadro: f_recuadro, dibujar: f_dibujar, unica: f_unica, editar: f_editar, materiales: f_materiales, chequeo_no_roba: f_chequeo_no_roba, conteos: f_conteos, aviso_parcial: f_aviso_parcial, chequeo_alternar: f_chequeo_alternar, casilla: f_casilla, aplicar_y_anotar: f_aplicar_y_anotar, fila: f_fila, actualizar: f_actualizar, color_estado: f_color_estado, descontar_de: f_descontar_de, vencio: f_vencio, texto_de: f_texto_de, comprometido_antes: f_comprometido_antes, pendiente: f_pendiente, salen_en_orden: f_salen_en_orden, restado: f_restado, orden_libre: f_orden_libre, p_cuando: f_p_cuando, solo_aviso: f_solo_aviso, sin_conteo: f_sin_conteo, ficha: f_ficha, falta_de_material: f_falta_de_material, cantidad_tras_ajuste: f_cantidad_tras_ajuste, hay: f_hay, surtible: f_surtible, puede_salir: f_puede_salir, empata: f_empata, aplicar: f_aplicar, sumar_recuento: f_sumar_recuento, modo_corto: f_modo_corto, anotar: f_anotar, con_folio: f_con_folio, ajustar_cantidad: f_ajustar_cantidad, cuenta_falso: f_cuenta_falso, botones_recuadro: f_botones_recuadro, fondo_estado: f_fondo_estado, firmas_que_faltan: f_firmas_que_faltan, es_alternar: f_es_alternar, indicador: f_indicador, posicion: f_posicion, encabezado: f_encabezado, disponible_con: f_disponible_con, firmas_completas: f_firmas_completas, chequeo_parcial_queda: f_chequeo_parcial_queda, piezas: f_piezas, chequeo_sin_vencidos: f_chequeo_sin_vencidos, conteo_vigente: f_conteo_vigente, chequeo_parcial_bitacora: f_chequeo_parcial_bitacora, p_renglon: f_p_renglon, corto: f_corto, constantes: { VERDE_SUAVE: C_VERDE_SUAVE, FONDO: C_FONDO, AMBAR: C_AMBAR, PRIMER_DIA: C_PRIMER_DIA, UN_DIA: C_UN_DIA, BLANCO: C_BLANCO, AZUL_SUAVE: C_AZUL_SUAVE, TARJETA_PASO: C_TARJETA_PASO, VIGENCIA_CONTEO: C_VIGENCIA_CONTEO, RECONTAR_X: C_RECONTAR_X, ALTO: C_ALTO, COL_PASO: C_COL_PASO, PANEL_X: C_PANEL_X, RECUADRO_X: C_RECUADRO_X, ANCHO: C_ANCHO, RECONTAR_ANCHO: C_RECONTAR_ANCHO, OSCURO: C_OSCURO, CONTEO_Y: C_CONTEO_Y, VERDE: C_VERDE, ROJO: C_ROJO, PANEL_ANCHO: C_PANEL_ANCHO, CONTEO_X: C_CONTEO_X, COL_X: C_COL_X, ULTIMO_DIA: C_ULTIMO_DIA, TABLERO_Y: C_TABLERO_Y, GRIS: C_GRIS, AMBAR_SUAVE: C_AMBAR_SUAVE, TARJETA_ALTO: C_TARJETA_ALTO, LINEA: C_LINEA, CAPACIDAD_TARIMAS: C_CAPACIDAD_TARIMAS, TINTA: C_TINTA, PASO_CANTIDAD: C_PASO_CANTIDAD, ROJO_SUAVE: C_ROJO_SUAVE, ACENTO: C_ACENTO, AZUL: C_AZUL, COL_ANCHO: C_COL_ANCHO, CONTEO_PASO: C_CONTEO_PASO }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
 </script>
 <script>
 {

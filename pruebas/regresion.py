@@ -1,6 +1,7 @@
 """Regresión de una edición de Xyn contra la anterior, sobre el corpus y las cuatro herramientas.
 
     python3 regresion.py arboles       todo programa válido antes debe dar el mismo árbol ahora
+    python3 regresion.py rechazos      qué programas de experimentos/ se rechazaban y ahora se aceptan, y al revés
     python3 regresion.py propiedades   toda propiedad debe dar el mismo resultado (200 casos cada una), en el intérprete
     python3 regresion.py js            lo mismo, sobre el JavaScript que corre en la página; mucho más rápido.
                                        Un programa cuyo JavaScript no cambió no se vuelve a correr;
@@ -64,6 +65,21 @@ def arboles():
     print(f'válidos en la versión anterior: {validos}; siguen compilando: {validos - rotos}; cambian de árbol: {cambian}; '
           f'rechazados antes y aceptados ahora: {rescatados}')
 
+def rechazos():
+    # los intentos de engañar al compilador viven en experimentos/: un cambio que afloja una regla se ve aquí
+    ANT = cargar(ANTERIOR, 'xyn_anterior'); NUE = cargar(NUEVO, 'xyn_nuevo')
+    def acepta(M, src, loc):
+        try:
+            M.compilar(src, loc); return True
+        except Exception:
+            return False
+    fs = sorted(glob.glob(os.path.join(RAIZ, 'experimentos', '**', '*.xyn'), recursive=True)); aflojan = aprietan = rechazados = 0
+    for f in fs:
+        src = open(f).read(); a, b = (acepta(M, src, idioma_de(f)) for M in (ANT, NUE)); rechazados += not a
+        if a != b:
+            aflojan += b; aprietan += a; print('AHORA SE ACEPTA' if b else 'AHORA SE RECHAZA', os.path.relpath(f, RAIZ))
+    print(f'programas: {len(fs)}; rechazados antes: {rechazados}; ahora se aceptan: {aflojan}; ahora se rechazan: {aprietan}')
+
 _cargados = {}
 
 def una(f):
@@ -80,7 +96,7 @@ def una(f):
         return None
     def correr(M, d):
         try:
-            return [(t, bool(fl)) for t, n, fl in M.probar_propiedades(d, casos=200)]
+            return [(t, fl is not None) for t, n, fl in M.probar_propiedades(d, casos=200)]
         except Exception as e:
             return ('err', str(e)[:80])
     return f, correr(ANT, d), correr(NUE, NUE.compilar(src, loc)[0])
@@ -169,4 +185,4 @@ def js():
           f"propiedades: {props}; {time.time() - t:.0f} s")
 
 if __name__ == '__main__':
-    {'arboles': arboles, 'propiedades': propiedades, 'js': js}[next((a for a in sys.argv[1:] if not a.startswith('--')), 'arboles')]()
+    {'arboles': arboles, 'rechazos': rechazos, 'propiedades': propiedades, 'js': js}[next((a for a in sys.argv[1:] if not a.startswith('--')), 'arboles')]()

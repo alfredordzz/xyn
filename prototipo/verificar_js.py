@@ -194,7 +194,11 @@ def revisar(fuente, casos=300, semilla=2026, locale='es', trabajos=None):
             out.append((texto, {v: str(f['args'][k])[:300] for k, (v, _) in enumerate(vars_)}, 'NO COINCIDEN: el intérprete acepta este caso'))
             continue
         peq = xyn.encoger(it, e, env, dict(vars_), gen)
-        out.append((texto, {v: xyn.fmt_tipado(peq[v], t, gen) if t[0] not in ('Decimal', 'Flotante', 'N', 'Rango') else peq[v] for v, t in vars_}, 'coinciden'))
+        f = {v: xyn.fmt_tipado(peq[v], t, gen) if t[0] not in ('Decimal', 'Flotante', 'N', 'Rango') else peq[v] for v, t in vars_}
+        motivo = xyn.motivo_de(it, e, peq)
+        if motivo:
+            f['motivo'] = motivo      # un contrato roto se dice, también en una propiedad sin variables
+        out.append((texto, f, 'coinciden'))
     return out, res['ms'] / 1000, segundos_node
 
 

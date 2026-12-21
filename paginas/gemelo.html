@@ -2202,13 +2202,13 @@ eigenschaft "una hora son 3600 segundos y un minuto 60, escritos a mano"
     (1 h als s) == 3600 s und (1 min als s) == 60 s und (1 h als min) == 60 min
 
 eigenschaft "avanzar una hora produce piso(3600 / ciclo real) por máquina corriendo, con su scrap, doble si está vencida"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         d = aktualisieren(m, AvanzarHora)
         m.hora >= 8 oder d.maquinas == [r_hora(m, maq) für maq in m.maquinas]
 
 eigenschaft "una falla programada para la hora actual sobre una máquina corriendo la deja sin producir esa hora"
-    für alle r: Recorrido, mo: Motivo, clave: Text
+    für alle r: Klickweg, mo: Motivo, clave: Text
         m0 = correr(mundo_inicial(), r)
         m = m0 mit { fallas: m0.fallas ++ [Falla { hora: m0.hora, clave: clave, motivo: mo }] }
         d = aktualisieren(m, AvanzarHora)
@@ -2216,34 +2216,34 @@ eigenschaft "una falla programada para la hora actual sobre una máquina corrien
         m.hora >= 8 oder [maq für maq in m.maquinas wenn maq.clave == clave und r_corre(maq.estado) und r_maq(d, clave) != [maq mit { estado: Parada(r_primer_motivo(motivos, mo)), min_detenida: maq.min_detenida + 60 }]] == []
 
 eigenschaft "en la hora 8 ya no se avanza: nada cambia y hay aviso"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         d = aktualisieren(m, AvanzarHora)
         (m.hora < 8 und d.hora == m.hora + 1 und d.aviso == []) oder (m.hora >= 8 und sin_cambio(m, d) und d.aviso != [])
 
 eigenschaft "la hora del turno queda entre 0 y 8"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         m.hora >= 0 und m.hora <= 8 und m.hora == abrunden(m.hora)
 
 eigenschaft "cada máquina reparte los minutos del turno entre corriendo y detenida"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         [maq für maq in m.maquinas wenn maq.min_corriendo + maq.min_detenida != (m.hora als min) oder maq.min_corriendo < 0 oder maq.min_detenida < 0] == []
 
 eigenschaft "buenos y scrap nunca son negativos y el scrap no pasa de lo producido"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         [maq für maq in m.maquinas wenn maq.buenos < 0 oder maq.scrap < 0 oder maq.scrap > maq.buenos + maq.scrap] == []
 
 eigenschaft "ninguna acción cambia los datos fijos de una máquina: ciclos, scrap normal y límite"
-    für alle r: Recorrido, e: Evento
+    für alle r: Klickweg, e: Evento
         m = correr(mundo_inicial(), r)
         d = aktualisieren(m, e)
         [maq.clave für maq in m.maquinas für x in d.maquinas wenn maq.clave == x.clave und (maq.ciclo_ideal != x.ciclo_ideal oder maq.ciclo_real != x.ciclo_real oder maq.scrap_cada != x.scrap_cada oder maq.limite != x.limite oder maq.linea != x.linea)] == [] und [x.clave für x in d.maquinas] == [x.clave für x in m.maquinas]
 
 eigenschaft "con un ciclo real cualquiera, una hora produce piso(3600 / ciclo real) y el scrap por su tasa"
-    für alle r: Recorrido, ciclo: Gleitkomma zwischen 60 und 150, cada: Gleitkomma zwischen 2 und 60, h: Gleitkomma zwischen 0 und 500
+    für alle r: Klickweg, ciclo: Gleitkomma zwischen 60 und 150, cada: Gleitkomma zwischen 2 und 60, h: Gleitkomma zwischen 0 und 500
         m0 = correr(mundo_inicial(), r)
         m = m0 mit { maquinas: [maq mit { ciclo_real: ciclo, ciclo_ideal: ciclo, scrap_cada: cada, husillo: h, limite: 250 h } für maq in m0.maquinas] }
         d = aktualisieren(m, AvanzarHora)
@@ -2258,143 +2258,143 @@ fn rechazado(m: Mundo, clave: Text, mando: Mando) -> Wahrheit
     sin_cambio(m, d) und d.aviso != []
 
 eigenschaft "a una máquina en mantenimiento no se le puede arrancar, parar ni volver a mandar a mantenimiento: nada cambia y hay aviso"
-    für alle r: Recorrido, mo: Motivo, t: Mantto
+    für alle r: Klickweg, mo: Motivo, t: Mantto
         m = correr(mundo_inicial(), r)
         [maq für maq in m.maquinas wenn r_mantto(maq.estado) und nicht (rechazado(m, maq.clave, Arrancar) und rechazado(m, maq.clave, Parar(mo)) und rechazado(m, maq.clave, Mandar(t)))] == []
 
 eigenschaft "no se puede terminar un mantenimiento que no existe"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         [maq für maq in m.maquinas wenn r_mantto(maq.estado) == falsch und nicht (sin_cambio(m, aktualisieren(m, Hacer(maq.clave, Terminar))) und aktualisieren(m, Hacer(maq.clave, Terminar)).aviso != [])] == []
 
 eigenschaft "arrancar una máquina que ya corre no hace nada"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         [maq für maq in m.maquinas wenn r_corre(maq.estado) und aktualisieren(m, Hacer(maq.clave, Arrancar)) != m] == []
 
 eigenschaft "arrancar una máquina parada la deja corriendo y no toca a las demás"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         [maq für maq in m.maquinas wenn r_parada(maq.estado) und (r_maq(aktualisieren(m, Hacer(maq.clave, Arrancar)), maq.clave) != [maq mit { estado: Corriendo }] oder r_otras(aktualisieren(m, Hacer(maq.clave, Arrancar)), maq.clave) != r_otras(m, maq.clave))] == []
 
 eigenschaft "parar una máquina que corre la deja parada con ese motivo"
-    für alle r: Recorrido, mo: Motivo
+    für alle r: Klickweg, mo: Motivo
         m = correr(mundo_inicial(), r)
         [maq für maq in m.maquinas wenn r_corre(maq.estado) und (r_maq(aktualisieren(m, Hacer(maq.clave, Parar(mo))), maq.clave) != [maq mit { estado: Parada(mo) }] oder r_otras(aktualisieren(m, Hacer(maq.clave, Parar(mo))), maq.clave) != r_otras(m, maq.clave))] == []
 
 eigenschaft "a una máquina parada se le cambia el motivo; con el mismo motivo hay aviso y nada cambia"
-    für alle r: Recorrido, mo: Motivo
+    für alle r: Klickweg, mo: Motivo
         m = correr(mundo_inicial(), r)
         [maq für maq in m.maquinas wenn r_parada(maq.estado) und nicht (wenn maq.estado == Parada(mo) dann sin_cambio(m, aktualisieren(m, Hacer(maq.clave, Parar(mo)))) und aktualisieren(m, Hacer(maq.clave, Parar(mo))).aviso != [] sonst r_maq(aktualisieren(m, Hacer(maq.clave, Parar(mo))), maq.clave) == [maq mit { estado: Parada(mo) }])] == []
 
 eigenschaft "mandar a mantenimiento una máquina que corre o está parada la deja en ese mantenimiento"
-    für alle r: Recorrido, t: Mantto
+    für alle r: Klickweg, t: Mantto
         m = correr(mundo_inicial(), r)
         [maq für maq in m.maquinas wenn r_mantto(maq.estado) == falsch und r_maq(aktualisieren(m, Hacer(maq.clave, Mandar(t))), maq.clave) != [maq mit { estado: Mantenimiento(t) }]] == []
 
 eigenschaft "terminar un mantenimiento pone el husillo en 0, con lectura de hoy, y deja la máquina corriendo"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         [maq für maq in m.maquinas wenn r_mantto(maq.estado) und (r_maq(aktualisieren(m, Hacer(maq.clave, Terminar)), maq.clave) != [maq mit { estado: Corriendo, husillo: 0, leido: HOY }] oder r_otras(aktualisieren(m, Hacer(maq.clave, Terminar)), maq.clave) != r_otras(m, maq.clave))] == []
 
 eigenschaft "una acción sobre una clave que no existe no cambia nada"
-    für alle r: Recorrido, clave: Text, mando: Mando
+    für alle r: Klickweg, clave: Text, mando: Mando
         m = correr(mundo_inicial(), r)
         r_maq(m, clave) != [] oder aktualisieren(m, Hacer(clave, mando)) == m
 
 # ---- avisos, bitácora, reiniciar y selección
 
 eigenschaft "un aviso de acción no permitida no cambia máquinas, hora ni bitácora"
-    für alle r: Recorrido, e: Evento
+    für alle r: Klickweg, e: Evento
         m = correr(mundo_inicial(), r)
         d = aktualisieren(m, e)
         d.aviso == [] oder sin_cambio(m, d)
 
 eigenschaft "toda acción permitida sobre una máquina queda en la bitácora, arriba, con el número siguiente"
-    für alle r: Recorrido, clave: Text, mando: Mando
+    für alle r: Klickweg, clave: Text, mando: Mando
         m = correr(mundo_inicial(), r)
         d = aktualisieren(m, Hacer(clave, mando))
         d.maquinas == m.maquinas oder (länge(d.bitacora) == länge(m.bitacora) + 1 und letzte(d.bitacora, länge(m.bitacora)) == m.bitacora und [b für b in erste(d.bitacora, 1) wenn b.numero == m.siguiente und b.clave == clave und b.hora == m.hora] != [] und d.siguiente == m.siguiente + 1)
 
 eigenschaft "avanzar una hora deja un renglón por la hora y uno por cada falla aplicada"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         d = aktualisieren(m, AvanzarHora)
         aplicadas = länge([maq für maq in m.maquinas wenn r_corre(maq.estado) und irgendeine([f.hora == m.hora und f.clave == maq.clave für f in m.fallas])])
         m.hora >= 8 oder (länge(d.bitacora) == länge(m.bitacora) + 1 + aplicadas und letzte(d.bitacora, länge(m.bitacora)) == m.bitacora und d.siguiente == m.siguiente + 1 + aplicadas)
 
 eigenschaft "los números de la bitácora no se repiten y van del más reciente arriba al más viejo"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         [a für a in m.bitacora für b in m.bitacora wenn a.numero == b.numero] == m.bitacora und [b für b in m.bitacora nach -b.numero] == m.bitacora und [b für b in m.bitacora wenn b.numero >= m.siguiente] == []
 
 eigenschaft "la bitácora muestra las últimas 6 acciones, la más reciente arriba"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         ts = texte_in(bitacora(m))
         esperados = erste([b für b in m.bitacora nach -b.numero], 6)
         [t für t in ts wenn beginnt_mit(t, "#")] == ["#" ++ text(b.numero) für b in esperados] und jede([junto(ts, b.clave, b.detalle) für b in esperados])
 
 eigenschaft "reiniciar vuelve todo al estado inicial"
-    für alle r: Recorrido
+    für alle r: Klickweg
         aktualisieren(correr(mundo_inicial(), r), Reiniciar) == mundo_inicial()
 
 eigenschaft "seleccionar una máquina solo cambia la selección"
-    für alle r: Recorrido, clave: Text
+    für alle r: Klickweg, clave: Text
         m = correr(mundo_inicial(), r)
         aktualisieren(m, Seleccionar(clave)) == m mit { seleccion: clave, aviso: [] }
 
 # ---- encabezado: un número, una propiedad
 
 eigenschaft "el encabezado muestra el OEE de la planta: promedio del OEE de las diez máquinas"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         junto(texte_in(encabezado(m)), r_por_ciento(m, summe([r_oee(m, maq) für maq in m.maquinas]) / 10), "OEE de la planta")
 
 eigenschaft "el encabezado muestra los rines terminados del turno: los buenos de OP50"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         junto(texte_in(encabezado(m)), text(summe([maq.buenos für maq in m.maquinas wenn maq.op == "OP50"])), "rines terminados")
 
 eigenschaft "el encabezado muestra el scrap del turno"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         junto(texte_in(encabezado(m)), text(summe([maq.scrap für maq in m.maquinas])), "scrap")
 
 eigenschaft "el encabezado cuenta las máquinas paradas"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         junto(texte_in(encabezado(m)), text(länge([maq für maq in m.maquinas wenn r_parada(maq.estado)])), "paradas")
 
 eigenschaft "el encabezado cuenta las máquinas en mantenimiento"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         junto(texte_in(encabezado(m)), text(länge([maq für maq in m.maquinas wenn r_mantto(maq.estado)])), "en mantenimiento")
 
 eigenschaft "el encabezado cuenta los mantenimientos vencidos: horas de husillo mayores que el límite o lectura vencida"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         junto(texte_in(encabezado(m)), text(länge([maq für maq in m.maquinas wenn r_vencida(maq)])), "mant. vencidos")
 
 eigenschaft "el encabezado muestra la hora del turno"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         junto(texte_in(encabezado(m)), text(m.hora) ++ " / 8", "hora del turno")
 
 # ---- el plano
 
 eigenschaft "cada máquina del plano muestra su clave, su estado con su color y su OEE"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         [maq für maq in m.maquinas wenn nicht (jede([enthält(t, maq.clave) für t in erste([t für t in texte_in(tarjeta_de(m, maq)) wenn t == maq.clave], 1)]) und länge([t für t in texte_in(tarjeta_de(m, maq)) wenn t == maq.clave]) == 1 und junto(texte_in(tarjeta_de(m, maq)), "OEE", r_por_ciento(m, r_oee(m, maq))) und länge([c für c in colores_caja(tarjeta_de(m, maq)) wenn c == r_color(maq.estado)]) == 1 und länge([c für c in colores_caja(tarjeta_de(m, maq)) wenn c == "#2e8b57" oder c == "#c0392b" oder c == "#2f6fb3"]) == 1)] == []
 
 eigenschaft "la marca de mantenimiento vencido aparece justo en las máquinas vencidas"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         [maq für maq in m.maquinas wenn irgendeine([enthält(t, "VENCIDO") für t in texte_in(tarjeta_de(m, maq))]) != r_vencida(maq)] == []
 
 eigenschaft "en el plano se puede elegir cada una de las diez máquinas, cinco por línea"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         zs = zonen_in(plano(m))
         [maq für maq in m.maquinas wenn länge([z für z in zs wenn z == Seleccionar(maq.clave)]) != 1] == [] und länge([maq für maq in m.maquinas wenn maq.linea == "A"]) == 5 und länge([maq für maq in m.maquinas wenn maq.linea == "B"]) == 5
@@ -2402,57 +2402,57 @@ eigenschaft "en el plano se puede elegir cada una de las diez máquinas, cinco p
 # ---- el panel: un número, una propiedad
 
 eigenschaft "el panel muestra el nombre, el estado y el motivo de la máquina"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         [maq für maq in m.maquinas wenn nicht (junto(panel_de(m, maq.clave), maq.clave, "Línea " ++ maq.linea ++ " · " ++ maq.op) und junto(panel_de(m, maq.clave), "Línea " ++ maq.linea ++ " · " ++ maq.op, maq.nombre) und irgendeine([t == r_texto_estado(maq.estado) für t in panel_de(m, maq.clave)]))] == []
 
 eigenschaft "el panel muestra el ciclo ideal y el real, y el real nunca es menor"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         [maq für maq in m.maquinas wenn maq.ciclo_real < maq.ciclo_ideal oder nicht junto(panel_de(m, maq.clave), "Ciclo ideal", text(maq.ciclo_ideal) ++ " s/rin") oder nicht junto(panel_de(m, maq.clave), "Ciclo real", text(maq.ciclo_real) ++ " s/rin")] == []
 
 eigenschaft "el panel muestra los rines buenos y el scrap de la máquina"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         [maq für maq in m.maquinas wenn nicht junto(panel_de(m, maq.clave), "Rines buenos", text(maq.buenos)) oder nicht junto(panel_de(m, maq.clave), "Scrap", text(maq.scrap))] == []
 
 eigenschaft "el panel muestra las horas de husillo contra su límite"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         [maq für maq in m.maquinas wenn nicht junto(panel_de(m, maq.clave), "Horas de husillo", text(r_horas(maq)) ++ " / " ++ text(maq.limite) ++ " h")] == []
 
 eigenschaft "el panel muestra la disponibilidad: minutos corriendo entre minutos del turno"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         [maq für maq in m.maquinas wenn nicht junto(panel_de(m, maq.clave), "Disponibilidad", r_por_ciento(m, r_disp(m, maq)))] == []
 
 eigenschaft "el panel muestra el rendimiento: producidos por ciclo ideal entre segundos corriendo"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         [maq für maq in m.maquinas wenn nicht junto(panel_de(m, maq.clave), "Rendimiento", r_por_ciento(m, r_rend(m, maq)))] == []
 
 eigenschaft "el panel muestra la calidad: buenos entre producidos"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         [maq für maq in m.maquinas wenn nicht junto(panel_de(m, maq.clave), "Calidad", r_por_ciento(m, r_cal(m, maq)))] == []
 
 eigenschaft "el panel muestra el OEE: disponibilidad por rendimiento por calidad"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         [maq für maq in m.maquinas wenn nicht junto(panel_de(m, maq.clave), "OEE", r_por_ciento(m, r_oee(m, maq)))] == []
 
 eigenschaft "disponibilidad, rendimiento, calidad y OEE quedan entre 0 y 1"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         [maq für maq in m.maquinas wenn r_disp(m, maq) < 0 oder r_disp(m, maq) > 1 oder r_rend(m, maq) < 0 oder r_rend(m, maq) > 1 oder r_cal(m, maq) < 0 oder r_cal(m, maq) > 1 oder oee(m, maq) < 0 oder oee(m, maq) > 1] == []
 
 eigenschaft "en la hora 0 el panel y el plano dicen sin datos"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         m.hora != 0 oder [maq für maq in m.maquinas wenn länge([t für t in panel_de(m, maq.clave) wenn t == "sin datos"]) != 4 oder nicht junto(texte_in(tarjeta_de(m, maq)), "OEE", "sin datos")] == []
 
 eigenschaft "el panel de la máquina elegida ofrece las ocho acciones"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         zs = zonen_in(panel(m))
         r_maq(m, m.seleccion) == [] oder [mando für mando in mandos() wenn länge([z für z in zs wenn z == Hacer(m.seleccion, mando)]) != 1] == []
@@ -2478,36 +2478,36 @@ fn leida_hace(maq: Maquina, edad: Gleitkomma tage, horas: Gleitkomma h) -> Maqui
     }
 
 eigenschaft "con una lectura de husillo vencida, avanzar duplica el scrap y no proyecta el contador; con una vigente, sí lo proyecta"
-    für alle r: Recorrido, edad: Gleitkomma zwischen 0 und 10, horas: Gleitkomma zwischen 0 und 500
+    für alle r: Klickweg, edad: Gleitkomma zwischen 0 und 10, horas: Gleitkomma zwischen 0 und 500
         m = envejecer(correr(mundo_inicial(), r), edad, horas)
         d = aktualisieren(m, AvanzarHora)
         m.hora >= 8 oder d.maquinas == [r_hora(m, maq) für maq in m.maquinas]
 
 eigenschaft "una lectura vencida se cuenta como mantenimiento vencido en el encabezado y en el plano"
-    für alle r: Recorrido, edad: Gleitkomma zwischen 0 und 10, horas: Gleitkomma zwischen 0 und 500
+    für alle r: Klickweg, edad: Gleitkomma zwischen 0 und 10, horas: Gleitkomma zwischen 0 und 500
         m = envejecer(correr(mundo_inicial(), r), edad, horas)
         junto(texte_in(encabezado(m)), text(länge([maq für maq in m.maquinas wenn r_vencida(maq)])), "mant. vencidos") und
         [maq für maq in m.maquinas wenn irgendeine([enthält(t, "VENCIDO") für t in texte_in(tarjeta_de(m, maq))]) != r_vencida(maq)] == []
 
 eigenschaft "el panel avisa la lectura vencida justo cuando pasa de la vigencia, con sus días"
-    für alle r: Recorrido, edad: Gleitkomma zwischen 0 und 10, horas: Gleitkomma zwischen 0 und 500 falls edad == abrunden(edad)
+    für alle r: Klickweg, edad: Gleitkomma zwischen 0 und 10, horas: Gleitkomma zwischen 0 und 500 falls edad == abrunden(edad)
         m = envejecer(correr(mundo_inicial(), r), edad, horas)
         [maq für maq in m.maquinas wenn irgendeine([enthält(t, "Lectura del contador") für t in panel_de(m, maq.clave)]) != (edad > 3) oder (edad > 3 und nicht irgendeine([enthält(t, "hace " ++ text(edad) ++ " días") für t in panel_de(m, maq.clave)]))] == []
 
 eigenschaft "la fecha de la lectura solo cambia al terminar un mantenimiento, y queda en hoy"
-    für alle r: Recorrido, e: Evento, edad: Gleitkomma zwischen 0 und 10, horas: Gleitkomma zwischen 0 und 500
+    für alle r: Klickweg, e: Evento, edad: Gleitkomma zwischen 0 und 10, horas: Gleitkomma zwischen 0 und 500
         m = envejecer(correr(mundo_inicial(), r), edad, horas)
         d = aktualisieren(m, e)
         e == Reiniciar oder [x für maq in m.maquinas für x in d.maquinas wenn maq.clave == x.clave und maq.leido != x.leido und nicht (e == Hacer(maq.clave, Terminar) und r_mantto(maq.estado) und x.leido == HOY)] == []
 
 eigenschaft "la hora del turno solo avanza, de una en una; solo reiniciar la regresa a 0"
-    für alle r: Recorrido, e: Evento
+    für alle r: Klickweg, e: Evento
         m = correr(mundo_inicial(), r)
         d = aktualisieren(m, e)
         (e == Reiniciar und d.hora == 0) oder d.hora == m.hora oder (e == AvanzarHora und d.hora == m.hora + 1)
 
 eigenschaft "el renglón de la hora en la bitácora dice los rines terminados y el scrap que salieron en esa hora"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         d = aktualisieren(m, AvanzarHora)
         mas_buenos = summe([maq.buenos für maq in d.maquinas wenn maq.op == "OP50"]) - summe([maq.buenos für maq in m.maquinas wenn maq.op == "OP50"])
@@ -3412,13 +3412,13 @@ property "una hora son 3600 segundos y un minuto 60, escritos a mano"
     (1 h as s) == 3600 s and (1 min as s) == 60 s and (1 h as min) == 60 min
 
 property "avanzar una hora produce piso(3600 / ciclo real) por máquina corriendo, con su scrap, doble si está vencida"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         d = update(m, AvanzarHora)
         m.hora >= 8 or d.maquinas == [r_hora(m, maq) for maq in m.maquinas]
 
 property "una falla programada para la hora actual sobre una máquina corriendo la deja sin producir esa hora"
-    for all r: Recorrido, mo: Motivo, clave: Text
+    for all r: Path, mo: Motivo, clave: Text
         m0 = correr(mundo_inicial(), r)
         m = m0 with { fallas: m0.fallas ++ [Falla { hora: m0.hora, clave: clave, motivo: mo }] }
         d = update(m, AvanzarHora)
@@ -3426,34 +3426,34 @@ property "una falla programada para la hora actual sobre una máquina corriendo 
         m.hora >= 8 or [maq for maq in m.maquinas if maq.clave == clave and r_corre(maq.estado) and r_maq(d, clave) != [maq with { estado: Parada(r_primer_motivo(motivos, mo)), min_detenida: maq.min_detenida + 60 }]] == []
 
 property "en la hora 8 ya no se avanza: nada cambia y hay aviso"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         d = update(m, AvanzarHora)
         (m.hora < 8 and d.hora == m.hora + 1 and d.aviso == []) or (m.hora >= 8 and sin_cambio(m, d) and d.aviso != [])
 
 property "la hora del turno queda entre 0 y 8"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         m.hora >= 0 and m.hora <= 8 and m.hora == floor(m.hora)
 
 property "cada máquina reparte los minutos del turno entre corriendo y detenida"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         [maq for maq in m.maquinas if maq.min_corriendo + maq.min_detenida != (m.hora as min) or maq.min_corriendo < 0 or maq.min_detenida < 0] == []
 
 property "buenos y scrap nunca son negativos y el scrap no pasa de lo producido"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         [maq for maq in m.maquinas if maq.buenos < 0 or maq.scrap < 0 or maq.scrap > maq.buenos + maq.scrap] == []
 
 property "ninguna acción cambia los datos fijos de una máquina: ciclos, scrap normal y límite"
-    for all r: Recorrido, e: Evento
+    for all r: Path, e: Evento
         m = correr(mundo_inicial(), r)
         d = update(m, e)
         [maq.clave for maq in m.maquinas for x in d.maquinas if maq.clave == x.clave and (maq.ciclo_ideal != x.ciclo_ideal or maq.ciclo_real != x.ciclo_real or maq.scrap_cada != x.scrap_cada or maq.limite != x.limite or maq.linea != x.linea)] == [] and [x.clave for x in d.maquinas] == [x.clave for x in m.maquinas]
 
 property "con un ciclo real cualquiera, una hora produce piso(3600 / ciclo real) y el scrap por su tasa"
-    for all r: Recorrido, ciclo: Float between 60 and 150, cada: Float between 2 and 60, h: Float between 0 and 500
+    for all r: Path, ciclo: Float between 60 and 150, cada: Float between 2 and 60, h: Float between 0 and 500
         m0 = correr(mundo_inicial(), r)
         m = m0 with { maquinas: [maq with { ciclo_real: ciclo, ciclo_ideal: ciclo, scrap_cada: cada, husillo: h, limite: 250 h } for maq in m0.maquinas] }
         d = update(m, AvanzarHora)
@@ -3468,143 +3468,143 @@ fn rechazado(m: Mundo, clave: Text, mando: Mando) -> Bool
     sin_cambio(m, d) and d.aviso != []
 
 property "a una máquina en mantenimiento no se le puede arrancar, parar ni volver a mandar a mantenimiento: nada cambia y hay aviso"
-    for all r: Recorrido, mo: Motivo, t: Mantto
+    for all r: Path, mo: Motivo, t: Mantto
         m = correr(mundo_inicial(), r)
         [maq for maq in m.maquinas if r_mantto(maq.estado) and not (rechazado(m, maq.clave, Arrancar) and rechazado(m, maq.clave, Parar(mo)) and rechazado(m, maq.clave, Mandar(t)))] == []
 
 property "no se puede terminar un mantenimiento que no existe"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         [maq for maq in m.maquinas if r_mantto(maq.estado) == false and not (sin_cambio(m, update(m, Hacer(maq.clave, Terminar))) and update(m, Hacer(maq.clave, Terminar)).aviso != [])] == []
 
 property "arrancar una máquina que ya corre no hace nada"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         [maq for maq in m.maquinas if r_corre(maq.estado) and update(m, Hacer(maq.clave, Arrancar)) != m] == []
 
 property "arrancar una máquina parada la deja corriendo y no toca a las demás"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         [maq for maq in m.maquinas if r_parada(maq.estado) and (r_maq(update(m, Hacer(maq.clave, Arrancar)), maq.clave) != [maq with { estado: Corriendo }] or r_otras(update(m, Hacer(maq.clave, Arrancar)), maq.clave) != r_otras(m, maq.clave))] == []
 
 property "parar una máquina que corre la deja parada con ese motivo"
-    for all r: Recorrido, mo: Motivo
+    for all r: Path, mo: Motivo
         m = correr(mundo_inicial(), r)
         [maq for maq in m.maquinas if r_corre(maq.estado) and (r_maq(update(m, Hacer(maq.clave, Parar(mo))), maq.clave) != [maq with { estado: Parada(mo) }] or r_otras(update(m, Hacer(maq.clave, Parar(mo))), maq.clave) != r_otras(m, maq.clave))] == []
 
 property "a una máquina parada se le cambia el motivo; con el mismo motivo hay aviso y nada cambia"
-    for all r: Recorrido, mo: Motivo
+    for all r: Path, mo: Motivo
         m = correr(mundo_inicial(), r)
         [maq for maq in m.maquinas if r_parada(maq.estado) and not (if maq.estado == Parada(mo) then sin_cambio(m, update(m, Hacer(maq.clave, Parar(mo)))) and update(m, Hacer(maq.clave, Parar(mo))).aviso != [] else r_maq(update(m, Hacer(maq.clave, Parar(mo))), maq.clave) == [maq with { estado: Parada(mo) }])] == []
 
 property "mandar a mantenimiento una máquina que corre o está parada la deja en ese mantenimiento"
-    for all r: Recorrido, t: Mantto
+    for all r: Path, t: Mantto
         m = correr(mundo_inicial(), r)
         [maq for maq in m.maquinas if r_mantto(maq.estado) == false and r_maq(update(m, Hacer(maq.clave, Mandar(t))), maq.clave) != [maq with { estado: Mantenimiento(t) }]] == []
 
 property "terminar un mantenimiento pone el husillo en 0, con lectura de hoy, y deja la máquina corriendo"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         [maq for maq in m.maquinas if r_mantto(maq.estado) and (r_maq(update(m, Hacer(maq.clave, Terminar)), maq.clave) != [maq with { estado: Corriendo, husillo: 0, leido: HOY }] or r_otras(update(m, Hacer(maq.clave, Terminar)), maq.clave) != r_otras(m, maq.clave))] == []
 
 property "una acción sobre una clave que no existe no cambia nada"
-    for all r: Recorrido, clave: Text, mando: Mando
+    for all r: Path, clave: Text, mando: Mando
         m = correr(mundo_inicial(), r)
         r_maq(m, clave) != [] or update(m, Hacer(clave, mando)) == m
 
 # ---- avisos, bitácora, reiniciar y selección
 
 property "un aviso de acción no permitida no cambia máquinas, hora ni bitácora"
-    for all r: Recorrido, e: Evento
+    for all r: Path, e: Evento
         m = correr(mundo_inicial(), r)
         d = update(m, e)
         d.aviso == [] or sin_cambio(m, d)
 
 property "toda acción permitida sobre una máquina queda en la bitácora, arriba, con el número siguiente"
-    for all r: Recorrido, clave: Text, mando: Mando
+    for all r: Path, clave: Text, mando: Mando
         m = correr(mundo_inicial(), r)
         d = update(m, Hacer(clave, mando))
         d.maquinas == m.maquinas or (length(d.bitacora) == length(m.bitacora) + 1 and last(d.bitacora, length(m.bitacora)) == m.bitacora and [b for b in first(d.bitacora, 1) if b.numero == m.siguiente and b.clave == clave and b.hora == m.hora] != [] and d.siguiente == m.siguiente + 1)
 
 property "avanzar una hora deja un renglón por la hora y uno por cada falla aplicada"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         d = update(m, AvanzarHora)
         aplicadas = length([maq for maq in m.maquinas if r_corre(maq.estado) and any([f.hora == m.hora and f.clave == maq.clave for f in m.fallas])])
         m.hora >= 8 or (length(d.bitacora) == length(m.bitacora) + 1 + aplicadas and last(d.bitacora, length(m.bitacora)) == m.bitacora and d.siguiente == m.siguiente + 1 + aplicadas)
 
 property "los números de la bitácora no se repiten y van del más reciente arriba al más viejo"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         [a for a in m.bitacora for b in m.bitacora if a.numero == b.numero] == m.bitacora and [b for b in m.bitacora by -b.numero] == m.bitacora and [b for b in m.bitacora if b.numero >= m.siguiente] == []
 
 property "la bitácora muestra las últimas 6 acciones, la más reciente arriba"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         ts = texts_in(bitacora(m))
         esperados = first([b for b in m.bitacora by -b.numero], 6)
         [t for t in ts if starts_with(t, "#")] == ["#" ++ text(b.numero) for b in esperados] and every([junto(ts, b.clave, b.detalle) for b in esperados])
 
 property "reiniciar vuelve todo al estado inicial"
-    for all r: Recorrido
+    for all r: Path
         update(correr(mundo_inicial(), r), Reiniciar) == mundo_inicial()
 
 property "seleccionar una máquina solo cambia la selección"
-    for all r: Recorrido, clave: Text
+    for all r: Path, clave: Text
         m = correr(mundo_inicial(), r)
         update(m, Seleccionar(clave)) == m with { seleccion: clave, aviso: [] }
 
 # ---- encabezado: un número, una propiedad
 
 property "el encabezado muestra el OEE de la planta: promedio del OEE de las diez máquinas"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         junto(texts_in(encabezado(m)), r_por_ciento(m, sum([r_oee(m, maq) for maq in m.maquinas]) / 10), "OEE de la planta")
 
 property "el encabezado muestra los rines terminados del turno: los buenos de OP50"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         junto(texts_in(encabezado(m)), text(sum([maq.buenos for maq in m.maquinas if maq.op == "OP50"])), "rines terminados")
 
 property "el encabezado muestra el scrap del turno"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         junto(texts_in(encabezado(m)), text(sum([maq.scrap for maq in m.maquinas])), "scrap")
 
 property "el encabezado cuenta las máquinas paradas"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         junto(texts_in(encabezado(m)), text(length([maq for maq in m.maquinas if r_parada(maq.estado)])), "paradas")
 
 property "el encabezado cuenta las máquinas en mantenimiento"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         junto(texts_in(encabezado(m)), text(length([maq for maq in m.maquinas if r_mantto(maq.estado)])), "en mantenimiento")
 
 property "el encabezado cuenta los mantenimientos vencidos: horas de husillo mayores que el límite o lectura vencida"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         junto(texts_in(encabezado(m)), text(length([maq for maq in m.maquinas if r_vencida(maq)])), "mant. vencidos")
 
 property "el encabezado muestra la hora del turno"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         junto(texts_in(encabezado(m)), text(m.hora) ++ " / 8", "hora del turno")
 
 # ---- el plano
 
 property "cada máquina del plano muestra su clave, su estado con su color y su OEE"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         [maq for maq in m.maquinas if not (every([contains(t, maq.clave) for t in first([t for t in texts_in(tarjeta_de(m, maq)) if t == maq.clave], 1)]) and length([t for t in texts_in(tarjeta_de(m, maq)) if t == maq.clave]) == 1 and junto(texts_in(tarjeta_de(m, maq)), "OEE", r_por_ciento(m, r_oee(m, maq))) and length([c for c in colores_caja(tarjeta_de(m, maq)) if c == r_color(maq.estado)]) == 1 and length([c for c in colores_caja(tarjeta_de(m, maq)) if c == "#2e8b57" or c == "#c0392b" or c == "#2f6fb3"]) == 1)] == []
 
 property "la marca de mantenimiento vencido aparece justo en las máquinas vencidas"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         [maq for maq in m.maquinas if any([contains(t, "VENCIDO") for t in texts_in(tarjeta_de(m, maq))]) != r_vencida(maq)] == []
 
 property "en el plano se puede elegir cada una de las diez máquinas, cinco por línea"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         zs = zones_in(plano(m))
         [maq for maq in m.maquinas if length([z for z in zs if z == Seleccionar(maq.clave)]) != 1] == [] and length([maq for maq in m.maquinas if maq.linea == "A"]) == 5 and length([maq for maq in m.maquinas if maq.linea == "B"]) == 5
@@ -3612,57 +3612,57 @@ property "en el plano se puede elegir cada una de las diez máquinas, cinco por 
 # ---- el panel: un número, una propiedad
 
 property "el panel muestra el nombre, el estado y el motivo de la máquina"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         [maq for maq in m.maquinas if not (junto(panel_de(m, maq.clave), maq.clave, "Línea " ++ maq.linea ++ " · " ++ maq.op) and junto(panel_de(m, maq.clave), "Línea " ++ maq.linea ++ " · " ++ maq.op, maq.nombre) and any([t == r_texto_estado(maq.estado) for t in panel_de(m, maq.clave)]))] == []
 
 property "el panel muestra el ciclo ideal y el real, y el real nunca es menor"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         [maq for maq in m.maquinas if maq.ciclo_real < maq.ciclo_ideal or not junto(panel_de(m, maq.clave), "Ciclo ideal", text(maq.ciclo_ideal) ++ " s/rin") or not junto(panel_de(m, maq.clave), "Ciclo real", text(maq.ciclo_real) ++ " s/rin")] == []
 
 property "el panel muestra los rines buenos y el scrap de la máquina"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         [maq for maq in m.maquinas if not junto(panel_de(m, maq.clave), "Rines buenos", text(maq.buenos)) or not junto(panel_de(m, maq.clave), "Scrap", text(maq.scrap))] == []
 
 property "el panel muestra las horas de husillo contra su límite"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         [maq for maq in m.maquinas if not junto(panel_de(m, maq.clave), "Horas de husillo", text(r_horas(maq)) ++ " / " ++ text(maq.limite) ++ " h")] == []
 
 property "el panel muestra la disponibilidad: minutos corriendo entre minutos del turno"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         [maq for maq in m.maquinas if not junto(panel_de(m, maq.clave), "Disponibilidad", r_por_ciento(m, r_disp(m, maq)))] == []
 
 property "el panel muestra el rendimiento: producidos por ciclo ideal entre segundos corriendo"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         [maq for maq in m.maquinas if not junto(panel_de(m, maq.clave), "Rendimiento", r_por_ciento(m, r_rend(m, maq)))] == []
 
 property "el panel muestra la calidad: buenos entre producidos"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         [maq for maq in m.maquinas if not junto(panel_de(m, maq.clave), "Calidad", r_por_ciento(m, r_cal(m, maq)))] == []
 
 property "el panel muestra el OEE: disponibilidad por rendimiento por calidad"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         [maq for maq in m.maquinas if not junto(panel_de(m, maq.clave), "OEE", r_por_ciento(m, r_oee(m, maq)))] == []
 
 property "disponibilidad, rendimiento, calidad y OEE quedan entre 0 y 1"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         [maq for maq in m.maquinas if r_disp(m, maq) < 0 or r_disp(m, maq) > 1 or r_rend(m, maq) < 0 or r_rend(m, maq) > 1 or r_cal(m, maq) < 0 or r_cal(m, maq) > 1 or oee(m, maq) < 0 or oee(m, maq) > 1] == []
 
 property "en la hora 0 el panel y el plano dicen sin datos"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         m.hora != 0 or [maq for maq in m.maquinas if length([t for t in panel_de(m, maq.clave) if t == "sin datos"]) != 4 or not junto(texts_in(tarjeta_de(m, maq)), "OEE", "sin datos")] == []
 
 property "el panel de la máquina elegida ofrece las ocho acciones"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         zs = zones_in(panel(m))
         r_maq(m, m.seleccion) == [] or [mando for mando in mandos() if length([z for z in zs if z == Hacer(m.seleccion, mando)]) != 1] == []
@@ -3688,36 +3688,36 @@ fn leida_hace(maq: Maquina, edad: Float days, horas: Float h) -> Maquina
     }
 
 property "con una lectura de husillo vencida, avanzar duplica el scrap y no proyecta el contador; con una vigente, sí lo proyecta"
-    for all r: Recorrido, edad: Float between 0 and 10, horas: Float between 0 and 500
+    for all r: Path, edad: Float between 0 and 10, horas: Float between 0 and 500
         m = envejecer(correr(mundo_inicial(), r), edad, horas)
         d = update(m, AvanzarHora)
         m.hora >= 8 or d.maquinas == [r_hora(m, maq) for maq in m.maquinas]
 
 property "una lectura vencida se cuenta como mantenimiento vencido en el encabezado y en el plano"
-    for all r: Recorrido, edad: Float between 0 and 10, horas: Float between 0 and 500
+    for all r: Path, edad: Float between 0 and 10, horas: Float between 0 and 500
         m = envejecer(correr(mundo_inicial(), r), edad, horas)
         junto(texts_in(encabezado(m)), text(length([maq for maq in m.maquinas if r_vencida(maq)])), "mant. vencidos") and
         [maq for maq in m.maquinas if any([contains(t, "VENCIDO") for t in texts_in(tarjeta_de(m, maq))]) != r_vencida(maq)] == []
 
 property "el panel avisa la lectura vencida justo cuando pasa de la vigencia, con sus días"
-    for all r: Recorrido, edad: Float between 0 and 10, horas: Float between 0 and 500 when edad == floor(edad)
+    for all r: Path, edad: Float between 0 and 10, horas: Float between 0 and 500 when edad == floor(edad)
         m = envejecer(correr(mundo_inicial(), r), edad, horas)
         [maq for maq in m.maquinas if any([contains(t, "Lectura del contador") for t in panel_de(m, maq.clave)]) != (edad > 3) or (edad > 3 and not any([contains(t, "hace " ++ text(edad) ++ " días") for t in panel_de(m, maq.clave)]))] == []
 
 property "la fecha de la lectura solo cambia al terminar un mantenimiento, y queda en hoy"
-    for all r: Recorrido, e: Evento, edad: Float between 0 and 10, horas: Float between 0 and 500
+    for all r: Path, e: Evento, edad: Float between 0 and 10, horas: Float between 0 and 500
         m = envejecer(correr(mundo_inicial(), r), edad, horas)
         d = update(m, e)
         e == Reiniciar or [x for maq in m.maquinas for x in d.maquinas if maq.clave == x.clave and maq.leido != x.leido and not (e == Hacer(maq.clave, Terminar) and r_mantto(maq.estado) and x.leido == HOY)] == []
 
 property "la hora del turno solo avanza, de una en una; solo reiniciar la regresa a 0"
-    for all r: Recorrido, e: Evento
+    for all r: Path, e: Evento
         m = correr(mundo_inicial(), r)
         d = update(m, e)
         (e == Reiniciar and d.hora == 0) or d.hora == m.hora or (e == AvanzarHora and d.hora == m.hora + 1)
 
 property "el renglón de la hora en la bitácora dice los rines terminados y el scrap que salieron en esa hora"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         d = update(m, AvanzarHora)
         mas_buenos = sum([maq.buenos for maq in d.maquinas if maq.op == "OP50"]) - sum([maq.buenos for maq in m.maquinas if maq.op == "OP50"])
@@ -4185,7 +4185,7 @@ function f_leida_hace(v_maq, v_edad, v_horas) {
   try { __r = ({clave: v_maq.clave, linea: v_maq.linea, op: v_maq.op, nombre: v_maq.nombre, ciclo_ideal: v_maq.ciclo_ideal, ciclo_real: v_maq.ciclo_real, scrap_cada: v_maq.scrap_cada, husillo: v_horas, leido: (C_HOY - v_edad), limite: v_maq.limite, estado: v_maq.estado, buenos: v_maq.buenos, scrap: v_maq.scrap, min_corriendo: v_maq.min_corriendo, min_detenida: v_maq.min_detenida}); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { r_primer_motivo: f_r_primer_motivo, encabezado: f_encabezado, bitacora: f_bitacora, r_color: f_r_color, producir: f_producir, r_otras: f_r_otras, rendimiento: f_rendimiento, registrar: f_registrar, r_pasa_limite: f_r_pasa_limite, r_texto_estado: f_r_texto_estado, avisos: f_avisos, r_vencida: f_r_vencida, leyenda: f_leyenda, scrap_de_hora: f_scrap_de_hora, correr: f_correr, r_lectura_vigente: f_r_lectura_vigente, texto_rechazo: f_texto_rechazo, colores_caja: f_colores_caja, oee_planta: f_oee_planta, avanzar: f_avanzar, envejecer: f_envejecer, r_por_ciento: f_r_por_ciento, sin_cambio: f_sin_cambio, producidos: f_producidos, plano: f_plano, pct_turno: f_pct_turno, tarjeta_de: f_tarjeta_de, r_mantto: f_r_mantto, maquina: f_maquina, r_hora: f_r_hora, mundo_inicial: f_mundo_inicial, r_cal: f_r_cal, leida_hace: f_leida_hace, fondo_estado: f_fondo_estado, indicador: f_indicador, junto: f_junto, detalle_estado: f_detalle_estado, nombre_motivo: f_nombre_motivo, minutos_turno: f_minutos_turno, nombre_corto: f_nombre_corto, actualizar: f_actualizar, dato: f_dato, nombre_mantto: f_nombre_mantto, botones_accion: f_botones_accion, r_estado_al_empezar: f_r_estado_al_empezar, mandar: f_mandar, rechazar: f_rechazar, r_maq: f_r_maq, vencida: f_vencida, r_corre: f_r_corre, r_rend: f_r_rend, r_disp: f_r_disp, panel: f_panel, panel_de: f_panel_de, linea: f_linea, hacer: f_hacer, flecha: f_flecha, estado_corto: f_estado_corto, r_oee: f_r_oee, r_parada: f_r_parada, tarjeta: f_tarjeta, boton: f_boton, ficha: f_ficha, reemplazar: f_reemplazar, renglon: f_renglon, color_estado: f_color_estado, calidad: f_calidad, r_horas: f_r_horas, dibujar: f_dibujar, terminados: f_terminados, estado_largo: f_estado_largo, con_falla: f_con_falla, mandos: f_mandos, oee: f_oee, rines_por_hora: f_rines_por_hora, disponibilidad: f_disponibilidad, rechazado: f_rechazado, fallas_de: f_fallas_de, maquinas_con: f_maquinas_con, pct: f_pct, constantes: { BITACORA_Y: C_BITACORA_Y, ROJO_SUAVE: C_ROJO_SUAVE, VIGENCIA_LECTURA: C_VIGENCIA_LECTURA, OSCURO: C_OSCURO, HOY: C_HOY, ACENTO: C_ACENTO, PANEL_X: C_PANEL_X, PANEL_ANCHO: C_PANEL_ANCHO, ALTO: C_ALTO, MAQ_ANCHO: C_MAQ_ANCHO, BLANCO: C_BLANCO, AZUL_SUAVE: C_AZUL_SUAVE, HORAS_TURNO: C_HORAS_TURNO, MAX_BITACORA: C_MAX_BITACORA, MAQ_PASO: C_MAQ_PASO, LINEA_A_Y: C_LINEA_A_Y, ANCHO: C_ANCHO, PLANO_X: C_PLANO_X, MAQ_X: C_MAQ_X, MAQ_ALTO: C_MAQ_ALTO, GRIS: C_GRIS, FONDO: C_FONDO, VERDE: C_VERDE, TINTA: C_TINTA, BOTON: C_BOTON, AZUL: C_AZUL, VERDE_SUAVE: C_VERDE_SUAVE, LINEA_B_Y: C_LINEA_B_Y, GRIS_CLARO: C_GRIS_CLARO, UNA_HORA: C_UNA_HORA, PLANO_ANCHO: C_PLANO_ANCHO, ROJO: C_ROJO, PLANO_Y: C_PLANO_Y, PLANO_ALTO: C_PLANO_ALTO }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
+const Xyn = { rechazado: f_rechazado, sin_cambio: f_sin_cambio, nombre_mantto: f_nombre_mantto, panel: f_panel, mandar: f_mandar, avanzar: f_avanzar, r_estado_al_empezar: f_r_estado_al_empezar, calidad: f_calidad, color_estado: f_color_estado, oee_planta: f_oee_planta, ficha: f_ficha, detalle_estado: f_detalle_estado, terminados: f_terminados, hacer: f_hacer, plano: f_plano, r_texto_estado: f_r_texto_estado, maquinas_con: f_maquinas_con, correr: f_correr, rendimiento: f_rendimiento, indicador: f_indicador, botones_accion: f_botones_accion, actualizar: f_actualizar, mundo_inicial: f_mundo_inicial, nombre_corto: f_nombre_corto, fallas_de: f_fallas_de, linea: f_linea, avisos: f_avisos, r_oee: f_r_oee, scrap_de_hora: f_scrap_de_hora, producidos: f_producidos, encabezado: f_encabezado, boton: f_boton, mandos: f_mandos, r_por_ciento: f_r_por_ciento, r_corre: f_r_corre, r_rend: f_r_rend, registrar: f_registrar, flecha: f_flecha, con_falla: f_con_falla, rechazar: f_rechazar, vencida: f_vencida, pct_turno: f_pct_turno, oee: f_oee, r_lectura_vigente: f_r_lectura_vigente, disponibilidad: f_disponibilidad, r_maq: f_r_maq, tarjeta_de: f_tarjeta_de, dato: f_dato, reemplazar: f_reemplazar, r_otras: f_r_otras, minutos_turno: f_minutos_turno, leyenda: f_leyenda, maquina: f_maquina, r_hora: f_r_hora, fondo_estado: f_fondo_estado, r_disp: f_r_disp, r_mantto: f_r_mantto, r_pasa_limite: f_r_pasa_limite, pct: f_pct, colores_caja: f_colores_caja, estado_largo: f_estado_largo, panel_de: f_panel_de, dibujar: f_dibujar, r_vencida: f_r_vencida, estado_corto: f_estado_corto, r_color: f_r_color, leida_hace: f_leida_hace, r_parada: f_r_parada, tarjeta: f_tarjeta, r_cal: f_r_cal, junto: f_junto, renglon: f_renglon, envejecer: f_envejecer, rines_por_hora: f_rines_por_hora, texto_rechazo: f_texto_rechazo, nombre_motivo: f_nombre_motivo, r_horas: f_r_horas, producir: f_producir, r_primer_motivo: f_r_primer_motivo, bitacora: f_bitacora, constantes: { VIGENCIA_LECTURA: C_VIGENCIA_LECTURA, ANCHO: C_ANCHO, BOTON: C_BOTON, MAX_BITACORA: C_MAX_BITACORA, PANEL_X: C_PANEL_X, AZUL: C_AZUL, BITACORA_Y: C_BITACORA_Y, PANEL_ANCHO: C_PANEL_ANCHO, PLANO_ANCHO: C_PLANO_ANCHO, UNA_HORA: C_UNA_HORA, ACENTO: C_ACENTO, OSCURO: C_OSCURO, GRIS_CLARO: C_GRIS_CLARO, LINEA_B_Y: C_LINEA_B_Y, ALTO: C_ALTO, MAQ_ALTO: C_MAQ_ALTO, FONDO: C_FONDO, ROJO_SUAVE: C_ROJO_SUAVE, VERDE: C_VERDE, AZUL_SUAVE: C_AZUL_SUAVE, PLANO_X: C_PLANO_X, MAQ_X: C_MAQ_X, PLANO_ALTO: C_PLANO_ALTO, HOY: C_HOY, BLANCO: C_BLANCO, PLANO_Y: C_PLANO_Y, LINEA_A_Y: C_LINEA_A_Y, MAQ_PASO: C_MAQ_PASO, MAQ_ANCHO: C_MAQ_ANCHO, HORAS_TURNO: C_HORAS_TURNO, ROJO: C_ROJO, GRIS: C_GRIS, VERDE_SUAVE: C_VERDE_SUAVE, TINTA: C_TINTA }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
 <script id="fuenteHo" type="text/plain">// Anfitrión genérico para módulos de Xyn con interfaz. No sabe nada de embarques:
 // pinta las figuras que devuelve dibujar, entrega como evento el valor que lleva la Zona donde se hizo clic
 // y guarda el modelo en el navegador para que los cambios sobrevivan a una recarga.
@@ -4690,7 +4690,7 @@ function f_leida_hace(v_maq, v_edad, v_horas) {
   try { __r = ({clave: v_maq.clave, linea: v_maq.linea, op: v_maq.op, nombre: v_maq.nombre, ciclo_ideal: v_maq.ciclo_ideal, ciclo_real: v_maq.ciclo_real, scrap_cada: v_maq.scrap_cada, husillo: v_horas, leido: (C_HOY - v_edad), limite: v_maq.limite, estado: v_maq.estado, buenos: v_maq.buenos, scrap: v_maq.scrap, min_corriendo: v_maq.min_corriendo, min_detenida: v_maq.min_detenida}); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { r_primer_motivo: f_r_primer_motivo, encabezado: f_encabezado, bitacora: f_bitacora, r_color: f_r_color, producir: f_producir, r_otras: f_r_otras, rendimiento: f_rendimiento, registrar: f_registrar, r_pasa_limite: f_r_pasa_limite, r_texto_estado: f_r_texto_estado, avisos: f_avisos, r_vencida: f_r_vencida, leyenda: f_leyenda, scrap_de_hora: f_scrap_de_hora, correr: f_correr, r_lectura_vigente: f_r_lectura_vigente, texto_rechazo: f_texto_rechazo, colores_caja: f_colores_caja, oee_planta: f_oee_planta, avanzar: f_avanzar, envejecer: f_envejecer, r_por_ciento: f_r_por_ciento, sin_cambio: f_sin_cambio, producidos: f_producidos, plano: f_plano, pct_turno: f_pct_turno, tarjeta_de: f_tarjeta_de, r_mantto: f_r_mantto, maquina: f_maquina, r_hora: f_r_hora, mundo_inicial: f_mundo_inicial, r_cal: f_r_cal, leida_hace: f_leida_hace, fondo_estado: f_fondo_estado, indicador: f_indicador, junto: f_junto, detalle_estado: f_detalle_estado, nombre_motivo: f_nombre_motivo, minutos_turno: f_minutos_turno, nombre_corto: f_nombre_corto, actualizar: f_actualizar, dato: f_dato, nombre_mantto: f_nombre_mantto, botones_accion: f_botones_accion, r_estado_al_empezar: f_r_estado_al_empezar, mandar: f_mandar, rechazar: f_rechazar, r_maq: f_r_maq, vencida: f_vencida, r_corre: f_r_corre, r_rend: f_r_rend, r_disp: f_r_disp, panel: f_panel, panel_de: f_panel_de, linea: f_linea, hacer: f_hacer, flecha: f_flecha, estado_corto: f_estado_corto, r_oee: f_r_oee, r_parada: f_r_parada, tarjeta: f_tarjeta, boton: f_boton, ficha: f_ficha, reemplazar: f_reemplazar, renglon: f_renglon, color_estado: f_color_estado, calidad: f_calidad, r_horas: f_r_horas, dibujar: f_dibujar, terminados: f_terminados, estado_largo: f_estado_largo, con_falla: f_con_falla, mandos: f_mandos, oee: f_oee, rines_por_hora: f_rines_por_hora, disponibilidad: f_disponibilidad, rechazado: f_rechazado, fallas_de: f_fallas_de, maquinas_con: f_maquinas_con, pct: f_pct, constantes: { BITACORA_Y: C_BITACORA_Y, ROJO_SUAVE: C_ROJO_SUAVE, VIGENCIA_LECTURA: C_VIGENCIA_LECTURA, OSCURO: C_OSCURO, HOY: C_HOY, ACENTO: C_ACENTO, PANEL_X: C_PANEL_X, PANEL_ANCHO: C_PANEL_ANCHO, ALTO: C_ALTO, MAQ_ANCHO: C_MAQ_ANCHO, BLANCO: C_BLANCO, AZUL_SUAVE: C_AZUL_SUAVE, HORAS_TURNO: C_HORAS_TURNO, MAX_BITACORA: C_MAX_BITACORA, MAQ_PASO: C_MAQ_PASO, LINEA_A_Y: C_LINEA_A_Y, ANCHO: C_ANCHO, PLANO_X: C_PLANO_X, MAQ_X: C_MAQ_X, MAQ_ALTO: C_MAQ_ALTO, GRIS: C_GRIS, FONDO: C_FONDO, VERDE: C_VERDE, TINTA: C_TINTA, BOTON: C_BOTON, AZUL: C_AZUL, VERDE_SUAVE: C_VERDE_SUAVE, LINEA_B_Y: C_LINEA_B_Y, GRIS_CLARO: C_GRIS_CLARO, UNA_HORA: C_UNA_HORA, PLANO_ANCHO: C_PLANO_ANCHO, ROJO: C_ROJO, PLANO_Y: C_PLANO_Y, PLANO_ALTO: C_PLANO_ALTO }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
+const Xyn = { rechazado: f_rechazado, sin_cambio: f_sin_cambio, nombre_mantto: f_nombre_mantto, panel: f_panel, mandar: f_mandar, avanzar: f_avanzar, r_estado_al_empezar: f_r_estado_al_empezar, calidad: f_calidad, color_estado: f_color_estado, oee_planta: f_oee_planta, ficha: f_ficha, detalle_estado: f_detalle_estado, terminados: f_terminados, hacer: f_hacer, plano: f_plano, r_texto_estado: f_r_texto_estado, maquinas_con: f_maquinas_con, correr: f_correr, rendimiento: f_rendimiento, indicador: f_indicador, botones_accion: f_botones_accion, actualizar: f_actualizar, mundo_inicial: f_mundo_inicial, nombre_corto: f_nombre_corto, fallas_de: f_fallas_de, linea: f_linea, avisos: f_avisos, r_oee: f_r_oee, scrap_de_hora: f_scrap_de_hora, producidos: f_producidos, encabezado: f_encabezado, boton: f_boton, mandos: f_mandos, r_por_ciento: f_r_por_ciento, r_corre: f_r_corre, r_rend: f_r_rend, registrar: f_registrar, flecha: f_flecha, con_falla: f_con_falla, rechazar: f_rechazar, vencida: f_vencida, pct_turno: f_pct_turno, oee: f_oee, r_lectura_vigente: f_r_lectura_vigente, disponibilidad: f_disponibilidad, r_maq: f_r_maq, tarjeta_de: f_tarjeta_de, dato: f_dato, reemplazar: f_reemplazar, r_otras: f_r_otras, minutos_turno: f_minutos_turno, leyenda: f_leyenda, maquina: f_maquina, r_hora: f_r_hora, fondo_estado: f_fondo_estado, r_disp: f_r_disp, r_mantto: f_r_mantto, r_pasa_limite: f_r_pasa_limite, pct: f_pct, colores_caja: f_colores_caja, estado_largo: f_estado_largo, panel_de: f_panel_de, dibujar: f_dibujar, r_vencida: f_r_vencida, estado_corto: f_estado_corto, r_color: f_r_color, leida_hace: f_leida_hace, r_parada: f_r_parada, tarjeta: f_tarjeta, r_cal: f_r_cal, junto: f_junto, renglon: f_renglon, envejecer: f_envejecer, rines_por_hora: f_rines_por_hora, texto_rechazo: f_texto_rechazo, nombre_motivo: f_nombre_motivo, r_horas: f_r_horas, producir: f_producir, r_primer_motivo: f_r_primer_motivo, bitacora: f_bitacora, constantes: { VIGENCIA_LECTURA: C_VIGENCIA_LECTURA, ANCHO: C_ANCHO, BOTON: C_BOTON, MAX_BITACORA: C_MAX_BITACORA, PANEL_X: C_PANEL_X, AZUL: C_AZUL, BITACORA_Y: C_BITACORA_Y, PANEL_ANCHO: C_PANEL_ANCHO, PLANO_ANCHO: C_PLANO_ANCHO, UNA_HORA: C_UNA_HORA, ACENTO: C_ACENTO, OSCURO: C_OSCURO, GRIS_CLARO: C_GRIS_CLARO, LINEA_B_Y: C_LINEA_B_Y, ALTO: C_ALTO, MAQ_ALTO: C_MAQ_ALTO, FONDO: C_FONDO, ROJO_SUAVE: C_ROJO_SUAVE, VERDE: C_VERDE, AZUL_SUAVE: C_AZUL_SUAVE, PLANO_X: C_PLANO_X, MAQ_X: C_MAQ_X, PLANO_ALTO: C_PLANO_ALTO, HOY: C_HOY, BLANCO: C_BLANCO, PLANO_Y: C_PLANO_Y, LINEA_A_Y: C_LINEA_A_Y, MAQ_PASO: C_MAQ_PASO, MAQ_ANCHO: C_MAQ_ANCHO, HORAS_TURNO: C_HORAS_TURNO, ROJO: C_ROJO, GRIS: C_GRIS, VERDE_SUAVE: C_VERDE_SUAVE, TINTA: C_TINTA }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
 </script>
 <script>
 {

@@ -82,7 +82,7 @@ Propiedades: casos al azar, recorridos y encogimiento.
 
 - **Recibe:** de `lexico`: `ContratoRoto`, `FALTA`, `XynError`; de `tipos`: `nombre_tipo`; de `interprete`: `Ctor`, `Interprete`, `Res`, `fmt`
 - **Entrega a otras etapas:** nada.
-- **Al paquete:** `Generador`, `buscar`, `encoger`, `encoger_recorrido_roto`, `fmt_tipado`, `pasa`, `probar_propiedades`
+- **Al paquete:** `Generador`, `buscar`, `encoger`, `encoger_recorrido_roto`, `fmt_tipado`, `motivo_de`, `pasa`, `probar_propiedades`
 
 ## herramientas
 

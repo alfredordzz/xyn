@@ -1776,12 +1776,12 @@ eigenschaft "urgente a mano: A-06 tiene 1 cont y gasta 2 por hora, se acaba ante
         jede([estado(m, x) ist Reponer für x in o_ub(m, "A-05")])
 
 eigenschaft "se pide justo lo que falta para el máximo, redondeado hacia abajo y nunca menos de 1"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         jede([o_q(estado(m, x)) == o_pedido(m, x) für x in m.ubicaciones wenn pide(estado(m, x))])
 
 eigenschaft "lo pedido cabe: lo proyectado más lo pedido no pasa del máximo, y uno más sí pasaría"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         jede(abflachen([
             [q >= 1 cont und q == abrunden(q) und (q == 1 cont oder max(0 cont, p) + q <= x.maximo) und max(0 cont, p) + q + 1 cont > x.maximo
@@ -1789,7 +1789,7 @@ eigenschaft "lo pedido cabe: lo proyectado más lo pedido no pasa del máximo, y
             für x in m.ubicaciones]))
 
 eigenschaft "un conteo de hace más de 2 horas no se usa para pedir: la ubicación pide recontar"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         jede([estado(m, x) ist Recontar | SinDato und o_q(estado(m, x)) == []
                für x in m.ubicaciones wenn m.hora - x.contado > 2])
@@ -1802,7 +1802,7 @@ eigenschaft "A-04, contada en la hora -2, vence en la hora 1 y pide recontar sin
         o_n(m1, "No se pide: recontar") == 1
 
 eigenschaft "una parte sin dato de pz por contenedor no tiene reposición y la pantalla lo dice"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         sin_dato = [x für x in m.ubicaciones wenn x.pzc ist Fehlt]
         jede([estado(m, x) ist SinDato und o_q(estado(m, x)) == [] für x in sin_dato]) und
@@ -1814,45 +1814,45 @@ eigenschaft "en los datos iniciales hay una parte nueva sin dato de pz por conte
     [x.clave für x in m.ubicaciones wenn x.pzc ist Fehlt] == ["A-07"]
 
 eigenschaft "el reloj solo avanza, salvo con Deshacer o Reiniciar"
-    für alle r: Recorrido, e: Evento
+    für alle r: Klickweg, e: Evento
         m = correr(mundo_inicial(), r)
         d = aktualisieren(m, e)
         e ist Deshacer | Reiniciar oder d.hora >= m.hora
 
 eigenschaft "Avanzar hora suma una hora hasta la 8 y ahí se detiene"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         d = aktualisieren(m, Avanzar)
         (m.hora < 8 und d.hora == m.hora + 1) oder (m.hora >= 8 und d.hora == m.hora)
 
 eigenschaft "la hora siempre está entre 0 y 8"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         m.hora >= 0 und m.hora <= 8
 
 eigenschaft "solo Contar y Surtir renuevan un conteo"
-    für alle r: Recorrido, e: Evento
+    für alle r: Klickweg, e: Evento
         m = correr(mundo_inicial(), r)
         d = aktualisieren(m, e)
         e ist Contar | Surtir | Deshacer | Reiniciar oder
             ([x.contado für x in d.ubicaciones] == [x.contado für x in m.ubicaciones] und o_llenos(d) == o_llenos(m))
 
 eigenschaft "Contar y Surtir solo renuevan el conteo de la ubicación seleccionada"
-    für alle r: Recorrido, contar: Wahrheit
+    für alle r: Klickweg, contar: Wahrheit
         m = correr(mundo_inicial(), r)
         d = aktualisieren(m, wenn contar dann Contar sonst Surtir)
         cambiadas = [a.clave für a, b in m.ubicaciones, d.ubicaciones wenn a.contado != b.contado oder a.llenos obwohl abgelaufen != b.llenos obwohl abgelaufen]
         jede([m.sel == Elegida(c) für c in cambiadas]) und länge(cambiadas) <= 1
 
 eigenschaft "solo Recalcular renueva el consumo"
-    für alle r: Recorrido, e: Evento
+    für alle r: Klickweg, e: Evento
         m = correr(mundo_inicial(), r)
         d = aktualisieren(m, e)
         e ist Recalcular | Deshacer | Reiniciar oder
             ([x.calculado für x in d.ubicaciones] == [x.calculado für x in m.ubicaciones] und o_consumos(d) == o_consumos(m))
 
 eigenschaft "Recalcular no toca los conteos ni lo que viene en camino"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         d = aktualisieren(m, Recalcular)
         o_llenos(d) == o_llenos(m) und [x.contado für x in d.ubicaciones] == [x.contado für x in m.ubicaciones] und
@@ -1863,21 +1863,21 @@ eigenschaft "Recalcular en la hora 4 usa el plan nuevo: A-01 consume 12 x 15 = 1
     [x.consumo obwohl abgelaufen für x in o_ub(d, "A-01")] == [180 pz/h] und [x.calculado für x in o_ub(d, "A-01")] == [4]
 
 eigenschaft "ningún evento inventa ni borra el dato de pz por contenedor"
-    für alle r: Recorrido, e: Evento
+    für alle r: Klickweg, e: Evento
         m = correr(mundo_inicial(), r)
         d = aktualisieren(m, e)
         [x.pzc ist Fehlt für x in d.ubicaciones] == [x.pzc ist Fehlt für x in m.ubicaciones] und
             [o_pzc(x) für x in d.ubicaciones] == [o_pzc(x) für x in m.ubicaciones]
 
 eigenschaft "la pantalla dice en cada tarjeta el estado que se calcula a mano"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         jede([nombre_estado(estado(m, x)) == o_estado(m, x) für x in m.ubicaciones]) und
             jede([o_n(m, nombre) == länge([x für x in m.ubicaciones wenn o_estado(m, x) == nombre])
                    für nombre in ["En orden", "Reponer", "URGENTE", "Recontar", "Sin dato"]])
 
 eigenschaft "la pantalla pide en cada tarjeta lo que se calcula a mano"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         jede(abflachen([[o_n(m, "Pedir " ++ text(q) ++ " cont") >= 1 für q in o_pedido(m, x)]
                        für x in m.ubicaciones wenn o_estado(m, x) == "Reponer" oder o_estado(m, x) == "URGENTE"])) und
@@ -1885,7 +1885,7 @@ eigenschaft "la pantalla pide en cada tarjeta lo que se calcula a mano"
                 länge([x für x in m.ubicaciones wenn o_estado(m, x) == "Reponer" oder o_estado(m, x) == "URGENTE"])
 
 eigenschaft "el encabezado muestra la hora y cuenta bien cuántas reponer, urgentes, recontar y sin dato"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         cuenta_de = [länge([x für x in m.ubicaciones wenn o_estado(m, x) == nombre])
                      für nombre in ["Reponer", "URGENTE", "Recontar", "Sin dato"]]
@@ -1898,7 +1898,7 @@ eigenschaft "el encabezado de la hora 0, a mano: 2 por reponer, 1 urgente, 0 rec
     o_n(mundo_inicial(), "Reponer: 2 · Urgentes: 1 · Recontar: 0 · Sin dato: 1") == 1
 
 eigenschaft "todo lo que se puede hacer está en la pantalla"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         zs = zonen_in(zeichnen(m))
         jede([länge([z für z in zs wenn z == ev]) >= 1
@@ -1906,7 +1906,7 @@ eigenschaft "todo lo que se puede hacer está en la pantalla"
             jede([länge([z für z in zs wenn z == Seleccionar(x.clave)]) == 1 für x in m.ubicaciones])
 
 eigenschaft "Contar guarda los contenedores llenos que hay en el anaquel, medidos ahora"
-    für alle r: Recorrido, c: Text
+    für alle r: Klickweg, c: Text
         m = correr(mundo_inicial(), [Seleccionar(c)] ++ r)
         d = aktualisieren(m, Contar)
         jede([x.contado == d.hora und x.llenos obwohl abgelaufen <= x.real.pz / x.real.pzc und
@@ -1929,20 +1929,20 @@ eigenschaft "con el consumo bien estimado, Surtir lleva lo que pide (hora 0: A-0
         [x.contado für x in o_ub(a, "A-03")] == [0]
 
 eigenschaft "Surtir no toca una ubicación que no pide"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         d = aktualisieren(m, Surtir)
         irgendeine([pide(estado(m, x)) und m.sel == Elegida(x.clave) für x in m.ubicaciones]) oder
             (d.ubicaciones == m.ubicaciones und d.hora == m.hora)
 
 eigenschaft "después de Contar, la ubicación ya no pide recontar"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         d = aktualisieren(m, Contar)
         jede([nicht (estado(d, x) ist Recontar) für x in d.ubicaciones wenn m.sel == Elegida(x.clave)])
 
 eigenschaft "Deshacer regresa al mundo de antes de cualquier evento que guardó una foto"
-    für alle r: Recorrido, e: Evento
+    für alle r: Klickweg, e: Evento
         m = correr(mundo_inicial(), r)
         d = aktualisieren(m, e)
         de = aktualisieren(d, Deshacer)
@@ -1950,17 +1950,17 @@ eigenschaft "Deshacer regresa al mundo de antes de cualquier evento que guardó 
             (de.hora == m.hora und de.ubicaciones == m.ubicaciones und de.historial == m.historial)
 
 eigenschaft "Reiniciar vuelve al inicio del turno"
-    für alle r: Recorrido
+    für alle r: Klickweg
         aktualisieren(correr(mundo_inicial(), r), Reiniciar) == mundo_inicial()
 
 eigenschaft "Seleccionar no cambia los datos ni la hora"
-    für alle r: Recorrido, c: Text
+    für alle r: Klickweg, c: Text
         m = correr(mundo_inicial(), r)
         d = aktualisieren(m, Seleccionar(c))
         d.ubicaciones == m.ubicaciones und d.hora == m.hora und d.historial == m.historial
 
 eigenschaft "el anaquel nunca queda en negativo"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         jede([x.real.pz >= 0 pz und x.real.por_llegar >= 0 cont für x in m.ubicaciones])
 
@@ -1994,13 +1994,13 @@ fn o_ahora(m: Mundo, ub: Ubicacion) -> Liste[Gleitkomma cont abgelaufen nach con
             [n + ub.en_camino - c * (m.hora - ub.contado) / k]
 
 eigenschaft "la tarjeta muestra los proyectados que se calculan a mano, con un decimal"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         jede(abflachen([[o_n(m, "Proyectados " ++ text(runde(p, 1)) ++ " cont") >= 1 für p in o_ahora(m, x)]
                        für x in m.ubicaciones wenn o_estado(m, x) == "En orden" oder o_estado(m, x) == "Reponer" oder o_estado(m, x) == "URGENTE"]))
 
 eigenschaft "Surtir nunca deja la ubicación arriba de su máximo, ni en el anaquel ni en el sistema"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         d = aktualisieren(m, Surtir)
         jede([x.real.pz / x.real.pzc + x.real.por_llegar <= x.maximo und
@@ -2036,7 +2036,7 @@ fn o_detalle(m: Mundo, x: Ubicacion) -> Liste[Text]
     [conteo] ++ [o_resultado(nombre, p, q) für p, q in o_ahora(m, x), o_pedido(m, x) wenn calcula]
 
 eigenschaft "el detalle de cada ubicación dice el mismo conteo, su hora, si venció, y lo mismo que la tarjeta"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         jede(abflachen([
             [o_n(aktualisieren(m, Seleccionar(x.clave)), t) == 1 für t in o_detalle(m, x)]
@@ -2047,14 +2047,14 @@ eigenschaft "Recalcular usa el plan de la hora de ahora, en cualquier hora: A-01
         [[240 pz/h], [240 pz/h], [240 pz/h], [240 pz/h], [180 pz/h], [180 pz/h], [180 pz/h], [180 pz/h], [180 pz/h]]
 
 eigenschaft "solo Contar y Surtir cambian lo que viene en camino"
-    für alle r: Recorrido, e: Evento
+    für alle r: Klickweg, e: Evento
         m = correr(mundo_inicial(), r)
         d = aktualisieren(m, e)
         e ist Contar | Surtir | Deshacer | Reiniciar oder
             [x.en_camino für x in d.ubicaciones] == [x.en_camino für x in m.ubicaciones]
 
 eigenschaft "la barra llena lo proyectado, no lo que se pide"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         jede(abflachen([
             [länge(nivel(estado(m, x))) == 1 und betrag(summe(nivel(estado(m, x))) - p) < 0.001 cont für p in o_ahora(m, x)]
@@ -2086,7 +2086,7 @@ eigenschaft "la línea de reorden está a la altura del punto de reorden, medida
         jede([länge(o_lineas(barra(x, estado(m, x), 0, 0))) == 1 für x in m.ubicaciones])
 
 eigenschaft "el aviso de Surtir dice los contenedores que de verdad llegaron al anaquel"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         d = aktualisieren(m, Surtir)
         jede([d.aviso == "Surtiste " ++ y.clave ++ ": llegaron " ++ text((x.real.pz - y.real.pz) / x.real.pzc) ++ " cont"
@@ -2096,7 +2096,7 @@ eigenschaft "una ubicación casi llena pide 1, nunca 0: a mano con el máximo de
     jede([a_pedir(x, x.maximo - 0.5 cont) == 1 cont und a_pedir(x, x.maximo) == 1 cont für x in mundo_inicial().ubicaciones])
 
 eigenschaft "Surtir deja el conteo con la hora de ahora: lo surtido cuenta como conteo nuevo"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         d = aktualisieren(m, Surtir)
         jede([x.contado == d.hora für x, y in d.ubicaciones, m.ubicaciones wenn x.real.pz != y.real.pz])
@@ -2783,12 +2783,12 @@ property "urgente a mano: A-06 tiene 1 cont y gasta 2 por hora, se acaba antes d
         every([estado(m, x) is Reponer for x in o_ub(m, "A-05")])
 
 property "se pide justo lo que falta para el máximo, redondeado hacia abajo y nunca menos de 1"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         every([o_q(estado(m, x)) == o_pedido(m, x) for x in m.ubicaciones if pide(estado(m, x))])
 
 property "lo pedido cabe: lo proyectado más lo pedido no pasa del máximo, y uno más sí pasaría"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         every(flatten([
             [q >= 1 cont and q == floor(q) and (q == 1 cont or max(0 cont, p) + q <= x.maximo) and max(0 cont, p) + q + 1 cont > x.maximo
@@ -2796,7 +2796,7 @@ property "lo pedido cabe: lo proyectado más lo pedido no pasa del máximo, y un
             for x in m.ubicaciones]))
 
 property "un conteo de hace más de 2 horas no se usa para pedir: la ubicación pide recontar"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         every([estado(m, x) is Recontar | SinDato and o_q(estado(m, x)) == []
                for x in m.ubicaciones if m.hora - x.contado > 2])
@@ -2809,7 +2809,7 @@ property "A-04, contada en la hora -2, vence en la hora 1 y pide recontar sin pe
         o_n(m1, "No se pide: recontar") == 1
 
 property "una parte sin dato de pz por contenedor no tiene reposición y la pantalla lo dice"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         sin_dato = [x for x in m.ubicaciones if x.pzc is Missing]
         every([estado(m, x) is SinDato and o_q(estado(m, x)) == [] for x in sin_dato]) and
@@ -2821,45 +2821,45 @@ property "en los datos iniciales hay una parte nueva sin dato de pz por contened
     [x.clave for x in m.ubicaciones if x.pzc is Missing] == ["A-07"]
 
 property "el reloj solo avanza, salvo con Deshacer o Reiniciar"
-    for all r: Recorrido, e: Evento
+    for all r: Path, e: Evento
         m = correr(mundo_inicial(), r)
         d = update(m, e)
         e is Deshacer | Reiniciar or d.hora >= m.hora
 
 property "Avanzar hora suma una hora hasta la 8 y ahí se detiene"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         d = update(m, Avanzar)
         (m.hora < 8 and d.hora == m.hora + 1) or (m.hora >= 8 and d.hora == m.hora)
 
 property "la hora siempre está entre 0 y 8"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         m.hora >= 0 and m.hora <= 8
 
 property "solo Contar y Surtir renuevan un conteo"
-    for all r: Recorrido, e: Evento
+    for all r: Path, e: Evento
         m = correr(mundo_inicial(), r)
         d = update(m, e)
         e is Contar | Surtir | Deshacer | Reiniciar or
             ([x.contado for x in d.ubicaciones] == [x.contado for x in m.ubicaciones] and o_llenos(d) == o_llenos(m))
 
 property "Contar y Surtir solo renuevan el conteo de la ubicación seleccionada"
-    for all r: Recorrido, contar: Bool
+    for all r: Path, contar: Bool
         m = correr(mundo_inicial(), r)
         d = update(m, if contar then Contar else Surtir)
         cambiadas = [a.clave for a, b in m.ubicaciones, d.ubicaciones if a.contado != b.contado or a.llenos though expired != b.llenos though expired]
         every([m.sel == Elegida(c) for c in cambiadas]) and length(cambiadas) <= 1
 
 property "solo Recalcular renueva el consumo"
-    for all r: Recorrido, e: Evento
+    for all r: Path, e: Evento
         m = correr(mundo_inicial(), r)
         d = update(m, e)
         e is Recalcular | Deshacer | Reiniciar or
             ([x.calculado for x in d.ubicaciones] == [x.calculado for x in m.ubicaciones] and o_consumos(d) == o_consumos(m))
 
 property "Recalcular no toca los conteos ni lo que viene en camino"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         d = update(m, Recalcular)
         o_llenos(d) == o_llenos(m) and [x.contado for x in d.ubicaciones] == [x.contado for x in m.ubicaciones] and
@@ -2870,21 +2870,21 @@ property "Recalcular en la hora 4 usa el plan nuevo: A-01 consume 12 x 15 = 180 
     [x.consumo though expired for x in o_ub(d, "A-01")] == [180 pz/h] and [x.calculado for x in o_ub(d, "A-01")] == [4]
 
 property "ningún evento inventa ni borra el dato de pz por contenedor"
-    for all r: Recorrido, e: Evento
+    for all r: Path, e: Evento
         m = correr(mundo_inicial(), r)
         d = update(m, e)
         [x.pzc is Missing for x in d.ubicaciones] == [x.pzc is Missing for x in m.ubicaciones] and
             [o_pzc(x) for x in d.ubicaciones] == [o_pzc(x) for x in m.ubicaciones]
 
 property "la pantalla dice en cada tarjeta el estado que se calcula a mano"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         every([nombre_estado(estado(m, x)) == o_estado(m, x) for x in m.ubicaciones]) and
             every([o_n(m, nombre) == length([x for x in m.ubicaciones if o_estado(m, x) == nombre])
                    for nombre in ["En orden", "Reponer", "URGENTE", "Recontar", "Sin dato"]])
 
 property "la pantalla pide en cada tarjeta lo que se calcula a mano"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         every(flatten([[o_n(m, "Pedir " ++ text(q) ++ " cont") >= 1 for q in o_pedido(m, x)]
                        for x in m.ubicaciones if o_estado(m, x) == "Reponer" or o_estado(m, x) == "URGENTE"])) and
@@ -2892,7 +2892,7 @@ property "la pantalla pide en cada tarjeta lo que se calcula a mano"
                 length([x for x in m.ubicaciones if o_estado(m, x) == "Reponer" or o_estado(m, x) == "URGENTE"])
 
 property "el encabezado muestra la hora y cuenta bien cuántas reponer, urgentes, recontar y sin dato"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         cuenta_de = [length([x for x in m.ubicaciones if o_estado(m, x) == nombre])
                      for nombre in ["Reponer", "URGENTE", "Recontar", "Sin dato"]]
@@ -2905,7 +2905,7 @@ property "el encabezado de la hora 0, a mano: 2 por reponer, 1 urgente, 0 recont
     o_n(mundo_inicial(), "Reponer: 2 · Urgentes: 1 · Recontar: 0 · Sin dato: 1") == 1
 
 property "todo lo que se puede hacer está en la pantalla"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         zs = zones_in(draw(m))
         every([length([z for z in zs if z == ev]) >= 1
@@ -2913,7 +2913,7 @@ property "todo lo que se puede hacer está en la pantalla"
             every([length([z for z in zs if z == Seleccionar(x.clave)]) == 1 for x in m.ubicaciones])
 
 property "Contar guarda los contenedores llenos que hay en el anaquel, medidos ahora"
-    for all r: Recorrido, c: Text
+    for all r: Path, c: Text
         m = correr(mundo_inicial(), [Seleccionar(c)] ++ r)
         d = update(m, Contar)
         every([x.contado == d.hora and x.llenos though expired <= x.real.pz / x.real.pzc and
@@ -2936,20 +2936,20 @@ property "con el consumo bien estimado, Surtir lleva lo que pide (hora 0: A-03 +
         [x.contado for x in o_ub(a, "A-03")] == [0]
 
 property "Surtir no toca una ubicación que no pide"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         d = update(m, Surtir)
         any([pide(estado(m, x)) and m.sel == Elegida(x.clave) for x in m.ubicaciones]) or
             (d.ubicaciones == m.ubicaciones and d.hora == m.hora)
 
 property "después de Contar, la ubicación ya no pide recontar"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         d = update(m, Contar)
         every([not (estado(d, x) is Recontar) for x in d.ubicaciones if m.sel == Elegida(x.clave)])
 
 property "Deshacer regresa al mundo de antes de cualquier evento que guardó una foto"
-    for all r: Recorrido, e: Evento
+    for all r: Path, e: Evento
         m = correr(mundo_inicial(), r)
         d = update(m, e)
         de = update(d, Deshacer)
@@ -2957,17 +2957,17 @@ property "Deshacer regresa al mundo de antes de cualquier evento que guardó una
             (de.hora == m.hora and de.ubicaciones == m.ubicaciones and de.historial == m.historial)
 
 property "Reiniciar vuelve al inicio del turno"
-    for all r: Recorrido
+    for all r: Path
         update(correr(mundo_inicial(), r), Reiniciar) == mundo_inicial()
 
 property "Seleccionar no cambia los datos ni la hora"
-    for all r: Recorrido, c: Text
+    for all r: Path, c: Text
         m = correr(mundo_inicial(), r)
         d = update(m, Seleccionar(c))
         d.ubicaciones == m.ubicaciones and d.hora == m.hora and d.historial == m.historial
 
 property "el anaquel nunca queda en negativo"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         every([x.real.pz >= 0 pz and x.real.por_llegar >= 0 cont for x in m.ubicaciones])
 
@@ -3001,13 +3001,13 @@ fn o_ahora(m: Mundo, ub: Ubicacion) -> List[Float cont expired by consumo or lle
             [n + ub.en_camino - c * (m.hora - ub.contado) / k]
 
 property "la tarjeta muestra los proyectados que se calculan a mano, con un decimal"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         every(flatten([[o_n(m, "Proyectados " ++ text(round(p, 1)) ++ " cont") >= 1 for p in o_ahora(m, x)]
                        for x in m.ubicaciones if o_estado(m, x) == "En orden" or o_estado(m, x) == "Reponer" or o_estado(m, x) == "URGENTE"]))
 
 property "Surtir nunca deja la ubicación arriba de su máximo, ni en el anaquel ni en el sistema"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         d = update(m, Surtir)
         every([x.real.pz / x.real.pzc + x.real.por_llegar <= x.maximo and
@@ -3043,7 +3043,7 @@ fn o_detalle(m: Mundo, x: Ubicacion) -> List[Text]
     [conteo] ++ [o_resultado(nombre, p, q) for p, q in o_ahora(m, x), o_pedido(m, x) if calcula]
 
 property "el detalle de cada ubicación dice el mismo conteo, su hora, si venció, y lo mismo que la tarjeta"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         every(flatten([
             [o_n(update(m, Seleccionar(x.clave)), t) == 1 for t in o_detalle(m, x)]
@@ -3054,14 +3054,14 @@ property "Recalcular usa el plan de la hora de ahora, en cualquier hora: A-01 co
         [[240 pz/h], [240 pz/h], [240 pz/h], [240 pz/h], [180 pz/h], [180 pz/h], [180 pz/h], [180 pz/h], [180 pz/h]]
 
 property "solo Contar y Surtir cambian lo que viene en camino"
-    for all r: Recorrido, e: Evento
+    for all r: Path, e: Evento
         m = correr(mundo_inicial(), r)
         d = update(m, e)
         e is Contar | Surtir | Deshacer | Reiniciar or
             [x.en_camino for x in d.ubicaciones] == [x.en_camino for x in m.ubicaciones]
 
 property "la barra llena lo proyectado, no lo que se pide"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         every(flatten([
             [length(nivel(estado(m, x))) == 1 and abs(sum(nivel(estado(m, x))) - p) < 0.001 cont for p in o_ahora(m, x)]
@@ -3093,7 +3093,7 @@ property "la línea de reorden está a la altura del punto de reorden, medida de
         every([length(o_lineas(barra(x, estado(m, x), 0, 0))) == 1 for x in m.ubicaciones])
 
 property "el aviso de Surtir dice los contenedores que de verdad llegaron al anaquel"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         d = update(m, Surtir)
         every([d.aviso == "Surtiste " ++ y.clave ++ ": llegaron " ++ text((x.real.pz - y.real.pz) / x.real.pzc) ++ " cont"
@@ -3103,7 +3103,7 @@ property "una ubicación casi llena pide 1, nunca 0: a mano con el máximo de ca
     every([a_pedir(x, x.maximo - 0.5 cont) == 1 cont and a_pedir(x, x.maximo) == 1 cont for x in mundo_inicial().ubicaciones])
 
 property "Surtir deja el conteo con la hora de ahora: lo surtido cuenta como conteo nuevo"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         d = update(m, Surtir)
         every([x.contado == d.hora for x, y in d.ubicaciones, m.ubicaciones if x.real.pz != y.real.pz])
@@ -3423,7 +3423,7 @@ function f_o_linea(v_f) {
   try { __r = (() => { const __t19 = v_f; if ((__t19 && __t19.c === "Linea" && true && true && true && true && true && true)) { const v_a = __t19.a[0]; const v_b = __t19.a[1]; const v_c = __t19.a[2]; const v_d = __t19.a[3]; return (__igual(v_b, v_d) ? [v_b] : [v_b, v_d, (-1000)]); } if ((__t19 && __t19.c === "Rect" && true && true && true && true && true)) {  return []; } if ((__t19 && __t19.c === "Circulo" && true && true && true && true)) {  return []; } if ((__t19 && __t19.c === "Letrero" && true && true && true && true && true)) {  return []; } if ((__t19 && __t19.c === "Etiqueta" && true && true && true && true && true && true)) {  return []; } if ((__t19 && __t19.c === "Caja" && true && true && true && true && true && true)) {  return []; } if ((__t19 && __t19.c === "Zona" && true && true && true && true && true)) {  return []; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { o_estado: f_o_estado, plan_unidades: f_plan_unidades, o_resultado: f_o_resultado, o_proy: f_o_proy, dibujar: f_dibujar, estados: f_estados, nombre_estado: f_nombre_estado, nivel: f_nivel, o_linea: f_o_linea, o_proy_de: f_o_proy_de, deshacer: f_deshacer, encabezado: f_encabezado, o_hora: f_o_hora, o_pasos: f_o_pasos, recalcular_ub: f_recalcular_ub, o_pzc: f_o_pzc, cuantos: f_cuantos, botones: f_botones, proyeccion: f_proyeccion, contar: f_contar, estado: f_estado, surtir: f_surtir, a_pedir: f_a_pedir, contar_ub: f_contar_ub, foto: f_foto, recalcular: f_recalcular, consumir: f_consumir, o_detalle: f_o_detalle, actualizar: f_actualizar, texto_consumo: f_texto_consumo, produccion_real: f_produccion_real, ubicaciones_iniciales: f_ubicaciones_iniciales, correr: f_correr, entregados: f_entregados, surtir_ub: f_surtir_ub, o_consumos: f_o_consumos, texto_pzc: f_texto_pzc, texto_conteo: f_texto_conteo, o_pedido: f_o_pedido, pide: f_pide, renglones: f_renglones, elegida: f_elegida, tarjeta: f_tarjeta, o_lineas: f_o_lineas, texto_resultado: f_texto_resultado, avanzar: f_avanzar, barra: f_barra, o_llenos: f_o_llenos, o_ahora: f_o_ahora, mundo_inicial: f_mundo_inicial, o_n: f_o_n, detalle: f_detalle, o_ub: f_o_ub, o_q: f_o_q, color_estado: f_color_estado, boton: f_boton, constantes: { HORA_INICIO: C_HORA_INICIO, GRIS: C_GRIS, ROJO: C_ROJO, AZUL: C_AZUL, ALTO: C_ALTO, HORA_PARO: C_HORA_PARO, FONDO: C_FONDO, BLANCO: C_BLANCO, AMBAR: C_AMBAR, VIGENCIA_CONTEO: C_VIGENCIA_CONTEO, VERDE: C_VERDE, VIGENCIA_CONSUMO: C_VIGENCIA_CONSUMO, MORADO: C_MORADO, ANCHO: C_ANCHO, TINTA: C_TINTA, HORA_FIN: C_HORA_FIN, UNA_HORA: C_UNA_HORA, GRIS_CLARO: C_GRIS_CLARO, PIZARRA: C_PIZARRA, CAMBIO_PLAN: C_CAMBIO_PLAN }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
+const Xyn = { mundo_inicial: f_mundo_inicial, deshacer: f_deshacer, o_ub: f_o_ub, texto_resultado: f_texto_resultado, elegida: f_elegida, recalcular_ub: f_recalcular_ub, o_pzc: f_o_pzc, recalcular: f_recalcular, o_pasos: f_o_pasos, plan_unidades: f_plan_unidades, ubicaciones_iniciales: f_ubicaciones_iniciales, botones: f_botones, texto_pzc: f_texto_pzc, o_proy: f_o_proy, boton: f_boton, o_resultado: f_o_resultado, estados: f_estados, contar_ub: f_contar_ub, o_detalle: f_o_detalle, dibujar: f_dibujar, o_linea: f_o_linea, tarjeta: f_tarjeta, entregados: f_entregados, foto: f_foto, o_proy_de: f_o_proy_de, o_pedido: f_o_pedido, o_q: f_o_q, consumir: f_consumir, estado: f_estado, a_pedir: f_a_pedir, actualizar: f_actualizar, proyeccion: f_proyeccion, o_ahora: f_o_ahora, barra: f_barra, detalle: f_detalle, encabezado: f_encabezado, renglones: f_renglones, o_n: f_o_n, produccion_real: f_produccion_real, contar: f_contar, avanzar: f_avanzar, surtir: f_surtir, correr: f_correr, surtir_ub: f_surtir_ub, pide: f_pide, o_estado: f_o_estado, nivel: f_nivel, nombre_estado: f_nombre_estado, o_llenos: f_o_llenos, texto_conteo: f_texto_conteo, o_consumos: f_o_consumos, texto_consumo: f_texto_consumo, o_hora: f_o_hora, cuantos: f_cuantos, o_lineas: f_o_lineas, color_estado: f_color_estado, constantes: { HORA_INICIO: C_HORA_INICIO, VERDE: C_VERDE, ROJO: C_ROJO, ALTO: C_ALTO, GRIS_CLARO: C_GRIS_CLARO, TINTA: C_TINTA, CAMBIO_PLAN: C_CAMBIO_PLAN, VIGENCIA_CONTEO: C_VIGENCIA_CONTEO, MORADO: C_MORADO, BLANCO: C_BLANCO, HORA_FIN: C_HORA_FIN, PIZARRA: C_PIZARRA, HORA_PARO: C_HORA_PARO, UNA_HORA: C_UNA_HORA, AZUL: C_AZUL, ANCHO: C_ANCHO, VIGENCIA_CONSUMO: C_VIGENCIA_CONSUMO, GRIS: C_GRIS, AMBAR: C_AMBAR, FONDO: C_FONDO }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
 <script id="fuenteHo" type="text/plain">// Anfitrión genérico para módulos de Xyn con interfaz. No sabe nada de embarques:
 // pinta las figuras que devuelve dibujar, entrega como evento el valor que lleva la Zona donde se hizo clic
 // y guarda el modelo en el navegador para que los cambios sobrevivan a una recarga.
@@ -3787,7 +3787,7 @@ function f_o_linea(v_f) {
   try { __r = (() => { const __t19 = v_f; if ((__t19 && __t19.c === "Linea" && true && true && true && true && true && true)) { const v_a = __t19.a[0]; const v_b = __t19.a[1]; const v_c = __t19.a[2]; const v_d = __t19.a[3]; return (__igual(v_b, v_d) ? [v_b] : [v_b, v_d, (-1000)]); } if ((__t19 && __t19.c === "Rect" && true && true && true && true && true)) {  return []; } if ((__t19 && __t19.c === "Circulo" && true && true && true && true)) {  return []; } if ((__t19 && __t19.c === "Letrero" && true && true && true && true && true)) {  return []; } if ((__t19 && __t19.c === "Etiqueta" && true && true && true && true && true && true)) {  return []; } if ((__t19 && __t19.c === "Caja" && true && true && true && true && true && true)) {  return []; } if ((__t19 && __t19.c === "Zona" && true && true && true && true && true)) {  return []; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { o_estado: f_o_estado, plan_unidades: f_plan_unidades, o_resultado: f_o_resultado, o_proy: f_o_proy, dibujar: f_dibujar, estados: f_estados, nombre_estado: f_nombre_estado, nivel: f_nivel, o_linea: f_o_linea, o_proy_de: f_o_proy_de, deshacer: f_deshacer, encabezado: f_encabezado, o_hora: f_o_hora, o_pasos: f_o_pasos, recalcular_ub: f_recalcular_ub, o_pzc: f_o_pzc, cuantos: f_cuantos, botones: f_botones, proyeccion: f_proyeccion, contar: f_contar, estado: f_estado, surtir: f_surtir, a_pedir: f_a_pedir, contar_ub: f_contar_ub, foto: f_foto, recalcular: f_recalcular, consumir: f_consumir, o_detalle: f_o_detalle, actualizar: f_actualizar, texto_consumo: f_texto_consumo, produccion_real: f_produccion_real, ubicaciones_iniciales: f_ubicaciones_iniciales, correr: f_correr, entregados: f_entregados, surtir_ub: f_surtir_ub, o_consumos: f_o_consumos, texto_pzc: f_texto_pzc, texto_conteo: f_texto_conteo, o_pedido: f_o_pedido, pide: f_pide, renglones: f_renglones, elegida: f_elegida, tarjeta: f_tarjeta, o_lineas: f_o_lineas, texto_resultado: f_texto_resultado, avanzar: f_avanzar, barra: f_barra, o_llenos: f_o_llenos, o_ahora: f_o_ahora, mundo_inicial: f_mundo_inicial, o_n: f_o_n, detalle: f_detalle, o_ub: f_o_ub, o_q: f_o_q, color_estado: f_color_estado, boton: f_boton, constantes: { HORA_INICIO: C_HORA_INICIO, GRIS: C_GRIS, ROJO: C_ROJO, AZUL: C_AZUL, ALTO: C_ALTO, HORA_PARO: C_HORA_PARO, FONDO: C_FONDO, BLANCO: C_BLANCO, AMBAR: C_AMBAR, VIGENCIA_CONTEO: C_VIGENCIA_CONTEO, VERDE: C_VERDE, VIGENCIA_CONSUMO: C_VIGENCIA_CONSUMO, MORADO: C_MORADO, ANCHO: C_ANCHO, TINTA: C_TINTA, HORA_FIN: C_HORA_FIN, UNA_HORA: C_UNA_HORA, GRIS_CLARO: C_GRIS_CLARO, PIZARRA: C_PIZARRA, CAMBIO_PLAN: C_CAMBIO_PLAN }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
+const Xyn = { mundo_inicial: f_mundo_inicial, deshacer: f_deshacer, o_ub: f_o_ub, texto_resultado: f_texto_resultado, elegida: f_elegida, recalcular_ub: f_recalcular_ub, o_pzc: f_o_pzc, recalcular: f_recalcular, o_pasos: f_o_pasos, plan_unidades: f_plan_unidades, ubicaciones_iniciales: f_ubicaciones_iniciales, botones: f_botones, texto_pzc: f_texto_pzc, o_proy: f_o_proy, boton: f_boton, o_resultado: f_o_resultado, estados: f_estados, contar_ub: f_contar_ub, o_detalle: f_o_detalle, dibujar: f_dibujar, o_linea: f_o_linea, tarjeta: f_tarjeta, entregados: f_entregados, foto: f_foto, o_proy_de: f_o_proy_de, o_pedido: f_o_pedido, o_q: f_o_q, consumir: f_consumir, estado: f_estado, a_pedir: f_a_pedir, actualizar: f_actualizar, proyeccion: f_proyeccion, o_ahora: f_o_ahora, barra: f_barra, detalle: f_detalle, encabezado: f_encabezado, renglones: f_renglones, o_n: f_o_n, produccion_real: f_produccion_real, contar: f_contar, avanzar: f_avanzar, surtir: f_surtir, correr: f_correr, surtir_ub: f_surtir_ub, pide: f_pide, o_estado: f_o_estado, nivel: f_nivel, nombre_estado: f_nombre_estado, o_llenos: f_o_llenos, texto_conteo: f_texto_conteo, o_consumos: f_o_consumos, texto_consumo: f_texto_consumo, o_hora: f_o_hora, cuantos: f_cuantos, o_lineas: f_o_lineas, color_estado: f_color_estado, constantes: { HORA_INICIO: C_HORA_INICIO, VERDE: C_VERDE, ROJO: C_ROJO, ALTO: C_ALTO, GRIS_CLARO: C_GRIS_CLARO, TINTA: C_TINTA, CAMBIO_PLAN: C_CAMBIO_PLAN, VIGENCIA_CONTEO: C_VIGENCIA_CONTEO, MORADO: C_MORADO, BLANCO: C_BLANCO, HORA_FIN: C_HORA_FIN, PIZARRA: C_PIZARRA, HORA_PARO: C_HORA_PARO, UNA_HORA: C_UNA_HORA, AZUL: C_AZUL, ANCHO: C_ANCHO, VIGENCIA_CONSUMO: C_VIGENCIA_CONSUMO, GRIS: C_GRIS, AMBAR: C_AMBAR, FONDO: C_FONDO }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
 return Xyn;
 })();
 

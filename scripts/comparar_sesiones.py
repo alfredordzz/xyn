@@ -12,7 +12,7 @@ from empaquetar_wasm import X, empaquetar, xyn_js
 
 
 def sesiones(ruta, n=100, clics=60, semilla=1, limite=None):
-    decl = X.compilar(open(ruta).read())[0]
+    decl = X.compilar(open(ruta).read(), X.idioma_de(ruta))[0]
     binario, info = empaquetar(decl)
     with tempfile.TemporaryDirectory() as d:
         js, wasm, inf = (os.path.join(d, a) for a in ('m.js', 'm.wasm', 'm.json'))

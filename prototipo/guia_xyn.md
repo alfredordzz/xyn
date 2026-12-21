@@ -1,4 +1,4 @@
-# Guía de Xyn · edición 9.43
+# Guía de Xyn · edición 9.44
 
 Xyn es un lenguaje experimental. Sus programas se revisan antes de correr: el verificador comprueba tipos, efectos, casos completos y contratos, y prueba las propiedades con miles de casos al azar. Esta guía describe todo lo que necesitas para escribir programas en Xyn.
 
@@ -255,67 +255,74 @@ Si la propiedad falla, el contraejemplo es la lista más corta de clics que toda
 - Lo que la herramienta muestra en un número también es una regla: un indicador como «órdenes con faltante» o «tarimas por salir» decide lo que hace quien la usa. Escribe una propiedad para cada indicador, igual que para el reparto o las existencias.
 - Compara contra un cálculo propio, no contra la función que pruebas: si la propiedad usa la misma función, un error en ella rompe los dos lados por igual y la propiedad sigue pasando.
 
-## Datos que vencen
+## Datos de fuera: de dónde vienen y cuándo vencen
 
-Un dato puede valer solo un tiempo: una demanda calculada hace dos meses ya no sirve para pedir. Se dice en el campo del registro, con la fecha de la que depende:
+Tres ideas, y todo lo demás sale de ellas:
 
-    tipo Material = { clave: Texto, demanda: Flotante vale 30 dias desde calculada, calculada: Flotante, ... }
+1. **Cada número dice de dónde viene:** `medido` (se contó), `reportado` (alguien lo dijo), `supuesto` (se estimó) o `vencido` (ya no vale). Lo que se calcula con él no puede subir de firmeza.
+2. **Algunos datos vencen:** se dice en el campo, con la fecha de la que dependen, y para usarlos hay que abrirlos con la fecha de hoy.
+3. **Solo tres cosas cambian eso, y se escriben a la vista:** contar algo de fuera (efecto `cuenta`), recalcular una estimación (efecto `recalcula`) y regresar el día (`como regreso`, efecto `regresa`). En una herramienta, el anfitrión dice qué eventos pueden hacer cada una.
 
-Desde ese momento `m.demanda` no se puede leer suelto. Para usarlo hay que abrirlo con la fecha de hoy y decir qué hacer en los dos casos:
+### De dónde viene un número
+
+La marca va después del tipo (y de la unidad), en un campo, en un parámetro, en el resultado de una función o en el dato de un caso:
+
+    tipo Material = { inventario: Flotante pz medido, transito: Flotante pz reportado, demanda: Flotante pz supuesto vale 30 dias desde calculada, ... }
+    fn cantidad_con(m: Material, d: Flotante supuesto) -> Flotante supuesto
+    | Faltan(Texto, Flotante reportado)
+
+- Un número escrito y una constante son `medido`. Un campo sin marca es medido, y por eso solo acepta datos medidos: si guarda uno reportado, supuesto o vencido, márcalo (`estado: Texto supuesto`, `cobertura: Flotante vencido`).
+- Una cuenta toma el origen menos firme de todo lo que usa, también las condiciones de un `si` y lo que pasa por una función. Una lista lleva el de sus elementos, y `suma`, `mayor_de`, un recorrido o un patrón `[x]` lo conservan.
+- La marca es un tope: a `cantidad: Flotante supuesto` no se le pone un dato vencido, y `cantidad_con(m, ...)` no recibe uno vencido. En un campo y en el resultado de una función, además, dice qué es lo que se lee: `fn pronostico(k: Flotante) -> Flotante motores supuesto` devuelve estimaciones aunque sean números escritos en una tabla. Un dato más firme siempre entra donde va uno menos firme. La marca es del campo de ese registro: `Llegada.cantidad` y `OrdenFab.cantidad` pueden tener marcas distintas.
+- Un parámetro sin marca no tiene tope, pero tampoco lava: si la función guarda lo que recibe en un campo medido, quien la llama con un dato menos firme recibe el error ahí.
+- Lo único que hace un dato más firme es contarlo, y se escribe donde se cuenta: `a_mano: l.cantidad como medido` (con paréntesis si es una cuenta). Contar es medir algo de fuera: lo que llegó, lo que hay en el anaquel, lo que marca un contador. No se cuenta un dato vencido ni una estimación (supuesto): esos se recalculan. Cada `como medido` es una afirmación que alguien firma.
+- Lo que conserva el origen: una cuenta, un `si`, una lista y lo que sale de ella (`suma`, `mayor_de`, `largo`, un recorrido, un filtro, `alguna`, un patrón `[x]`). Un `Bool` que decide algo con un dato vencido no siempre lleva la marca: lo atrapan las propiedades.
+- El origen sigue a los datos, no a la intención: un número escrito a mano es medido aunque alguien lo haya copiado de un dato vencido. Eso lo atrapan las propiedades.
+- Marca los campos que vienen de fuera y los resultados con los que alguien decide (una cantidad a pedir, un estado): un número que nadie marca ni pasa a una función marcada no se revisa.
+- Las propiedades y las funciones que solo usan las pruebas pueden armar registros con cualquier dato.
+
+### Datos que vencen
+
+    tipo Material = { clave: Texto, demanda: Flotante supuesto vale VIGENCIA dias desde calculada, calculada: Flotante fecha, ... }
 
     segun m.demanda al HOY
         Vigente(d) -> d * (m.entrega + m.seguridad)
         Vencido(d, dias) -> 0
 
-`Vigente(d)` da el valor; `Vencido(d, dias)` da el valor y cuántos días tiene desde su fecha. Vence cuando `HOY - m.calculada` pasa de 30. Faltar uno de los dos casos es un error. Si una rama no usa los datos, escribe `_` o `(..)`: `Vigente(_)`, `Vencido(_, _)` o `Vencido(..)`.
+- `m.demanda` ya no se lee suelto. `Vigente(d)` da el valor; `Vencido(d, dias)` da el valor y los días que tiene (una duración), y en esa rama `d` y `dias` son vencidos. Faltar un caso es un error; si una rama no usa los datos, `Vigente(_)`, `Vencido(_, _)` o `Vencido(..)`. Un número escrito en esa rama no hereda nada.
+- Para solo preguntar, `m.demanda al HOY es Vencido` da un `Bool`.
+- Para usar el valor aunque esté vencido, a la vista: `m.demanda aunque vencido`. Lo que salga de ahí es vencido.
+- La fecha de la que depende es una `fecha` (el día en que se contó o se calculó), no una duración. Los días de vigencia, mejor en una constante: `vale VIGENCIA dias`.
+- Esa fecha nunca está en el futuro. En un cambio (`con`) es el reloj del modelo, `contado: m.hoy`, o la constante de `al` (`leido: HOY`); `m.hoy + 1` o un día escrito no compilan. En los datos iniciales puede ser un día escrito, pero no después del día en que empieza el reloj.
+- La fecha de `al` es una constante del programa (`HOY`, y ningún nombre local ni parámetro puede llamarse igual), o el reloj del modelo que llega como parámetro (`al m.hoy`). No vale el reloj de una llamada (`mundo_inicial().hoy`) ni el de un registro armado en la misma función, y todas las aperturas usan el reloj del mismo tipo. Para preguntar por un día que viene se suma un número o una constante que no sean negativos: `al (m.hoy + 1)`. Restar no compila: con un día pasado, un dato vencido pasaría por vigente.
 
-Los días pueden ser una constante: `demanda: Flotante vale VIGENCIA dias desde calculada`, con `constante VIGENCIA: Flotante = 30`, así el número vive en un solo lugar.
+### El reloj
 
-Para solo preguntar si un dato venció, sin usar su valor, basta `es`: `m.demanda al HOY es Vencido` da un `Bool`, igual que un `segun` con las dos ramas. No puede nombrar los datos; para usarlos, abre el dato con `segun`.
+En una herramienta, el día está en el modelo y avanza con un clic. Ese campo se declara `reloj`, con su unidad antes: `hoy: Flotante fecha reloj`.
 
-La fecha de `al` tiene que ser una constante del programa, como `HOY`, la misma en todas las aperturas, y ningún nombre local ni parámetro puede llamarse igual: con otra fecha cualquier dato pasaría por vigente.
+- Un reloj solo avanza: `m con { hoy: m.hoy + 1 }` (un número, una constante que no sea negativa, o un nombre intermedio con esa suma). Un registro nuevo lo empieza con una constante o un número no negativos.
+- Guardar el día en una foto es copiar un reloj a otro: `Foto { hoy: m.hoy, ... }`, con el campo de la foto también `reloj`.
+- Lo único que mueve un reloj hacia atrás es regresar a una foto, a la vista: `m con { hoy: f.hoy como regreso, ... }`. Solo sobre el reloj de una foto de otro tipo, que siempre se llena copiando otro reloj: una foto armada con `hoy: 1` no sirve.
 
-En una herramienta con interfaz, el día suele estar en el modelo y avanza con un clic. Ese campo se declara como reloj, y entonces `al` también acepta leerlo:
+### Contar y regresar el día
 
-    tipo Mundo = { hoy: Flotante reloj, componentes: Lista[Componente], ... }
+Poner un dato nuevo con fecha nueva es decir que se acaba de contar, y regresar el día cambia qué está vigente. Ninguna de las dos cosas la puede revisar el resto del programa, así que son efectos:
 
-    segun c.a_mano al m.hoy
-        Vigente(q) -> q
-        Vencido(_, _) -> 0
+    fn guardar_conteo(m: Mundo) -> Mundo
+        efectos: cuenta
 
-Un reloj solo avanza: `con` lo mueve con `m con { hoy: m.hoy + 1 }` (lo que se suma es un número o una constante que no sea negativo; también vale un nombre intermedio, `nuevo = m.hoy + 1` y luego `hoy: nuevo`), y un registro nuevo lo pone con una constante o un número que no sea negativo (`Mundo { hoy: 1, ... }`). Cualquier otra cosa, como `m con { hoy: c.contado }`, no compila. Guardar el día en una foto es copiar un reloj a otro (`Foto { hoy: m.hoy, ... }`, con el campo de la foto también declarado `reloj`). Regresar a ese día es lo único que mueve el reloj hacia atrás, y se escribe a la vista: `m con { hoy: f.hoy como regreso, ... }`. Sin `como regreso`, copiar a un reloj que abre conteos el reloj de otro tipo no compila. `como regreso` solo se puede escribir en un reloj y sobre el reloj de una foto de otro tipo, y solo si ese reloj de la foto se escribe siempre copiando otro reloj (`hoy: m.hoy`): una foto armada con `hoy: 1` no sirve para regresar. Fuera de los eventos que el anfitrión nombra en `regresa:`, no compila (ver «Quién cuenta y quién regresa el día»). `al` lee el reloj del modelo que llega como parámetro (`al m.hoy`), no el de una llamada como `mundo_inicial().hoy` ni el de un registro armado en la misma función (`cal = Calendario { hoy: 1 }`), y todas las aperturas usan el reloj del mismo tipo. Para preguntar por un día que viene se suma al reloj un número o una constante que no sean negativos (una constante declarada con un valor negativo tampoco sirve): `e.a_mano al (m.hoy + 1) es Vencido` dice si vence mañana. Restar no compila, porque con un día pasado un dato vencido pasaría por vigente.
+    anfitrion
+        ...
+        cuenta: GuardarConteo, AvanzarDia
+        recalcula: Recalcular
+        regresa: Deshacer, Reiniciar
 
-Una fecha nueva necesita un dato nuevo. Si un registro nuevo o un `con` pone en `contado` una fecha que no es una constante ni la misma de antes, el valor del campo con vigencia debe ser un conteo marcado donde se cuenta, o un número escrito solo en un registro nuevo que no copia campos de otro registro del mismo tipo (una parte nueva con `a_mano: 0`, no una parte vieja con su cantidad reemplazada): `Componente { a_mano: l.cantidad como medido, contado: m.hoy + 1 }`. Las funciones que solo usan las propiedades pueden armar datos de prueba con cualquier fecha.
-
-Si de verdad hace falta el valor aunque esté vencido (por ejemplo, para mostrarlo con una marca), se escribe a la vista: `m.demanda aunque vencido`. Y `m con { calculada: HOY }` sin cambiar también `demanda` se rechaza: una fecha nueva necesita el dato que se calculó en ella. Esa demanda nueva tampoco puede salir de la vieja (ver la sección siguiente).
-
-## De dónde viene un número
-
-Cada número puede decir de dónde viene. Se escribe después del tipo, en un campo, en un parámetro o en el resultado de una función:
-
-    tipo Material = { inventario: Flotante medido, transito: Flotante reportado, demanda: Flotante supuesto vale 30 dias desde calculada, ... }
-
-    fn cantidad_con(m: Material, d: Flotante supuesto) -> Flotante supuesto
-
-Los orígenes van de más firme a menos: `medido` (se contó), `reportado` (alguien lo dijo), `supuesto` (se estimó) y `vencido`. Es vencido todo lo leído con `aunque vencido` y lo que da la rama `Vencido(d, dias)`, los días incluidos. Un número escrito en esa rama, como el `0` de `Vencido(_, _) -> 0`, no usa el dato y no hereda nada.
-
-- Un número sin marca y una constante son `medido`.
-- Una cuenta toma el origen menos firme de todo lo que usa, también las condiciones de un `si` y lo que pasa por una función. `m.inventario / (m.demanda aunque vencido)` es vencido, y lo que se calcule con eso también.
-- En un campo, la marca dice el origen de lo que se lee y es el tope de lo que se escribe: a `cantidad: Flotante supuesto` no se le puede poner un número vencido. La marca es del campo de ese registro: `Llegada.cantidad` y `OrdenFab.cantidad` pueden tener marcas distintas.
-- Un campo sin marca es medido, y por eso solo acepta números medidos: si recibe uno reportado, supuesto o vencido, al leerlo se perdería su origen, y no compila. Márcalo en el tipo (`estado: Texto supuesto`, `cobertura: Flotante vencido`). Las propiedades sí pueden armar registros con cualquier dato.
-- Los datos de un caso también llevan marca: `| Faltan(Texto, Flotante reportado)`. Al construir el caso es un tope, y en un `segun` el nombre que lo toma tiene esa marca.
-- Una lista lleva el origen de sus elementos: `mayor_de`, `suma`, un recorrido o un patrón `[x]` lo conservan.
-- En un parámetro o en el resultado, la marca es el tope: `cantidad_con(m, posicion(m) / cobertura(m))` no compila si la cobertura usó la demanda vencida («`cantidad_con` acepta en `d` datos hasta supuesto, y recibe uno vencido»). Sin marca no hay tope.
-- `m con { calculada: HOY, demanda: ... }` se rechaza si la demanda nueva sale de la vieja, aunque esté vigente: eso le alarga la vida sin volver a calcularla.
-- Un parámetro sin marca no deja lavar el origen: si la función guarda lo que recibe en un campo que acepta hasta medido, quien la llama con un número reportado recibe el error ahí («`rechazar` guarda `e` en un campo que acepta hasta medido, y recibe uno vencido»). Marca el parámetro o el campo.
-- Un registro nuevo tampoco puede renovar una fecha con el valor viejo: `Material { ..., demanda: m.demanda aunque vencido, calculada: HOY }` no compila, igual que con `con`.
-- Cuando un número de verdad cambia de origen, se dice a la vista con `como`: lo que el proveedor reportó se vuelve medido cuando se cuenta al recibirlo.
-
-      Componente { parte: l.parte, a_mano: l.cantidad como medido, contado: m.hoy + 1 }
-
-  `como medido`, `como reportado` o `como supuesto` va después de un número (con paréntesis si es una cuenta: `(a + b) como medido`). No puede tomar un dato vencido: un dato vencido no se vuelve firme por decirlo, hay que recalcularlo. Cada `como` es una afirmación que alguien firma; úsalo solo donde de verdad ocurre lo que dice.
-
-Marca los campos que vienen de fuera y los resultados que alguien va a usar para decidir (una cantidad a pedir, un estado). Un número que nadie reporta ni pasa a otra función marcada no se revisa. Y el origen sigue a los datos, no a la intención: un número escrito a mano (`demanda: 2`) es medido aunque alguien lo haya copiado de un dato vencido; eso lo atrapan las propiedades, no el compilador.
+- **Fecha nueva** quiere decir que la fecha de un dato que vence cambia: en un `con`, que no se deja igual; en un registro nuevo, que es el reloj del modelo. Un día escrito en los datos iniciales no es fecha nueva.
+- Llega a `cuenta` una función que escribe `como medido` o que pone fecha nueva a un dato que vence (`m con { husillo: 0 como medido, leido: HOY }`, `Componente { ..., contado: m.hoy }`), y la que llama a una de ellas. Si el dato es una estimación (su campo es `supuesto`) y no se escribe `como medido`, es recalcularla: llega a `recalcula`. Así, el evento que guarda un conteo de almacén no puede, de paso, renovar los pronósticos. Llega a `regresa` la que escribe `como regreso`, la que llama a la función de inicio o arma el modelo con un día escrito (`Mundo { hoy: PRIMER_DIA, ... }`).
+- Una fecha nueva necesita un dato nuevo: un conteo (`... como medido`), una estimación recalculada si el campo es `supuesto` (`m con { pronostico: tabla(k), calculado: m.hoy }`), o un número escrito en un registro nuevo que no copia campos de otro del mismo tipo (una parte nueva con `a_mano: 0`). Cambiar la fecha sin cambiar el dato (`m con { calculada: HOY }`), o renovarla con el valor viejo o con algo que sale de él, no compila: le alarga la vida sin volver a contarlo.
+- Cambiar la cantidad sin cambiar la fecha (descontar lo que se embarcó) no es contar.
+- El permiso es por evento: el compilador revisa cada rama del `segun` de `actualizar`, aunque la llamada esté escondida en otra función. Una rama que atrapa varios eventos necesita el permiso de todos. Dentro de una rama permitida, cualquier función con `cuenta` se puede usar.
+- Dentro de la herramienta nadie llama a `actualizar`: una función que la llama con otro evento le saltaría los permisos. Las propiedades y las funciones de prueba sí pueden, y no declaran `cuenta` ni `regresa`.
 
 ## Búsquedas (forma en prueba)
 
@@ -468,30 +475,6 @@ Si declaras `dias`, también existe `fecha`: un día del calendario. `dias` es c
 - Dos fechas no se suman, una fecha no se multiplica ni se divide, y a unos días no se les resta una fecha. Para usar una fecha como posición o como número de semana, réstale la fecha de origen: `(o.dia - PRIMER_DIA) * COL_PASO`.
 - Se comparan fechas con fechas y días con días: `m.hoy - e.contado > VIGENCIA_CONTEO` compila; `m.hoy > VIGENCIA_CONTEO` no.
 - En `vale N dias desde contado`, `contado` se marca `Flotante fecha`.
-
-## Quién cuenta y quién regresa el día
-
-Dos palabras cambian algo que el resto del programa no puede revisar: `como medido` dice que un número se contó, y `como regreso` regresa un reloj. Por eso son efectos. Una función que escribe `como medido`, o llama a una que lo hace, declara `efectos: cuenta`; con `como regreso`, `efectos: regresa`:
-
-    fn guardar_conteo(m: Mundo) -> Mundo
-        efectos: cuenta
-
-En un módulo con interfaz, el anfitrión dice qué eventos pueden llegar a cada una:
-
-    anfitrion
-        ...
-        cuenta: GuardarConteo, AvanzarDia
-        regresa: Deshacer
-
-`actualizar` puede declarar `efectos: cuenta, regresa`, pero el compilador revisa cada rama de su `segun` sobre el evento: si la rama de `CancelarRecuento` llama a una función con `cuenta`, no compila, aunque la función se llame distinto o la llamada esté escondida en otra. Una rama que atrapa varios eventos (`otro -> ...`) necesita el permiso de todos. Quien llama a `actualizar` (un `correr` de las pruebas, una propiedad) no hereda esos efectos: ya los acotó el anfitrión.
-
-El permiso es por evento, no por función: dentro de una rama permitida, cualquier función con `cuenta` puede usarse. Y dar el permiso a otro evento es escribirlo en el anfitrión, a la vista de quien revisa.
-
-- Volver a empezar también regresa el día. Si el modelo tiene reloj, una rama que llama a la función de inicio (`Reiniciar -> mundo_inicial()`) o arma el modelo con un día escrito (`Mundo { hoy: PRIMER_DIA, ... }`) llega a `regresa`, aunque no diga `como regreso`: escribe `regresa: Deshacer, Reiniciar`.
-- Dentro de la herramienta nadie llama a `actualizar`: cada evento llega una vez, por el anfitrión. Una función que la llama con otro evento (`cerrar(m) = actualizar(m, GuardarConteo)`) le saltaría los permisos, y no compila. Las propiedades y las funciones que solo usan las pruebas sí pueden llamarla.
-- Cambiar la cantidad de un conteo sin cambiar su fecha (descontar lo que se embarcó) no es contar, y no pide `como medido`.
-- Ponerle fecha nueva a un dato que vence (`m con { husillo: 0, leido: HOY }`) sí es decir que se acaba de contar, aunque no diga `como medido`: llega a `cuenta`.
-- Las funciones que solo usan las propiedades arman datos de prueba: no declaran `cuenta` ni `regresa`, no se revisa su origen, y sus constantes sin unidad no se toman como números puros.
 
 ## Programas con interfaz
 

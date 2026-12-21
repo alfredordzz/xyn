@@ -36,6 +36,10 @@ TRAMPAS = {
     'edicion941/J04_conversion_de_material.xyn': 'XU05',
     'edicion941/J05_conversion_por_cadena.xyn': 'XU05',
     'edicion941/J06_funcion_devuelve_numero.xyn': 'XU04',
+    'edicion944/K01_contar_un_pronostico.xyn': 'XO01',
+    'edicion944/K02_conteo_inicial_en_el_futuro.xyn': 'XV03',
+    'edicion944/K03_contado_manana.xyn': 'XV03',
+    'edicion944/K04_recalcular_desde_un_conteo.xyn': 'XE01',
 }
 
 

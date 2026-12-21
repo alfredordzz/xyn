@@ -36,7 +36,7 @@ def u_texto(u):
 
 # efectos que no tocan el exterior pero se declaran: quién dice que contó y quién regresa el día
 MARCAS_COMO = {'medido': 'cuenta', 'regreso': 'regresa'}
-MARCAS = set(MARCAS_COMO.values())
+MARCAS = set(MARCAS_COMO.values()) | {'recalcula'}   # recalcular una estimación que vence: renovar un dato supuesto
 
 def recorrer(x):
     # todos los nodos de un árbol, para buscar dónde se usa algo

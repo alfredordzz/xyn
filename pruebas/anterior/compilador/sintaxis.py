@@ -140,7 +140,7 @@ class P:
                 campos = {}
                 while not self.es('DEDENT'):
                     clave = self.tomar('name')[1]; self.tomar('op', ':')
-                    if clave in ('cuenta', 'regresa'):
+                    if clave in ('cuenta', 'regresa', 'recalcula'):
                         evs = [self.tomar('name')[1]]
                         while self.es('op', ','):
                             self.i += 1; evs.append(self.tomar('name')[1])
@@ -685,13 +685,18 @@ class P:
             elif self.es('kw', 'con'):
                 self.i += 1; e = ('con', e, self.campos_valor(), n)
             elif (self.ver()[0] == 'name' and self.ver()[1] == 'como' and self.ver(1)[0] == 'name'
-                    and self.ver(1)[1] in ('medido', 'reportado', 'supuesto', 'regreso')):
+                    and self.ver(1)[1] in ('reportado', 'supuesto')):
+                # desde la 9.44 solo hay una forma de cambiar el origen a la vista: decir que se contó
+                raise ErrorCompilacion(f'línea {n}: «como {self.ver(1)[1]}» ya no existe: lo único que cambia el origen de un número es contarlo '
+                                       f'(«... como medido», donde se cuenta). Un dato más firme ya entra donde va uno {self.ver(1)[1]}, sin decir nada')
+            elif (self.ver()[0] == 'name' and self.ver()[1] == 'como' and self.ver(1)[0] == 'name'
+                    and self.ver(1)[1] in ('medido', 'regreso')):
                 # «l.reportada como medido»: cambia el origen de un número a la vista (al recibir y contar)
                 self.i += 2; e = ('como', e, self.t[self.i - 1][1], n)
             elif (self.es('name', 'como') and self.ver(1)[0] == 'name' and getattr(self, 'unidades', ())
                     and self.ver(1)[1] not in getattr(self, 'unidades', ())):
                 raise ErrorCompilacion(f'línea {n}: «como {self.ver(1)[1]}»: «{self.ver(1)[1]}» no es una unidad declarada '
-                                       f'(las unidades son {", ".join(sorted(self.unidades))}), ni un origen (medido, reportado, supuesto, regreso)')
+                                       f'(las unidades son {", ".join(sorted(self.unidades))}), ni un origen (medido, regreso)')
             elif (self.es('name', 'como') and self.ver(1)[0] == 'name'
                     and self.ver(1)[1] in getattr(self, 'unidades', ())):
                 # «plazo como dias»: convierte con el factor declarado; se escribe como una multiplicación

@@ -326,20 +326,20 @@ fn horas_de(piezas: Flotante pz, estandar: Flotante min/pz, ef: Flotante) -> Flo
 =
     ((piezas * estandar) como h) / ef
 
-fn carga_producto(m: Modelo, op: Operacion, d: Flotante fecha) -> Flotante h vencido
+fn carga_producto(m: Modelo, op: Operacion, d: Flotante fecha) -> Flotante h vencido por estandar
     efectos: ninguno
 =
     piezas = firmes(op.producto, d) + pronosticadas(m, op.producto, d)
     horas_de(piezas, op.estandar aunque vencido, eficiencia(op.celda))
 
-fn carga(m: Modelo, c: Celda, d: Flotante fecha) -> Flotante h vencido
+fn carga(m: Modelo, c: Celda, d: Flotante fecha) -> Flotante h vencido por estandar
     efectos: ninguno
 =
     suma([carga_producto(m, op, d) para op en m.operaciones si op.celda == c])
 
 # Sin horas reportadas no se inventa una capacidad: la casilla dice que falta el dato y no cuenta como
 # sobrecarga ni como celda libre. La carga se sigue mostrando, para que el planeador compare a mano.
-fn uso_con(q: Flotante h vencido, caps: Lista[Flotante h reportado]) -> Uso
+fn uso_con(q: Flotante h vencido por estandar, caps: Lista[Flotante h reportado]) -> Uso
     efectos: ninguno
 =
     segun caps
@@ -359,7 +359,7 @@ fn sobrecargada(u: Uso) -> Bool
         SinHoras -> falso
 
 # Una celda sin horas y con carga es la peor sobrecarga, no una celda libre.
-fn util_de(q: Flotante h vencido, cap: Flotante h reportado) -> Flotante vencido
+fn util_de(q: Flotante h vencido por estandar, cap: Flotante h reportado) -> Flotante vencido por estandar
     efectos: ninguno
 =
     si cap > 0 h
@@ -374,7 +374,7 @@ fn color_de(u: Flotante) -> Texto
 =
     si u <= LIM_VERDE entonces VERDE sino si u <= LIM_AMARILLO entonces AMARILLO sino ROJO
 
-fn sobrecargas(m: Modelo) -> Flotante
+fn sobrecargas(m: Modelo) -> Flotante vencido por estandar
     efectos: ninguno
 =
     largo([1 para c en celdas() para d en dias_horizonte() si d >= m.hoy y sobrecargada(uso(m, c, d))])
@@ -682,7 +682,7 @@ fn o_firmes(p: Texto, d: Flotante fecha) -> Flotante pz
 =
     suma([o.piezas para o en ordenes() si o.producto == p y o.dia == d])
 
-fn o_pron(m: Modelo, p: Texto, d: Flotante fecha) -> Flotante pz vencido
+fn o_pron(m: Modelo, p: Texto, d: Flotante fecha) -> Flotante pz vencido por piezas
     efectos: ninguno
 =
     suma([(si o_pron_vigente(m, pr) entonces pr.piezas aunque vencido sino 0 pz)
@@ -719,7 +719,7 @@ fn o_tiene_horas(c: Celda) -> Bool
     alguna([o_reporto(cd) para cd en celdas_datos() si cd.celda == c])
 
 # Lo que la casilla debe decir, escrito a mano: el texto y el color.
-fn o_util_casilla(m: Modelo, c: Celda, d: Flotante fecha) -> Flotante vencido
+fn o_util_casilla(m: Modelo, c: Celda, d: Flotante fecha) -> Flotante vencido por estandar o piezas
     efectos: ninguno
 =
     q = o_carga(m, c, d, verdadero)
@@ -739,7 +739,7 @@ fn o_uso_ok(m: Modelo, c: Celda, d: Flotante fecha) -> Bool
         SinHoras -> no o_tiene_horas(c)
 
 # Carga calculada a mano: minutos entre 60 minutos por hora, y entre la eficiencia.
-fn o_carga(m: Modelo, c: Celda, d: Flotante fecha, con_pron: Bool) -> Flotante h vencido
+fn o_carga(m: Modelo, c: Celda, d: Flotante fecha, con_pron: Bool) -> Flotante h vencido por estandar o piezas
     efectos: ninguno
 =
     suma([(o_firmes(op.producto, d) + (si con_pron entonces o_pron(m, op.producto, d) sino 0 pz)) *

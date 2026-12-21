@@ -577,7 +577,7 @@ fn o_estado(m: Mundo, ub: Ubicacion) -> Texto
                     "En orden"
 
 # Lo que se pide, escrito otra vez: el mayor entero q con lo que hay + q <= máximo, al menos 1.
-fn o_pedido(m: Mundo, ub: Ubicacion) -> Lista[Flotante cont vencido]
+fn o_pedido(m: Mundo, ub: Ubicacion) -> Lista[Flotante cont vencido por consumo o llenos]
     efectos: ninguno
 =
     segun ub.pzc
@@ -624,12 +624,12 @@ fn o_pzc(ub: Ubicacion) -> Lista[Flotante pz/cont reportado]
         Hay(k) -> [k]
         Falta -> []
 
-fn o_llenos(m: Mundo) -> Lista[Flotante cont vencido]
+fn o_llenos(m: Mundo) -> Lista[Flotante cont vencido por llenos]
     efectos: ninguno
 =
     [x.llenos aunque vencido para x en m.ubicaciones]
 
-fn o_consumos(m: Mundo) -> Lista[Flotante pz/h vencido]
+fn o_consumos(m: Mundo) -> Lista[Flotante pz/h vencido por consumo]
     efectos: ninguno
 =
     [x.consumo aunque vencido para x en m.ubicaciones]
@@ -884,7 +884,7 @@ propiedad "el detalle de la parte nueva dice que falta el dato"
         o_n(m, "Sin dato de pz por contenedor: no se calcula reposición") == 1
 
 # Lo proyectado, escrito otra vez, para revisar el número de la tarjeta.
-fn o_ahora(m: Mundo, ub: Ubicacion) -> Lista[Flotante cont vencido]
+fn o_ahora(m: Mundo, ub: Ubicacion) -> Lista[Flotante cont vencido por consumo o llenos]
     efectos: ninguno
 =
     segun ub.pzc
@@ -913,7 +913,7 @@ propiedad "cada estado se pinta con su color: en orden verde, reponer ámbar, ur
         ["#3f7d4e", "#c98a1b", "#b23a30", "#6a4c93", "#6a4c93", "#55606b"]
 
 # El renglón de resultado del detalle, escrito otra vez.
-fn o_resultado(nombre: Texto, p: Flotante cont vencido, q: Flotante cont vencido) -> Texto
+fn o_resultado(nombre: Texto, p: Flotante cont vencido por consumo o llenos, q: Flotante cont vencido por consumo o llenos) -> Texto
     efectos: ninguno
 =
     lleva = "Proyectados " ++ texto(redondear(p, 2)) ++ " cont: "

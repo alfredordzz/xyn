@@ -910,18 +910,18 @@ fn p_vencido(m: Mundo, p: Parte) -> Bool
 =
     m.hoy - p.contado > VIGENCIA_CONTEO
 
-fn p_inicial(m: Mundo, p: Parte) -> Flotante pz vencido
+fn p_inicial(m: Mundo, p: Parte) -> Flotante pz vencido por a_mano
     efectos: ninguno
 =
     si p_vencido(m, p) entonces 0 sino p.a_mano aunque vencido
 
-fn p_demanda_dia(m: Mundo, mo: Texto, d: Flotante fecha) -> Flotante motores vencido
+fn p_demanda_dia(m: Mundo, mo: Texto, d: Flotante fecha) -> Flotante motores vencido por pronostico
     efectos: ninguno
 =
     suma([x.firme + (si m.hoy - x.calculado > VIGENCIA_PRONOSTICO entonces 0 sino x.pronostico aunque vencido)
           para x en m.demandas si x.motor == mo y x.dia == d])
 
-fn p_previos(m: Mundo, p: Parte) -> Lista[Flotante pz]
+fn p_previos(m: Mundo, p: Parte) -> Lista[Flotante pz vencido por a_mano]
     efectos: ninguno
 =
     [p_inicial(m, p)] ++ [r.proyectado para r en filas_de(m, p.clave)]
@@ -932,7 +932,7 @@ fn p_es_multiplo(q: Flotante pz, mult: Flotante pz) -> Bool
     casi_igual(redondear(q / mult, 0) * mult, q)
 
 # lo que el padre libera en todo el plan, en piezas del padre, para un hijo dado
-fn p_libera_padre(m: Mundo, padre: Texto, hijo: Parte) -> Flotante pz vencido
+fn p_libera_padre(m: Mundo, padre: Texto, hijo: Parte) -> Flotante pz supuesto
     efectos: ninguno
 =
     suma([r.orden para r en filas_de(m, padre)]) +
@@ -946,7 +946,7 @@ fn p_explosion(m: Mundo, p: Parte) -> Bool
     de_padres = suma([l.por_padre * p_libera_padre(m, l.padre, p) para l en bom_sub() si l.hijo == p.clave])
     casi_igual(total, directo + de_padres)
 
-fn p_recepciones(m: Mundo, p: Parte, d: Flotante fecha) -> Flotante pz vencido
+fn p_recepciones(m: Mundo, p: Parte, d: Flotante fecha) -> Flotante pz supuesto
     efectos: ninguno
 =
     hoy_es = d == m.hoy

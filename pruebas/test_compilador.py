@@ -12,6 +12,11 @@ HERRAMIENTAS = ['planeador', 'liberacion', 'mrp', 'gemelo_rines', 'pronostico_de
 
 # trampa guardada -> código que tiene que aparecer entre sus errores
 TRAMPAS = {
+    'fase2_vencido_por/V01_pronostico_vencido_entra.xyn': 'XV04',
+    'fase2_vencido_por/V02_vencido_sin_por.xyn': 'XV05',
+    'fase2_vencido_por/V03_por_un_campo_sin_vigencia.xyn': 'XV04',
+    'fase2_vencido_por/V04_parametro_sin_por_entra.xyn': 'XV04',
+    'fase2_vencido_por/V05_quitar_las_marcas.xyn': 'XV05',
     'edicion947/H01_proyectados_sin_dividir.xyn': 'XU01',
     'edicion947/H02_reloj_sin_unidad.xyn': 'XF01',
     'edicion947/H03_dos_unidades_de_tiempo.xyn': 'XV01',

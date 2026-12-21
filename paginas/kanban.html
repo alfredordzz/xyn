@@ -666,7 +666,7 @@ fn o_estado(m: Mundo, ub: Ubicacion) -> Texto
                     "En orden"
 
 # Lo que se pide, escrito otra vez: el mayor entero q con lo que hay + q <= máximo, al menos 1.
-fn o_pedido(m: Mundo, ub: Ubicacion) -> Lista[Flotante cont vencido]
+fn o_pedido(m: Mundo, ub: Ubicacion) -> Lista[Flotante cont vencido por consumo o llenos]
     efectos: ninguno
 =
     segun ub.pzc
@@ -713,12 +713,12 @@ fn o_pzc(ub: Ubicacion) -> Lista[Flotante pz/cont reportado]
         Hay(k) -> [k]
         Falta -> []
 
-fn o_llenos(m: Mundo) -> Lista[Flotante cont vencido]
+fn o_llenos(m: Mundo) -> Lista[Flotante cont vencido por llenos]
     efectos: ninguno
 =
     [x.llenos aunque vencido para x en m.ubicaciones]
 
-fn o_consumos(m: Mundo) -> Lista[Flotante pz/h vencido]
+fn o_consumos(m: Mundo) -> Lista[Flotante pz/h vencido por consumo]
     efectos: ninguno
 =
     [x.consumo aunque vencido para x en m.ubicaciones]
@@ -973,7 +973,7 @@ propiedad "el detalle de la parte nueva dice que falta el dato"
         o_n(m, "Sin dato de pz por contenedor: no se calcula reposición") == 1
 
 # Lo proyectado, escrito otra vez, para revisar el número de la tarjeta.
-fn o_ahora(m: Mundo, ub: Ubicacion) -> Lista[Flotante cont vencido]
+fn o_ahora(m: Mundo, ub: Ubicacion) -> Lista[Flotante cont vencido por consumo o llenos]
     efectos: ninguno
 =
     segun ub.pzc
@@ -1002,7 +1002,7 @@ propiedad "cada estado se pinta con su color: en orden verde, reponer ámbar, ur
         ["#3f7d4e", "#c98a1b", "#b23a30", "#6a4c93", "#6a4c93", "#55606b"]
 
 # El renglón de resultado del detalle, escrito otra vez.
-fn o_resultado(nombre: Texto, p: Flotante cont vencido, q: Flotante cont vencido) -> Texto
+fn o_resultado(nombre: Texto, p: Flotante cont vencido por consumo o llenos, q: Flotante cont vencido por consumo o llenos) -> Texto
     efectos: ninguno
 =
     lleva = "Proyectados " ++ texto(redondear(p, 2)) ++ " cont: "
@@ -1673,7 +1673,7 @@ fn o_estado(m: Mundo, ub: Ubicacion) -> Text
                     "En orden"
 
 # Lo que se pide, escrito otra vez: el mayor entero q con lo que hay + q <= máximo, al menos 1.
-fn o_pedido(m: Mundo, ub: Ubicacion) -> Liste[Gleitkomma cont abgelaufen]
+fn o_pedido(m: Mundo, ub: Ubicacion) -> Liste[Gleitkomma cont abgelaufen nach consumo oder llenos]
     effekte: keine
 =
     gemäß ub.pzc
@@ -1720,12 +1720,12 @@ fn o_pzc(ub: Ubicacion) -> Liste[Gleitkomma pz/cont gemeldet]
         Hay(k) -> [k]
         Falta -> []
 
-fn o_llenos(m: Mundo) -> Liste[Gleitkomma cont abgelaufen]
+fn o_llenos(m: Mundo) -> Liste[Gleitkomma cont abgelaufen nach llenos]
     effekte: keine
 =
     [x.llenos obwohl abgelaufen für x in m.ubicaciones]
 
-fn o_consumos(m: Mundo) -> Liste[Gleitkomma pz/h abgelaufen]
+fn o_consumos(m: Mundo) -> Liste[Gleitkomma pz/h abgelaufen nach consumo]
     effekte: keine
 =
     [x.consumo obwohl abgelaufen für x in m.ubicaciones]
@@ -1980,7 +1980,7 @@ eigenschaft "el detalle de la parte nueva dice que falta el dato"
         o_n(m, "Sin dato de pz por contenedor: no se calcula reposición") == 1
 
 # Lo proyectado, escrito otra vez, para revisar el número de la tarjeta.
-fn o_ahora(m: Mundo, ub: Ubicacion) -> Liste[Gleitkomma cont abgelaufen]
+fn o_ahora(m: Mundo, ub: Ubicacion) -> Liste[Gleitkomma cont abgelaufen nach consumo oder llenos]
     effekte: keine
 =
     gemäß ub.pzc
@@ -2009,7 +2009,7 @@ eigenschaft "cada estado se pinta con su color: en orden verde, reponer ámbar, 
         ["#3f7d4e", "#c98a1b", "#b23a30", "#6a4c93", "#6a4c93", "#55606b"]
 
 # El renglón de resultado del detalle, escrito otra vez.
-fn o_resultado(nombre: Text, p: Gleitkomma cont abgelaufen, q: Gleitkomma cont abgelaufen) -> Text
+fn o_resultado(nombre: Text, p: Gleitkomma cont abgelaufen nach consumo oder llenos, q: Gleitkomma cont abgelaufen nach consumo oder llenos) -> Text
     effekte: keine
 =
     lleva = "Proyectados " ++ text(runde(p, 2)) ++ " cont: "
@@ -2413,7 +2413,7 @@ function f_o_linea(v_f) {
   try { __r = (() => { const __t19 = v_f; if ((__t19 && __t19.c === "Linea" && true && true && true && true && true && true)) { const v_a = __t19.a[0]; const v_b = __t19.a[1]; const v_c = __t19.a[2]; const v_d = __t19.a[3]; return (__igual(v_b, v_d) ? [v_b] : [v_b, v_d, (-1000)]); } if ((__t19 && __t19.c === "Rect" && true && true && true && true && true)) {  return []; } if ((__t19 && __t19.c === "Circulo" && true && true && true && true)) {  return []; } if ((__t19 && __t19.c === "Letrero" && true && true && true && true && true)) {  return []; } if ((__t19 && __t19.c === "Etiqueta" && true && true && true && true && true && true)) {  return []; } if ((__t19 && __t19.c === "Caja" && true && true && true && true && true && true)) {  return []; } if ((__t19 && __t19.c === "Zona" && true && true && true && true && true)) {  return []; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { deshacer: f_deshacer, recalcular: f_recalcular, o_consumos: f_o_consumos, nivel: f_nivel, pide: f_pide, ubicaciones_iniciales: f_ubicaciones_iniciales, o_estado: f_o_estado, renglones: f_renglones, o_pasos: f_o_pasos, encabezado: f_encabezado, o_llenos: f_o_llenos, o_detalle: f_o_detalle, actualizar: f_actualizar, correr: f_correr, o_proy: f_o_proy, proyeccion: f_proyeccion, texto_pzc: f_texto_pzc, estado: f_estado, detalle: f_detalle, barra: f_barra, contar_ub: f_contar_ub, cuantos: f_cuantos, o_pzc: f_o_pzc, o_resultado: f_o_resultado, avanzar: f_avanzar, produccion_real: f_produccion_real, elegida: f_elegida, consumir: f_consumir, o_ahora: f_o_ahora, o_pedido: f_o_pedido, o_n: f_o_n, surtir: f_surtir, contar: f_contar, texto_resultado: f_texto_resultado, color_estado: f_color_estado, texto_consumo: f_texto_consumo, estados: f_estados, recalcular_ub: f_recalcular_ub, o_ub: f_o_ub, boton: f_boton, botones: f_botones, o_proy_de: f_o_proy_de, foto: f_foto, o_hora: f_o_hora, nombre_estado: f_nombre_estado, o_lineas: f_o_lineas, tarjeta: f_tarjeta, surtir_ub: f_surtir_ub, entregados: f_entregados, dibujar: f_dibujar, mundo_inicial: f_mundo_inicial, o_q: f_o_q, o_linea: f_o_linea, plan_unidades: f_plan_unidades, a_pedir: f_a_pedir, texto_conteo: f_texto_conteo, constantes: { ROJO: C_ROJO, BLANCO: C_BLANCO, AZUL: C_AZUL, ALTO: C_ALTO, VIGENCIA_CONSUMO: C_VIGENCIA_CONSUMO, AMBAR: C_AMBAR, UNA_HORA: C_UNA_HORA, HORA_FIN: C_HORA_FIN, FONDO: C_FONDO, TINTA: C_TINTA, VERDE: C_VERDE, VIGENCIA_CONTEO: C_VIGENCIA_CONTEO, ANCHO: C_ANCHO, GRIS: C_GRIS, HORA_INICIO: C_HORA_INICIO, HORA_PARO: C_HORA_PARO, MORADO: C_MORADO, CAMBIO_PLAN: C_CAMBIO_PLAN, GRIS_CLARO: C_GRIS_CLARO, PIZARRA: C_PIZARRA }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
+const Xyn = { o_ub: f_o_ub, detalle: f_detalle, correr: f_correr, o_ahora: f_o_ahora, dibujar: f_dibujar, barra: f_barra, deshacer: f_deshacer, recalcular_ub: f_recalcular_ub, plan_unidades: f_plan_unidades, o_q: f_o_q, estado: f_estado, tarjeta: f_tarjeta, texto_consumo: f_texto_consumo, botones: f_botones, o_pedido: f_o_pedido, actualizar: f_actualizar, texto_conteo: f_texto_conteo, encabezado: f_encabezado, consumir: f_consumir, o_pzc: f_o_pzc, elegida: f_elegida, avanzar: f_avanzar, renglones: f_renglones, cuantos: f_cuantos, o_detalle: f_o_detalle, o_lineas: f_o_lineas, surtir: f_surtir, texto_resultado: f_texto_resultado, o_llenos: f_o_llenos, color_estado: f_color_estado, o_consumos: f_o_consumos, nombre_estado: f_nombre_estado, proyeccion: f_proyeccion, nivel: f_nivel, o_proy: f_o_proy, foto: f_foto, contar: f_contar, o_resultado: f_o_resultado, entregados: f_entregados, estados: f_estados, pide: f_pide, o_linea: f_o_linea, recalcular: f_recalcular, o_pasos: f_o_pasos, o_proy_de: f_o_proy_de, boton: f_boton, surtir_ub: f_surtir_ub, ubicaciones_iniciales: f_ubicaciones_iniciales, mundo_inicial: f_mundo_inicial, o_estado: f_o_estado, o_hora: f_o_hora, o_n: f_o_n, produccion_real: f_produccion_real, a_pedir: f_a_pedir, contar_ub: f_contar_ub, texto_pzc: f_texto_pzc, constantes: { GRIS: C_GRIS, FONDO: C_FONDO, TINTA: C_TINTA, UNA_HORA: C_UNA_HORA, HORA_INICIO: C_HORA_INICIO, CAMBIO_PLAN: C_CAMBIO_PLAN, AMBAR: C_AMBAR, HORA_PARO: C_HORA_PARO, ALTO: C_ALTO, BLANCO: C_BLANCO, ROJO: C_ROJO, VIGENCIA_CONTEO: C_VIGENCIA_CONTEO, PIZARRA: C_PIZARRA, ANCHO: C_ANCHO, AZUL: C_AZUL, VIGENCIA_CONSUMO: C_VIGENCIA_CONSUMO, GRIS_CLARO: C_GRIS_CLARO, VERDE: C_VERDE, MORADO: C_MORADO, HORA_FIN: C_HORA_FIN }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
 <script id="fuenteHo" type="text/plain">// Anfitrión genérico para módulos de Xyn con interfaz. No sabe nada de embarques:
 // pinta las figuras que devuelve dibujar, entrega como evento el valor que lleva la Zona donde se hizo clic
 // y guarda el modelo en el navegador para que los cambios sobrevivan a una recarga.
@@ -2775,7 +2775,7 @@ function f_o_linea(v_f) {
   try { __r = (() => { const __t19 = v_f; if ((__t19 && __t19.c === "Linea" && true && true && true && true && true && true)) { const v_a = __t19.a[0]; const v_b = __t19.a[1]; const v_c = __t19.a[2]; const v_d = __t19.a[3]; return (__igual(v_b, v_d) ? [v_b] : [v_b, v_d, (-1000)]); } if ((__t19 && __t19.c === "Rect" && true && true && true && true && true)) {  return []; } if ((__t19 && __t19.c === "Circulo" && true && true && true && true)) {  return []; } if ((__t19 && __t19.c === "Letrero" && true && true && true && true && true)) {  return []; } if ((__t19 && __t19.c === "Etiqueta" && true && true && true && true && true && true)) {  return []; } if ((__t19 && __t19.c === "Caja" && true && true && true && true && true && true)) {  return []; } if ((__t19 && __t19.c === "Zona" && true && true && true && true && true)) {  return []; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { deshacer: f_deshacer, recalcular: f_recalcular, o_consumos: f_o_consumos, nivel: f_nivel, pide: f_pide, ubicaciones_iniciales: f_ubicaciones_iniciales, o_estado: f_o_estado, renglones: f_renglones, o_pasos: f_o_pasos, encabezado: f_encabezado, o_llenos: f_o_llenos, o_detalle: f_o_detalle, actualizar: f_actualizar, correr: f_correr, o_proy: f_o_proy, proyeccion: f_proyeccion, texto_pzc: f_texto_pzc, estado: f_estado, detalle: f_detalle, barra: f_barra, contar_ub: f_contar_ub, cuantos: f_cuantos, o_pzc: f_o_pzc, o_resultado: f_o_resultado, avanzar: f_avanzar, produccion_real: f_produccion_real, elegida: f_elegida, consumir: f_consumir, o_ahora: f_o_ahora, o_pedido: f_o_pedido, o_n: f_o_n, surtir: f_surtir, contar: f_contar, texto_resultado: f_texto_resultado, color_estado: f_color_estado, texto_consumo: f_texto_consumo, estados: f_estados, recalcular_ub: f_recalcular_ub, o_ub: f_o_ub, boton: f_boton, botones: f_botones, o_proy_de: f_o_proy_de, foto: f_foto, o_hora: f_o_hora, nombre_estado: f_nombre_estado, o_lineas: f_o_lineas, tarjeta: f_tarjeta, surtir_ub: f_surtir_ub, entregados: f_entregados, dibujar: f_dibujar, mundo_inicial: f_mundo_inicial, o_q: f_o_q, o_linea: f_o_linea, plan_unidades: f_plan_unidades, a_pedir: f_a_pedir, texto_conteo: f_texto_conteo, constantes: { ROJO: C_ROJO, BLANCO: C_BLANCO, AZUL: C_AZUL, ALTO: C_ALTO, VIGENCIA_CONSUMO: C_VIGENCIA_CONSUMO, AMBAR: C_AMBAR, UNA_HORA: C_UNA_HORA, HORA_FIN: C_HORA_FIN, FONDO: C_FONDO, TINTA: C_TINTA, VERDE: C_VERDE, VIGENCIA_CONTEO: C_VIGENCIA_CONTEO, ANCHO: C_ANCHO, GRIS: C_GRIS, HORA_INICIO: C_HORA_INICIO, HORA_PARO: C_HORA_PARO, MORADO: C_MORADO, CAMBIO_PLAN: C_CAMBIO_PLAN, GRIS_CLARO: C_GRIS_CLARO, PIZARRA: C_PIZARRA }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
+const Xyn = { o_ub: f_o_ub, detalle: f_detalle, correr: f_correr, o_ahora: f_o_ahora, dibujar: f_dibujar, barra: f_barra, deshacer: f_deshacer, recalcular_ub: f_recalcular_ub, plan_unidades: f_plan_unidades, o_q: f_o_q, estado: f_estado, tarjeta: f_tarjeta, texto_consumo: f_texto_consumo, botones: f_botones, o_pedido: f_o_pedido, actualizar: f_actualizar, texto_conteo: f_texto_conteo, encabezado: f_encabezado, consumir: f_consumir, o_pzc: f_o_pzc, elegida: f_elegida, avanzar: f_avanzar, renglones: f_renglones, cuantos: f_cuantos, o_detalle: f_o_detalle, o_lineas: f_o_lineas, surtir: f_surtir, texto_resultado: f_texto_resultado, o_llenos: f_o_llenos, color_estado: f_color_estado, o_consumos: f_o_consumos, nombre_estado: f_nombre_estado, proyeccion: f_proyeccion, nivel: f_nivel, o_proy: f_o_proy, foto: f_foto, contar: f_contar, o_resultado: f_o_resultado, entregados: f_entregados, estados: f_estados, pide: f_pide, o_linea: f_o_linea, recalcular: f_recalcular, o_pasos: f_o_pasos, o_proy_de: f_o_proy_de, boton: f_boton, surtir_ub: f_surtir_ub, ubicaciones_iniciales: f_ubicaciones_iniciales, mundo_inicial: f_mundo_inicial, o_estado: f_o_estado, o_hora: f_o_hora, o_n: f_o_n, produccion_real: f_produccion_real, a_pedir: f_a_pedir, contar_ub: f_contar_ub, texto_pzc: f_texto_pzc, constantes: { GRIS: C_GRIS, FONDO: C_FONDO, TINTA: C_TINTA, UNA_HORA: C_UNA_HORA, HORA_INICIO: C_HORA_INICIO, CAMBIO_PLAN: C_CAMBIO_PLAN, AMBAR: C_AMBAR, HORA_PARO: C_HORA_PARO, ALTO: C_ALTO, BLANCO: C_BLANCO, ROJO: C_ROJO, VIGENCIA_CONTEO: C_VIGENCIA_CONTEO, PIZARRA: C_PIZARRA, ANCHO: C_ANCHO, AZUL: C_AZUL, VIGENCIA_CONSUMO: C_VIGENCIA_CONSUMO, GRIS_CLARO: C_GRIS_CLARO, VERDE: C_VERDE, MORADO: C_MORADO, HORA_FIN: C_HORA_FIN }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
 </script>
 <script>
 {

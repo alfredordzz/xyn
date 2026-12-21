@@ -52,6 +52,14 @@ CODIGOS = [
      'Un dato fechado en el futuro',
      'Un dato se cuenta o se calcula hoy: en un cambio, su fecha es el reloj del modelo (o la constante de «al»); en los datos iniciales, no pasa del día en que empieza el reloj.',
      'Datos que vencen'),
+    ('XV05', 'vigencia', r'no dice de qué dato|no dice de qué dato puede venir',
+     'Un vencido sin decir de qué',
+     'En una herramienta, una función que entrega o recibe datos vencidos dice de qué campo pueden venir: «-> Flotante h vencido por estandar». Así otro dato vencido no entra sin aviso.',
+     'Datos que vencen'),
+    ('XV04', 'vigencia', r'solo puede venir vencido por|«vencido por [^»]*» en «|«por» sigue a «vencido»|«vencido por \.\.\.» va en',
+     'Un vencido de otro dato',
+     'Un resultado o un parámetro «vencido por estandar» solo acepta datos vencidos de ese campo. Si llega otro dato vencido, o se abre con «segun ... al» y se usa la rama Vigente, o se agrega a la marca: «vencido por estandar o piezas».',
+     'Datos que vencen'),
     ('XV01', 'vigencia', r'«al»|segun \.\.\. al|vale [^ ]+ días desde|reloj',
      'Un dato que vence se abre mal',
      'Un dato con vigencia se abre con «segun x.c al HOY» (o «al m.hoy»), con sus dos casos, o se lee a la vista con «aunque vencido». El reloj solo avanza.',
@@ -84,7 +92,7 @@ CODIGOS = [
 
 
 # códigos que son avisos: no cambian ningún valor; en una herramienta bloquean igual que un error
-AVISOS = {'XU04', 'XU06'}
+AVISOS = {'XU04', 'XU06', 'XV05'}
 
 
 class Diagnostico:

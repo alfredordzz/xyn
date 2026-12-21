@@ -3,10 +3,11 @@
 
     xync revisar ARCHIVO [--casos N] [--trabajos N] [--interprete]
         compila y prueba las propiedades (en JavaScript, repartidas entre los núcleos; con
-        --interprete, en el intérprete de referencia). Los errores salen con código y renglón.
+        --interprete, en el intérprete de referencia). Los errores salen con código y renglón,
+        en inglés si el programa está en inglés.
     xync js ARCHIVO [-o SALIDA]        el JavaScript que genera el compilador
     xync traducir ARCHIVO [--a de|en|es]  el mismo programa en otro idioma (mismo árbol)
-    xync explicar CODIGO               qué quiere decir un código de error, como XU01
+    xync explicar CODIGO [--en]        qué quiere decir un código de error, como XU01 (--en: en inglés)
     xync codigos                       la lista de códigos
     xync palabras                      las palabras de Xyn en cada idioma
     xync etapas                        las etapas del compilador y dónde vive cada una
@@ -33,51 +34,57 @@ def compilar_o_explicar(fuente, loc):
     except X.ErrorCompilacion as e:
         ds = X.diagnosticos(e)
         for d in ds:
-            print(d.texto(fuente)); print()
+            print(d.texto(fuente, loc)); print()
         errores = [d for d in ds if d.codigo not in X.AVISOS]
         avisos = [d for d in ds if d.codigo in X.AVISOS]
         familias = sorted({d.codigo for d in (errores or ds)})
         partes = []
+        uno, varios, aviso = ('error', 'errors', 'warning') if loc == 'en' else ('error', 'errores', 'aviso')
         if errores:
-            partes.append(f'{len(errores)} error{"es" if len(errores) != 1 else ""} ({", ".join(sorted({d.codigo for d in errores}))})')
+            partes.append(f'{len(errores)} {varios if len(errores) != 1 else uno} ({", ".join(sorted({d.codigo for d in errores}))})')
         if avisos:
-            partes.append(f'{len(avisos)} aviso{"s" if len(avisos) != 1 else ""} ({", ".join(sorted({d.codigo for d in avisos}))})')
-        print(' y '.join(partes) + f'. «xync explicar {familias[0]}» dice qué significa.')
+            partes.append(f'{len(avisos)} {aviso}{"s" if len(avisos) != 1 else ""} ({", ".join(sorted({d.codigo for d in avisos}))})')
+        print(f'{" and ".join(partes)}. «xync explicar {familias[0]} --en» says what it means.' if loc == 'en'
+              else ' y '.join(partes) + f'. «xync explicar {familias[0]}» dice qué significa.')
         return None
 
 
-def mostrar_avisos(fuente):
+def mostrar_avisos(fuente, loc='es'):
     # un programa suelto compila con avisos; se dicen igual, con su renglón marcado
     for texto, cols in X.ultimos_avisos():
         d = X.diagnosticos(texto)[0]; d.columnas = cols
-        print(d.texto(fuente))
+        print(d.texto(fuente, loc))
 
 
 def revisar(a):
     fuente = open(a.archivo).read(); loc = idioma(a.archivo)
+    en = loc == 'en'
     t0 = time.time()
     r = compilar_o_explicar(fuente, loc)
     if r is None:
         return 1
     decl, registro, rev = r
-    print(f'compila: {len(rev)} funciones revisadas ({time.time() - t0:.1f} s)')
-    mostrar_avisos(fuente)
+    print(f'compiles: {len(rev)} functions checked ({time.time() - t0:.1f} s)' if en
+          else f'compila: {len(rev)} funciones revisadas ({time.time() - t0:.1f} s)')
+    mostrar_avisos(fuente, loc)
+    falla = 'FAILS' if en else 'FALLA'
     if a.interprete:
         res = [(t, fl) for t, n, fl in X.probar_propiedades(decl, casos=a.casos)]
         fallan = [(t, fl) for t, fl in res if fl]
         for t, fl in fallan:
-            print(f'FALLA «{t}»\n    {fl}')
+            print(f'{falla} «{t}»\n    {X.traducir_valor(str(fl), loc)}')
         total = len(res)
     else:
         import verificar_js
         out, s, _ = verificar_js.revisar(fuente, casos=a.casos, locale=loc, trabajos=a.trabajos)
         fallan = [o for o in out if o[1] is not None]
         for texto, f, acuerdo in fallan:
-            print(f'FALLA «{texto}»')
+            print(f'{falla} «{texto}»')
             for k, v in f.items():
-                print(f'    {k} = {v}')
+                print(f'    {X.traducir_valor(str(k), loc)} = {X.traducir_valor(str(v), loc)}')
         total = len(out)
-    print(f'{total - len(fallan)} de {total} propiedades pasan ({time.time() - t0:.1f} s en total)')
+    print(f'{total - len(fallan)} of {total} properties pass ({time.time() - t0:.1f} s in total)' if en
+          else f'{total - len(fallan)} de {total} propiedades pasan ({time.time() - t0:.1f} s en total)')
     return 2 if fallan else 0
 
 
@@ -102,12 +109,12 @@ def traducir(a):
         return 0
     except X.ErrorCompilacion as e:
         for d in X.diagnosticos(e):
-            print(d.texto(fuente), file=sys.stderr)
+            print(d.texto(fuente, de), file=sys.stderr)
         return 1
 
 
 def explicar(a):
-    print(X.explicar(a.codigo)); return 0
+    print(X.explicar(a.codigo, 'en' if a.en else 'es')); return 0
 
 
 def codigos(a):
@@ -142,7 +149,7 @@ def main():
     r.add_argument('--trabajos', type=int, default=None); r.add_argument('--interprete', action='store_true'); r.set_defaults(f=revisar)
     j = sub.add_parser('js'); j.add_argument('archivo'); j.add_argument('-o'); j.set_defaults(f=js)
     t = sub.add_parser('traducir'); t.add_argument('archivo'); t.add_argument('--a', default='de', choices=sorted(X.LOCALES)); t.set_defaults(f=traducir)
-    x = sub.add_parser('explicar'); x.add_argument('codigo'); x.set_defaults(f=explicar)
+    x = sub.add_parser('explicar'); x.add_argument('codigo'); x.add_argument('--en', action='store_true'); x.set_defaults(f=explicar)
     sub.add_parser('codigos').set_defaults(f=codigos)
     sub.add_parser('palabras').set_defaults(f=palabras)
     sub.add_parser('etapas').set_defaults(f=etapas)

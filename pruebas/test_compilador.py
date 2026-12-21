@@ -12,6 +12,7 @@ HERRAMIENTAS = ['planeador', 'liberacion', 'mrp', 'gemelo_rines', 'pronostico_de
 
 # trampa guardada -> código que tiene que aparecer entre sus errores
 TRAMPAS = {
+    'fase5_guia_estable/T01_conversion_solo_en_datos.xyn': 'XU06',
     'fase2_vencido_por/V01_pronostico_vencido_entra.xyn': 'XV04',
     'fase2_vencido_por/V02_vencido_sin_por.xyn': 'XV05',
     'fase2_vencido_por/V03_por_un_campo_sin_vigencia.xyn': 'XV04',
@@ -80,6 +81,10 @@ class Herramientas(unittest.TestCase):
             with self.subTest(h):
                 X.compilar(open(os.path.join(RAIZ, 'herramientas', h + '.xyn')).read())
                 self.assertEqual(X.ultimos_avisos(), [])
+
+    def test_registro_elegido_con_dato_reportado(self):
+        # un registro no lleva origen propio: elegirlo con un dato reportado no vuelve reportado el modelo (fase 5)
+        X.compilar(open(os.path.join(RAIZ, 'experimentos', 'fase5_guia_estable', 'C01_registro_elegido_con_dato_reportado.xyn')).read())
 
     def test_propiedad_sin_ancla_avisa(self):
         for archivo in SIN_ANCLA:

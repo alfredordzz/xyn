@@ -578,9 +578,29 @@ def analizar_unidades(decl, reg_de, solo_pruebas=frozenset(), resueltas=None):
             elif isinstance(x, list):
                 for y in x:
                     junta_conv(y)
+        # solo cuenta una igualdad entre una conversión de un número escrito y otro número escrito:
+        # «(1 mm como µm) == 1000 µm». Una conversión que solo aparece en los datos de una propiedad no prueba el factor
+        def numero(x):
+            return isinstance(x, tuple) and (x[:1] == ('num',) or (x[:1] == ('neg',) and numero(x[1])))
+        def busca_hechos(x):
+            if isinstance(x, tuple) and x:
+                pares = []
+                if x[0] == 'bin' and x[1] == '==':
+                    pares.append((x[2], x[3]))
+                if x[0] == 'llamada' and x[1] == 'casi_igual' and len(x[2]) == 2:
+                    pares.append(tuple(x[2]))
+                for a, b in pares:
+                    for c, v in ((a, b), (b, a)):
+                        if isinstance(c, tuple) and c[:1] == ('convierte',) and numero(c[1]) and numero(v):
+                            junta_conv(c)
+                for y in x:
+                    busca_hechos(y)
+            elif isinstance(x, list):
+                for y in x:
+                    busca_hechos(y)
         for d in decl:
             if d[0] == 'propiedad' and not d[2]:
-                junta_conv(d[3])
+                busca_hechos(d[3])
         for d in decl:
             if d[0] == 'conversion' and d[1] not in vistas:
                 literales.append((d[-1], f'«unidad {d[1]} = {d[2]:g} {d[3]}» no tiene una propiedad que la compare con el hecho escrito a mano: '

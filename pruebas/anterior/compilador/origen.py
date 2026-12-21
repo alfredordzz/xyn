@@ -189,6 +189,7 @@ def analizar_origenes(decl, vig, reg_de=None):
         return (f'{quien} solo puede venir vencido por {" o ".join(sorted(cs))}, y le llega un dato vencido de {cuales}' + de_donde(o, solo_lugar=True, campos=extra - {'*'})
                 + f'. Ábrelo con «segun ... al» y usa la rama Vigente; ampliar la marca a «vencido por {" o ".join(sorted(set(cs) | extra - {"*"}))}» solo si este cálculo de verdad debe usar ese dato viejo, con una propiedad que lo diga')
     registros = {d[1] for d in decl if d[0] == 'registro'}
+    tipo_campo = {(d[1], c): t for d in decl if d[0] == 'registro' for c, t in d[2]}
     def fluye(t):
         # un registro no lleva origen propio (sus campos sí); un número, un texto o una lista de ellos, sí
         return not (t and (t[0] in registros or (t[0] == 'Lista' and len(t) > 1 and t[1] and t[1][0] in registros)))
@@ -246,7 +247,8 @@ def analizar_origenes(decl, vig, reg_de=None):
             marca = frozenset(['@' + campo])
             env1 = dict(env); env1[nv[0]] = (marca_campo(vig[campo][0] if campo in vig else None, campo) or 0, marca)
             mv = marca | {'!' + str(n), '~' + campo}
-            env2 = dict(env); env2[nd[0]] = (NIVEL['vencido'], mv); env2[nd[1]] = (NIVEL['vencido'], mv)
+            # en Vencido(e, dias), e es el dato viejo; los días salen de restar fechas y no son un dato vencido
+            env2 = dict(env); env2[nd[0]] = (NIVEL['vencido'], mv); env2[nd[1]] = (0, frozenset())
             return unir(origen(cv, env1, revisar), origen(cd, env2, revisar))
         if k == 'bloque':
             env2 = dict(env); o = (0, frozenset())
@@ -272,7 +274,19 @@ def analizar_origenes(decl, vig, reg_de=None):
                         fija = dv[:1] == ('num',) or (dv[:1] == ('var',) and dv[1] in consts) or (dv[:1] == ('campo',) and dv[2] == vig[cn][2])
                         cv = resolver(ce)
                         copia = any(isinstance(v, tuple) and v[:1] == ('campo',) and reg_de.get(id(v)) == vig[cn][0] for _, v in pares)
-                        escrito = k == 'rec' and not copia and (cv[:1] == ('num',) or (cv[:1] == ('var',) and cv[1] in consts))
+                        def es_escrito(x):
+                            # un número escrito, aunque lleve signo, una cuenta de números escritos o una conversión: -0.008 mm, 2 um como mm
+                            x = resolver(x)
+                            if not isinstance(x, tuple) or not x:
+                                return False
+                            if x[0] == 'num' or (x[0] == 'var' and x[1] in consts):
+                                return True
+                            if x[0] in ('neg', 'convierte'):
+                                return es_escrito(x[1])
+                            if x[0] == 'bin' and x[1] in ('+', '-', '*', '/'):
+                                return es_escrito(x[2]) and es_escrito(x[3])
+                            return False
+                        escrito = k == 'rec' and not copia and es_escrito(cv)
                         marca_dato = marca_campo(vig[cn][0], cn)
                         estimado = marca_dato is not None and marca_dato == NIVEL['supuesto']
                         if revisar and not solo_pruebas[0]:
@@ -292,7 +306,7 @@ def analizar_origenes(decl, vig, reg_de=None):
                                             f'{"«con»" if k == "con" else "un registro nuevo"} pone fecha nueva a «{cn}» con un valor que no se acaba de contar: '
                                             f'una fecha nueva necesita un conteo nuevo, escrito «... como medido» donde se cuenta; si «{cn}» es una estimación '
                                             f'que se recalcula (un pronóstico), márcalo «supuesto» en el tipo y escribe el valor recalculado'
-                                            + ('; un número escrito solo vale en un registro nuevo que no copia otro del mismo tipo' if cv[:1] == ('num',) or (cv[:1] == ('var',) and cv[1] in consts) else '')))
+                                            + ('; un número escrito solo vale en un registro nuevo que no copia otro del mismo tipo' if es_escrito(cv) else '')))
                     if revisar and cn in vig and vig[cn][2] in nombres and '@' + cn in origen(ce, env, False)[1]:
                         errores.append((e[-1] if isinstance(e[-1], int) else 0,
                                         f'{"«con»" if k == "con" else "un registro nuevo"} pone fecha nueva a «{cn}» con un valor sacado del mismo «{cn}»: eso le alarga la vida sin volver a calcularlo'))
@@ -306,6 +320,10 @@ def analizar_origenes(decl, vig, reg_de=None):
                         regresos.add(id(x))
                 oc = origen(ce, env, revisar)
                 tope = marca_campo(reg, cn)
+                # un registro, o una lista de registros, no lleva origen propio: lo llevan sus campos, que ya se revisaron
+                # al armarlo; elegirlo con un dato reportado no vuelve reportados sus campos
+                if tipo_campo.get((reg, cn)) and not fluye(tipo_campo[(reg, cn)]):
+                    oc = (0, frozenset(x for x in oc[1] if not x.startswith(('~',))))
                 if not revisar:
                     anotar_limite(oc, tope if tope is not None else 0)
                 if revisar and cn in relojes and not reloj_valido(ce, cn, k == 'rec', reg):

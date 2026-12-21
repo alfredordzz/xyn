@@ -1,4 +1,4 @@
-"""Traductor de Xyn a JavaScript. Sustituye, en este prototipo, a la compilación a WebAssembly.
+"""Traductor de Xyn a JavaScript. La compilación a WebAssembly está en xyn_wasm.py; las dos dan lo mismo.
 
 Los números de Xyn se vuelven números de JavaScript (doble precisión), los casos de un
 tipo suma se vuelven textos, los registros se vuelven objetos y los contratos se

@@ -3,7 +3,9 @@ import sys, json, random, subprocess, re, tempfile
 TMP = tempfile.mkdtemp(prefix='xyn_pagina_')
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'prototipo'))
 import xyn, xyn_js
-pagina, fuente = sys.argv[1], sys.argv[2]
+# con --wasm, la página corre en WebAssembly y deja el JavaScript de respaldo
+CON_WASM = '--wasm' in sys.argv
+pagina, fuente = [a for a in sys.argv[1:] if a != '--wasm']
 src = open(fuente).read()
 d, _, rev = xyn.compilar(src)
 de = xyn.traducir(src, 'es', 'de'); assert xyn.compilar(de, 'de')[0] == d and xyn.traducir(de, 'de', 'es') == src
@@ -37,8 +39,35 @@ def poner(h, id_, texto):
     return h[:i] + texto + h[j:]
 h = poner(h, 'fuenteEs', esc(src)); h = poner(h, 'fuenteDe', esc(de)); h = poner(h, 'fuenteJs', esc(js))
 # el módulo que corre: el script ejecutable que define Xyn
-k = h.rindex('const Xyn = {'); i = h.rindex('<script>', 0, k) + len('<script>'); j = h.index('</script>', k)
+if CON_WASM:
+    import base64
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from empaquetar_wasm import empaquetar, RAIZ
+    binario, info = empaquetar(d)
+    glue = open(os.path.join(RAIZ, 'wasm', 'anfitrion.js')).read()
+    js = ('// El módulo en JavaScript: el respaldo si este navegador no deja correr WebAssembly.\n'
+          'const XynJs = (() => {\n' + js + '\nreturn Xyn;\n})();\n\n' + glue + '\n'
+          f'// El mismo programa en WebAssembly: {len(binario):,} bytes, en base64.\n'
+          f'const XYN_WASM = "{base64.b64encode(binario).decode()}";\n'
+          'const XYN_INFO = ' + json.dumps(info, ensure_ascii=False).replace('</', '<\\/') + ';\n'
+          'let xynMotor = "WebAssembly";\n'
+          'const Xyn = (() => {\n'
+          '  try {\n'
+          '    const m = new WebAssembly.Module(Uint8Array.from(atob(XYN_WASM), (c) => c.charCodeAt(0)));\n'
+          '    return xynDesdeWasm(new WebAssembly.Instance(m, {}), XYN_INFO);\n'
+          '  } catch (x) { xynMotor = "JavaScript"; return XynJs; }\n'
+          '})();\n'
+          'document.getElementById("motor").textContent = xynMotor === "WebAssembly"\n'
+          f'  ? "Esta página corre en WebAssembly ({len(binario) / 1000:.0f} KB)."\n'
+          '  : "Este navegador no dejó correr WebAssembly: la página usa la versión en JavaScript.";\n')
+k = h.rindex('const Xyn = {') if 'const Xyn = {' in h[h.rindex('id="fuenteHo"'):] else h.rindex('const Xyn = (() =>'); i = h.rindex('<script>', 0, k) + len('<script>'); j = h.index('</script>', k)
 h = h[:i] + '\n' + js + '\n' + h[j:]
+if CON_WASM:
+    from comparar_sesiones import sesiones
+    r = sesiones(fuente, 100, 60)
+    assert not r['difieren'], r['difieren']
 cif = {'difs': difs, 'clics': clics, 'lineas_h': nc(herr), 'fns_h': fns, 'lineas_p': nc(props)}
+if CON_WASM:
+    cif['wasm'] = {'bytes': len(binario), 'clics': r['clics']}
 open(pagina, 'w').write(h)
 print(json.dumps(cif))

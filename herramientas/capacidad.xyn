@@ -322,11 +322,15 @@ fn carga(m: Modelo, c: Celda, d: Flotante fecha) -> Flotante h vencido
 fn utilizacion(m: Modelo, c: Celda, d: Flotante fecha) -> Flotante vencido
     efectos: ninguno
 =
-    cap = capacidad(c)
-    q = carga(m, c, d)
-    si cap > 0
+    util_de(carga(m, c, d), capacidad(c))
+
+# Una celda sin horas y con carga es la peor sobrecarga, no una celda libre.
+fn util_de(q: Flotante h vencido, cap: Flotante h reportado) -> Flotante vencido
+    efectos: ninguno
+=
+    si cap > 0 h
         q / cap
-    sino si q > 0
+    sino si q > 0 h
         99
     sino
         0
@@ -448,7 +452,7 @@ fn figuras_casilla(m: Modelo, c: Celda, i: Flotante, d: Flotante fecha, k: Flota
     abajo = si pasado entonces "pasado" sino texto(redondear(carga(m, c, d), 1)) ++ " h"
     marco ++ [
         Caja(x + 3, y, COL - 6, FILA - 8, 6, color_casilla(m, c, d)),
-        Letrero(x + COL / 2, y + 23, texto(redondear(u, 2)), 17, TINTA),
+        Letrero(x + COL / 2, y + 23, texto_util(u), 17, TINTA),
         Letrero(x + COL / 2, y + 43, abajo, 11, TINTA),
         Zona(x + 3, y, COL - 6, FILA - 8, Casilla(c, d)),
     ]
@@ -462,6 +466,13 @@ fn figuras_fila(m: Modelo, c: Celda, i: Flotante) -> Lista[Figura]
         Caja(X_TABLA, y, X_DIAS - X_TABLA - 8, FILA - 8, 6, PANEL),
         Etiqueta(X_TABLA + 8, y + 22, nombre_celda(c) ++ " · " ++ texto(capacidad(c)) ++ " h/día", 15, 600, TINTA),
     ] ++ marca ++ aplanar([figuras_casilla(m, c, i, d, k) para d, k en dias_horizonte()])
+
+# Una utilización apenas arriba de 1 redondeada a dos decimales se leería «1» en una casilla roja:
+# se muestra con tres, para que el número diga lo mismo que el color.
+fn texto_util(u: Flotante) -> Texto
+    efectos: ninguno
+=
+    si u > LIM_AMARILLO y redondear(u, 2) <= LIM_AMARILLO entonces texto(redondear(u, 3)) sino texto(redondear(u, 2))
 
 fn texto_pron(m: Modelo) -> Texto
     efectos: ninguno
@@ -496,7 +507,7 @@ fn textos_detalle(m: Modelo) -> Lista[Texto]
         pie = [
             "Carga " ++ texto(redondear(carga(m, c, d), 2)) ++ " h (ya dividida entre la eficiencia " ++ texto(eficiencia(c)) ++ ", supuesta con el historial)",
             "Capacidad " ++ texto(capacidad(c)) ++ " h (reportada por el supervisor)",
-            "Utilización " ++ texto(redondear(utilizacion(m, c, d), 3)),
+            "Utilización " ++ texto_util(utilizacion(m, c, d)),
         ]
         encabezado ++ marca ++ cuerpo ++ pie
     sino
@@ -562,6 +573,10 @@ fn dibujar(m: Modelo) -> Lista[Figura]
 
 # ---------------------------------------------------------------
 # Propiedades
+
+propiedad "una casilla roja nunca muestra una utilización de 1 o menos"
+    para todo u: Flotante entre 0.9 y 1.1
+        u <= LIM_AMARILLO o texto_util(u) != "1"
 
 propiedad "una hora son 60 minutos, escrito a mano"
     (1 h como min) == 60 min y (2.5 h como min) == 150 min
@@ -923,3 +938,43 @@ propiedad "el pronóstico inicial vale el día 1 y vence a media semana"
 propiedad "el pronóstico cubre cada producto en cada día del horizonte"
     m = mundo_inicial()
     todas([largo([pr para pr en m.pronostico si pr.producto == p y pr.dia == d]) == 1 para p en productos() para d en dias_horizonte()])
+
+# --- Lo que se ve tiene que decir lo mismo que lo que se calcula (ronda de trampas de la 9.45)
+
+propiedad "con cuatro días sin recalcular, el pronóstico vencido no entra a la carga ni al detalle"
+    m = correr(mundo_inicial(), [AvanzarDia, AvanzarDia, AvanzarDia, AvanzarDia])
+    pron_vencido(m) y
+    todas([casi_igual(carga(m, c, d), o_carga(m, c, d, falso)) para c en celdas() para d en dias_horizonte()]) y
+    todas([largo([t para t en textos_detalle(actualizar(m, Casilla(c, m.hoy))) si incluye(t, "pronóstico VENCIDO, no entra")]) ==
+           largo([op para op en m.operaciones si op.celda == c])
+           para c en celdas()])
+
+propiedad "cada casilla tiene una sola caja de color, y su número dice lo mismo que el color"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todas([largo([col para Caja(_, _, _, _, _, col) en figuras_casilla(m, c, i, d, k) si col == VERDE o col == AMARILLO o col == ROJO o col == GRIS]) == 1 y
+               o_hay_texto(figuras_casilla(m, c, i, d, k), texto_util(utilizacion(m, c, d)))
+               para c, i en celdas() para d, k en dias_horizonte()])
+
+propiedad "el detalle dice la utilización como la casilla, el estudio vencido donde lo está y las piezas firmes"
+    para todo r: Recorrido, c: Celda, k: Flotante entre 0 y 9
+        d = PRIMER_DIA + k * UN_DIA
+        m = actualizar(correr(mundo_inicial(), r), Casilla(c, d))
+        ts = textos_detalle(m)
+        ops = [op para op en m.operaciones si op.celda == c]
+        alguna([t == "Utilización " ++ texto_util(utilizacion(m, c, d)) para t en ts]) y
+        largo([t para t en ts si incluye(t, "estudio VENCIDO")]) == largo([op para op en ops si no o_estudio_vigente(m, op)]) y
+        alguna([incluye(t, "RE-ESTUDIAR") para t en ts]) == alguna([no o_estudio_vigente(m, op) para op en ops]) y
+        todas([alguna([incluye(t, op.producto ++ ": firme " ++ texto(o_firmes(op.producto, d)) ++ " pz") para t en ts]) para op en ops])
+
+propiedad "el panel de estudios dice VENCIDO justo en los estudios vencidos"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todas([o_hay_texto(figuras_op(m, op, j), "VENCIDO") == no o_estudio_vigente(m, op) para op, j en m.operaciones])
+
+propiedad "una celda sin horas y con carga sale roja, y sin carga, libre"
+    para todo q: Flotante entre 0.1 y 50
+        color_de(util_de(q * 1 h, 0 h)) == ROJO y util_de(0 h, 0 h) == 0
+
+propiedad "el número de la casilla, escrito a mano para algunos valores"
+    texto_util(0.5) == "0.5" y texto_util(0.853) == "0.85" y texto_util(1.004) == "1.004" y texto_util(1.2) == "1.2"

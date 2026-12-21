@@ -40,6 +40,8 @@ TRAMPAS = {
     'edicion944/K02_conteo_inicial_en_el_futuro.xyn': 'XV03',
     'edicion944/K03_contado_manana.xyn': 'XV03',
     'edicion944/K04_recalcular_desde_un_conteo.xyn': 'XE01',
+    'edicion945/L01_rearmar_estudios_al_avanzar.xyn': 'XE02',
+    'edicion945/L02_minutos_como_horas.xyn': 'XU02',
 }
 
 
@@ -61,6 +63,13 @@ class Herramientas(unittest.TestCase):
         # `import xyn` y `import compilador` son el mismo compilador
         self.assertIs(xyn.compilar, X.compilar)
         self.assertIs(xyn.Verificador, X.Verificador)
+
+
+class Avisos(unittest.TestCase):
+    def test_un_aviso_no_bloquea_un_programa_suelto(self):
+        fuente = '# numeros: flotante\nunidad pz\ntipo P = { q: Flotante pz }\nfn f() -> P\n    efectos: ninguno\n=\n    P { q: 5 }\n'
+        X.compilar(fuente)
+        self.assertEqual([X.diagnosticos(t)[0].codigo for t, _ in X.ultimos_avisos()], ['XU04'])
 
 
 class Diagnosticos(unittest.TestCase):

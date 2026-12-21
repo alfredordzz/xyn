@@ -21,6 +21,9 @@ except Exception as e:
     reg['compila'] = False; reg['error'] = str(e)[:300]
 else:
     print(f'compila: {len(rev)} funciones revisadas')
+    for texto, cols in xyn.ultimos_avisos():
+        dv = xyn.diagnosticos(texto)[0]; dv.columnas = cols
+        print(dv.texto(src))
     out, s, _ = verificar_js.revisar(src)
     fallan = [o for o in out if o[1] is not None]
     for texto, f, acuerdo in fallan:

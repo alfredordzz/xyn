@@ -37,6 +37,13 @@ def compilar_o_explicar(fuente, loc):
         return None
 
 
+def mostrar_avisos(fuente):
+    # un programa suelto compila con avisos; se dicen igual, con su renglón marcado
+    for texto, cols in X.ultimos_avisos():
+        d = X.diagnosticos(texto)[0]; d.columnas = cols
+        print(d.texto(fuente))
+
+
 def revisar(a):
     fuente = open(a.archivo).read(); loc = idioma(a.archivo)
     t0 = time.time()
@@ -45,6 +52,7 @@ def revisar(a):
         return 1
     decl, registro, rev = r
     print(f'compila: {len(rev)} funciones revisadas ({time.time() - t0:.1f} s)')
+    mostrar_avisos(fuente)
     if a.interprete:
         res = [(t, fl) for t, n, fl in X.probar_propiedades(decl, casos=a.casos)]
         fallan = [(t, fl) for t, fl in res if fl]

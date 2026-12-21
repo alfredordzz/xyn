@@ -297,6 +297,13 @@ class Verificador:
             for i in orden:
                 if self.errores[i] not in vistos:
                     vistos.add(self.errores[i]); textos.append(self.errores[i]); columnas.append(self.columnas[i])
+            # los avisos (un número escrito sin su unidad, una conversión sin prueba) no cambian ningún valor:
+            # en un programa suelto se dicen y el programa compila; en una herramienta (con anfitrión) bloquean
+            avisos = [Diagnostico(0, re.sub(r'^línea \d+: ', '', t)).codigo in AVISOS for t in textos]
+            herramienta = any(d[0] == 'anfitrion' for d in decl)
+            if all(avisos) and not herramienta:
+                self.avisos = list(zip(textos, columnas))
+                return self.revisiones
             error = ErrorCompilacion('\n'.join(textos))
             error.columnas = columnas
             raise error
@@ -318,11 +325,20 @@ class Verificador:
         # volver al inicio solo regresa el día si el modelo tiene reloj
         inicio = anf.get('inicio') if any(r == modelo for r, _ in relojes) else None
         consts = {d[1] for d in decl if d[0] == 'const'}
+        fechas_vig = {(reg, fecha) for campo, (reg, _, fecha) in self.vig.items()}
+        def escrito(ce):
+            return isinstance(ce, tuple) and (ce[:1] == ('num',) or (ce[:1] == ('neg',) and ce[1][:1] == ('num',)) or (ce[:1] == ('var',) and ce[1] in consts))
         def reinicia(e):
             # armar el modelo con un día escrito es volver a empezar el calendario: regresa el día
             if e[:1] == ('rec',) and e[1] == modelo:
                 for cn, ce in e[2]:
-                    if (modelo, cn) in relojes and isinstance(ce, tuple) and (ce[:1] == ('num',) or (ce[:1] == ('var',) and ce[1] in consts)):
+                    if (modelo, cn) in relojes and escrito(ce):
+                        return True
+            # volver a armar un dato que vence con su día escrito (los datos iniciales) también es volver atrás:
+            # renueva el dato sin contarlo, como si el tiempo no hubiera pasado
+            if e[:1] == ('rec',):
+                for cn, ce in e[2]:
+                    if (e[1], cn) in fechas_vig and escrito(ce):
                         return True
             return False
         def marcas(e, vistos):

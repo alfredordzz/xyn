@@ -878,7 +878,7 @@ fn columna(m: Mundo, d: Flotante fecha) -> Lista[Figura]
         Caja(x, TABLERO_Y, COL_ANCHO, 470, 10, fondo),
         Etiqueta(x + 12, TABLERO_Y + 24, nombre_dia(d), 14, 700, TINTA),
         Etiqueta(x + 120, TABLERO_Y + 24, marca, 11, 700, ACENTO),
-        Etiqueta(x + 12, TABLERO_Y + 44, texto(piezas) ++ " piezas por armar", 11, 400, GRIS),
+        Etiqueta(x + 12, TABLERO_Y + 44, texto(piezas) ++ " unidades por armar", 11, 400, GRIS),
     ]
 
 fn posicion(m: Mundo, o: OrdenFab) -> Flotante

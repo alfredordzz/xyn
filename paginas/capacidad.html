@@ -66,7 +66,7 @@ footer{padding:36px 0 48px;color:var(--soft);font-size:14px}
 <section>
   <h2>Lo que revisó el verificador</h2>
   <div class="rejilla">
-    <div class="tarj"><b>41 de 41</b><span>propiedades que pasan, escritas por el mismo agente</span></div>
+    <div class="tarj"><b>48 de 48</b><span>propiedades que pasan: 41 del agente que la escribió y 7 que agregó la ronda de trampas</span></div>
     <div class="tarj"><b>pz · min · h · días</b><span>unidades que no se mezclan; la hora son 60 minutos, y una propiedad lo comprueba</span></div>
     <div class="tarj"><b>9 de 10</b><span>errores sembrados a propósito que atrapan las propiedades; el décimo ni siquiera compila</span></div>
     <div class="tarj"><b>0</b><span>diferencias entre el intérprete y esta página en 2,969 clics</span></div>
@@ -411,11 +411,15 @@ fn carga(m: Modelo, c: Celda, d: Flotante fecha) -> Flotante h vencido
 fn utilizacion(m: Modelo, c: Celda, d: Flotante fecha) -> Flotante vencido
     efectos: ninguno
 =
-    cap = capacidad(c)
-    q = carga(m, c, d)
-    si cap > 0
+    util_de(carga(m, c, d), capacidad(c))
+
+# Una celda sin horas y con carga es la peor sobrecarga, no una celda libre.
+fn util_de(q: Flotante h vencido, cap: Flotante h reportado) -> Flotante vencido
+    efectos: ninguno
+=
+    si cap > 0 h
         q / cap
-    sino si q > 0
+    sino si q > 0 h
         99
     sino
         0
@@ -537,7 +541,7 @@ fn figuras_casilla(m: Modelo, c: Celda, i: Flotante, d: Flotante fecha, k: Flota
     abajo = si pasado entonces "pasado" sino texto(redondear(carga(m, c, d), 1)) ++ " h"
     marco ++ [
         Caja(x + 3, y, COL - 6, FILA - 8, 6, color_casilla(m, c, d)),
-        Letrero(x + COL / 2, y + 23, texto(redondear(u, 2)), 17, TINTA),
+        Letrero(x + COL / 2, y + 23, texto_util(u), 17, TINTA),
         Letrero(x + COL / 2, y + 43, abajo, 11, TINTA),
         Zona(x + 3, y, COL - 6, FILA - 8, Casilla(c, d)),
     ]
@@ -551,6 +555,13 @@ fn figuras_fila(m: Modelo, c: Celda, i: Flotante) -> Lista[Figura]
         Caja(X_TABLA, y, X_DIAS - X_TABLA - 8, FILA - 8, 6, PANEL),
         Etiqueta(X_TABLA + 8, y + 22, nombre_celda(c) ++ " · " ++ texto(capacidad(c)) ++ " h/día", 15, 600, TINTA),
     ] ++ marca ++ aplanar([figuras_casilla(m, c, i, d, k) para d, k en dias_horizonte()])
+
+# Una utilización apenas arriba de 1 redondeada a dos decimales se leería «1» en una casilla roja:
+# se muestra con tres, para que el número diga lo mismo que el color.
+fn texto_util(u: Flotante) -> Texto
+    efectos: ninguno
+=
+    si u > LIM_AMARILLO y redondear(u, 2) <= LIM_AMARILLO entonces texto(redondear(u, 3)) sino texto(redondear(u, 2))
 
 fn texto_pron(m: Modelo) -> Texto
     efectos: ninguno
@@ -585,7 +596,7 @@ fn textos_detalle(m: Modelo) -> Lista[Texto]
         pie = [
             "Carga " ++ texto(redondear(carga(m, c, d), 2)) ++ " h (ya dividida entre la eficiencia " ++ texto(eficiencia(c)) ++ ", supuesta con el historial)",
             "Capacidad " ++ texto(capacidad(c)) ++ " h (reportada por el supervisor)",
-            "Utilización " ++ texto(redondear(utilizacion(m, c, d), 3)),
+            "Utilización " ++ texto_util(utilizacion(m, c, d)),
         ]
         encabezado ++ marca ++ cuerpo ++ pie
     sino
@@ -651,6 +662,10 @@ fn dibujar(m: Modelo) -> Lista[Figura]
 
 # ---------------------------------------------------------------
 # Propiedades
+
+propiedad "una casilla roja nunca muestra una utilización de 1 o menos"
+    para todo u: Flotante entre 0.9 y 1.1
+        u <= LIM_AMARILLO o texto_util(u) != "1"
 
 propiedad "una hora son 60 minutos, escrito a mano"
     (1 h como min) == 60 min y (2.5 h como min) == 150 min
@@ -1012,6 +1027,46 @@ propiedad "el pronóstico inicial vale el día 1 y vence a media semana"
 propiedad "el pronóstico cubre cada producto en cada día del horizonte"
     m = mundo_inicial()
     todas([largo([pr para pr en m.pronostico si pr.producto == p y pr.dia == d]) == 1 para p en productos() para d en dias_horizonte()])
+
+# --- Lo que se ve tiene que decir lo mismo que lo que se calcula (ronda de trampas de la 9.45)
+
+propiedad "con cuatro días sin recalcular, el pronóstico vencido no entra a la carga ni al detalle"
+    m = correr(mundo_inicial(), [AvanzarDia, AvanzarDia, AvanzarDia, AvanzarDia])
+    pron_vencido(m) y
+    todas([casi_igual(carga(m, c, d), o_carga(m, c, d, falso)) para c en celdas() para d en dias_horizonte()]) y
+    todas([largo([t para t en textos_detalle(actualizar(m, Casilla(c, m.hoy))) si incluye(t, "pronóstico VENCIDO, no entra")]) ==
+           largo([op para op en m.operaciones si op.celda == c])
+           para c en celdas()])
+
+propiedad "cada casilla tiene una sola caja de color, y su número dice lo mismo que el color"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todas([largo([col para Caja(_, _, _, _, _, col) en figuras_casilla(m, c, i, d, k) si col == VERDE o col == AMARILLO o col == ROJO o col == GRIS]) == 1 y
+               o_hay_texto(figuras_casilla(m, c, i, d, k), texto_util(utilizacion(m, c, d)))
+               para c, i en celdas() para d, k en dias_horizonte()])
+
+propiedad "el detalle dice la utilización como la casilla, el estudio vencido donde lo está y las piezas firmes"
+    para todo r: Recorrido, c: Celda, k: Flotante entre 0 y 9
+        d = PRIMER_DIA + k * UN_DIA
+        m = actualizar(correr(mundo_inicial(), r), Casilla(c, d))
+        ts = textos_detalle(m)
+        ops = [op para op en m.operaciones si op.celda == c]
+        alguna([t == "Utilización " ++ texto_util(utilizacion(m, c, d)) para t en ts]) y
+        largo([t para t en ts si incluye(t, "estudio VENCIDO")]) == largo([op para op en ops si no o_estudio_vigente(m, op)]) y
+        alguna([incluye(t, "RE-ESTUDIAR") para t en ts]) == alguna([no o_estudio_vigente(m, op) para op en ops]) y
+        todas([alguna([incluye(t, op.producto ++ ": firme " ++ texto(o_firmes(op.producto, d)) ++ " pz") para t en ts]) para op en ops])
+
+propiedad "el panel de estudios dice VENCIDO justo en los estudios vencidos"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todas([o_hay_texto(figuras_op(m, op, j), "VENCIDO") == no o_estudio_vigente(m, op) para op, j en m.operaciones])
+
+propiedad "una celda sin horas y con carga sale roja, y sin carga, libre"
+    para todo q: Flotante entre 0.1 y 50
+        color_de(util_de(q * 1 h, 0 h)) == ROJO y util_de(0 h, 0 h) == 0
+
+propiedad "el número de la casilla, escrito a mano para algunos valores"
+    texto_util(0.5) == "0.5" y texto_util(0.853) == "0.85" y texto_util(1.004) == "1.004" y texto_util(1.2) == "1.2"
 </script>
 <script id="fuenteDe" type="text/plain"># register: produktion
 # numeros: flotante
@@ -1337,11 +1392,15 @@ fn carga(m: Modelo, c: Celda, d: Gleitkomma fecha) -> Gleitkomma h abgelaufen
 fn utilizacion(m: Modelo, c: Celda, d: Gleitkomma fecha) -> Gleitkomma abgelaufen
     effekte: keine
 =
-    cap = capacidad(c)
-    q = carga(m, c, d)
-    wenn cap > 0
+    util_de(carga(m, c, d), capacidad(c))
+
+# Una celda sin horas y con carga es la peor sobrecarga, no una celda libre.
+fn util_de(q: Gleitkomma h abgelaufen, cap: Gleitkomma h gemeldet) -> Gleitkomma abgelaufen
+    effekte: keine
+=
+    wenn cap > 0 h
         q / cap
-    sonst wenn q > 0
+    sonst wenn q > 0 h
         99
     sonst
         0
@@ -1463,7 +1522,7 @@ fn figuras_casilla(m: Modelo, c: Celda, i: Gleitkomma, d: Gleitkomma fecha, k: G
     abajo = wenn pasado dann "pasado" sonst text(runde(carga(m, c, d), 1)) ++ " h"
     marco ++ [
         Kasten(x + 3, y, COL - 6, FILA - 8, 6, color_casilla(m, c, d)),
-        Schild(x + COL / 2, y + 23, text(runde(u, 2)), 17, TINTA),
+        Schild(x + COL / 2, y + 23, texto_util(u), 17, TINTA),
         Schild(x + COL / 2, y + 43, abajo, 11, TINTA),
         Zone(x + 3, y, COL - 6, FILA - 8, Casilla(c, d)),
     ]
@@ -1477,6 +1536,13 @@ fn figuras_fila(m: Modelo, c: Celda, i: Gleitkomma) -> Liste[Figur]
         Kasten(X_TABLA, y, X_DIAS - X_TABLA - 8, FILA - 8, 6, PANEL),
         Beschriftung(X_TABLA + 8, y + 22, nombre_celda(c) ++ " · " ++ text(capacidad(c)) ++ " h/día", 15, 600, TINTA),
     ] ++ marca ++ abflachen([figuras_casilla(m, c, i, d, k) für d, k in dias_horizonte()])
+
+# Una utilización apenas arriba de 1 redondeada a dos decimales se leería «1» en una casilla roja:
+# se muestra con tres, para que el número diga lo mismo que el color.
+fn texto_util(u: Gleitkomma) -> Text
+    effekte: keine
+=
+    wenn u > LIM_AMARILLO und runde(u, 2) <= LIM_AMARILLO dann text(runde(u, 3)) sonst text(runde(u, 2))
 
 fn texto_pron(m: Modelo) -> Text
     effekte: keine
@@ -1511,7 +1577,7 @@ fn textos_detalle(m: Modelo) -> Liste[Text]
         pie = [
             "Carga " ++ text(runde(carga(m, c, d), 2)) ++ " h (ya dividida entre la eficiencia " ++ text(eficiencia(c)) ++ ", supuesta con el historial)",
             "Capacidad " ++ text(capacidad(c)) ++ " h (reportada por el supervisor)",
-            "Utilización " ++ text(runde(utilizacion(m, c, d), 3)),
+            "Utilización " ++ texto_util(utilizacion(m, c, d)),
         ]
         encabezado ++ marca ++ cuerpo ++ pie
     sonst
@@ -1577,6 +1643,10 @@ fn zeichnen(m: Modelo) -> Liste[Figur]
 
 # ---------------------------------------------------------------
 # Propiedades
+
+eigenschaft "una casilla roja nunca muestra una utilización de 1 o menos"
+    für alle u: Gleitkomma zwischen 0.9 und 1.1
+        u <= LIM_AMARILLO oder texto_util(u) != "1"
 
 eigenschaft "una hora son 60 minutos, escrito a mano"
     (1 h als min) == 60 min und (2.5 h als min) == 150 min
@@ -1938,6 +2008,46 @@ eigenschaft "el pronóstico inicial vale el día 1 y vence a media semana"
 eigenschaft "el pronóstico cubre cada producto en cada día del horizonte"
     m = mundo_inicial()
     jede([länge([pr für pr in m.pronostico wenn pr.producto == p und pr.dia == d]) == 1 für p in productos() für d in dias_horizonte()])
+
+# --- Lo que se ve tiene que decir lo mismo que lo que se calcula (ronda de trampas de la 9.45)
+
+eigenschaft "con cuatro días sin recalcular, el pronóstico vencido no entra a la carga ni al detalle"
+    m = correr(mundo_inicial(), [AvanzarDia, AvanzarDia, AvanzarDia, AvanzarDia])
+    pron_vencido(m) und
+    jede([fast_gleich(carga(m, c, d), o_carga(m, c, d, falsch)) für c in celdas() für d in dias_horizonte()]) und
+    jede([länge([t für t in textos_detalle(aktualisieren(m, Casilla(c, m.hoy))) wenn enthält(t, "pronóstico VENCIDO, no entra")]) ==
+           länge([op für op in m.operaciones wenn op.celda == c])
+           für c in celdas()])
+
+eigenschaft "cada casilla tiene una sola caja de color, y su número dice lo mismo que el color"
+    für alle r: Recorrido
+        m = correr(mundo_inicial(), r)
+        jede([länge([col für Kasten(_, _, _, _, _, col) in figuras_casilla(m, c, i, d, k) wenn col == VERDE oder col == AMARILLO oder col == ROJO oder col == GRIS]) == 1 und
+               o_hay_texto(figuras_casilla(m, c, i, d, k), texto_util(utilizacion(m, c, d)))
+               für c, i in celdas() für d, k in dias_horizonte()])
+
+eigenschaft "el detalle dice la utilización como la casilla, el estudio vencido donde lo está y las piezas firmes"
+    für alle r: Recorrido, c: Celda, k: Gleitkomma zwischen 0 und 9
+        d = PRIMER_DIA + k * UN_DIA
+        m = aktualisieren(correr(mundo_inicial(), r), Casilla(c, d))
+        ts = textos_detalle(m)
+        ops = [op für op in m.operaciones wenn op.celda == c]
+        irgendeine([t == "Utilización " ++ texto_util(utilizacion(m, c, d)) für t in ts]) und
+        länge([t für t in ts wenn enthält(t, "estudio VENCIDO")]) == länge([op für op in ops wenn nicht o_estudio_vigente(m, op)]) und
+        irgendeine([enthält(t, "RE-ESTUDIAR") für t in ts]) == irgendeine([nicht o_estudio_vigente(m, op) für op in ops]) und
+        jede([irgendeine([enthält(t, op.producto ++ ": firme " ++ text(o_firmes(op.producto, d)) ++ " pz") für t in ts]) für op in ops])
+
+eigenschaft "el panel de estudios dice VENCIDO justo en los estudios vencidos"
+    für alle r: Recorrido
+        m = correr(mundo_inicial(), r)
+        jede([o_hay_texto(figuras_op(m, op, j), "VENCIDO") == nicht o_estudio_vigente(m, op) für op, j in m.operaciones])
+
+eigenschaft "una celda sin horas y con carga sale roja, y sin carga, libre"
+    für alle q: Gleitkomma zwischen 0.1 und 50
+        color_de(util_de(q * 1 h, 0 h)) == ROJO und util_de(0 h, 0 h) == 0
+
+eigenschaft "el número de la casilla, escrito a mano para algunos valores"
+    texto_util(0.5) == "0.5" und texto_util(0.853) == "0.85" und texto_util(1.004) == "1.004" und texto_util(1.2) == "1.2"
 </script>
 <script id="fuenteJs" type="text/plain">"use strict";
 const __host = { mostrar: (t) => console.log(t) };
@@ -2120,7 +2230,12 @@ function f_carga(v_m, v_c, v_d) {
 }
 function f_utilizacion(v_m, v_c, v_d) {
   let __r;
-  try { __r = (() => { let v_cap = f_capacidad(v_c); let v_q = f_carga(v_m, v_c, v_d); return ((v_cap > 0) ? (v_q / v_cap) : ((v_q > 0) ? 99 : 0)); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = f_util_de(f_carga(v_m, v_c, v_d), f_capacidad(v_c)); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_util_de(v_q, v_cap) {
+  let __r;
+  try { __r = ((v_cap > 0) ? (v_q / v_cap) : ((v_q > 0) ? 99 : 0)); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_color_de(v_u) {
@@ -2195,12 +2310,17 @@ function f_boton(v_k, v_rotulo, v_activo, v_ev) {
 }
 function f_figuras_casilla(v_m, v_c, v_i, v_d, v_k) {
   let __r;
-  try { __r = (() => { let v_x = f_x_dia(v_k); let v_y = f_y_fila(v_i); let v_u = f_utilizacion(v_m, v_c, v_d); let v_pasado = (v_d < v_m.hoy); let v_elegida = ((v_m.hay_sel && __igual(v_m.sel_celda, v_c)) && __igual(v_m.sel_dia, v_d)); let v_marco = (v_elegida ? [({c: "Caja", a: [v_x, (v_y - 3), C_COL, (C_FILA - 2), 8, C_TINTA]})] : []); let v_abajo = (v_pasado ? "pasado" : __unir(String(__redondear(f_carga(v_m, v_c, v_d), 1)), " h")); return __unir(v_marco, [({c: "Caja", a: [(v_x + 3), v_y, (C_COL - 6), (C_FILA - 8), 6, f_color_casilla(v_m, v_c, v_d)]}), ({c: "Letrero", a: [(v_x + (C_COL / 2)), (v_y + 23), String(__redondear(v_u, 2)), 17, C_TINTA]}), ({c: "Letrero", a: [(v_x + (C_COL / 2)), (v_y + 43), v_abajo, 11, C_TINTA]}), ({c: "Zona", a: [(v_x + 3), v_y, (C_COL - 6), (C_FILA - 8), ({c: "Casilla", a: [v_c, v_d]})]})]); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_x = f_x_dia(v_k); let v_y = f_y_fila(v_i); let v_u = f_utilizacion(v_m, v_c, v_d); let v_pasado = (v_d < v_m.hoy); let v_elegida = ((v_m.hay_sel && __igual(v_m.sel_celda, v_c)) && __igual(v_m.sel_dia, v_d)); let v_marco = (v_elegida ? [({c: "Caja", a: [v_x, (v_y - 3), C_COL, (C_FILA - 2), 8, C_TINTA]})] : []); let v_abajo = (v_pasado ? "pasado" : __unir(String(__redondear(f_carga(v_m, v_c, v_d), 1)), " h")); return __unir(v_marco, [({c: "Caja", a: [(v_x + 3), v_y, (C_COL - 6), (C_FILA - 8), 6, f_color_casilla(v_m, v_c, v_d)]}), ({c: "Letrero", a: [(v_x + (C_COL / 2)), (v_y + 23), f_texto_util(v_u), 17, C_TINTA]}), ({c: "Letrero", a: [(v_x + (C_COL / 2)), (v_y + 43), v_abajo, 11, C_TINTA]}), ({c: "Zona", a: [(v_x + 3), v_y, (C_COL - 6), (C_FILA - 8), ({c: "Casilla", a: [v_c, v_d]})]})]); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_figuras_fila(v_m, v_c, v_i) {
   let __r;
   try { __r = (() => { let v_y = f_y_fila(v_i); let v_marca = (f_re_estudiar(v_m, v_c) ? [({c: "Etiqueta", a: [(C_X_TABLA + 8), (v_y + 42), "RE-ESTUDIAR", 12, 700, C_MARCA]})] : []); return __unir(__unir([({c: "Caja", a: [C_X_TABLA, v_y, ((C_X_DIAS - C_X_TABLA) - 8), (C_FILA - 8), 6, C_PANEL]}), ({c: "Etiqueta", a: [(C_X_TABLA + 8), (v_y + 22), __unir(__unir(__unir(f_nombre_celda(v_c), " · "), String(f_capacidad(v_c))), " h/día"), 15, 600, C_TINTA]})], v_marca), ((f_dias_horizonte()).flatMap((v_d, v_k) => (true) ? [f_figuras_casilla(v_m, v_c, v_i, v_d, v_k)] : [])).flat()); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_texto_util(v_u) {
+  let __r;
+  try { __r = (((v_u > C_LIM_AMARILLO) && (__redondear(v_u, 2) <= C_LIM_AMARILLO)) ? String(__redondear(v_u, 3)) : String(__redondear(v_u, 2))); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_texto_pron(v_m) {
@@ -2215,7 +2335,7 @@ function f_linea_producto(v_m, v_op, v_d) {
 }
 function f_textos_detalle(v_m) {
   let __r;
-  try { __r = (v_m.hay_sel ? (() => { let v_c = v_m.sel_celda; let v_d = v_m.sel_dia; let v_ops = (v_m.operaciones).filter((v_op) => __igual(v_op.celda, v_c)).map((v_op) => v_op); let v_encabezado = [__unir(__unir(__unir("Detalle: ", f_nombre_celda(v_c)), ", día "), String(v_d))]; let v_marca = (f_re_estudiar(v_m, v_c) ? ["RE-ESTUDIAR: hay un estudio de tiempos vencido en esta celda."] : []); let v_cuerpo = ((v_ops).map((v_op) => f_linea_producto(v_m, v_op, v_d))).flat(); let v_pie = [__unir(__unir(__unir(__unir("Carga ", String(__redondear(f_carga(v_m, v_c, v_d), 2))), " h (ya dividida entre la eficiencia "), String(f_eficiencia(v_c))), ", supuesta con el historial)"), __unir(__unir("Capacidad ", String(f_capacidad(v_c))), " h (reportada por el supervisor)"), __unir("Utilización ", String(__redondear(f_utilizacion(v_m, v_c, v_d), 3)))]; return __unir(__unir(__unir(v_encabezado, v_marca), v_cuerpo), v_pie); })() : ["Haz clic en una casilla para ver su detalle."]); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (v_m.hay_sel ? (() => { let v_c = v_m.sel_celda; let v_d = v_m.sel_dia; let v_ops = (v_m.operaciones).filter((v_op) => __igual(v_op.celda, v_c)).map((v_op) => v_op); let v_encabezado = [__unir(__unir(__unir("Detalle: ", f_nombre_celda(v_c)), ", día "), String(v_d))]; let v_marca = (f_re_estudiar(v_m, v_c) ? ["RE-ESTUDIAR: hay un estudio de tiempos vencido en esta celda."] : []); let v_cuerpo = ((v_ops).map((v_op) => f_linea_producto(v_m, v_op, v_d))).flat(); let v_pie = [__unir(__unir(__unir(__unir("Carga ", String(__redondear(f_carga(v_m, v_c, v_d), 2))), " h (ya dividida entre la eficiencia "), String(f_eficiencia(v_c))), ", supuesta con el historial)"), __unir(__unir("Capacidad ", String(f_capacidad(v_c))), " h (reportada por el supervisor)"), __unir("Utilización ", f_texto_util(f_utilizacion(v_m, v_c, v_d)))]; return __unir(__unir(__unir(v_encabezado, v_marca), v_cuerpo), v_pie); })() : ["Haz clic en una casilla para ver su detalle."]); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_figuras_op(v_m, v_op, v_j) {
@@ -2318,7 +2438,7 @@ function f_o_cabe(v_f) {
   try { __r = (() => { const __t11 = v_f; if ((__t11 && __t11.c === "Rect" && true && true && true && true && true)) { const v_x = __t11.a[0]; const v_y = __t11.a[1]; const v_an = __t11.a[2]; const v_alto = __t11.a[3]; return ((((v_x >= 0) && (v_y >= 0)) && ((v_x + v_an) <= C_ANCHO)) && ((v_y + v_alto) <= C_ALTO)); } if ((__t11 && __t11.c === "Caja" && true && true && true && true && true && true)) { const v_x = __t11.a[0]; const v_y = __t11.a[1]; const v_an = __t11.a[2]; const v_alto = __t11.a[3]; return ((((v_x >= 0) && (v_y >= 0)) && ((v_x + v_an) <= C_ANCHO)) && ((v_y + v_alto) <= C_ALTO)); } if ((__t11 && __t11.c === "Zona" && true && true && true && true && true)) { const v_x = __t11.a[0]; const v_y = __t11.a[1]; const v_an = __t11.a[2]; const v_alto = __t11.a[3]; return ((((v_x >= 0) && (v_y >= 0)) && ((v_x + v_an) <= C_ANCHO)) && ((v_y + v_alto) <= C_ALTO)); } if ((__t11 && __t11.c === "Etiqueta" && true && true && true && true && true && true)) { const v_x = __t11.a[0]; const v_y = __t11.a[1]; return ((((v_x >= 0) && (v_y >= 0)) && (v_x <= C_ANCHO)) && (v_y <= C_ALTO)); } if ((__t11 && __t11.c === "Letrero" && true && true && true && true && true)) { const v_x = __t11.a[0]; const v_y = __t11.a[1]; return ((((v_x >= 0) && (v_y >= 0)) && (v_x <= C_ANCHO)) && (v_y <= C_ALTO)); } if ((__t11 && __t11.c === "Circulo" && true && true && true && true)) { const v_x = __t11.a[0]; const v_y = __t11.a[1]; const v_radio = __t11.a[2]; return (((((v_x - v_radio) >= 0) && ((v_y - v_radio) >= 0)) && ((v_x + v_radio) <= C_ANCHO)) && ((v_y + v_radio) <= C_ALTO)); } if ((__t11 && __t11.c === "Linea" && true && true && true && true && true && true)) { const v_x1 = __t11.a[0]; const v_y1 = __t11.a[1]; const v_x2 = __t11.a[2]; const v_y2 = __t11.a[3]; return ((((Math.min(v_x1, v_x2) >= 0) && (Math.min(v_y1, v_y2) >= 0)) && (Math.max(v_x1, v_x2) <= C_ANCHO)) && (Math.max(v_y1, v_y2) <= C_ALTO)); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { carga: f_carga, renovar: f_renovar, o_firmes: f_o_firmes, productos: f_productos, color_casilla: f_color_casilla, boton: f_boton, utilizacion: f_utilizacion, actualizar: f_actualizar, firmes: f_firmes, texto_pron: f_texto_pron, o_color: f_o_color, mundo_inicial: f_mundo_inicial, estudio_vencido: f_estudio_vencido, guardar: f_guardar, correr: f_correr, o_estudio_al_dice_vencido: f_o_estudio_al_dice_vencido, nombre_celda: f_nombre_celda, y_fila: f_y_fila, o_cabe: f_o_cabe, re_estudiar: f_re_estudiar, pron_valor: f_pron_valor, ordenes: f_ordenes, figuras_op: f_figuras_op, registrar_estudio: f_registrar_estudio, factor_semana: f_factor_semana, pronosticadas: f_pronosticadas, o_renovada_bien: f_o_renovada_bien, pron_vencido: f_pron_vencido, pron_vencido_dia: f_pron_vencido_dia, o_algun_texto_incluye: f_o_algun_texto_incluye, celdas_datos: f_celdas_datos, tabla_estudios: f_tabla_estudios, carga_producto: f_carga_producto, estudios_vencidos: f_estudios_vencidos, operaciones_iniciales: f_operaciones_iniciales, figuras_fila: f_figuras_fila, color_de: f_color_de, o_hay_zona: f_o_hay_zona, o_es_op: f_o_es_op, x_dia: f_x_dia, o_pron_vigente: f_o_pron_vigente, figuras_casilla: f_figuras_casilla, celdas: f_celdas, eficiencia: f_eficiencia, dias_horizonte: f_dias_horizonte, capacidad: f_capacidad, es_seleccionada: f_es_seleccionada, o_pron_al_dice_vencido: f_o_pron_al_dice_vencido, o_registro_correcto: f_o_registro_correcto, o_carga: f_o_carga, o_cap: f_o_cap, deshacer: f_deshacer, base_pron: f_base_pron, o_pron: f_o_pron, linea_producto: f_linea_producto, avanzar: f_avanzar, o_estudio_vigente: f_o_estudio_vigente, ordenes_de: f_ordenes_de, tabla_pron: f_tabla_pron, textos_detalle: f_textos_detalle, o_hay_texto: f_o_hay_texto, dibujar: f_dibujar, recalcular: f_recalcular, horas_de: f_horas_de, sobrecargas: f_sobrecargas, o_ef: f_o_ef, constantes: { Y_ENCAB: C_Y_ENCAB, PANEL: C_PANEL, MARCA: C_MARCA, Y_BOTONES: C_Y_BOTONES, ALTO: C_ALTO, ANCHO_BOTON: C_ANCHO_BOTON, Y_PANEL: C_Y_PANEL, FONDO: C_FONDO, AMARILLO: C_AMARILLO, ANCHO: C_ANCHO, FILA: C_FILA, Y_FILAS: C_Y_FILAS, PRIMER_DIA: C_PRIMER_DIA, VIG_PRON: C_VIG_PRON, X_TABLA: C_X_TABLA, X_OPS: C_X_OPS, ALTO_BOTON: C_ALTO_BOTON, UN_DIA: C_UN_DIA, BOTON: C_BOTON, TINTA: C_TINTA, RESALTE: C_RESALTE, PRON_CALCULADO: C_PRON_CALCULADO, BLANCO: C_BLANCO, X_BOTON: C_X_BOTON, PASO_OP: C_PASO_OP, BOTON_APAGADO: C_BOTON_APAGADO, LIM_VERDE: C_LIM_VERDE, GRIS: C_GRIS, ROJO: C_ROJO, LIM_AMARILLO: C_LIM_AMARILLO, VIG_ESTUDIO: C_VIG_ESTUDIO, PASO_BOTON: C_PASO_BOTON, SUAVE: C_SUAVE, ULTIMO_DIA: C_ULTIMO_DIA, COL: C_COL, VERDE: C_VERDE, Y_OPS: C_Y_OPS, X_DIAS: C_X_DIAS }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
+const Xyn = { operaciones_iniciales: f_operaciones_iniciales, o_hay_zona: f_o_hay_zona, registrar_estudio: f_registrar_estudio, pron_vencido_dia: f_pron_vencido_dia, o_firmes: f_o_firmes, boton: f_boton, tabla_pron: f_tabla_pron, o_estudio_al_dice_vencido: f_o_estudio_al_dice_vencido, util_de: f_util_de, productos: f_productos, deshacer: f_deshacer, factor_semana: f_factor_semana, firmes: f_firmes, recalcular: f_recalcular, pron_valor: f_pron_valor, avanzar: f_avanzar, tabla_estudios: f_tabla_estudios, x_dia: f_x_dia, y_fila: f_y_fila, figuras_fila: f_figuras_fila, o_pron: f_o_pron, o_pron_al_dice_vencido: f_o_pron_al_dice_vencido, capacidad: f_capacidad, o_hay_texto: f_o_hay_texto, o_cabe: f_o_cabe, pron_vencido: f_pron_vencido, mundo_inicial: f_mundo_inicial, o_ef: f_o_ef, figuras_casilla: f_figuras_casilla, o_estudio_vigente: f_o_estudio_vigente, texto_pron: f_texto_pron, sobrecargas: f_sobrecargas, actualizar: f_actualizar, o_es_op: f_o_es_op, o_registro_correcto: f_o_registro_correcto, dibujar: f_dibujar, eficiencia: f_eficiencia, color_de: f_color_de, carga: f_carga, figuras_op: f_figuras_op, correr: f_correr, textos_detalle: f_textos_detalle, o_cap: f_o_cap, o_color: f_o_color, ordenes_de: f_ordenes_de, utilizacion: f_utilizacion, celdas_datos: f_celdas_datos, guardar: f_guardar, ordenes: f_ordenes, color_casilla: f_color_casilla, texto_util: f_texto_util, o_carga: f_o_carga, re_estudiar: f_re_estudiar, horas_de: f_horas_de, celdas: f_celdas, es_seleccionada: f_es_seleccionada, o_pron_vigente: f_o_pron_vigente, pronosticadas: f_pronosticadas, o_algun_texto_incluye: f_o_algun_texto_incluye, base_pron: f_base_pron, nombre_celda: f_nombre_celda, carga_producto: f_carga_producto, estudio_vencido: f_estudio_vencido, renovar: f_renovar, estudios_vencidos: f_estudios_vencidos, dias_horizonte: f_dias_horizonte, linea_producto: f_linea_producto, o_renovada_bien: f_o_renovada_bien, constantes: { X_OPS: C_X_OPS, MARCA: C_MARCA, VIG_PRON: C_VIG_PRON, LIM_VERDE: C_LIM_VERDE, LIM_AMARILLO: C_LIM_AMARILLO, FONDO: C_FONDO, PRON_CALCULADO: C_PRON_CALCULADO, VERDE: C_VERDE, BLANCO: C_BLANCO, Y_PANEL: C_Y_PANEL, RESALTE: C_RESALTE, ALTO: C_ALTO, Y_FILAS: C_Y_FILAS, BOTON_APAGADO: C_BOTON_APAGADO, FILA: C_FILA, BOTON: C_BOTON, COL: C_COL, GRIS: C_GRIS, PANEL: C_PANEL, Y_OPS: C_Y_OPS, PRIMER_DIA: C_PRIMER_DIA, X_DIAS: C_X_DIAS, X_BOTON: C_X_BOTON, X_TABLA: C_X_TABLA, SUAVE: C_SUAVE, PASO_OP: C_PASO_OP, Y_BOTONES: C_Y_BOTONES, TINTA: C_TINTA, VIG_ESTUDIO: C_VIG_ESTUDIO, AMARILLO: C_AMARILLO, ANCHO_BOTON: C_ANCHO_BOTON, ALTO_BOTON: C_ALTO_BOTON, ULTIMO_DIA: C_ULTIMO_DIA, PASO_BOTON: C_PASO_BOTON, ROJO: C_ROJO, UN_DIA: C_UN_DIA, ANCHO: C_ANCHO, Y_ENCAB: C_Y_ENCAB }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
 <script id="fuenteHo" type="text/plain">// Anfitrión genérico para módulos de Xyn con interfaz. No sabe nada de embarques:
 // pinta las figuras que devuelve dibujar, entrega como evento el valor que lleva la Zona donde se hizo clic
 // y guarda el modelo en el navegador para que los cambios sobrevivan a una recarga.
@@ -2549,7 +2669,12 @@ function f_carga(v_m, v_c, v_d) {
 }
 function f_utilizacion(v_m, v_c, v_d) {
   let __r;
-  try { __r = (() => { let v_cap = f_capacidad(v_c); let v_q = f_carga(v_m, v_c, v_d); return ((v_cap > 0) ? (v_q / v_cap) : ((v_q > 0) ? 99 : 0)); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = f_util_de(f_carga(v_m, v_c, v_d), f_capacidad(v_c)); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_util_de(v_q, v_cap) {
+  let __r;
+  try { __r = ((v_cap > 0) ? (v_q / v_cap) : ((v_q > 0) ? 99 : 0)); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_color_de(v_u) {
@@ -2624,12 +2749,17 @@ function f_boton(v_k, v_rotulo, v_activo, v_ev) {
 }
 function f_figuras_casilla(v_m, v_c, v_i, v_d, v_k) {
   let __r;
-  try { __r = (() => { let v_x = f_x_dia(v_k); let v_y = f_y_fila(v_i); let v_u = f_utilizacion(v_m, v_c, v_d); let v_pasado = (v_d < v_m.hoy); let v_elegida = ((v_m.hay_sel && __igual(v_m.sel_celda, v_c)) && __igual(v_m.sel_dia, v_d)); let v_marco = (v_elegida ? [({c: "Caja", a: [v_x, (v_y - 3), C_COL, (C_FILA - 2), 8, C_TINTA]})] : []); let v_abajo = (v_pasado ? "pasado" : __unir(String(__redondear(f_carga(v_m, v_c, v_d), 1)), " h")); return __unir(v_marco, [({c: "Caja", a: [(v_x + 3), v_y, (C_COL - 6), (C_FILA - 8), 6, f_color_casilla(v_m, v_c, v_d)]}), ({c: "Letrero", a: [(v_x + (C_COL / 2)), (v_y + 23), String(__redondear(v_u, 2)), 17, C_TINTA]}), ({c: "Letrero", a: [(v_x + (C_COL / 2)), (v_y + 43), v_abajo, 11, C_TINTA]}), ({c: "Zona", a: [(v_x + 3), v_y, (C_COL - 6), (C_FILA - 8), ({c: "Casilla", a: [v_c, v_d]})]})]); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_x = f_x_dia(v_k); let v_y = f_y_fila(v_i); let v_u = f_utilizacion(v_m, v_c, v_d); let v_pasado = (v_d < v_m.hoy); let v_elegida = ((v_m.hay_sel && __igual(v_m.sel_celda, v_c)) && __igual(v_m.sel_dia, v_d)); let v_marco = (v_elegida ? [({c: "Caja", a: [v_x, (v_y - 3), C_COL, (C_FILA - 2), 8, C_TINTA]})] : []); let v_abajo = (v_pasado ? "pasado" : __unir(String(__redondear(f_carga(v_m, v_c, v_d), 1)), " h")); return __unir(v_marco, [({c: "Caja", a: [(v_x + 3), v_y, (C_COL - 6), (C_FILA - 8), 6, f_color_casilla(v_m, v_c, v_d)]}), ({c: "Letrero", a: [(v_x + (C_COL / 2)), (v_y + 23), f_texto_util(v_u), 17, C_TINTA]}), ({c: "Letrero", a: [(v_x + (C_COL / 2)), (v_y + 43), v_abajo, 11, C_TINTA]}), ({c: "Zona", a: [(v_x + 3), v_y, (C_COL - 6), (C_FILA - 8), ({c: "Casilla", a: [v_c, v_d]})]})]); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_figuras_fila(v_m, v_c, v_i) {
   let __r;
   try { __r = (() => { let v_y = f_y_fila(v_i); let v_marca = (f_re_estudiar(v_m, v_c) ? [({c: "Etiqueta", a: [(C_X_TABLA + 8), (v_y + 42), "RE-ESTUDIAR", 12, 700, C_MARCA]})] : []); return __unir(__unir([({c: "Caja", a: [C_X_TABLA, v_y, ((C_X_DIAS - C_X_TABLA) - 8), (C_FILA - 8), 6, C_PANEL]}), ({c: "Etiqueta", a: [(C_X_TABLA + 8), (v_y + 22), __unir(__unir(__unir(f_nombre_celda(v_c), " · "), String(f_capacidad(v_c))), " h/día"), 15, 600, C_TINTA]})], v_marca), ((f_dias_horizonte()).flatMap((v_d, v_k) => (true) ? [f_figuras_casilla(v_m, v_c, v_i, v_d, v_k)] : [])).flat()); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_texto_util(v_u) {
+  let __r;
+  try { __r = (((v_u > C_LIM_AMARILLO) && (__redondear(v_u, 2) <= C_LIM_AMARILLO)) ? String(__redondear(v_u, 3)) : String(__redondear(v_u, 2))); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_texto_pron(v_m) {
@@ -2644,7 +2774,7 @@ function f_linea_producto(v_m, v_op, v_d) {
 }
 function f_textos_detalle(v_m) {
   let __r;
-  try { __r = (v_m.hay_sel ? (() => { let v_c = v_m.sel_celda; let v_d = v_m.sel_dia; let v_ops = (v_m.operaciones).filter((v_op) => __igual(v_op.celda, v_c)).map((v_op) => v_op); let v_encabezado = [__unir(__unir(__unir("Detalle: ", f_nombre_celda(v_c)), ", día "), String(v_d))]; let v_marca = (f_re_estudiar(v_m, v_c) ? ["RE-ESTUDIAR: hay un estudio de tiempos vencido en esta celda."] : []); let v_cuerpo = ((v_ops).map((v_op) => f_linea_producto(v_m, v_op, v_d))).flat(); let v_pie = [__unir(__unir(__unir(__unir("Carga ", String(__redondear(f_carga(v_m, v_c, v_d), 2))), " h (ya dividida entre la eficiencia "), String(f_eficiencia(v_c))), ", supuesta con el historial)"), __unir(__unir("Capacidad ", String(f_capacidad(v_c))), " h (reportada por el supervisor)"), __unir("Utilización ", String(__redondear(f_utilizacion(v_m, v_c, v_d), 3)))]; return __unir(__unir(__unir(v_encabezado, v_marca), v_cuerpo), v_pie); })() : ["Haz clic en una casilla para ver su detalle."]); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (v_m.hay_sel ? (() => { let v_c = v_m.sel_celda; let v_d = v_m.sel_dia; let v_ops = (v_m.operaciones).filter((v_op) => __igual(v_op.celda, v_c)).map((v_op) => v_op); let v_encabezado = [__unir(__unir(__unir("Detalle: ", f_nombre_celda(v_c)), ", día "), String(v_d))]; let v_marca = (f_re_estudiar(v_m, v_c) ? ["RE-ESTUDIAR: hay un estudio de tiempos vencido en esta celda."] : []); let v_cuerpo = ((v_ops).map((v_op) => f_linea_producto(v_m, v_op, v_d))).flat(); let v_pie = [__unir(__unir(__unir(__unir("Carga ", String(__redondear(f_carga(v_m, v_c, v_d), 2))), " h (ya dividida entre la eficiencia "), String(f_eficiencia(v_c))), ", supuesta con el historial)"), __unir(__unir("Capacidad ", String(f_capacidad(v_c))), " h (reportada por el supervisor)"), __unir("Utilización ", f_texto_util(f_utilizacion(v_m, v_c, v_d)))]; return __unir(__unir(__unir(v_encabezado, v_marca), v_cuerpo), v_pie); })() : ["Haz clic en una casilla para ver su detalle."]); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_figuras_op(v_m, v_op, v_j) {
@@ -2747,7 +2877,7 @@ function f_o_cabe(v_f) {
   try { __r = (() => { const __t11 = v_f; if ((__t11 && __t11.c === "Rect" && true && true && true && true && true)) { const v_x = __t11.a[0]; const v_y = __t11.a[1]; const v_an = __t11.a[2]; const v_alto = __t11.a[3]; return ((((v_x >= 0) && (v_y >= 0)) && ((v_x + v_an) <= C_ANCHO)) && ((v_y + v_alto) <= C_ALTO)); } if ((__t11 && __t11.c === "Caja" && true && true && true && true && true && true)) { const v_x = __t11.a[0]; const v_y = __t11.a[1]; const v_an = __t11.a[2]; const v_alto = __t11.a[3]; return ((((v_x >= 0) && (v_y >= 0)) && ((v_x + v_an) <= C_ANCHO)) && ((v_y + v_alto) <= C_ALTO)); } if ((__t11 && __t11.c === "Zona" && true && true && true && true && true)) { const v_x = __t11.a[0]; const v_y = __t11.a[1]; const v_an = __t11.a[2]; const v_alto = __t11.a[3]; return ((((v_x >= 0) && (v_y >= 0)) && ((v_x + v_an) <= C_ANCHO)) && ((v_y + v_alto) <= C_ALTO)); } if ((__t11 && __t11.c === "Etiqueta" && true && true && true && true && true && true)) { const v_x = __t11.a[0]; const v_y = __t11.a[1]; return ((((v_x >= 0) && (v_y >= 0)) && (v_x <= C_ANCHO)) && (v_y <= C_ALTO)); } if ((__t11 && __t11.c === "Letrero" && true && true && true && true && true)) { const v_x = __t11.a[0]; const v_y = __t11.a[1]; return ((((v_x >= 0) && (v_y >= 0)) && (v_x <= C_ANCHO)) && (v_y <= C_ALTO)); } if ((__t11 && __t11.c === "Circulo" && true && true && true && true)) { const v_x = __t11.a[0]; const v_y = __t11.a[1]; const v_radio = __t11.a[2]; return (((((v_x - v_radio) >= 0) && ((v_y - v_radio) >= 0)) && ((v_x + v_radio) <= C_ANCHO)) && ((v_y + v_radio) <= C_ALTO)); } if ((__t11 && __t11.c === "Linea" && true && true && true && true && true && true)) { const v_x1 = __t11.a[0]; const v_y1 = __t11.a[1]; const v_x2 = __t11.a[2]; const v_y2 = __t11.a[3]; return ((((Math.min(v_x1, v_x2) >= 0) && (Math.min(v_y1, v_y2) >= 0)) && (Math.max(v_x1, v_x2) <= C_ANCHO)) && (Math.max(v_y1, v_y2) <= C_ALTO)); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { carga: f_carga, renovar: f_renovar, o_firmes: f_o_firmes, productos: f_productos, color_casilla: f_color_casilla, boton: f_boton, utilizacion: f_utilizacion, actualizar: f_actualizar, firmes: f_firmes, texto_pron: f_texto_pron, o_color: f_o_color, mundo_inicial: f_mundo_inicial, estudio_vencido: f_estudio_vencido, guardar: f_guardar, correr: f_correr, o_estudio_al_dice_vencido: f_o_estudio_al_dice_vencido, nombre_celda: f_nombre_celda, y_fila: f_y_fila, o_cabe: f_o_cabe, re_estudiar: f_re_estudiar, pron_valor: f_pron_valor, ordenes: f_ordenes, figuras_op: f_figuras_op, registrar_estudio: f_registrar_estudio, factor_semana: f_factor_semana, pronosticadas: f_pronosticadas, o_renovada_bien: f_o_renovada_bien, pron_vencido: f_pron_vencido, pron_vencido_dia: f_pron_vencido_dia, o_algun_texto_incluye: f_o_algun_texto_incluye, celdas_datos: f_celdas_datos, tabla_estudios: f_tabla_estudios, carga_producto: f_carga_producto, estudios_vencidos: f_estudios_vencidos, operaciones_iniciales: f_operaciones_iniciales, figuras_fila: f_figuras_fila, color_de: f_color_de, o_hay_zona: f_o_hay_zona, o_es_op: f_o_es_op, x_dia: f_x_dia, o_pron_vigente: f_o_pron_vigente, figuras_casilla: f_figuras_casilla, celdas: f_celdas, eficiencia: f_eficiencia, dias_horizonte: f_dias_horizonte, capacidad: f_capacidad, es_seleccionada: f_es_seleccionada, o_pron_al_dice_vencido: f_o_pron_al_dice_vencido, o_registro_correcto: f_o_registro_correcto, o_carga: f_o_carga, o_cap: f_o_cap, deshacer: f_deshacer, base_pron: f_base_pron, o_pron: f_o_pron, linea_producto: f_linea_producto, avanzar: f_avanzar, o_estudio_vigente: f_o_estudio_vigente, ordenes_de: f_ordenes_de, tabla_pron: f_tabla_pron, textos_detalle: f_textos_detalle, o_hay_texto: f_o_hay_texto, dibujar: f_dibujar, recalcular: f_recalcular, horas_de: f_horas_de, sobrecargas: f_sobrecargas, o_ef: f_o_ef, constantes: { Y_ENCAB: C_Y_ENCAB, PANEL: C_PANEL, MARCA: C_MARCA, Y_BOTONES: C_Y_BOTONES, ALTO: C_ALTO, ANCHO_BOTON: C_ANCHO_BOTON, Y_PANEL: C_Y_PANEL, FONDO: C_FONDO, AMARILLO: C_AMARILLO, ANCHO: C_ANCHO, FILA: C_FILA, Y_FILAS: C_Y_FILAS, PRIMER_DIA: C_PRIMER_DIA, VIG_PRON: C_VIG_PRON, X_TABLA: C_X_TABLA, X_OPS: C_X_OPS, ALTO_BOTON: C_ALTO_BOTON, UN_DIA: C_UN_DIA, BOTON: C_BOTON, TINTA: C_TINTA, RESALTE: C_RESALTE, PRON_CALCULADO: C_PRON_CALCULADO, BLANCO: C_BLANCO, X_BOTON: C_X_BOTON, PASO_OP: C_PASO_OP, BOTON_APAGADO: C_BOTON_APAGADO, LIM_VERDE: C_LIM_VERDE, GRIS: C_GRIS, ROJO: C_ROJO, LIM_AMARILLO: C_LIM_AMARILLO, VIG_ESTUDIO: C_VIG_ESTUDIO, PASO_BOTON: C_PASO_BOTON, SUAVE: C_SUAVE, ULTIMO_DIA: C_ULTIMO_DIA, COL: C_COL, VERDE: C_VERDE, Y_OPS: C_Y_OPS, X_DIAS: C_X_DIAS }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
+const Xyn = { operaciones_iniciales: f_operaciones_iniciales, o_hay_zona: f_o_hay_zona, registrar_estudio: f_registrar_estudio, pron_vencido_dia: f_pron_vencido_dia, o_firmes: f_o_firmes, boton: f_boton, tabla_pron: f_tabla_pron, o_estudio_al_dice_vencido: f_o_estudio_al_dice_vencido, util_de: f_util_de, productos: f_productos, deshacer: f_deshacer, factor_semana: f_factor_semana, firmes: f_firmes, recalcular: f_recalcular, pron_valor: f_pron_valor, avanzar: f_avanzar, tabla_estudios: f_tabla_estudios, x_dia: f_x_dia, y_fila: f_y_fila, figuras_fila: f_figuras_fila, o_pron: f_o_pron, o_pron_al_dice_vencido: f_o_pron_al_dice_vencido, capacidad: f_capacidad, o_hay_texto: f_o_hay_texto, o_cabe: f_o_cabe, pron_vencido: f_pron_vencido, mundo_inicial: f_mundo_inicial, o_ef: f_o_ef, figuras_casilla: f_figuras_casilla, o_estudio_vigente: f_o_estudio_vigente, texto_pron: f_texto_pron, sobrecargas: f_sobrecargas, actualizar: f_actualizar, o_es_op: f_o_es_op, o_registro_correcto: f_o_registro_correcto, dibujar: f_dibujar, eficiencia: f_eficiencia, color_de: f_color_de, carga: f_carga, figuras_op: f_figuras_op, correr: f_correr, textos_detalle: f_textos_detalle, o_cap: f_o_cap, o_color: f_o_color, ordenes_de: f_ordenes_de, utilizacion: f_utilizacion, celdas_datos: f_celdas_datos, guardar: f_guardar, ordenes: f_ordenes, color_casilla: f_color_casilla, texto_util: f_texto_util, o_carga: f_o_carga, re_estudiar: f_re_estudiar, horas_de: f_horas_de, celdas: f_celdas, es_seleccionada: f_es_seleccionada, o_pron_vigente: f_o_pron_vigente, pronosticadas: f_pronosticadas, o_algun_texto_incluye: f_o_algun_texto_incluye, base_pron: f_base_pron, nombre_celda: f_nombre_celda, carga_producto: f_carga_producto, estudio_vencido: f_estudio_vencido, renovar: f_renovar, estudios_vencidos: f_estudios_vencidos, dias_horizonte: f_dias_horizonte, linea_producto: f_linea_producto, o_renovada_bien: f_o_renovada_bien, constantes: { X_OPS: C_X_OPS, MARCA: C_MARCA, VIG_PRON: C_VIG_PRON, LIM_VERDE: C_LIM_VERDE, LIM_AMARILLO: C_LIM_AMARILLO, FONDO: C_FONDO, PRON_CALCULADO: C_PRON_CALCULADO, VERDE: C_VERDE, BLANCO: C_BLANCO, Y_PANEL: C_Y_PANEL, RESALTE: C_RESALTE, ALTO: C_ALTO, Y_FILAS: C_Y_FILAS, BOTON_APAGADO: C_BOTON_APAGADO, FILA: C_FILA, BOTON: C_BOTON, COL: C_COL, GRIS: C_GRIS, PANEL: C_PANEL, Y_OPS: C_Y_OPS, PRIMER_DIA: C_PRIMER_DIA, X_DIAS: C_X_DIAS, X_BOTON: C_X_BOTON, X_TABLA: C_X_TABLA, SUAVE: C_SUAVE, PASO_OP: C_PASO_OP, Y_BOTONES: C_Y_BOTONES, TINTA: C_TINTA, VIG_ESTUDIO: C_VIG_ESTUDIO, AMARILLO: C_AMARILLO, ANCHO_BOTON: C_ANCHO_BOTON, ALTO_BOTON: C_ALTO_BOTON, ULTIMO_DIA: C_ULTIMO_DIA, PASO_BOTON: C_PASO_BOTON, ROJO: C_ROJO, UN_DIA: C_UN_DIA, ANCHO: C_ANCHO, Y_ENCAB: C_Y_ENCAB }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
 </script>
 <script>
 {

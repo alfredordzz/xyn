@@ -3,6 +3,18 @@ import re, math, random, sys
 from math import floor as _piso
 from decimal import Decimal, getcontext
 
+# lo que esta etapa recibe de las otras (fase 6: cada etapa dice qué usa de las demás)
+from .diagnosticos import AVISOS, AVISOS_SUAVES, Diagnostico
+from .lexico import ErrorCompilacion, Linea
+from .origen import analizar_origenes, desarmar_vigencia, vigencias_de
+from .referencias import analizar_referencias
+from .sintaxis import texto_expr
+from .unidades import MARCAS, MARCAS_COMO, analizar_unidades
+
+# su interfaz: lo que entrega a otras etapas y al paquete (ver INTERFACES.md)
+__all__ = ['Verificador', 'caso_suelto', 'dividir', 'leer_numeros', 'nombre_tipo']
+
+
 # ---------------------------------------------------------------- tipos y efectos
 DEC, TXT, BOOL, NADA = ('Decimal',), ('Texto',), ('Bool',), ('Nada',)
 FLO, NUM = ('Flotante',), ('N',)      # NUM: el tipo numérico que declara el módulo

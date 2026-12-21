@@ -44,8 +44,12 @@ def unir_pruebas(herramienta, pruebas, locale='es'):
     expuestas = leer_pruebas(herramienta)
     if expuestas is None:
         raise ErrorCompilacion('la herramienta no declara su interfaz de pruebas: falta una línea «# pruebas: f, g» en su cabecera')
-    dh = P(tokenizar(herramienta, locale)).programa()
-    dp = P(tokenizar(pruebas, locale)).programa()
+    ph = P(tokenizar(herramienta, locale))
+    dh = ph.programa()
+    # las pruebas conocen las unidades que declara la herramienta
+    pp = P(tokenizar(pruebas, locale))
+    pp.unidades = set(getattr(ph, 'unidades', set()))
+    dp = pp.programa()
     fns = {d[1]: d for d in dh if d[0] == 'fn'}
     consts = {d[1] for d in dh if d[0] == 'const'}
     tipos = {d[1]: d for d in dh if d[0] in ('registro', 'tipo')}

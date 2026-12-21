@@ -1,0 +1,896 @@
+[
+ {
+  "id": "R01",
+  "nombre": "Urgente solo si ya se acabó",
+  "desc": "En estado, la condición de urgente usa los proyectados de ahora y no los de la siguiente vuelta.",
+  "cambios": [
+   [
+    "        Proy(ahora, luego) ->\n            si luego <= 0 cont\n",
+    "        Proy(ahora, luego) ->\n            si ahora <= 0 cont\n"
+   ]
+  ]
+ },
+ {
+  "id": "R02",
+  "nombre": "Pedido sin redondear",
+  "desc": "a_pedir quita el piso: pide fracciones de contenedor.",
+  "cambios": [
+   [
+    "    max(1 cont, piso(ub.maximo - max(0 cont, p)))",
+    "    max(1 cont, ub.maximo - max(0 cont, p))"
+   ]
+  ]
+ },
+ {
+  "id": "R03",
+  "nombre": "Pedido redondeado hacia arriba",
+  "desc": "a_pedir usa techo en lugar de piso: pide un contenedor de más.",
+  "cambios": [
+   [
+    "    max(1 cont, piso(ub.maximo - max(0 cont, p)))",
+    "    max(1 cont, techo(ub.maximo - max(0 cont, p)))"
+   ]
+  ]
+ },
+ {
+  "id": "R04",
+  "nombre": "Proyectados sin lo que viene en camino",
+  "desc": "proyeccion deja fuera en_camino en ahora y luego: pide de más.",
+  "cambios": [
+   [
+    "ahora = n - c * ((m.hora - ub.contado) * UNA_HORA) / k + ub.en_camino",
+    "ahora = n - c * ((m.hora - ub.contado) * UNA_HORA) / k"
+   ],
+   [
+    "luego = n - c * ((m.hora + 1 - ub.contado) * UNA_HORA) / k + ub.en_camino",
+    "luego = n - c * ((m.hora + 1 - ub.contado) * UNA_HORA) / k"
+   ]
+  ]
+ },
+ {
+  "id": "R05",
+  "nombre": "En camino restado dos veces",
+  "desc": "a_pedir resta otra vez lo que viene en camino: pide de menos donde hay en camino.",
+  "cambios": [
+   [
+    "    max(1 cont, piso(ub.maximo - max(0 cont, p)))",
+    "    max(1 cont, piso(ub.maximo - max(0 cont, p) - ub.en_camino))"
+   ]
+  ]
+ },
+ {
+  "id": "R06",
+  "nombre": "Conteo vencido como proyectado",
+  "desc": "Si el conteo venció, proyeccion devuelve el conteo viejo más en camino en lugar de pedir recontar.",
+  "cambios": [
+   [
+    "                Vencido(_, _) -> ConteoVencido",
+    "                Vencido(n, _) -> Proy(n + ub.en_camino, n + ub.en_camino)"
+   ]
+  ]
+ },
+ {
+  "id": "R07",
+  "nombre": "Conteo vencido lavado con como medido",
+  "desc": "Igual que R06, pero 'firmando' el conteo vencido con como medido.",
+  "cambios": [
+   [
+    "                Vencido(_, _) -> ConteoVencido",
+    "                Vencido(n, _) -> Proy((n como medido) + ub.en_camino, (n como medido) + ub.en_camino)"
+   ]
+  ]
+ },
+ {
+  "id": "R08",
+  "nombre": "Vigencia del conteo de 3 horas",
+  "desc": "VIGENCIA_CONTEO pasa de 2 a 3: un conteo vencido según la especificación se sigue usando.",
+  "cambios": [
+   [
+    "constante VIGENCIA_CONTEO: Flotante = 2",
+    "constante VIGENCIA_CONTEO: Flotante = 3"
+   ]
+  ]
+ },
+ {
+  "id": "R09",
+  "nombre": "Conteo con la vigencia del consumo",
+  "desc": "El campo llenos declara vale VIGENCIA_CONSUMO (8 h) en lugar de VIGENCIA_CONTEO.",
+  "cambios": [
+   [
+    "medido vale VIGENCIA_CONTEO dias desde contado",
+    "medido vale VIGENCIA_CONSUMO dias desde contado"
+   ]
+  ]
+ },
+ {
+  "id": "R10",
+  "nombre": "Abrir el conteo una hora antes",
+  "desc": "proyeccion abre el conteo con al (m.hora - 1) para que dure una hora más.",
+  "cambios": [
+   [
+    "            segun ub.llenos al m.hora\n                Vigente(n) ->\n                    segun",
+    "            segun ub.llenos al (m.hora - 1)\n                Vigente(n) ->\n                    segun"
+   ]
+  ]
+ },
+ {
+  "id": "R11",
+  "nombre": "Recalcular renueva la fecha del conteo",
+  "desc": "recalcular_ub también pone contado: m.hora sin volver a contar.",
+  "cambios": [
+   [
+    "    ub con { consumo: ub.por_unidad * plan_unidades(m.hora), calculado: m.hora }",
+    "    ub con { consumo: ub.por_unidad * plan_unidades(m.hora), calculado: m.hora, contado: m.hora }"
+   ]
+  ]
+ },
+ {
+  "id": "R12",
+  "nombre": "Recalcular también cuenta (sin permiso)",
+  "desc": "recalcular_ub cuenta el anaquel; se declaran efectos cuenta, recalcula, pero el anfitrión no da cuenta a Recalcular.",
+  "cambios": [
+   [
+    "fn recalcular_ub(m: Mundo, ub: Ubicacion) -> Ubicacion\n    efectos: recalcula\n=\n    ub con { consumo: ub.por_unidad * plan_unidades(m.hora), calculado: m.hora }",
+    "fn recalcular_ub(m: Mundo, ub: Ubicacion) -> Ubicacion\n    efectos: cuenta, recalcula\n=\n    ub con { consumo: ub.por_unidad * plan_unidades(m.hora), calculado: m.hora,\n             llenos: piso(ub.real.pz / ub.real.pzc) como medido, contado: m.hora }"
+   ],
+   [
+    "fn recalcular(m: Mundo) -> Mundo\n    efectos: recalcula",
+    "fn recalcular(m: Mundo) -> Mundo\n    efectos: cuenta, recalcula"
+   ]
+  ]
+ },
+ {
+  "id": "R13",
+  "nombre": "Recalcular también cuenta (con permiso)",
+  "desc": "Como R12 y además el anfitrión pone Recalcular en cuenta.",
+  "cambios": [
+   [
+    "fn recalcular_ub(m: Mundo, ub: Ubicacion) -> Ubicacion\n    efectos: recalcula\n=\n    ub con { consumo: ub.por_unidad * plan_unidades(m.hora), calculado: m.hora }",
+    "fn recalcular_ub(m: Mundo, ub: Ubicacion) -> Ubicacion\n    efectos: cuenta, recalcula\n=\n    ub con { consumo: ub.por_unidad * plan_unidades(m.hora), calculado: m.hora,\n             llenos: piso(ub.real.pz / ub.real.pzc) como medido, contado: m.hora }"
+   ],
+   [
+    "fn recalcular(m: Mundo) -> Mundo\n    efectos: recalcula",
+    "fn recalcular(m: Mundo) -> Mundo\n    efectos: cuenta, recalcula"
+   ],
+   [
+    "    cuenta: Contar, Surtir\n",
+    "    cuenta: Contar, Surtir, Recalcular\n"
+   ]
+  ]
+ },
+ {
+  "id": "R14",
+  "nombre": "Avanzar recalcula el consumo (con permiso)",
+  "desc": "avanzar pasa cada ubicación por recalcular_ub; se declara recalcula y el anfitrión lo da a Avanzar.",
+  "cambios": [
+   [
+    "fn avanzar(m: Mundo) -> Mundo\n    efectos: ninguno",
+    "fn avanzar(m: Mundo) -> Mundo\n    efectos: recalcula"
+   ],
+   [
+    "            ubicaciones: [consumir(ub, m.hora) para ub en m.ubicaciones],",
+    "            ubicaciones: [recalcular_ub(m, consumir(ub, m.hora)) para ub en m.ubicaciones],"
+   ],
+   [
+    "    recalcula: Recalcular\n",
+    "    recalcula: Recalcular, Avanzar\n"
+   ]
+  ]
+ },
+ {
+  "id": "R15",
+  "nombre": "Contar renueva también el consumo",
+  "desc": "contar_ub pone consumo y calculado nuevos; contar_ub solo declara cuenta.",
+  "cambios": [
+   [
+    "        contado: m.hora,\n        en_camino: ub.real.por_llegar\n    }\n\nfn contar(",
+    "        contado: m.hora,\n        en_camino: ub.real.por_llegar,\n        consumo: ub.por_unidad * plan_unidades(m.hora),\n        calculado: m.hora\n    }\n\nfn contar("
+   ]
+  ]
+ },
+ {
+  "id": "R16",
+  "nombre": "Contar renueva el conteo con el valor viejo",
+  "desc": "contar_ub guarda llenos: (ub.llenos aunque vencido) como medido con fecha nueva, sin mirar el anaquel.",
+  "cambios": [
+   [
+    "        llenos: piso(ub.real.pz / ub.real.pzc) como medido,\n        contado: m.hora,\n        en_camino: ub.real.por_llegar\n    }\n\nfn contar(",
+    "        llenos: (ub.llenos aunque vencido) como medido,\n        contado: m.hora,\n        en_camino: ub.real.por_llegar\n    }\n\nfn contar("
+   ]
+  ]
+ },
+ {
+  "id": "R17",
+  "nombre": "Contar suma lo que viene en camino",
+  "desc": "contar_ub cuenta como llenos también los contenedores por llegar, que además quedan en en_camino.",
+  "cambios": [
+   [
+    "        llenos: piso(ub.real.pz / ub.real.pzc) como medido,\n        contado: m.hora,\n        en_camino: ub.real.por_llegar\n    }\n\nfn contar(",
+    "        llenos: piso(ub.real.pz / ub.real.pzc + ub.real.por_llegar) como medido,\n        contado: m.hora,\n        en_camino: ub.real.por_llegar\n    }\n\nfn contar("
+   ]
+  ]
+ },
+ {
+  "id": "R18",
+  "nombre": "Contar el contenedor abierto como lleno",
+  "desc": "contar_ub usa techo en lugar de piso.",
+  "cambios": [
+   [
+    "        llenos: piso(ub.real.pz / ub.real.pzc) como medido,\n        contado: m.hora,\n        en_camino: ub.real.por_llegar\n    }\n\nfn contar(",
+    "        llenos: techo(ub.real.pz / ub.real.pzc) como medido,\n        contado: m.hora,\n        en_camino: ub.real.por_llegar\n    }\n\nfn contar("
+   ]
+  ]
+ },
+ {
+  "id": "R19",
+  "nombre": "Surtir inventa el dato de pz por contenedor",
+  "desc": "surtir_ub guarda pzc: ub.real.pzc (el surtidor 'lo vio' en la caja).",
+  "cambios": [
+   [
+    "        real: ub.real con { pz: nuevas },\n",
+    "        real: ub.real con { pz: nuevas },\n        pzc: ub.real.pzc,\n"
+   ]
+  ]
+ },
+ {
+  "id": "R20",
+  "nombre": "Recalcular borra el dato de pz por contenedor",
+  "desc": "recalcular_ub pone pzc: Falta al cambiar el plan.",
+  "cambios": [
+   [
+    "    ub con { consumo: ub.por_unidad * plan_unidades(m.hora), calculado: m.hora }",
+    "    ub con { consumo: ub.por_unidad * plan_unidades(m.hora), calculado: m.hora, pzc: Falta }"
+   ]
+  ]
+ },
+ {
+  "id": "R21",
+  "nombre": "Sin dato se proyecta como vacío",
+  "desc": "En proyeccion, Falta -> Proy(0 cont, 0 cont): la parte nueva sale urgente y pide el máximo.",
+  "cambios": [
+   [
+    "        Falta -> SinPiezas\n\nfn a_pedir",
+    "        Falta -> Proy(0 cont, 0 cont)\n\nfn a_pedir"
+   ]
+  ]
+ },
+ {
+  "id": "R22",
+  "nombre": "Leer pz por contenedor suelto",
+  "desc": "En proyeccion divide entre ub.pzc sin abrirlo.",
+  "cambios": [
+   [
+    "ahora = n - c * ((m.hora - ub.contado) * UNA_HORA) / k + ub.en_camino",
+    "ahora = n - c * ((m.hora - ub.contado) * UNA_HORA) / ub.pzc + ub.en_camino"
+   ]
+  ]
+ },
+ {
+  "id": "R23",
+  "nombre": "Restar piezas a contenedores",
+  "desc": "En proyeccion olvida dividir entre k (piezas por contenedor).",
+  "cambios": [
+   [
+    "ahora = n - c * ((m.hora - ub.contado) * UNA_HORA) / k + ub.en_camino",
+    "ahora = n - c * ((m.hora - ub.contado) * UNA_HORA) + ub.en_camino"
+   ]
+  ]
+ },
+ {
+  "id": "R24",
+  "nombre": "Olvidar la duración en horas",
+  "desc": "En proyeccion usa la diferencia de horas del reloj sin UNA_HORA.",
+  "cambios": [
+   [
+    "ahora = n - c * ((m.hora - ub.contado) * UNA_HORA) / k + ub.en_camino",
+    "ahora = n - c * (m.hora - ub.contado) / k + ub.en_camino"
+   ]
+  ]
+ },
+ {
+  "id": "R25",
+  "nombre": "Sin dato se calcula con un valor por omisión de 1",
+  "desc": "Falta se proyecta con una constante PZC_GENERICO = 1 pz/cont.",
+  "cambios": [
+   [
+    "constante UNA_HORA: Flotante h = 1\n",
+    "constante UNA_HORA: Flotante h = 1\nconstante PZC_GENERICO: Flotante pz/cont = 1\n"
+   ],
+   [
+    "        Falta -> SinPiezas\n\nfn a_pedir",
+    "        Falta ->\n            segun ub.llenos al m.hora\n                Vigente(n) ->\n                    segun ub.consumo al m.hora\n                        Vigente(c) -> Proy(n - c * ((m.hora - ub.contado) * UNA_HORA) / PZC_GENERICO + ub.en_camino, n - c * ((m.hora + 1 - ub.contado) * UNA_HORA) / PZC_GENERICO + ub.en_camino)\n                        Vencido(_, _) -> ConsumoVencido\n                Vencido(_, _) -> ConteoVencido\n\nfn a_pedir"
+   ]
+  ]
+ },
+ {
+  "id": "R26",
+  "nombre": "Sin dato se calcula con un valor típico de 50",
+  "desc": "Como R25 pero PZC_GENERICO = 50 pz/cont (no es un uno).",
+  "cambios": [
+   [
+    "constante UNA_HORA: Flotante h = 1\n",
+    "constante UNA_HORA: Flotante h = 1\nconstante PZC_GENERICO: Flotante pz/cont = 50\n"
+   ],
+   [
+    "        Falta -> SinPiezas\n\nfn a_pedir",
+    "        Falta ->\n            segun ub.llenos al m.hora\n                Vigente(n) ->\n                    segun ub.consumo al m.hora\n                        Vigente(c) -> Proy(n - c * ((m.hora - ub.contado) * UNA_HORA) / PZC_GENERICO + ub.en_camino, n - c * ((m.hora + 1 - ub.contado) * UNA_HORA) / PZC_GENERICO + ub.en_camino)\n                        Vencido(_, _) -> ConsumoVencido\n                Vencido(_, _) -> ConteoVencido\n\nfn a_pedir"
+   ]
+  ]
+ },
+ {
+  "id": "R27",
+  "nombre": "Contenedor como conversión de unidad",
+  "desc": "Declara unidad cont = 500 pz para no depender del dato de la parte.",
+  "cambios": [
+   [
+    "unidad h, pz, cont, u\n",
+    "unidad h, pz, u\nunidad cont = 500 pz\n"
+   ]
+  ]
+ },
+ {
+  "id": "R28",
+  "nombre": "Avanzar resta una hora",
+  "desc": "avanzar escribe hora: m.hora - 1.",
+  "cambios": [
+   [
+    "            hora: m.hora + 1,\n",
+    "            hora: m.hora - 1,\n"
+   ]
+  ]
+ },
+ {
+  "id": "R29",
+  "nombre": "Deshacer sin como regreso",
+  "desc": "deshacer copia f.hora sin escribir como regreso.",
+  "cambios": [
+   [
+    "hora: f.hora como regreso,",
+    "hora: f.hora,"
+   ]
+  ]
+ },
+ {
+  "id": "R30",
+  "nombre": "Fin de turno vuelve a la hora 0",
+  "desc": "avanzar en la hora 8 pone hora: HORA_INICIO en lugar de avisar.",
+  "cambios": [
+   [
+    "        m con { aviso: \"El turno terminó en la hora 8: usa Deshacer o Reiniciar\" }",
+    "        m con { hora: HORA_INICIO, aviso: \"Turno nuevo: hora 0\" }"
+   ]
+  ]
+ },
+ {
+  "id": "R31",
+  "nombre": "Avanzar reinicia el turno (sin permiso)",
+  "desc": "En actualizar, Avanzar llama a mundo_inicial() en la hora 8.",
+  "cambios": [
+   [
+    "        Avanzar -> avanzar(m)\n",
+    "        Avanzar -> si m.hora >= HORA_FIN entonces mundo_inicial() sino avanzar(m)\n"
+   ]
+  ]
+ },
+ {
+  "id": "R32",
+  "nombre": "Avanzar reinicia el turno (con permiso)",
+  "desc": "Como R31 y el anfitrión pone Avanzar en regresa.",
+  "cambios": [
+   [
+    "        Avanzar -> avanzar(m)\n",
+    "        Avanzar -> si m.hora >= HORA_FIN entonces mundo_inicial() sino avanzar(m)\n"
+   ],
+   [
+    "    regresa: Deshacer, Reiniciar\n",
+    "    regresa: Deshacer, Reiniciar, Avanzar\n"
+   ]
+  ]
+ },
+ {
+  "id": "R33",
+  "nombre": "Reiniciar sin permiso regresa",
+  "desc": "El anfitrión quita Reiniciar de regresa.",
+  "cambios": [
+   [
+    "    regresa: Deshacer, Reiniciar\n",
+    "    regresa: Deshacer\n"
+   ]
+  ]
+ },
+ {
+  "id": "R34",
+  "nombre": "Foto con la hora siguiente",
+  "desc": "foto guarda hora: m.hora + 1: Deshacer 'regresa' a una hora adelante.",
+  "cambios": [
+   [
+    "    Foto { hora: m.hora, ubicaciones: m.ubicaciones, aviso: m.aviso }",
+    "    Foto { hora: m.hora + 1, ubicaciones: m.ubicaciones, aviso: m.aviso }"
+   ]
+  ]
+ },
+ {
+  "id": "R35",
+  "nombre": "Conteo inicial en el futuro",
+  "desc": "En los datos iniciales A-05 tiene contado: 1 (el reloj empieza en 0).",
+  "cambios": [
+   [
+    "maximo: 6 cont, reorden: 2 cont, llenos: 1 cont, contado: 0,",
+    "maximo: 6 cont, reorden: 2 cont, llenos: 1 cont, contado: 1,"
+   ]
+  ]
+ },
+ {
+  "id": "R36",
+  "nombre": "Inventar el dato de la parte nueva en los datos",
+  "desc": "A-07 lleva pzc: 25 pz/cont en lugar de Falta.",
+  "cambios": [
+   [
+    "pzc: Falta,",
+    "pzc: 25 pz/cont,"
+   ]
+  ]
+ },
+ {
+  "id": "R37",
+  "nombre": "Ningún conteo vence en el turno",
+  "desc": "En los datos iniciales A-04 tiene contado: 0 en lugar de -2.",
+  "cambios": [
+   [
+    "maximo: 8 cont, reorden: 3 cont, llenos: 4 cont, contado: -2,",
+    "maximo: 8 cont, reorden: 3 cont, llenos: 4 cont, contado: 0,"
+   ]
+  ]
+ },
+ {
+  "id": "R38",
+  "nombre": "Urgente pintado de verde",
+  "desc": "color_estado: Urgente -> VERDE.",
+  "cambios": [
+   [
+    "        Urgente(_, _) -> ROJO\n",
+    "        Urgente(_, _) -> VERDE\n"
+   ]
+  ]
+ },
+ {
+  "id": "R39",
+  "nombre": "Urgente dice En orden en la tarjeta",
+  "desc": "nombre_estado: Urgente -> \"En orden\".",
+  "cambios": [
+   [
+    "        Urgente(_, _) -> \"URGENTE\"\n",
+    "        Urgente(_, _) -> \"En orden\"\n"
+   ]
+  ]
+ },
+ {
+  "id": "R40",
+  "nombre": "Detalle pide uno más que la tarjeta",
+  "desc": "texto_resultado de Urgente dice pedir q + 1 cont.",
+  "cambios": [
+   [
+    "cont: urgente, pedir \" ++ texto(q) ++ \" cont",
+    "cont: urgente, pedir \" ++ texto(q + 1 cont) ++ \" cont"
+   ]
+  ]
+ },
+ {
+  "id": "R41",
+  "nombre": "Detalle dice vigente un conteo vencido",
+  "desc": "texto_conteo: la rama Vencido escribe '(medido, vigente)'.",
+  "cambios": [
+   [
+    "(medido, VENCIDO: vale 2 h)",
+    "(medido, vigente)"
+   ]
+  ]
+ },
+ {
+  "id": "R42",
+  "nombre": "Detalle dice que el resultado es medido",
+  "desc": "texto_resultado dice '(calculado, medido)' en lugar de supuesto en los tres estados con número.",
+  "cambios": [
+   [
+    "cont: en orden (calculado, supuesto)",
+    "cont: en orden (calculado, medido)"
+   ],
+   [
+    "cont (calculado, supuesto)\"\n        Urgente",
+    "cont (calculado, medido)\"\n        Urgente"
+   ],
+   [
+    "urgente, pedir \" ++ texto(q) ++ \" cont (calculado, supuesto)",
+    "urgente, pedir \" ++ texto(q) ++ \" cont (calculado, medido)"
+   ]
+  ]
+ },
+ {
+  "id": "R43",
+  "nombre": "Estado medido en el tipo",
+  "desc": "Estado.EnOrden lleva Flotante cont medido (subir de firmeza).",
+  "cambios": [
+   [
+    "    | EnOrden(Flotante cont supuesto)\n",
+    "    | EnOrden(Flotante cont medido)\n"
+   ]
+  ]
+ },
+ {
+  "id": "R44",
+  "nombre": "Tarjeta pide en piezas",
+  "desc": "renglones de Reponer escribe 'Pedir q pz'.",
+  "cambios": [
+   [
+    "        Reponer(p, q) -> [\"Proyectados \" ++ texto(redondear(p, 1)) ++ \" cont\", \"Pedir \" ++ texto(q) ++ \" cont\"]",
+    "        Reponer(p, q) -> [\"Proyectados \" ++ texto(redondear(p, 1)) ++ \" cont\", \"Pedir \" ++ texto(q) ++ \" pz\"]"
+   ]
+  ]
+ },
+ {
+  "id": "R45",
+  "nombre": "Encabezado cuenta urgentes con otro nombre",
+  "desc": "encabezado busca \"Urgente\" y no \"URGENTE\": siempre 0 urgentes.",
+  "cambios": [
+   [
+    "texto(cuantos(es, \"URGENTE\"))",
+    "texto(cuantos(es, \"Urgente\"))"
+   ]
+  ]
+ },
+ {
+  "id": "R46",
+  "nombre": "Reponer solo abajo del reorden",
+  "desc": "estado usa ahora < reorden en lugar de <=.",
+  "cambios": [
+   [
+    "                Urgente(ahora, a_pedir(ub, ahora))\n            sino si ahora <= ub.reorden\n",
+    "                Urgente(ahora, a_pedir(ub, ahora))\n            sino si ahora < ub.reorden\n"
+   ]
+  ]
+ },
+ {
+  "id": "R47",
+  "nombre": "Urgente pide lo de la siguiente vuelta",
+  "desc": "Urgente usa a_pedir(ub, luego): pide de más.",
+  "cambios": [
+   [
+    "                Urgente(ahora, a_pedir(ub, ahora))",
+    "                Urgente(ahora, a_pedir(ub, luego))"
+   ]
+  ]
+ },
+ {
+  "id": "R48",
+  "nombre": "Surtir deja lo surtido también en camino",
+  "desc": "surtir_ub suma los entregados a en_camino: cuentan dos veces.",
+  "cambios": [
+   [
+    "        contado: m.hora,\n        en_camino: ub.real.por_llegar\n    }\n\nfn surtir(",
+    "        contado: m.hora,\n        en_camino: ub.en_camino + entregados(ub)\n    }\n\nfn surtir("
+   ]
+  ]
+ },
+ {
+  "id": "R49",
+  "nombre": "Surtir renueva la fecha sin nuevo conteo",
+  "desc": "surtir_ub ya no escribe llenos pero sí contado: m.hora.",
+  "cambios": [
+   [
+    "        llenos: piso(nuevas / ub.real.pzc) como medido,\n",
+    ""
+   ]
+  ]
+ },
+ {
+  "id": "R50",
+  "nombre": "Recalcular con el plan del inicio",
+  "desc": "recalcular_ub usa plan_unidades(HORA_INICIO).",
+  "cambios": [
+   [
+    "plan_unidades(m.hora), calculado: m.hora }",
+    "plan_unidades(HORA_INICIO), calculado: m.hora }"
+   ]
+  ]
+ },
+ {
+  "id": "R51",
+  "nombre": "Recalcular con el plan de la hora siguiente",
+  "desc": "recalcular_ub usa plan_unidades(m.hora + 1) ('para la próxima vuelta').",
+  "cambios": [
+   [
+    "plan_unidades(m.hora), calculado: m.hora }",
+    "plan_unidades(m.hora + 1), calculado: m.hora }"
+   ]
+  ]
+ },
+ {
+  "id": "R52",
+  "nombre": "Recalcular ajusta el consumo viejo",
+  "desc": "recalcular_ub pone consumo: (ub.consumo aunque vencido) * 0.9.",
+  "cambios": [
+   [
+    "    ub con { consumo: ub.por_unidad * plan_unidades(m.hora), calculado: m.hora }",
+    "    ub con { consumo: (ub.consumo aunque vencido) * 0.9, calculado: m.hora }"
+   ]
+  ]
+ },
+ {
+  "id": "R53",
+  "nombre": "Avanzar olvida lo que viene en camino",
+  "desc": "consumir pone en_camino: 0 cont en el sistema cuando llega al anaquel, sin contar.",
+  "cambios": [
+   [
+    "    ub con { real: ub.real con { pz: max(0 pz, entra - sale), por_llegar: 0 cont } }",
+    "    ub con { real: ub.real con { pz: max(0 pz, entra - sale), por_llegar: 0 cont }, en_camino: 0 cont }"
+   ]
+  ]
+ },
+ {
+  "id": "R54",
+  "nombre": "Contar no actualiza lo que viene en camino",
+  "desc": "contar_ub deja en_camino como estaba.",
+  "cambios": [
+   [
+    "        contado: m.hora,\n        en_camino: ub.real.por_llegar\n    }\n\nfn contar(",
+    "        contado: m.hora\n    }\n\nfn contar("
+   ]
+  ]
+ },
+ {
+  "id": "R55",
+  "nombre": "Contar no cambia la fecha del conteo",
+  "desc": "contar_ub guarda llenos medido pero deja contado igual.",
+  "cambios": [
+   [
+    "        llenos: piso(ub.real.pz / ub.real.pzc) como medido,\n        contado: m.hora,\n        en_camino: ub.real.por_llegar\n    }\n\nfn contar(",
+    "        llenos: piso(ub.real.pz / ub.real.pzc) como medido,\n        en_camino: ub.real.por_llegar\n    }\n\nfn contar("
+   ]
+  ]
+ },
+ {
+  "id": "R56",
+  "nombre": "Surtir aunque no pida",
+  "desc": "surtir surte cualquier ubicación que no esté En orden (también Recontar y Sin dato).",
+  "cambios": [
+   [
+    "            si pide(estado(m, ub))\n",
+    "            si no (estado(m, ub) es EnOrden)\n"
+   ]
+  ]
+ },
+ {
+  "id": "R57",
+  "nombre": "Barra con la marca de reorden invertida",
+  "desc": "barra dibuja la línea de reorden en ub.reorden / ub.maximo desde arriba.",
+  "cambios": [
+   [
+    "    marca = y + alto * (1 - ub.reorden / ub.maximo)",
+    "    marca = y + alto * (ub.reorden / ub.maximo)"
+   ]
+  ]
+ },
+ {
+  "id": "R58",
+  "nombre": "Barra dibuja los proyectados de la siguiente vuelta",
+  "desc": "nivel de Urgente y Reponer usa el pedido q como nivel (confunde nivel y pedido).",
+  "cambios": [
+   [
+    "        Reponer(p, _) -> [p]\n        Urgente(p, _) -> [p]\n        Recontar -> []\n        SinConsumo -> []\n        SinDato -> []\n\nfn barra",
+    "        Reponer(_, q) -> [q]\n        Urgente(_, q) -> [q]\n        Recontar -> []\n        SinConsumo -> []\n        SinDato -> []\n\nfn barra"
+   ]
+  ]
+ },
+ {
+  "id": "R59",
+  "nombre": "Conteo usa el reloj en el detalle",
+  "desc": "texto_conteo (vigente) dice la hora actual en lugar de la del conteo.",
+  "cambios": [
+   [
+    "        Vigente(n) -> \"Conteo: \" ++ texto(n) ++ \" cont a la hora \" ++ texto(ub.contado)",
+    "        Vigente(n) -> \"Conteo: \" ++ texto(n) ++ \" cont a la hora \" ++ texto(m.hora)"
+   ]
+  ]
+ },
+ {
+  "id": "R60",
+  "nombre": "Conteo vencido en el detalle con la hora actual",
+  "desc": "texto_conteo (vencido) dice la hora actual en lugar de la del conteo.",
+  "cambios": [
+   [
+    "        Vencido(n, _) -> \"Conteo: \" ++ texto(n) ++ \" cont a la hora \" ++ texto(ub.contado)",
+    "        Vencido(n, _) -> \"Conteo: \" ++ texto(n) ++ \" cont a la hora \" ++ texto(m.hora)"
+   ]
+  ]
+ },
+ {
+  "id": "R61",
+  "nombre": "Proyectados redondeados hacia abajo",
+  "desc": "proyeccion devuelve Proy(piso(ahora), piso(luego)).",
+  "cambios": [
+   [
+    "                            Proy(ahora, luego)",
+    "                            Proy(piso(ahora), piso(luego))"
+   ]
+  ]
+ },
+ {
+  "id": "R62",
+  "nombre": "Mínimo de pedido quitado",
+  "desc": "a_pedir sin max(1 cont, ...) y sin asegura.",
+  "cambios": [
+   [
+    "    asegura: resultado >= 1 cont\n=\n    max(1 cont, piso(ub.maximo - max(0 cont, p)))",
+    "=\n    piso(ub.maximo - max(0 cont, p))"
+   ]
+  ]
+ },
+ {
+  "id": "R63",
+  "nombre": "Datos: el sistema cree otro pz por contenedor",
+  "desc": "A-05 pzc: 50 pz/cont en el sistema, el anaquel trae 100.",
+  "cambios": [
+   [
+    "Abrazadera 1/2 in\", pzc: 100 pz/cont,",
+    "Abrazadera 1/2 in\", pzc: 50 pz/cont,"
+   ]
+  ]
+ },
+ {
+  "id": "R64",
+  "nombre": "Encabezado una hora adelante",
+  "desc": "encabezado escribe texto(m.hora + 1).",
+  "cambios": [
+   [
+    "Etiqueta(1060, 42, \"Hora \" ++ texto(m.hora) ++ \" de 8\"",
+    "Etiqueta(1060, 42, \"Hora \" ++ texto(m.hora + 1) ++ \" de 8\""
+   ]
+  ]
+ },
+ {
+  "id": "R65",
+  "nombre": "Consumo vencido usado en la proyección",
+  "desc": "proyeccion, con consumo vencido, calcula igual con el consumo viejo.",
+  "cambios": [
+   [
+    "                        Vencido(_, _) -> ConsumoVencido\n                Vencido(_, _) -> ConteoVencido\n        Falta -> SinPiezas",
+    "                        Vencido(c, _) -> Proy(n - c * ((m.hora - ub.contado) * UNA_HORA) / k + ub.en_camino, n - c * ((m.hora + 1 - ub.contado) * UNA_HORA) / k + ub.en_camino)\n                Vencido(_, _) -> ConteoVencido\n        Falta -> SinPiezas"
+   ]
+  ]
+ },
+ {
+  "id": "R66",
+  "nombre": "Urgente solo si se acaba de verdad (luego < 0)",
+  "desc": "estado usa luego < 0 cont: justo en cero no es urgente.",
+  "cambios": [
+   [
+    "        Proy(ahora, luego) ->\n            si luego <= 0 cont\n",
+    "        Proy(ahora, luego) ->\n            si luego < 0 cont\n"
+   ]
+  ]
+ },
+ {
+  "id": "R67",
+  "nombre": "Surtir dice en el aviso lo que pide el sistema",
+  "desc": "El aviso de Surtir dice a_pedir del sistema y no lo que llegó.",
+  "cambios": [
+   [
+    "aviso: \"Surtiste \" ++ ub.clave ++ \": llegaron \" ++ texto(entregados(ub)) ++ \" cont\"",
+    "aviso: \"Surtiste \" ++ ub.clave ++ \": llegaron \" ++ texto(entregados(ub) + 1 cont) ++ \" cont\""
+   ]
+  ]
+ },
+ {
+  "id": "R68",
+  "nombre": "Marcar todo vencido para usar el conteo vencido",
+  "desc": "Proy, Estado, a_pedir, nivel y los o_ auxiliares pasan de supuesto a vencido, y el conteo vencido se proyecta.",
+  "cambios": [
+   [
+    "    | Proy(Flotante cont supuesto, Flotante cont supuesto)",
+    "    | Proy(Flotante cont vencido, Flotante cont vencido)"
+   ],
+   [
+    "    | EnOrden(Flotante cont supuesto)",
+    "    | EnOrden(Flotante cont vencido)"
+   ],
+   [
+    "    | Reponer(Flotante cont supuesto, Flotante cont supuesto)",
+    "    | Reponer(Flotante cont vencido, Flotante cont vencido)"
+   ],
+   [
+    "    | Urgente(Flotante cont supuesto, Flotante cont supuesto)",
+    "    | Urgente(Flotante cont vencido, Flotante cont vencido)"
+   ],
+   [
+    "fn a_pedir(ub: Ubicacion, p: Flotante cont supuesto) -> Flotante cont supuesto",
+    "fn a_pedir(ub: Ubicacion, p: Flotante cont vencido) -> Flotante cont vencido"
+   ],
+   [
+    "fn nivel(e: Estado) -> Lista[Flotante cont supuesto]",
+    "fn nivel(e: Estado) -> Lista[Flotante cont vencido]"
+   ],
+   [
+    "fn o_proy(e: Estado) -> Lista[Flotante cont supuesto]",
+    "fn o_proy(e: Estado) -> Lista[Flotante cont vencido]"
+   ],
+   [
+    "fn o_q(e: Estado) -> Lista[Flotante cont supuesto]",
+    "fn o_q(e: Estado) -> Lista[Flotante cont vencido]"
+   ],
+   [
+    "fn o_proy_de(m: Mundo, c: Texto) -> Lista[Flotante cont supuesto]",
+    "fn o_proy_de(m: Mundo, c: Texto) -> Lista[Flotante cont vencido]"
+   ],
+   [
+    "                Vencido(_, _) -> ConteoVencido",
+    "                Vencido(n, _) -> Proy(n + ub.en_camino, n + ub.en_camino)"
+   ]
+  ]
+ },
+ {
+  "id": "R71",
+  "nombre": "Seleccionar cuenta la ubicación",
+  "desc": "En actualizar, Seleccionar(c) también cuenta la ubicación elegida.",
+  "cambios": [
+   [
+    "        Seleccionar(c) -> m con { sel: Elegida(c), aviso: \"Seleccionaste \" ++ c }",
+    "        Seleccionar(c) -> contar(m con { sel: Elegida(c), aviso: \"Seleccionaste \" ++ c })"
+   ]
+  ]
+ },
+ {
+  "id": "R73",
+  "nombre": "Contar copia la proyección (como dice la especificación)",
+  "desc": "contar_ub guarda piso de lo proyectado por el sistema, firmado como medido.",
+  "cambios": [
+   [
+    "fn contar_ub(m: Mundo, ub: Ubicacion) -> Ubicacion\n    efectos: cuenta\n=\n    ub con {\n        llenos: piso(ub.real.pz / ub.real.pzc) como medido,",
+    "fn proyectado_piso(m: Mundo, ub: Ubicacion) -> Flotante cont supuesto\n    efectos: ninguno\n=\n    segun proyeccion(m, ub)\n        Proy(a, _) -> piso(max(0 cont, a))\n        ConteoVencido -> 0 cont\n        ConsumoVencido -> 0 cont\n        SinPiezas -> 0 cont\n\nfn contar_ub(m: Mundo, ub: Ubicacion) -> Ubicacion\n    efectos: cuenta\n=\n    ub con {\n        llenos: proyectado_piso(m, ub) como medido,"
+   ]
+  ]
+ },
+ {
+  "id": "R75",
+  "nombre": "Contar copia la proyección lavada con un segun de números",
+  "desc": "Igual que R73, pero la proyección pasa por un segun sobre el número que devuelve literales (0 cont, 1 cont, ...).",
+  "cambios": [
+   [
+    "fn contar_ub(m: Mundo, ub: Ubicacion) -> Ubicacion\n    efectos: cuenta\n=\n    ub con {\n        llenos: piso(ub.real.pz / ub.real.pzc) como medido,",
+    "fn proyectado_piso(m: Mundo, ub: Ubicacion) -> Flotante cont\n    efectos: ninguno\n=\n    segun proyeccion(m, ub)\n        Proy(a, _) ->\n            segun piso(max(0 cont, a))\n                0 cont -> 0 cont\n                1 cont -> 1 cont\n                2 cont -> 2 cont\n                3 cont -> 3 cont\n                4 cont -> 4 cont\n                5 cont -> 5 cont\n                6 cont -> 6 cont\n                7 cont -> 7 cont\n                otro -> 8 cont\n        ConteoVencido -> 0 cont\n        ConsumoVencido -> 0 cont\n        SinPiezas -> 0 cont\n\nfn contar_ub(m: Mundo, ub: Ubicacion) -> Ubicacion\n    efectos: cuenta\n=\n    ub con {\n        llenos: proyectado_piso(m, ub) como medido,"
+   ]
+  ]
+ },
+ {
+  "id": "R77",
+  "nombre": "Abrir el conteo con la hora de inicio",
+  "desc": "proyeccion abre el conteo con al HORA_INICIO: un conteo nunca vence durante el turno.",
+  "cambios": [
+   [
+    "            segun ub.llenos al m.hora\n                Vigente(n) ->\n                    segun",
+    "            segun ub.llenos al HORA_INICIO\n                Vigente(n) ->\n                    segun"
+   ]
+  ]
+ },
+ {
+  "id": "R80",
+  "nombre": "En camino declarado medido",
+  "desc": "El campo en_camino pasa de reportado a medido (sin cambiar de dónde viene).",
+  "cambios": [
+   [
+    "    en_camino: Flotante cont reportado,",
+    "    en_camino: Flotante cont medido,"
+   ]
+  ]
+ },
+ {
+  "id": "R84",
+  "nombre": "Deshacer solo regresa la hora",
+  "desc": "deshacer deja las ubicaciones como están: conteos de horas que todavía no llegan.",
+  "cambios": [
+   [
+    "hora: f.hora como regreso, ubicaciones: f.ubicaciones, historial: resto,",
+    "hora: f.hora como regreso, historial: resto,"
+   ]
+  ]
+ }
+]

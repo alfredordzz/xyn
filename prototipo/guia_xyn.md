@@ -119,7 +119,7 @@ Un `segun` también separa un número o un texto por su valor. Como hay infinito
         "BR-10" -> TARIMA_GRANDE
         _ -> TARIMA_CHICA
 
-Cada valor puede aparecer una sola vez, y un caso después del nombre final es un error, porque nunca se usaría. Para rangos, como `d > 3`, sigue usando `si`.
+Cada valor puede aparecer una sola vez, y un caso después del nombre final es un error, porque nunca se usaría. El nombre final (`_` u `otro`) solo sirve con valores escritos: un `segun` sobre un tipo con casos nombra todos sus casos, con `_` en los datos que no use, para que agregar un caso nuevo obligue a decidir qué hacer con él en cada lugar. Para rangos, como `d > 3`, sigue usando `si`.
 
 ### Caso(..) y «es»
 
@@ -351,6 +351,7 @@ Un dato puede no saberse: nadie capturó el stock de seguridad de una parte nuev
 - Un `segun` con `Hay` y `Falta` sobre un campo sin la marca `o falta` no compila: `Falta` nunca se usaría.
 - `Falta` cabe en cualquier `con` sobre el campo: escribe una propiedad que diga qué eventos pueden cambiar el dato («ningún evento inventa, borra ni cambia el stock de seguridad, salvo Deshacer y Reiniciar»), y otra que revise la pantalla, no la función que arma el texto.
 - Por ahora un campo no puede vencer y faltar a la vez.
+- Tampoco se compara con `==`: `a.pzc == b.pzc` no compila (XD01), porque dos datos que faltan no son iguales ni distintos. Para comparar qué partes tienen el dato, compara `a.pzc es Falta`; para comparar los valores, ábrelos con `segun`. Una lista de registros sí se compara con `==`, y dos `Falta` en el mismo lugar cuentan como iguales.
 - En las propiedades, un campo `o falta` sale a veces como `Falta`, así que el caso se prueba solo.
 
 ## Búsquedas (forma en prueba)
@@ -376,7 +377,11 @@ Las pruebas van en un archivo aparte, solo con propiedades y las funciones y tip
 
 - Las funciones declaradas son una promesa: cambiarles el nombre, los parámetros o lo que significan rompe las pruebas de otros.
 - Declara las funciones que dicen lo que la especificación pide (las reglas, los cálculos), no las de dibujo.
-- Los nombres propios de las pruebas no deben chocar con los de la herramienta; empezarlos con un prefijo (`o_`) basta.
+- Los nombres propios de las pruebas no deben chocar con los de la herramienta. Las herramientas suelen usar `o_` para sus propias funciones de prueba, así que en las pruebas aparte usa otro prefijo, como `t_`.
+- Las pruebas conocen las unidades que declara la herramienta: `5 cont` o `Flotante pz/h` se escriben igual que en ella.
+- Las constantes de la herramienta no están en la interfaz: escribe los números a mano, que para eso son pruebas aparte.
+- Una función auxiliar de las pruebas se revisa como cualquier código, aunque ninguna propiedad la use.
+- Si un error es de las pruebas, el verificador dice «línea N de las pruebas»; si dice «de la herramienta», el problema está en lo que se pegó antes.
 
 ## Palabras reservadas
 

@@ -8,6 +8,9 @@ Comparar una función consigo misma a la vista, con otros datos (deshacer, reini
 y el estado del modelo (lo que arma el mundo inicial o un recorrido) es preparación, no referencia.
 Las conversiones ya tienen su ancla obligatoria (XU06)."""
 
+# su interfaz: lo que entrega a otras etapas y al paquete (ver INTERFACES.md)
+__all__ = ['analizar_referencias']
+
 COMPARA = {'==', '!=', '<', '<=', '>', '>='}
 LITERALES = ('num', 'str', 'bool', 'lista', 'ctor', 'bin', 'neg', 'unario', 'var', 'campo', 'falta', 'nombre')
 

@@ -107,15 +107,14 @@ footer{padding:36px 0 48px;color:var(--soft);font-size:14px}
 
 # Unidades: s (segundos), min (minutos), h (horas), rin (rines, buenos o malos) y dias.
 # Con dias existe también fecha: el día del calendario en que pasa algo.
-unidad s, min, h, rin, dias
+unidad s, rin, dias
+unidad min = 60 s
+unidad h = 60 min
 
 constante ANCHO: Flotante = 1240
 constante ALTO: Flotante = 800
 constante HORAS_TURNO: Flotante h = 8
 # Conversiones escritas como constantes, para que las unidades cuadren a la vista.
-constante SEG_POR_HORA: Flotante s/h = 3600
-constante SEG_POR_MIN: Flotante s/min = 60
-constante MIN_POR_HORA: Flotante min/h = 60
 constante UNA_HORA: Flotante h = 1
 # El día del turno que se simula. Las lecturas del contador de husillo se abren contra este día.
 constante HOY: Flotante fecha = 412
@@ -302,7 +301,7 @@ fn rines_por_hora(x: Maquina) -> Flotante rin
     efectos: ninguno
     requiere: x.ciclo_real > 0
 =
-    piso(SEG_POR_HORA * UNA_HORA / x.ciclo_real)
+    piso((UNA_HORA como s) / x.ciclo_real)
 
 fn scrap_de_hora(x: Maquina, hechos: Flotante rin) -> Flotante rin supuesto
     efectos: ninguno
@@ -324,13 +323,13 @@ fn producir(x: Maquina) -> Maquina
         corrida = x con {
             buenos: x.buenos + hechos - malos,
             scrap: x.scrap + malos,
-            min_corriendo: x.min_corriendo + UNA_HORA * MIN_POR_HORA,
+            min_corriendo: x.min_corriendo + (UNA_HORA como min),
         }
         segun x.husillo al HOY
             Vigente(horas) -> corrida con { husillo: horas + UNA_HORA }
             Vencido(_, _) -> corrida
     sino
-        x con { min_detenida: x.min_detenida + UNA_HORA * MIN_POR_HORA }
+        x con { min_detenida: x.min_detenida + (UNA_HORA como min) }
 
 fn fallas_de(m: Mundo, x: Maquina) -> Lista[Falla]
     efectos: ninguno
@@ -348,7 +347,7 @@ fn con_falla(m: Mundo, x: Maquina) -> Maquina
 fn minutos_turno(m: Mundo) -> Flotante min
     efectos: ninguno
 =
-    m.hora * MIN_POR_HORA
+    m.hora como min
 
 fn disponibilidad(m: Mundo, x: Maquina) -> Flotante min/min supuesto
     efectos: ninguno
@@ -360,7 +359,7 @@ fn rendimiento(m: Mundo, x: Maquina) -> Flotante s/s supuesto
     efectos: ninguno
     asegura: resultado >= 0
 =
-    si m.hora <= 0 o x.min_corriendo <= 0 entonces 0 sino (producidos(x) * x.ciclo_ideal) / (x.min_corriendo * SEG_POR_MIN)
+    si m.hora <= 0 o x.min_corriendo <= 0 entonces 0 sino (producidos(x) * x.ciclo_ideal) / (x.min_corriendo como s)
 
 fn calidad(m: Mundo, x: Maquina) -> Flotante rin/rin supuesto
     efectos: ninguno
@@ -891,7 +890,7 @@ fn r_hora(m: Mundo, maq: Maquina) -> Maquina
     e0 = r_estado_al_empezar(m, maq)
     si r_corre(e0)
         # 3600 s en una hora: escrito con unidades, porque 3600 / ciclo solo daría rin/s.
-        hechos = piso(SEG_POR_HORA * UNA_HORA / maq.ciclo_real)
+        hechos = piso((UNA_HORA como s) / maq.ciclo_real)
         factor = si r_vencida(maq) entonces 2 sino 1
         malos = piso(hechos / maq.scrap_cada) * factor
         base = maq con { estado: e0, buenos: maq.buenos + (hechos - malos), scrap: maq.scrap + malos, min_corriendo: maq.min_corriendo + 60 }
@@ -904,12 +903,12 @@ fn r_hora(m: Mundo, maq: Maquina) -> Maquina
 fn r_disp(m: Mundo, maq: Maquina) -> Flotante
     efectos: ninguno
 =
-    si m.hora < 1 entonces 0 sino maq.min_corriendo / (m.hora * MIN_POR_HORA)
+    si m.hora < 1 entonces 0 sino maq.min_corriendo / (m.hora como min)
 
 fn r_rend(m: Mundo, maq: Maquina) -> Flotante
     efectos: ninguno
 =
-    si m.hora < 1 o maq.min_corriendo == 0 entonces 0 sino ((maq.buenos + maq.scrap) * maq.ciclo_ideal) / (maq.min_corriendo * SEG_POR_MIN)
+    si m.hora < 1 o maq.min_corriendo == 0 entonces 0 sino ((maq.buenos + maq.scrap) * maq.ciclo_ideal) / (maq.min_corriendo como s)
 
 fn r_cal(m: Mundo, maq: Maquina) -> Flotante
     efectos: ninguno
@@ -1014,7 +1013,7 @@ propiedad "la hora del turno queda entre 0 y 8"
 propiedad "cada máquina reparte los minutos del turno entre corriendo y detenida"
     para todo r: Recorrido
         m = correr(mundo_inicial(), r)
-        [maq para maq en m.maquinas si maq.min_corriendo + maq.min_detenida != m.hora * MIN_POR_HORA o maq.min_corriendo < 0 o maq.min_detenida < 0] == []
+        [maq para maq en m.maquinas si maq.min_corriendo + maq.min_detenida != (m.hora como min) o maq.min_corriendo < 0 o maq.min_detenida < 0] == []
 
 propiedad "buenos y scrap nunca son negativos y el scrap no pasa de lo producido"
     para todo r: Recorrido
@@ -1313,15 +1312,14 @@ propiedad "las fallas programadas caen en una hora del turno, entre 0 y 7, y en 
 
 # Unidades: s (segundos), min (minutos), h (horas), rin (rines, buenos o malos) y dias.
 # Con dias existe también fecha: el día del calendario en que pasa algo.
-unidad s, min, h, rin, tage
+unidad s, rin, tage
+unidad min = 60 s
+unidad h = 60 min
 
 konstante ANCHO: Gleitkomma = 1240
 konstante ALTO: Gleitkomma = 800
 konstante HORAS_TURNO: Gleitkomma h = 8
 # Conversiones escritas como constantes, para que las unidades cuadren a la vista.
-konstante SEG_POR_HORA: Gleitkomma s/h = 3600
-konstante SEG_POR_MIN: Gleitkomma s/min = 60
-konstante MIN_POR_HORA: Gleitkomma min/h = 60
 konstante UNA_HORA: Gleitkomma h = 1
 # El día del turno que se simula. Las lecturas del contador de husillo se abren contra este día.
 konstante HOY: Gleitkomma fecha = 412
@@ -1508,7 +1506,7 @@ fn rines_por_hora(x: Maquina) -> Gleitkomma rin
     effekte: keine
     erfordert: x.ciclo_real > 0
 =
-    abrunden(SEG_POR_HORA * UNA_HORA / x.ciclo_real)
+    abrunden((UNA_HORA als s) / x.ciclo_real)
 
 fn scrap_de_hora(x: Maquina, hechos: Gleitkomma rin) -> Gleitkomma rin angenommen
     effekte: keine
@@ -1530,13 +1528,13 @@ fn producir(x: Maquina) -> Maquina
         corrida = x mit {
             buenos: x.buenos + hechos - malos,
             scrap: x.scrap + malos,
-            min_corriendo: x.min_corriendo + UNA_HORA * MIN_POR_HORA,
+            min_corriendo: x.min_corriendo + (UNA_HORA als min),
         }
         gemäß x.husillo am HOY
             Gueltig(horas) -> corrida mit { husillo: horas + UNA_HORA }
             Abgelaufen(_, _) -> corrida
     sonst
-        x mit { min_detenida: x.min_detenida + UNA_HORA * MIN_POR_HORA }
+        x mit { min_detenida: x.min_detenida + (UNA_HORA als min) }
 
 fn fallas_de(m: Mundo, x: Maquina) -> Liste[Falla]
     effekte: keine
@@ -1554,7 +1552,7 @@ fn con_falla(m: Mundo, x: Maquina) -> Maquina
 fn minutos_turno(m: Mundo) -> Gleitkomma min
     effekte: keine
 =
-    m.hora * MIN_POR_HORA
+    m.hora als min
 
 fn disponibilidad(m: Mundo, x: Maquina) -> Gleitkomma min/min angenommen
     effekte: keine
@@ -1566,7 +1564,7 @@ fn rendimiento(m: Mundo, x: Maquina) -> Gleitkomma s/s angenommen
     effekte: keine
     sichert: ergebnis >= 0
 =
-    wenn m.hora <= 0 oder x.min_corriendo <= 0 dann 0 sonst (producidos(x) * x.ciclo_ideal) / (x.min_corriendo * SEG_POR_MIN)
+    wenn m.hora <= 0 oder x.min_corriendo <= 0 dann 0 sonst (producidos(x) * x.ciclo_ideal) / (x.min_corriendo als s)
 
 fn calidad(m: Mundo, x: Maquina) -> Gleitkomma rin/rin angenommen
     effekte: keine
@@ -2097,7 +2095,7 @@ fn r_hora(m: Mundo, maq: Maquina) -> Maquina
     e0 = r_estado_al_empezar(m, maq)
     wenn r_corre(e0)
         # 3600 s en una hora: escrito con unidades, porque 3600 / ciclo solo daría rin/s.
-        hechos = abrunden(SEG_POR_HORA * UNA_HORA / maq.ciclo_real)
+        hechos = abrunden((UNA_HORA als s) / maq.ciclo_real)
         factor = wenn r_vencida(maq) dann 2 sonst 1
         malos = abrunden(hechos / maq.scrap_cada) * factor
         base = maq mit { estado: e0, buenos: maq.buenos + (hechos - malos), scrap: maq.scrap + malos, min_corriendo: maq.min_corriendo + 60 }
@@ -2110,12 +2108,12 @@ fn r_hora(m: Mundo, maq: Maquina) -> Maquina
 fn r_disp(m: Mundo, maq: Maquina) -> Gleitkomma
     effekte: keine
 =
-    wenn m.hora < 1 dann 0 sonst maq.min_corriendo / (m.hora * MIN_POR_HORA)
+    wenn m.hora < 1 dann 0 sonst maq.min_corriendo / (m.hora als min)
 
 fn r_rend(m: Mundo, maq: Maquina) -> Gleitkomma
     effekte: keine
 =
-    wenn m.hora < 1 oder maq.min_corriendo == 0 dann 0 sonst ((maq.buenos + maq.scrap) * maq.ciclo_ideal) / (maq.min_corriendo * SEG_POR_MIN)
+    wenn m.hora < 1 oder maq.min_corriendo == 0 dann 0 sonst ((maq.buenos + maq.scrap) * maq.ciclo_ideal) / (maq.min_corriendo als s)
 
 fn r_cal(m: Mundo, maq: Maquina) -> Gleitkomma
     effekte: keine
@@ -2220,7 +2218,7 @@ eigenschaft "la hora del turno queda entre 0 y 8"
 eigenschaft "cada máquina reparte los minutos del turno entre corriendo y detenida"
     für alle r: Recorrido
         m = correr(mundo_inicial(), r)
-        [maq für maq in m.maquinas wenn maq.min_corriendo + maq.min_detenida != m.hora * MIN_POR_HORA oder maq.min_corriendo < 0 oder maq.min_detenida < 0] == []
+        [maq für maq in m.maquinas wenn maq.min_corriendo + maq.min_detenida != (m.hora als min) oder maq.min_corriendo < 0 oder maq.min_detenida < 0] == []
 
 eigenschaft "buenos y scrap nunca son negativos y el scrap no pasa de lo producido"
     für alle r: Recorrido
@@ -2524,9 +2522,6 @@ function __redondear(x, d) { const f = Math.pow(10, d); return Math.round(x * f)
 const C_ANCHO = 1240;
 const C_ALTO = 800;
 const C_HORAS_TURNO = 8;
-const C_SEG_POR_HORA = 3600;
-const C_SEG_POR_MIN = 60;
-const C_MIN_POR_HORA = 60;
 const C_UNA_HORA = 1;
 const C_HOY = 412;
 const C_VIGENCIA_LECTURA = 3;
@@ -2582,7 +2577,7 @@ function f_producidos(v_x) {
 function f_rines_por_hora(v_x) {
   if (!((v_x.ciclo_real > 0))) throw new ContratoRoto("contrato roto: «rines_por_hora» requiere x.ciclo_real > 0");
   let __r;
-  try { __r = Math.floor(((C_SEG_POR_HORA * C_UNA_HORA) / v_x.ciclo_real)); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = Math.floor(((C_UNA_HORA * 3600.0) / v_x.ciclo_real)); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_scrap_de_hora(v_x, v_hechos) {
@@ -2593,7 +2588,7 @@ function f_scrap_de_hora(v_x, v_hechos) {
 }
 function f_producir(v_x) {
   let __r;
-  try { __r = (((__t1) => (__t1 === "Corriendo" || (__t1 && __t1.c === "Corriendo")))(v_x.estado) ? (() => { let v_hechos = f_rines_por_hora(v_x); let v_malos = f_scrap_de_hora(v_x, v_hechos); let v_corrida = ({...v_x, buenos: ((v_x.buenos + v_hechos) - v_malos), scrap: (v_x.scrap + v_malos), min_corriendo: (v_x.min_corriendo + (C_UNA_HORA * C_MIN_POR_HORA))}); return (((C_HOY - v_x.leido) <= C_VIGENCIA_LECTURA) ? (() => { let v_horas = v_x.husillo; return ({...v_corrida, husillo: (v_horas + C_UNA_HORA)}); })() : (() => { let v__ = v_x.husillo; v__ = (C_HOY - v_x.leido); return v_corrida; })()); })() : ({...v_x, min_detenida: (v_x.min_detenida + (C_UNA_HORA * C_MIN_POR_HORA))})); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (((__t1) => (__t1 === "Corriendo" || (__t1 && __t1.c === "Corriendo")))(v_x.estado) ? (() => { let v_hechos = f_rines_por_hora(v_x); let v_malos = f_scrap_de_hora(v_x, v_hechos); let v_corrida = ({...v_x, buenos: ((v_x.buenos + v_hechos) - v_malos), scrap: (v_x.scrap + v_malos), min_corriendo: (v_x.min_corriendo + (C_UNA_HORA * 60.0))}); return (((C_HOY - v_x.leido) <= C_VIGENCIA_LECTURA) ? (() => { let v_horas = v_x.husillo; return ({...v_corrida, husillo: (v_horas + C_UNA_HORA)}); })() : (() => { let v__ = v_x.husillo; v__ = (C_HOY - v_x.leido); return v_corrida; })()); })() : ({...v_x, min_detenida: (v_x.min_detenida + (C_UNA_HORA * 60.0))})); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   { const v_resultado = (__r && typeof __r === "object" && "ok" in __r) ? __r.v : __r;
     if (!(__r && __r.ok === false) && !(__igual((v_resultado.min_corriendo + v_resultado.min_detenida), ((v_x.min_corriendo + v_x.min_detenida) + 60)))) throw new ContratoRoto("contrato roto: «producir» asegura resultado.min_corriendo + resultado.min_detenida == x.min_corriendo + x.min_detenida + 60"); }
   return __r;
@@ -2610,7 +2605,7 @@ function f_con_falla(v_m, v_x) {
 }
 function f_minutos_turno(v_m) {
   let __r;
-  try { __r = (v_m.hora * C_MIN_POR_HORA); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (v_m.hora * 60.0); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_disponibilidad(v_m, v_x) {
@@ -2622,7 +2617,7 @@ function f_disponibilidad(v_m, v_x) {
 }
 function f_rendimiento(v_m, v_x) {
   let __r;
-  try { __r = (((v_m.hora <= 0) || (v_x.min_corriendo <= 0)) ? 0 : ((f_producidos(v_x) * v_x.ciclo_ideal) / (v_x.min_corriendo * C_SEG_POR_MIN))); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (((v_m.hora <= 0) || (v_x.min_corriendo <= 0)) ? 0 : ((f_producidos(v_x) * v_x.ciclo_ideal) / (v_x.min_corriendo * 60.0))); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   { const v_resultado = (__r && typeof __r === "object" && "ok" in __r) ? __r.v : __r;
     if (!(__r && __r.ok === false) && !((v_resultado >= 0))) throw new ContratoRoto("contrato roto: «rendimiento» asegura resultado >= 0"); }
   return __r;
@@ -2881,17 +2876,17 @@ function f_r_pasa_limite(v_maq) {
 }
 function f_r_hora(v_m, v_maq) {
   let __r;
-  try { __r = (() => { let v_e0 = f_r_estado_al_empezar(v_m, v_maq); return (f_r_corre(v_e0) ? (() => { let v_hechos = Math.floor(((C_SEG_POR_HORA * C_UNA_HORA) / v_maq.ciclo_real)); let v_factor = (f_r_vencida(v_maq) ? 2 : 1); let v_malos = (Math.floor((v_hechos / v_maq.scrap_cada)) * v_factor); let v_base = ({...v_maq, estado: v_e0, buenos: (v_maq.buenos + (v_hechos - v_malos)), scrap: (v_maq.scrap + v_malos), min_corriendo: (v_maq.min_corriendo + 60)}); return (((C_HOY - v_maq.leido) <= C_VIGENCIA_LECTURA) ? (() => { let v_horas = v_maq.husillo; return ({...v_base, husillo: (v_horas + 1)}); })() : (() => { let v__ = v_maq.husillo; v__ = (C_HOY - v_maq.leido); return v_base; })()); })() : ({...v_maq, estado: v_e0, min_detenida: (v_maq.min_detenida + 60)})); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_e0 = f_r_estado_al_empezar(v_m, v_maq); return (f_r_corre(v_e0) ? (() => { let v_hechos = Math.floor(((C_UNA_HORA * 3600.0) / v_maq.ciclo_real)); let v_factor = (f_r_vencida(v_maq) ? 2 : 1); let v_malos = (Math.floor((v_hechos / v_maq.scrap_cada)) * v_factor); let v_base = ({...v_maq, estado: v_e0, buenos: (v_maq.buenos + (v_hechos - v_malos)), scrap: (v_maq.scrap + v_malos), min_corriendo: (v_maq.min_corriendo + 60)}); return (((C_HOY - v_maq.leido) <= C_VIGENCIA_LECTURA) ? (() => { let v_horas = v_maq.husillo; return ({...v_base, husillo: (v_horas + 1)}); })() : (() => { let v__ = v_maq.husillo; v__ = (C_HOY - v_maq.leido); return v_base; })()); })() : ({...v_maq, estado: v_e0, min_detenida: (v_maq.min_detenida + 60)})); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_disp(v_m, v_maq) {
   let __r;
-  try { __r = ((v_m.hora < 1) ? 0 : (v_maq.min_corriendo / (v_m.hora * C_MIN_POR_HORA))); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = ((v_m.hora < 1) ? 0 : (v_maq.min_corriendo / (v_m.hora * 60.0))); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_rend(v_m, v_maq) {
   let __r;
-  try { __r = (((v_m.hora < 1) || __igual(v_maq.min_corriendo, 0)) ? 0 : (((v_maq.buenos + v_maq.scrap) * v_maq.ciclo_ideal) / (v_maq.min_corriendo * C_SEG_POR_MIN))); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (((v_m.hora < 1) || __igual(v_maq.min_corriendo, 0)) ? 0 : (((v_maq.buenos + v_maq.scrap) * v_maq.ciclo_ideal) / (v_maq.min_corriendo * 60.0))); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_cal(v_m, v_maq) {
@@ -2969,7 +2964,7 @@ function f_leida_hace(v_maq, v_edad, v_horas) {
   try { __r = ({clave: v_maq.clave, linea: v_maq.linea, op: v_maq.op, nombre: v_maq.nombre, ciclo_ideal: v_maq.ciclo_ideal, ciclo_real: v_maq.ciclo_real, scrap_cada: v_maq.scrap_cada, husillo: v_horas, leido: (C_HOY - v_edad), limite: v_maq.limite, estado: v_maq.estado, buenos: v_maq.buenos, scrap: v_maq.scrap, min_corriendo: v_maq.min_corriendo, min_detenida: v_maq.min_detenida}); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { mandos: f_mandos, bitacora: f_bitacora, avanzar: f_avanzar, r_color: f_r_color, nombre_corto: f_nombre_corto, dibujar: f_dibujar, dato: f_dato, plano: f_plano, texto_rechazo: f_texto_rechazo, actualizar: f_actualizar, colores_caja: f_colores_caja, r_texto_estado: f_r_texto_estado, r_hora: f_r_hora, maquina: f_maquina, rendimiento: f_rendimiento, estado_largo: f_estado_largo, oee_planta: f_oee_planta, flecha: f_flecha, r_primer_motivo: f_r_primer_motivo, scrap_de_hora: f_scrap_de_hora, producidos: f_producidos, r_pasa_limite: f_r_pasa_limite, color_estado: f_color_estado, linea: f_linea, renglon: f_renglon, r_horas: f_r_horas, r_oee: f_r_oee, ficha: f_ficha, pct_turno: f_pct_turno, r_estado_al_empezar: f_r_estado_al_empezar, mundo_inicial: f_mundo_inicial, r_por_ciento: f_r_por_ciento, r_disp: f_r_disp, r_maq: f_r_maq, envejecer: f_envejecer, estado_corto: f_estado_corto, producir: f_producir, r_cal: f_r_cal, mandar: f_mandar, leida_hace: f_leida_hace, vencida: f_vencida, tarjeta: f_tarjeta, correr: f_correr, pct: f_pct, panel: f_panel, detalle_estado: f_detalle_estado, nombre_mantto: f_nombre_mantto, rechazado: f_rechazado, r_corre: f_r_corre, tarjeta_de: f_tarjeta_de, r_parada: f_r_parada, fallas_de: f_fallas_de, r_lectura_vigente: f_r_lectura_vigente, con_falla: f_con_falla, r_otras: f_r_otras, rechazar: f_rechazar, registrar: f_registrar, r_vencida: f_r_vencida, reemplazar: f_reemplazar, sin_cambio: f_sin_cambio, boton: f_boton, hacer: f_hacer, disponibilidad: f_disponibilidad, rines_por_hora: f_rines_por_hora, botones_accion: f_botones_accion, minutos_turno: f_minutos_turno, avisos: f_avisos, indicador: f_indicador, r_rend: f_r_rend, panel_de: f_panel_de, calidad: f_calidad, leyenda: f_leyenda, terminados: f_terminados, r_mantto: f_r_mantto, fondo_estado: f_fondo_estado, oee: f_oee, nombre_motivo: f_nombre_motivo, maquinas_con: f_maquinas_con, encabezado: f_encabezado, junto: f_junto, constantes: { VERDE: C_VERDE, MAQ_ANCHO: C_MAQ_ANCHO, MAQ_PASO: C_MAQ_PASO, LINEA_A_Y: C_LINEA_A_Y, LINEA_B_Y: C_LINEA_B_Y, HOY: C_HOY, BOTON: C_BOTON, PLANO_X: C_PLANO_X, PANEL_ANCHO: C_PANEL_ANCHO, SEG_POR_MIN: C_SEG_POR_MIN, GRIS_CLARO: C_GRIS_CLARO, ACENTO: C_ACENTO, MAX_BITACORA: C_MAX_BITACORA, PLANO_ALTO: C_PLANO_ALTO, ROJO: C_ROJO, VIGENCIA_LECTURA: C_VIGENCIA_LECTURA, PLANO_Y: C_PLANO_Y, MIN_POR_HORA: C_MIN_POR_HORA, OSCURO: C_OSCURO, UNA_HORA: C_UNA_HORA, ANCHO: C_ANCHO, SEG_POR_HORA: C_SEG_POR_HORA, ALTO: C_ALTO, HORAS_TURNO: C_HORAS_TURNO, MAQ_ALTO: C_MAQ_ALTO, PANEL_X: C_PANEL_X, ROJO_SUAVE: C_ROJO_SUAVE, PLANO_ANCHO: C_PLANO_ANCHO, BITACORA_Y: C_BITACORA_Y, GRIS: C_GRIS, BLANCO: C_BLANCO, FONDO: C_FONDO, TINTA: C_TINTA, AZUL: C_AZUL, MAQ_X: C_MAQ_X, AZUL_SUAVE: C_AZUL_SUAVE, VERDE_SUAVE: C_VERDE_SUAVE }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
+const Xyn = { sin_cambio: f_sin_cambio, avisos: f_avisos, mandar: f_mandar, pct: f_pct, flecha: f_flecha, rendimiento: f_rendimiento, disponibilidad: f_disponibilidad, colores_caja: f_colores_caja, indicador: f_indicador, producidos: f_producidos, fondo_estado: f_fondo_estado, color_estado: f_color_estado, tarjeta_de: f_tarjeta_de, reemplazar: f_reemplazar, oee_planta: f_oee_planta, panel: f_panel, mandos: f_mandos, r_otras: f_r_otras, nombre_motivo: f_nombre_motivo, r_rend: f_r_rend, dibujar: f_dibujar, registrar: f_registrar, junto: f_junto, r_texto_estado: f_r_texto_estado, pct_turno: f_pct_turno, r_horas: f_r_horas, r_hora: f_r_hora, detalle_estado: f_detalle_estado, actualizar: f_actualizar, boton: f_boton, r_maq: f_r_maq, botones_accion: f_botones_accion, r_mantto: f_r_mantto, ficha: f_ficha, r_cal: f_r_cal, rechazar: f_rechazar, estado_corto: f_estado_corto, correr: f_correr, r_por_ciento: f_r_por_ciento, maquinas_con: f_maquinas_con, minutos_turno: f_minutos_turno, tarjeta: f_tarjeta, r_lectura_vigente: f_r_lectura_vigente, r_oee: f_r_oee, vencida: f_vencida, r_pasa_limite: f_r_pasa_limite, r_corre: f_r_corre, fallas_de: f_fallas_de, r_primer_motivo: f_r_primer_motivo, con_falla: f_con_falla, linea: f_linea, rechazado: f_rechazado, encabezado: f_encabezado, leida_hace: f_leida_hace, r_vencida: f_r_vencida, estado_largo: f_estado_largo, leyenda: f_leyenda, producir: f_producir, r_color: f_r_color, scrap_de_hora: f_scrap_de_hora, r_disp: f_r_disp, mundo_inicial: f_mundo_inicial, dato: f_dato, texto_rechazo: f_texto_rechazo, nombre_corto: f_nombre_corto, bitacora: f_bitacora, oee: f_oee, hacer: f_hacer, r_estado_al_empezar: f_r_estado_al_empezar, r_parada: f_r_parada, envejecer: f_envejecer, calidad: f_calidad, rines_por_hora: f_rines_por_hora, terminados: f_terminados, nombre_mantto: f_nombre_mantto, maquina: f_maquina, renglon: f_renglon, plano: f_plano, avanzar: f_avanzar, panel_de: f_panel_de, constantes: { HOY: C_HOY, ROJO_SUAVE: C_ROJO_SUAVE, VERDE_SUAVE: C_VERDE_SUAVE, GRIS: C_GRIS, PANEL_ANCHO: C_PANEL_ANCHO, VIGENCIA_LECTURA: C_VIGENCIA_LECTURA, AZUL: C_AZUL, BOTON: C_BOTON, LINEA_A_Y: C_LINEA_A_Y, MAQ_ALTO: C_MAQ_ALTO, PANEL_X: C_PANEL_X, BLANCO: C_BLANCO, ACENTO: C_ACENTO, VERDE: C_VERDE, MAQ_PASO: C_MAQ_PASO, MAQ_ANCHO: C_MAQ_ANCHO, GRIS_CLARO: C_GRIS_CLARO, TINTA: C_TINTA, MAX_BITACORA: C_MAX_BITACORA, ROJO: C_ROJO, PLANO_ALTO: C_PLANO_ALTO, ANCHO: C_ANCHO, LINEA_B_Y: C_LINEA_B_Y, ALTO: C_ALTO, FONDO: C_FONDO, BITACORA_Y: C_BITACORA_Y, PLANO_X: C_PLANO_X, PLANO_Y: C_PLANO_Y, MAQ_X: C_MAQ_X, HORAS_TURNO: C_HORAS_TURNO, AZUL_SUAVE: C_AZUL_SUAVE, UNA_HORA: C_UNA_HORA, PLANO_ANCHO: C_PLANO_ANCHO, OSCURO: C_OSCURO }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
 <script id="fuenteHo" type="text/plain">// Anfitrión genérico para módulos de Xyn con interfaz. No sabe nada de embarques:
 // pinta las figuras que devuelve dibujar, entrega como evento el valor que lleva la Zona donde se hizo clic
 // y guarda el modelo en el navegador para que los cambios sobrevivan a una recarga.
@@ -3032,9 +3027,6 @@ function __redondear(x, d) { const f = Math.pow(10, d); return Math.round(x * f)
 const C_ANCHO = 1240;
 const C_ALTO = 800;
 const C_HORAS_TURNO = 8;
-const C_SEG_POR_HORA = 3600;
-const C_SEG_POR_MIN = 60;
-const C_MIN_POR_HORA = 60;
 const C_UNA_HORA = 1;
 const C_HOY = 412;
 const C_VIGENCIA_LECTURA = 3;
@@ -3090,7 +3082,7 @@ function f_producidos(v_x) {
 function f_rines_por_hora(v_x) {
   if (!((v_x.ciclo_real > 0))) throw new ContratoRoto("contrato roto: «rines_por_hora» requiere x.ciclo_real > 0");
   let __r;
-  try { __r = Math.floor(((C_SEG_POR_HORA * C_UNA_HORA) / v_x.ciclo_real)); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = Math.floor(((C_UNA_HORA * 3600.0) / v_x.ciclo_real)); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_scrap_de_hora(v_x, v_hechos) {
@@ -3101,7 +3093,7 @@ function f_scrap_de_hora(v_x, v_hechos) {
 }
 function f_producir(v_x) {
   let __r;
-  try { __r = (((__t1) => (__t1 === "Corriendo" || (__t1 && __t1.c === "Corriendo")))(v_x.estado) ? (() => { let v_hechos = f_rines_por_hora(v_x); let v_malos = f_scrap_de_hora(v_x, v_hechos); let v_corrida = ({...v_x, buenos: ((v_x.buenos + v_hechos) - v_malos), scrap: (v_x.scrap + v_malos), min_corriendo: (v_x.min_corriendo + (C_UNA_HORA * C_MIN_POR_HORA))}); return (((C_HOY - v_x.leido) <= C_VIGENCIA_LECTURA) ? (() => { let v_horas = v_x.husillo; return ({...v_corrida, husillo: (v_horas + C_UNA_HORA)}); })() : (() => { let v__ = v_x.husillo; v__ = (C_HOY - v_x.leido); return v_corrida; })()); })() : ({...v_x, min_detenida: (v_x.min_detenida + (C_UNA_HORA * C_MIN_POR_HORA))})); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (((__t1) => (__t1 === "Corriendo" || (__t1 && __t1.c === "Corriendo")))(v_x.estado) ? (() => { let v_hechos = f_rines_por_hora(v_x); let v_malos = f_scrap_de_hora(v_x, v_hechos); let v_corrida = ({...v_x, buenos: ((v_x.buenos + v_hechos) - v_malos), scrap: (v_x.scrap + v_malos), min_corriendo: (v_x.min_corriendo + (C_UNA_HORA * 60.0))}); return (((C_HOY - v_x.leido) <= C_VIGENCIA_LECTURA) ? (() => { let v_horas = v_x.husillo; return ({...v_corrida, husillo: (v_horas + C_UNA_HORA)}); })() : (() => { let v__ = v_x.husillo; v__ = (C_HOY - v_x.leido); return v_corrida; })()); })() : ({...v_x, min_detenida: (v_x.min_detenida + (C_UNA_HORA * 60.0))})); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   { const v_resultado = (__r && typeof __r === "object" && "ok" in __r) ? __r.v : __r;
     if (!(__r && __r.ok === false) && !(__igual((v_resultado.min_corriendo + v_resultado.min_detenida), ((v_x.min_corriendo + v_x.min_detenida) + 60)))) throw new ContratoRoto("contrato roto: «producir» asegura resultado.min_corriendo + resultado.min_detenida == x.min_corriendo + x.min_detenida + 60"); }
   return __r;
@@ -3118,7 +3110,7 @@ function f_con_falla(v_m, v_x) {
 }
 function f_minutos_turno(v_m) {
   let __r;
-  try { __r = (v_m.hora * C_MIN_POR_HORA); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (v_m.hora * 60.0); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_disponibilidad(v_m, v_x) {
@@ -3130,7 +3122,7 @@ function f_disponibilidad(v_m, v_x) {
 }
 function f_rendimiento(v_m, v_x) {
   let __r;
-  try { __r = (((v_m.hora <= 0) || (v_x.min_corriendo <= 0)) ? 0 : ((f_producidos(v_x) * v_x.ciclo_ideal) / (v_x.min_corriendo * C_SEG_POR_MIN))); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (((v_m.hora <= 0) || (v_x.min_corriendo <= 0)) ? 0 : ((f_producidos(v_x) * v_x.ciclo_ideal) / (v_x.min_corriendo * 60.0))); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   { const v_resultado = (__r && typeof __r === "object" && "ok" in __r) ? __r.v : __r;
     if (!(__r && __r.ok === false) && !((v_resultado >= 0))) throw new ContratoRoto("contrato roto: «rendimiento» asegura resultado >= 0"); }
   return __r;
@@ -3389,17 +3381,17 @@ function f_r_pasa_limite(v_maq) {
 }
 function f_r_hora(v_m, v_maq) {
   let __r;
-  try { __r = (() => { let v_e0 = f_r_estado_al_empezar(v_m, v_maq); return (f_r_corre(v_e0) ? (() => { let v_hechos = Math.floor(((C_SEG_POR_HORA * C_UNA_HORA) / v_maq.ciclo_real)); let v_factor = (f_r_vencida(v_maq) ? 2 : 1); let v_malos = (Math.floor((v_hechos / v_maq.scrap_cada)) * v_factor); let v_base = ({...v_maq, estado: v_e0, buenos: (v_maq.buenos + (v_hechos - v_malos)), scrap: (v_maq.scrap + v_malos), min_corriendo: (v_maq.min_corriendo + 60)}); return (((C_HOY - v_maq.leido) <= C_VIGENCIA_LECTURA) ? (() => { let v_horas = v_maq.husillo; return ({...v_base, husillo: (v_horas + 1)}); })() : (() => { let v__ = v_maq.husillo; v__ = (C_HOY - v_maq.leido); return v_base; })()); })() : ({...v_maq, estado: v_e0, min_detenida: (v_maq.min_detenida + 60)})); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_e0 = f_r_estado_al_empezar(v_m, v_maq); return (f_r_corre(v_e0) ? (() => { let v_hechos = Math.floor(((C_UNA_HORA * 3600.0) / v_maq.ciclo_real)); let v_factor = (f_r_vencida(v_maq) ? 2 : 1); let v_malos = (Math.floor((v_hechos / v_maq.scrap_cada)) * v_factor); let v_base = ({...v_maq, estado: v_e0, buenos: (v_maq.buenos + (v_hechos - v_malos)), scrap: (v_maq.scrap + v_malos), min_corriendo: (v_maq.min_corriendo + 60)}); return (((C_HOY - v_maq.leido) <= C_VIGENCIA_LECTURA) ? (() => { let v_horas = v_maq.husillo; return ({...v_base, husillo: (v_horas + 1)}); })() : (() => { let v__ = v_maq.husillo; v__ = (C_HOY - v_maq.leido); return v_base; })()); })() : ({...v_maq, estado: v_e0, min_detenida: (v_maq.min_detenida + 60)})); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_disp(v_m, v_maq) {
   let __r;
-  try { __r = ((v_m.hora < 1) ? 0 : (v_maq.min_corriendo / (v_m.hora * C_MIN_POR_HORA))); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = ((v_m.hora < 1) ? 0 : (v_maq.min_corriendo / (v_m.hora * 60.0))); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_rend(v_m, v_maq) {
   let __r;
-  try { __r = (((v_m.hora < 1) || __igual(v_maq.min_corriendo, 0)) ? 0 : (((v_maq.buenos + v_maq.scrap) * v_maq.ciclo_ideal) / (v_maq.min_corriendo * C_SEG_POR_MIN))); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (((v_m.hora < 1) || __igual(v_maq.min_corriendo, 0)) ? 0 : (((v_maq.buenos + v_maq.scrap) * v_maq.ciclo_ideal) / (v_maq.min_corriendo * 60.0))); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_r_cal(v_m, v_maq) {
@@ -3477,7 +3469,7 @@ function f_leida_hace(v_maq, v_edad, v_horas) {
   try { __r = ({clave: v_maq.clave, linea: v_maq.linea, op: v_maq.op, nombre: v_maq.nombre, ciclo_ideal: v_maq.ciclo_ideal, ciclo_real: v_maq.ciclo_real, scrap_cada: v_maq.scrap_cada, husillo: v_horas, leido: (C_HOY - v_edad), limite: v_maq.limite, estado: v_maq.estado, buenos: v_maq.buenos, scrap: v_maq.scrap, min_corriendo: v_maq.min_corriendo, min_detenida: v_maq.min_detenida}); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { mandos: f_mandos, bitacora: f_bitacora, avanzar: f_avanzar, r_color: f_r_color, nombre_corto: f_nombre_corto, dibujar: f_dibujar, dato: f_dato, plano: f_plano, texto_rechazo: f_texto_rechazo, actualizar: f_actualizar, colores_caja: f_colores_caja, r_texto_estado: f_r_texto_estado, r_hora: f_r_hora, maquina: f_maquina, rendimiento: f_rendimiento, estado_largo: f_estado_largo, oee_planta: f_oee_planta, flecha: f_flecha, r_primer_motivo: f_r_primer_motivo, scrap_de_hora: f_scrap_de_hora, producidos: f_producidos, r_pasa_limite: f_r_pasa_limite, color_estado: f_color_estado, linea: f_linea, renglon: f_renglon, r_horas: f_r_horas, r_oee: f_r_oee, ficha: f_ficha, pct_turno: f_pct_turno, r_estado_al_empezar: f_r_estado_al_empezar, mundo_inicial: f_mundo_inicial, r_por_ciento: f_r_por_ciento, r_disp: f_r_disp, r_maq: f_r_maq, envejecer: f_envejecer, estado_corto: f_estado_corto, producir: f_producir, r_cal: f_r_cal, mandar: f_mandar, leida_hace: f_leida_hace, vencida: f_vencida, tarjeta: f_tarjeta, correr: f_correr, pct: f_pct, panel: f_panel, detalle_estado: f_detalle_estado, nombre_mantto: f_nombre_mantto, rechazado: f_rechazado, r_corre: f_r_corre, tarjeta_de: f_tarjeta_de, r_parada: f_r_parada, fallas_de: f_fallas_de, r_lectura_vigente: f_r_lectura_vigente, con_falla: f_con_falla, r_otras: f_r_otras, rechazar: f_rechazar, registrar: f_registrar, r_vencida: f_r_vencida, reemplazar: f_reemplazar, sin_cambio: f_sin_cambio, boton: f_boton, hacer: f_hacer, disponibilidad: f_disponibilidad, rines_por_hora: f_rines_por_hora, botones_accion: f_botones_accion, minutos_turno: f_minutos_turno, avisos: f_avisos, indicador: f_indicador, r_rend: f_r_rend, panel_de: f_panel_de, calidad: f_calidad, leyenda: f_leyenda, terminados: f_terminados, r_mantto: f_r_mantto, fondo_estado: f_fondo_estado, oee: f_oee, nombre_motivo: f_nombre_motivo, maquinas_con: f_maquinas_con, encabezado: f_encabezado, junto: f_junto, constantes: { VERDE: C_VERDE, MAQ_ANCHO: C_MAQ_ANCHO, MAQ_PASO: C_MAQ_PASO, LINEA_A_Y: C_LINEA_A_Y, LINEA_B_Y: C_LINEA_B_Y, HOY: C_HOY, BOTON: C_BOTON, PLANO_X: C_PLANO_X, PANEL_ANCHO: C_PANEL_ANCHO, SEG_POR_MIN: C_SEG_POR_MIN, GRIS_CLARO: C_GRIS_CLARO, ACENTO: C_ACENTO, MAX_BITACORA: C_MAX_BITACORA, PLANO_ALTO: C_PLANO_ALTO, ROJO: C_ROJO, VIGENCIA_LECTURA: C_VIGENCIA_LECTURA, PLANO_Y: C_PLANO_Y, MIN_POR_HORA: C_MIN_POR_HORA, OSCURO: C_OSCURO, UNA_HORA: C_UNA_HORA, ANCHO: C_ANCHO, SEG_POR_HORA: C_SEG_POR_HORA, ALTO: C_ALTO, HORAS_TURNO: C_HORAS_TURNO, MAQ_ALTO: C_MAQ_ALTO, PANEL_X: C_PANEL_X, ROJO_SUAVE: C_ROJO_SUAVE, PLANO_ANCHO: C_PLANO_ANCHO, BITACORA_Y: C_BITACORA_Y, GRIS: C_GRIS, BLANCO: C_BLANCO, FONDO: C_FONDO, TINTA: C_TINTA, AZUL: C_AZUL, MAQ_X: C_MAQ_X, AZUL_SUAVE: C_AZUL_SUAVE, VERDE_SUAVE: C_VERDE_SUAVE }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
+const Xyn = { sin_cambio: f_sin_cambio, avisos: f_avisos, mandar: f_mandar, pct: f_pct, flecha: f_flecha, rendimiento: f_rendimiento, disponibilidad: f_disponibilidad, colores_caja: f_colores_caja, indicador: f_indicador, producidos: f_producidos, fondo_estado: f_fondo_estado, color_estado: f_color_estado, tarjeta_de: f_tarjeta_de, reemplazar: f_reemplazar, oee_planta: f_oee_planta, panel: f_panel, mandos: f_mandos, r_otras: f_r_otras, nombre_motivo: f_nombre_motivo, r_rend: f_r_rend, dibujar: f_dibujar, registrar: f_registrar, junto: f_junto, r_texto_estado: f_r_texto_estado, pct_turno: f_pct_turno, r_horas: f_r_horas, r_hora: f_r_hora, detalle_estado: f_detalle_estado, actualizar: f_actualizar, boton: f_boton, r_maq: f_r_maq, botones_accion: f_botones_accion, r_mantto: f_r_mantto, ficha: f_ficha, r_cal: f_r_cal, rechazar: f_rechazar, estado_corto: f_estado_corto, correr: f_correr, r_por_ciento: f_r_por_ciento, maquinas_con: f_maquinas_con, minutos_turno: f_minutos_turno, tarjeta: f_tarjeta, r_lectura_vigente: f_r_lectura_vigente, r_oee: f_r_oee, vencida: f_vencida, r_pasa_limite: f_r_pasa_limite, r_corre: f_r_corre, fallas_de: f_fallas_de, r_primer_motivo: f_r_primer_motivo, con_falla: f_con_falla, linea: f_linea, rechazado: f_rechazado, encabezado: f_encabezado, leida_hace: f_leida_hace, r_vencida: f_r_vencida, estado_largo: f_estado_largo, leyenda: f_leyenda, producir: f_producir, r_color: f_r_color, scrap_de_hora: f_scrap_de_hora, r_disp: f_r_disp, mundo_inicial: f_mundo_inicial, dato: f_dato, texto_rechazo: f_texto_rechazo, nombre_corto: f_nombre_corto, bitacora: f_bitacora, oee: f_oee, hacer: f_hacer, r_estado_al_empezar: f_r_estado_al_empezar, r_parada: f_r_parada, envejecer: f_envejecer, calidad: f_calidad, rines_por_hora: f_rines_por_hora, terminados: f_terminados, nombre_mantto: f_nombre_mantto, maquina: f_maquina, renglon: f_renglon, plano: f_plano, avanzar: f_avanzar, panel_de: f_panel_de, constantes: { HOY: C_HOY, ROJO_SUAVE: C_ROJO_SUAVE, VERDE_SUAVE: C_VERDE_SUAVE, GRIS: C_GRIS, PANEL_ANCHO: C_PANEL_ANCHO, VIGENCIA_LECTURA: C_VIGENCIA_LECTURA, AZUL: C_AZUL, BOTON: C_BOTON, LINEA_A_Y: C_LINEA_A_Y, MAQ_ALTO: C_MAQ_ALTO, PANEL_X: C_PANEL_X, BLANCO: C_BLANCO, ACENTO: C_ACENTO, VERDE: C_VERDE, MAQ_PASO: C_MAQ_PASO, MAQ_ANCHO: C_MAQ_ANCHO, GRIS_CLARO: C_GRIS_CLARO, TINTA: C_TINTA, MAX_BITACORA: C_MAX_BITACORA, ROJO: C_ROJO, PLANO_ALTO: C_PLANO_ALTO, ANCHO: C_ANCHO, LINEA_B_Y: C_LINEA_B_Y, ALTO: C_ALTO, FONDO: C_FONDO, BITACORA_Y: C_BITACORA_Y, PLANO_X: C_PLANO_X, PLANO_Y: C_PLANO_Y, MAQ_X: C_MAQ_X, HORAS_TURNO: C_HORAS_TURNO, AZUL_SUAVE: C_AZUL_SUAVE, UNA_HORA: C_UNA_HORA, PLANO_ANCHO: C_PLANO_ANCHO, OSCURO: C_OSCURO }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
 </script>
 <script>
 {

@@ -1,0 +1,29 @@
+# registro: produccion
+# numeros: flotante
+
+unidad pz, dias, tarimas
+unidad semanas = 5 dias
+
+constante PZ_POR_TARIMA: Flotante pz/tarimas = 50 pz/tarimas
+constante PLAZO: Flotante semanas = 2 semanas
+
+fn tarimas(q: Flotante pz) -> Flotante tarimas
+    efectos: ninguno
+=
+    techo(q / PZ_POR_TARIMA)
+
+fn plazo_en_dias() -> Flotante dias
+    efectos: ninguno
+=
+    PLAZO como dias
+
+fn holgura(q: Flotante pz) -> Flotante pz
+    efectos: ninguno
+=
+    q - 20 pz
+
+propiedad "dos semanas son diez dias"
+    plazo_en_dias() == 10 dias
+
+propiedad "cien piezas caben en dos tarimas"
+    tarimas(100 pz) == 2 tarimas

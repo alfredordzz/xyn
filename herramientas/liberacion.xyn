@@ -208,15 +208,15 @@ fn mundo_inicial() -> Mundo
     ]
     # folio, producto, cantidad, día, prioridad
     ordenes = [
-        orden("OF-201", "MT-40", 10, 1, 1),
-        orden("OF-202", "CB-12", 30, 1, 2),
-        orden("OF-203", "MT-25", 15, 2, 1),
-        orden("OF-204", "MT-40", 12, 2, 2),
-        orden("OF-205", "CB-12", 20, 3, 1),
-        orden("OF-206", "MT-25", 10, 3, 2),
-        orden("OF-207", "MT-40", 8, 4, 1),
-        orden("OF-208", "MT-25", 20, 5, 1),
-        orden("OF-209", "CB-12", 25, 5, 2),
+        orden("OF-201", "MT-40", 10 ud, 1, 1),
+        orden("OF-202", "CB-12", 30 ud, 1, 2),
+        orden("OF-203", "MT-25", 15 ud, 2, 1),
+        orden("OF-204", "MT-40", 12 ud, 2, 2),
+        orden("OF-205", "CB-12", 20 ud, 3, 1),
+        orden("OF-206", "MT-25", 10 ud, 3, 2),
+        orden("OF-207", "MT-40", 8 ud, 4, 1),
+        orden("OF-208", "MT-25", 20 ud, 5, 1),
+        orden("OF-209", "CB-12", 25 ud, 5, 2),
     ]
     # Día del último conteo. El lunes de esta semana es el día 1; el 0 es el domingo anterior, el -6 el lunes
     # de la semana pasada, y así. Un conteo vale VIGENCIA_CONTEO días: vence el día contado + 11.
@@ -491,8 +491,8 @@ fn editar_orden(m: Mundo, o: OrdenFab, accion: Accion) -> Mundo
         rechazar(m, o, YaLiberada)
     sino
         segun accion
-            DiaMenos -> cambiar_dia(m, o, -1)
-            DiaMas -> cambiar_dia(m, o, 1)
+            DiaMenos -> cambiar_dia(m, o, -1 dias)
+            DiaMas -> cambiar_dia(m, o, 1 dias)
             CantidadMenos ->
                 # En el mínimo, bajar la cantidad avisa y no registra un cambio que no cambia nada.
                 si o.cantidad <= PASO_CANTIDAD
@@ -710,10 +710,10 @@ fn delta_paso(paso: Paso) -> Flotante pz
     efectos: ninguno
 =
     segun paso
-        Menos10 -> -10
-        Menos1 -> -1
-        Mas1 -> 1
-        Mas10 -> 10
+        Menos10 -> -10 pz
+        Menos1 -> -1 pz
+        Mas1 -> 1 pz
+        Mas10 -> 10 pz
 
 # Abre el recuadro de recuento de una parte que está en la tabla, vencida o no. Empieza en 0: quien recuenta
 # forma el número, no confirma el anterior. Abrir no cambia nada más ni deja foto.
@@ -1099,6 +1099,11 @@ fn renglon(c: Cambio, y: Flotante) -> Lista[Figura]
     ]
 
 # ---- propiedades de frontera
+
+# Un cero en la lista de materiales no es un dato: es un dato que falta. Ninguna otra propiedad lo ve,
+# porque todas leen la misma lista.
+propiedad "cada parte de la lista de materiales pide al menos una pieza por unidad"
+    [u.parte para u en aplanar([p.lista para p en mundo_inicial().productos]) si u.por_pieza <= 0 pz/ud] == []
 
 propiedad "mover nunca saca una orden de la semana"
     para todo d: Flotante

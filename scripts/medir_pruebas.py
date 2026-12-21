@@ -29,7 +29,7 @@ def fallan(src):
 """Veinte errores sembrados en la herramienta de datos maestros, uno por archivo."""
 DATOS = [
  ('M01', 'proveedor vacío con severidad Media', 'Revision { campo: "proveedor", falta: mt.proveedor == "", severidad: "Alta" }', 'Revision { campo: "proveedor", falta: mt.proveedor == "", severidad: "Media" }'),
- ('M02', 'no revisa el tiempo de entrega', 'falta: mt.entrega == 0,', 'falta: mt.entrega < 0,'),
+ ('M02', 'no revisa el tiempo de entrega', 'falta: mt.entrega == ENTREGA_FALTA, severidad', 'falta: mt.entrega < ENTREGA_FALTA, severidad'),
  ('M03', 'campo «parte» en lugar de «parte del proveedor»', 'Revision { campo: "parte del proveedor"', 'Revision { campo: "parte"'),
  ('M04', 'proveedor vacío cuenta como inexistente', 'si mt.proveedor != "" y no existe(ps, mt.proveedor)]', 'si no existe(ps, mt.proveedor)]'),
  ('M05', 'duplicado seguro con parte vacía', 'a.proveedor != "" y a.parte != "" y a.proveedor == b.proveedor', 'a.proveedor != "" y a.proveedor == b.proveedor'),
@@ -51,14 +51,14 @@ DATOS = [
 ]
 
 PRONOSTICO = [
- ('P01', 'promedio móvil entre n + 1', 'suma(ventana(d, min(k, MESES), n)) / n }', 'suma(ventana(d, min(k, MESES), n)) / (n + 1) }'),
+ ('P01', 'promedio móvil entre n + 1', 'suma(ventana(d, min(k, MESES), n)) / (n / UN_MES) }', 'suma(ventana(d, min(k, MESES), n)) / (n / UN_MES + 1) }'),
  ('P02', 'promedio móvil empieza un mes tarde', '     si k >= n]', '     si k > n]'),
  ('P03', 'suavizamiento con α y 1 − α al revés', 'a * x + (1 - a) * f para x en resto', '(1 - a) * x + a * f para x en resto'),
- ('P04', 'Holt con tendencia inicial 0', 'tend: d2 - d1 }', 'tend: 0 }'),
- ('P05', 'Holt futuro sin multiplicar por h', 'valor: e.nivel + h * e.tend }', 'valor: e.nivel + e.tend }'),
+ ('P04', 'Holt con tendencia inicial 0', 'tend: (d2 - d1) / UN_MES }', 'tend: 0 pz/meses }'),
+ ('P05', 'Holt futuro sin multiplicar por h', 'valor: e.nivel + (h * UN_MES) * e.tend }', 'valor: e.nivel + UN_MES * e.tend }'),
  ('P06', 'Holt con tendencia contra la demanda', 'tend: b * (nivel - e.nivel)', 'tend: b * (x - e.nivel)'),
  ('P07', 'estacional desfasado un mes', 'Punto { mes: k + 13, valor: x }', 'Punto { mes: k + 12, valor: x }'),
- ('P08', 'sesgo con el signo al revés', 'promedio([q.pron - q.real para q en ps])', 'promedio([q.real - q.pron para q en ps])'),
+ ('P08', 'sesgo con el signo al revés', 'promedio_pz([q.pron - q.real para q en ps])', 'promedio_pz([q.real - q.pron para q en ps])'),
  ('P09', 'MAPE sin pasar a porcentaje', 'para q en ps]) * 100', 'para q en ps])'),
  ('P10', 'meses de prueba desde el 32', 'p.mes >= PRUEBA_DESDE', 'p.mes > PRUEBA_DESDE'),
  ('P11', 'MAPE dividido entre el pronóstico', 'abs(q.real - q.pron) / q.real)', 'abs(q.real - q.pron) / q.pron)'),

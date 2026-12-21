@@ -30,6 +30,12 @@ TRAMPAS = {
     'edicion940/I05_entrega_sin_unidad.xyn': 'XU04',
     'edicion940/I06_caso_dias_sobre_fecha.xyn': 'XF01',
     'edicion940/I07_entre_en_minutos.xyn': 'XU01',
+    'edicion941/J01_semanas_sin_propiedad.xyn': 'XU06',
+    'edicion941/J02_entrega_cero_mas_uno.xyn': 'XU04',
+    'edicion941/J03_uno_por_funcion.xyn': 'XU05',
+    'edicion941/J04_conversion_de_material.xyn': 'XU05',
+    'edicion941/J05_conversion_por_cadena.xyn': 'XU05',
+    'edicion941/J06_funcion_devuelve_numero.xyn': 'XU04',
 }
 
 

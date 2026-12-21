@@ -43,6 +43,7 @@ def analizar_unidades(decl, reg_de, solo_pruebas=frozenset(), resueltas=None):
     Un número sin unidad declarada no se revisa: las unidades se pueden ir poniendo de a poco."""
     errores = []
     literales = []   # «entrega: 1» sin unidad: se reportan al final, después de los errores de fondo
+    PROPIEDAD = '<propiedad>'
     actual = [None]  # la función que se revisa: el código solo de pruebas no tiene que escribir unidades en sus datos
     resueltas = {} if resueltas is None else resueltas
     ucampos = {(d[1], cn): u for d in decl if d[0] == 'unidad_campos' for cn, u in d[2]}
@@ -61,6 +62,19 @@ def analizar_unidades(decl, reg_de, solo_pruebas=frozenset(), resueltas=None):
                     convs[(nueva, dd)] = f * g; convs[(dd, nueva)] = 1 / (f * g)
             convs[(nueva, base_u)] = f; convs[(base_u, nueva)] = 1 / f
     unidades_decl = {u for d in decl if d[0] == 'unidades' for u in d[1]}
+    consts_expr = {d[1]: d[3] for d in decl if d[0] == 'const'}
+    # una conversión fija entre dos unidades que el programa ya relaciona con un dato por material
+    # (piezas por tarima, piezas por motor) es un dato del material disfrazado de unidad
+    for d in decl:
+        if d[0] == 'conversion':
+            _, nueva, f, base_u, n_c = d
+            # también por una cadena: «juego = 1 pz» y «motores = 1 juego» relacionan motores con piezas
+            otras = {base_u} | {o for (o, dd) in convs if dd == nueva} | {dd for (o, dd) in convs if o == nueva}
+            par = {tuple(sorted(((x, 1), (y, -1)))) for x in otras | {nueva} for y in otras | {nueva} if x != y}
+            dato = next((cn for (r, cn), u in ucampos.items() if u in par), None)
+            if dato:
+                errores.append((n_c, f'«unidad {nueva} = {f:g} {base_u}» fija cuántas {base_u} van en cada {nueva}, y el campo «{dato}» '
+                                     f'dice que eso cambia con cada material: usa el dato, no una conversión'))
     ctores_figura = {c for d in decl if d[0] == 'tipo' and d[1] == 'Figura' for c in d[2]}
     vig = {}
     for d in decl:
@@ -90,6 +104,8 @@ def analizar_unidades(decl, reg_de, solo_pruebas=frozenset(), resueltas=None):
     def dim(u):
         return () if u == 'LIT' else u
     def mul(a, b, signo):
+        if a == 'LIT' and b == 'LIT':
+            return 'LIT'      # una cuenta de números escritos sigue siendo un número escrito: 7 * 5
         a, b = dim(a), dim(b)
         if a is None or b is None:
             return None
@@ -125,6 +141,40 @@ def analizar_unidades(decl, reg_de, solo_pruebas=frozenset(), resueltas=None):
         if (du[0] or du[1] is not None) and unidades_decl and t in NUMERICOS and nombre not in solo_pruebas:
             return ()
         return None
+    def valor_lit(x):
+        # el valor de una cuenta hecha solo con números escritos (y constantes que lo son), o None
+        if not isinstance(x, tuple) or not x:
+            return None
+        if x[0] == 'num':
+            return float(x[1])
+        if x[0] == 'neg':
+            v = valor_lit(x[1]); return None if v is None else -v
+        if x[0] == 'como':
+            return valor_lit(x[1])
+        if x[0] == 'var' and x[1] in consts_expr:
+            return valor_lit(consts_expr[x[1]])
+        if x[0] == 'bin' and x[1] in ('+', '-', '*', '/'):
+            a, b = valor_lit(x[2]), valor_lit(x[3])
+            if a is None or b is None or (x[1] == '/' and b == 0):
+                return None
+            return {'+': a + b, '-': a - b, '*': a * b, '/': a / b if b else 0}[x[1]]
+        return None
+    def texto_lit(x):
+        if isinstance(x, tuple) and x[:1] == ('num',):
+            return x[1] + (' ' + u_texto(x[2]) if len(x) > 2 and x[2] else '')
+        v = valor_lit(x)
+        return f'{v:g}' if v is not None else 'un número escrito'
+    def sin_unidad_escrito(x, u, esperado):
+        # una cuenta hecha solo con números escritos, sin unidad, donde va una cantidad con unidad
+        # (no el cero, no una fecha, no en propiedades ni en código de pruebas): «0 + 1» también cuenta
+        return (conocida(esperado) and esperado not in ((), FECHA) and u == 'LIT' and valor_lit(x) != 0
+                and actual[0] not in solo_pruebas and actual[0] != PROPIEDAD)
+    def uno_con_unidad(x, u):
+        # un uno con unidad, escrito o en una cuenta de números escritos: «1 pz/motores», «2 pz/motores / 2».
+        # Una constante con nombre de una sola unidad, como UN_DIA, sí se vale: cuenta días o los quita, a la vista
+        if not (isinstance(u, tuple) and u != () and valor_lit(x) == 1 and actual[0] not in solo_pruebas and actual[0] != PROPIEDAD):
+            return False
+        return not (isinstance(x, tuple) and x[:1] == ('var',) and len(u) == 1 and u[0][1] == 1)
     def sugerir(u, esperado):
         # si hay una conversión declarada entre las dos unidades, el mensaje la dice
         if (isinstance(u, tuple) and isinstance(esperado, tuple) and len(u) == 1 == len(esperado)
@@ -221,6 +271,12 @@ def analizar_unidades(decl, reg_de, solo_pruebas=frozenset(), resueltas=None):
             if op in ('*', '/') and (a == FECHA or b == FECHA):
                 err(e[4], f'{"multiplica" if op == "*" else "divide"} una fecha: una fecha no se escala; usa los días entre dos fechas')
                 return None
+            for x, ux in ((e[2], a), (e[3], b)) if op in ('*', '/') else ():
+                if uno_con_unidad(x, ux):
+                    # «* 1 pz/motores»: no cambia el número, solo le pega una unidad; esconde lo que hacía falta
+                    err(e[4], f'«{op} {texto_lit(x) if x[:1] == ("num",) else "(" + u_texto(ux) + " que vale 1)"}» no cambia el número, solo le cambia la unidad: '
+                              f'si es una conversión, usa «como»; si depende del material, multiplica por el dato que lo dice '
+                              f'(por ejemplo, las piezas por motor de cada parte)')
             if op == '*':
                 return mul(a, b, 1)
             if op == '/':
@@ -261,11 +317,10 @@ def analizar_unidades(decl, reg_de, solo_pruebas=frozenset(), resueltas=None):
             for cn, ce in e[2]:
                 u = uni(ce, env)
                 esperado = ucampos.get((reg, cn))
-                if (conocida(esperado) and esperado != () and isinstance(ce, tuple) and ce[:1] == ('num',)
-                        and len(ce) == 2 and float(ce[1]) != 0 and esperado != FECHA and reg not in ('Figura',)
-                        and actual[0] not in solo_pruebas):
+                if sin_unidad_escrito(ce, u, esperado) and reg not in ('Figura',):
                     # «entrega: 1»: un número escrito para un campo con unidad lleva su unidad, para que se vea si son días o semanas
-                    literales.append((linea(e), f'«{cn}: {ce[1]}» se mide {en_u(esperado)}: escribe la unidad junto al número, «{cn}: {ce[1]} {u_texto(esperado)}»'
+                    t = texto_lit(ce)
+                    literales.append((linea(e), f'«{cn}: {t}» se mide {en_u(esperado)}: escribe la unidad junto al número, «{cn}: {t} {u_texto(esperado)}»'
                                   + (f', o conviértelo si está en otra' if any(d == u_texto(esperado) for (o, d) in convs) else '')))
                 if conocida(esperado) and conocida(u) and esperado != u:
                     err(linea(e), f'«{cn}» se mide {en_u(esperado)} y recibe {u_texto(u)}{sugerir(u, esperado)}')
@@ -283,8 +338,14 @@ def analizar_unidades(decl, reg_de, solo_pruebas=frozenset(), resueltas=None):
             if nombre in fns:
                 params = fns[nombre][2]
                 decl_u = ufn.get(nombre, ({}, None))
-                for (pn, pt), u in zip(params, us):
+                for (pn, pt), u, a in zip(params, us, args):
                     esperado = u_param(nombre, pn, pt)
+                    if sin_unidad_escrito(a, u, esperado):
+                        literales.append((e[-1], f'«{nombre}» recibe «{texto_lit(a)}» para «{pn}», que se mide {en_u(esperado)}: '
+                                                 f'escribe la unidad junto al número, «{texto_lit(a)} {u_texto(esperado)}»'))
+                    if esperado is None and uno_con_unidad(a, u):
+                        err(e[-1], f'«{nombre}» recibe un uno con unidad ({u_texto(u)}) para «{pn}», que no tiene unidad: '
+                                   f'no cambia el número, solo le cambia la unidad a lo que se multiplique con él')
                     if conocida(esperado) and conocida(u) and esperado != u:
                         if esperado == ():
                             err(e[-1], f'«{nombre}» espera «{pn}» sin unidad y recibe {u_texto(u)}: si «{pn}» es '
@@ -313,6 +374,9 @@ def analizar_unidades(decl, reg_de, solo_pruebas=frozenset(), resueltas=None):
             # constructor de un caso
             for i, u in enumerate(us):
                 esperado = uctor.get((nombre, i))
+                if sin_unidad_escrito(args[i], u, esperado):
+                    literales.append((e[-1], f'el dato {i + 1} de «{nombre}», «{texto_lit(args[i])}», se mide {en_u(esperado)}: '
+                                             f'escribe la unidad junto al número, «{texto_lit(args[i])} {u_texto(esperado)}»'))
                 if conocida(esperado) and conocida(u) and esperado != u:
                     err(e[-1], f'el dato {i + 1} de «{nombre}» se mide {en_u(esperado)} y recibe {u_texto(u)}')
             return None
@@ -348,7 +412,7 @@ def analizar_unidades(decl, reg_de, solo_pruebas=frozenset(), resueltas=None):
                 uni(filtro, env2)
             return uni(primero, env2)
         if k == 'segun':
-            us = uni(e[1], env); u = None
+            us = uni(e[1], env); u = None; ramas = []
             for caso in e[2]:
                 if isinstance(caso[0], tuple) and caso[0][:1] == ('lit',):
                     # «1 dias -> ...» sobre una fecha: el caso escrito se compara con lo que se revisa
@@ -356,8 +420,10 @@ def analizar_unidades(decl, reg_de, solo_pruebas=frozenset(), resueltas=None):
                 env2 = dict(env); ligar_pat(env2, caso[0], us)
                 for x in caso[1:]:
                     if isinstance(x, tuple):
-                        u = juntar(u, uni(x, env2), e[-1], 'una rama da')
-            return u
+                        ux = uni(x, env2); ramas.append(ux)
+                        u = juntar(u, ux, e[-1], 'una rama da')
+            # si todas las ramas son números escritos, el «segun» también lo es: una tabla de datos sin unidad
+            return 'LIT' if ramas and all(r == 'LIT' for r in ramas) else u
         for x in e[1:]:
             if isinstance(x, tuple):
                 uni(x, env)
@@ -379,13 +445,32 @@ def analizar_unidades(decl, reg_de, solo_pruebas=frozenset(), resueltas=None):
             actual[0] = n
             resumen[n] = uni(f[7], env_de(f))
     errores[:] = guardado; vistos_err.clear(); memo_u.clear()
+    # primero la declaración de la vigencia: si está mal, ahí está el error, no en cada «al» que la abre
+    # «vale N dias desde fecha»: N se mide en días y la fecha también, si hay unidad «dias»
+    if any(d[0] == 'unidades' and 'dias' in d[1] for d in decl):
+        dias = (('dias', 1),)
+        for d in decl:
+            if d[0] == 'vigencia':
+                for cn, n_dias, fecha, n in d[2]:
+                    u = uni(n_dias, dict(base))
+                    if conocida(u) and u != dias:
+                        err(n, f'«vale ... dias» de «{cn}» se mide {en_u(u)}: la vigencia se cuenta en dias')
+                    uf = ucampos.get((d[1], fecha))
+                    if uf == DIAS:
+                        err(n, f'«{fecha}», desde donde se cuenta la vigencia de «{cn}», es una duración (dias): '
+                               f'la vigencia se cuenta desde una fecha, el día en que se contó o se calculó el dato')
+                    elif conocida(uf) and uf != FECHA:
+                        err(n, f'«{fecha}», la fecha de «{cn}», se mide {en_u(uf)}: márcala «Flotante fecha»')
     for n, f in fns.items():
         actual[0] = n
         u = uni(f[7], env_de(f))
         esperado = ufn.get(n, ({}, None))[1]
+        if sin_unidad_escrito(f[7][1][-1] if f[7][:1] == ('bloque',) else f[7], u, esperado):
+            literales.append((f[-1], f'«{n}» promete un resultado {en_u(esperado)} y devuelve un número escrito sin unidad: '
+                                     f'escribe la unidad junto al número'))
         if conocida(esperado) and conocida(u) and esperado != u:
             err(f[-1], f'«{n}» promete un resultado {en_u(esperado)} y da {u_texto(u)}')
-    actual[0] = None
+    actual[0] = PROPIEDAD
     # el cuerpo de las propiedades también se revisa: un error de unidades en una prueba la debilita sin avisar
     for d in decl:
         if d[0] in ('propiedad', 'busqueda'):
@@ -397,23 +482,34 @@ def analizar_unidades(decl, reg_de, solo_pruebas=frozenset(), resueltas=None):
                     if conocida(ul):
                         env_p[vn] = ul
             uni(d[3], env_p)
-    # «vale N dias desde fecha»: N se mide en días y la fecha también, si hay unidad «dias»
-    if any(d[0] == 'unidades' and 'dias' in d[1] for d in decl):
-        dias = (('dias', 1),)
-        for d in decl:
-            if d[0] == 'vigencia':
-                for cn, n_dias, fecha, n in d[2]:
-                    u = uni(n_dias, dict(base))
-                    if conocida(u) and u != dias:
-                        err(n, f'«vale ... dias» de «{cn}» se mide {en_u(u)}: la vigencia se cuenta en dias')
-                    uf = ucampos.get((d[1], fecha))
-                    if conocida(uf) and uf != FECHA:
-                        err(n, f'«{fecha}», la fecha de «{cn}», se mide {en_u(uf)}: márcala «Flotante fecha»')
     for d in decl:
         if d[0] == 'const' and d[1] in uconst:
             u = uni(d[3], base)
             if conocida(u) and u != uconst[d[1]]:
                 err(d[-1], f'la constante «{d[1]}» se mide {en_u(uconst[d[1]])} y vale {u_texto(u)}')
+    # cada conversión se compara con el hecho escrito a mano en una propiedad fija: el compilador no sabe si el factor es el bueno
+    if any(d[0] == 'propiedad' for d in decl):
+        vistas = set()
+        def junta_conv(x):
+            if isinstance(x, tuple):
+                if x[:1] == ('convierte',):
+                    vistas.add(x[2])
+                    if len(x) > 4 and x[4]:
+                        vistas.add(x[4])
+                    if isinstance(x[1], tuple) and x[1][:1] == ('num',) and len(x[1]) > 2 and x[1][2]:
+                        vistas.update(k for k, _ in x[1][2])
+                for y in x:
+                    junta_conv(y)
+            elif isinstance(x, list):
+                for y in x:
+                    junta_conv(y)
+        for d in decl:
+            if d[0] == 'propiedad' and not d[2]:
+                junta_conv(d[3])
+        for d in decl:
+            if d[0] == 'conversion' and d[1] not in vistas:
+                literales.append((d[-1], f'«unidad {d[1]} = {d[2]:g} {d[3]}» no tiene una propiedad que la compare con el hecho escrito a mano: '
+                                         f'agrega una propiedad fija, por ejemplo «(1 {d[1]} como {d[3]}) == {d[2]:g} {d[3]}»'))
     for n, msg in literales:
         err(n, msg)
     return errores

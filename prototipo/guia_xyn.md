@@ -1,4 +1,4 @@
-# Guía de Xyn · edición 9.40
+# Guía de Xyn · edición 9.41
 
 Xyn es un lenguaje experimental. Sus programas se revisan antes de correr: el verificador comprueba tipos, efectos, casos completos y contratos, y prueba las propiedades con miles de casos al azar. Esta guía describe todo lo que necesitas para escribir programas en Xyn.
 
@@ -422,7 +422,8 @@ Un número puede decir en qué se mide. Las unidades se declaran una vez, antes 
 - Sumar, restar y comparar piden la misma unidad: `o.cantidad - e.contado` (piezas menos días) no compila. `min`, `max`, `acotar`, las ramas de un `si` o de un `segun` y los elementos de una lista también.
 - Multiplicar y dividir combinan las unidades: `o.cantidad / PZ_POR_TARIMA` da tarimas, y piezas entre piezas no tiene unidad. Una unidad compuesta se escribe `pz/tarimas` o `pz*dias`.
 - Un número escrito (`0`, `7`) se acomoda a la unidad con la que se suma o compara, y no tiene unidad al multiplicar. Si lo escribes con su unidad, se revisa como cualquier otro: `7 dias`, `20 tarimas`, `50 pz/tarimas`. Hazlo con los números que significan algo del negocio (`q - 20 pz`), sobre todo al llamar una función.
-- Un número escrito para un campo con unidad, al armar un registro, lleva su unidad: `Parte { a_mano: 25 pz, entrega: 5 dias, ... }`. `entrega: 1` no compila (XU04): así se ve si son días o semanas. El cero y las fechas (`contado: -3`, `hoy: 1`) no la necesitan, y el código solo de pruebas tampoco.
+- Un número escrito donde va una cantidad con unidad lleva su unidad: al armar un registro (`Parte { a_mano: 25 pz, entrega: 5 dias, ... }`), al llamar una función (`orden("SO-1", "VL-220", 120 pz, ...)`), en los datos de un caso (`SumarRecuento(-10 pz)`) y en lo que devuelve una función que promete una unidad, aunque sea una tabla (`0 -> 2 motores`). `entrega: 1` no compila (XU04): así se ve si son días o semanas. Una cuenta hecha solo con números escritos (`0 + 1`, `20 - 10`, `-(-10)`) es un número escrito y también la pide. El cero, las fechas (`contado: -3`, `hoy: 1`), las constantes (su tipo ya dice la unidad), las propiedades y el código solo de pruebas no la necesitan.
+- Multiplicar o dividir por un uno con unidad (`* 1 pz/motores`, `/ 1 pz`, `* (2 pz/motores - 1 pz/motores)`, o una constante que vale 1 con una unidad compuesta) no compila (XU05), ni pasarlo a una función cuyo parámetro no tiene unidad: no cambia el número, solo esconde que faltaba un dato o una conversión. Una constante de una sola unidad que vale 1, como `UN_DIA: Flotante dias = 1`, sí se vale para contar días o quitarlos: `k * UN_DIA`, `d / UN_DIA`.
 - Una conversión se declara una vez, con su factor, después de la unidad a la que convierte:
 
       unidad s, rin
@@ -431,12 +432,13 @@ Un número puede decir en qué se mide. Las unidades se declaran una vez, antes 
 
   Y se usa con `como`: `UNA_HORA como s` da 3600 s, `m.hora como min` da minutos. Las conversiones se encadenan (de horas a segundos pasa por minutos). Si varias unidades se convierten a la misma, el compilador toma la del número; si el número no tiene unidad conocida, escribe la de origen: `x como dias desde semanas` da días. Si el número ya trae unidad, no escribas `desde`. Usa conversiones en lugar de constantes como `SEG_POR_HORA = 3600`.
 - Cada unidad se declara una sola vez y con una sola conversión: `unidad h = 3000 s` después de `unidad h = 60 min` no compila, ni un círculo de conversiones. El factor es mayor que cero. Una fecha no se convierte (`unidad fecha = ...` o `hoy como h` no compilan); lo que se convierte son los días entre dos fechas.
-- El compilador no sabe si un factor es el correcto: `unidad min = 100 s` compila. Por eso cada conversión lleva una propiedad que la compara con el hecho escrito a mano, que no use la misma conversión para su referencia:
+- El compilador no sabe si un factor es el correcto: `unidad min = 100 s` compila. Por eso, en un programa con propiedades, cada conversión lleva una propiedad fija que la compara con el hecho escrito a mano, sin usar la misma conversión para su referencia; sin ella no compila (XU06):
 
       propiedad "una hora son 3600 segundos y un minuto 60, escritos a mano"
           (1 h como s) == 3600 s y (1 min como s) == 60 s
 
-- No declares como conversión lo que depende del material: cuántas piezas caben en una tarima o lleva un motor es un dato de cada material (`por_tarima: Flotante pz/tarimas`), no una unidad.
+- Lo que depende del material no es una conversión: cuántas piezas caben en una tarima o lleva un motor es un dato de cada material (`por_tarima: Flotante pz/tarimas`). Si un campo ya relaciona dos unidades, `unidad tarimas = 50 pz` no compila (XU05), ni a través de una unidad intermedia (`unidad juego = 1 pz`, `unidad motores = 1 juego`).
+- Lo que no alcanza: un cero sin unidad (`seguridad: 0`, `por_pieza: 0`) se acepta, y puede ser un dato que falta. Donde un cero nunca es válido, escribe una propiedad sobre los datos, como la de la lista de materiales del tablero de liberación.
 - Un campo, un parámetro, el resultado de una función, un dato de un caso o una constante con unidad la revisan al guardar, al llamar y al devolver: `faltante(o, e.contado)` no compila si `faltante` espera piezas.
 - Un número sin unidad declarada no se revisa, así que las unidades se pueden ir poniendo de a poco. Pon primero las de los campos de datos y las constantes; lo demás se deduce. Una función sin ninguna unidad declarada se revisa con las unidades que recibe en cada llamada: pasar dos fechas por `sumar(a, b)` no las deja sumar.
 - En una función que declara alguna unidad (en un parámetro o en el resultado), un parámetro numérico sin unidad es un número puro: `fn pronostico(k: Flotante) -> Flotante motores` no recibe una fecha. Si el parámetro es una fecha o una cantidad, márcalo: `k: Flotante fecha`.
@@ -444,7 +446,7 @@ Un número puede decir en qué se mide. Las unidades se declaran una vez, antes 
 - Una lista se mide en lo que miden sus elementos: `Lista[Flotante pz]`, y lleva su origen igual: `Lista[Flotante pz medido]` (o `Lista[Flotante pz] medido`). Con un reloj, la unidad va antes: `hoy: Flotante dias reloj`.
 - El cuerpo de una propiedad también se revisa: un error de unidades en una prueba la debilita sin avisar. Las variables de `para todo` no llevan unidad en el tipo; la toman de los límites: `h: Flotante entre 0 h y 10 h` se mide en horas, y `entre 0 min y 500 min` en minutos.
 - Los casos escritos de un `segun` se comparan con lo que se revisa: sobre una fecha, `1 dias -> ...` no compila.
-- Si declaras la unidad `dias`, `vale N dias desde fecha` pide que N y la fecha se midan en días.
+- Si declaras la unidad `dias`, `vale N dias desde fecha` pide que N se mida en días y que la fecha sea `Flotante fecha`: la vigencia se cuenta desde el día en que se contó o calculó el dato, no desde una duración como un tiempo de entrega.
 - «Sin unidad» quiere decir dos cosas. Un resultado sin dimensión, como piezas entre piezas, sí se revisa: no entra donde van piezas. Un número sin unidad declarada (`largo`, una posición en pantalla, una prioridad) no se revisa y entra donde sea.
 - En un programa con unidades, una constante numérica sin unidad no tiene unidad: anchos, posiciones y márgenes de pantalla son números puros. Para convertir días en una distancia, cuenta los días con una constante de un día: `(o.dia - PRIMER_DIA) / UN_DIA * COL_PASO`.
 - Una figura se dibuja en la pantalla: sus posiciones y tamaños no tienen unidad. `Caja(x, y, ANCHO * carga / CAPACIDAD, ...)` compila si `carga` y `CAPACIDAD` se miden igual; con piezas entre tarimas no compila.

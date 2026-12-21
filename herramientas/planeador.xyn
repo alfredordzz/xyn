@@ -180,21 +180,21 @@ fn mundo_inicial() -> Mundo
     efectos: ninguno
 =
     ordenes = [
-        orden("SO-4101", "Minera del Desierto", "VL-220", 120, 1, 1, Terrestre, verdadero, verdadero),
-        orden("SO-4102", "Agroindustrias Bajío", "BM-310", 40, 1, 2, Aereo, verdadero, verdadero),
-        orden("SO-4103", "Petroquímica Golfo", "KT-115", 600, 2, 3, Terrestre, verdadero, falso) con {
+        orden("SO-4101", "Minera del Desierto", "VL-220", 120 pz, 1, 1, Terrestre, verdadero, verdadero),
+        orden("SO-4102", "Agroindustrias Bajío", "BM-310", 40 pz, 1, 2, Aereo, verdadero, verdadero),
+        orden("SO-4103", "Petroquímica Golfo", "KT-115", 600 pz, 2, 3, Terrestre, verdadero, falso) con {
             renglones: [
                 Renglon { sku: "KT-115", cantidad: 600 pz },
                 Renglon { sku: "CP-400", cantidad: 100 pz },
             ],
         },
-        orden("SO-4104", "Constructora Sierra Madre", "VL-220", 200, 2, 4, Terrestre, verdadero, verdadero),
-        orden("SO-4105", "Energía Altiplano", "CP-400", 900, 3, 5, Maritimo, falso, verdadero),
-        orden("SO-4106", "Minera del Desierto", "BM-310", 60, 3, 6, Terrestre, verdadero, verdadero),
-        orden("SO-4107", "Agroindustrias Bajío", "VL-220", 80, 4, 7, Aereo, verdadero, verdadero),
-        orden("SO-4108", "Petroquímica Golfo", "CP-400", 400, 4, 8, Terrestre, verdadero, verdadero),
-        orden("SO-4109", "Energía Altiplano", "KT-115", 300, 5, 9, Terrestre, verdadero, verdadero),
-        orden("SO-4110", "Constructora Sierra Madre", "BM-310", 30, 5, 10, Terrestre, falso, falso),
+        orden("SO-4104", "Constructora Sierra Madre", "VL-220", 200 pz, 2, 4, Terrestre, verdadero, verdadero),
+        orden("SO-4105", "Energía Altiplano", "CP-400", 900 pz, 3, 5, Maritimo, falso, verdadero),
+        orden("SO-4106", "Minera del Desierto", "BM-310", 60 pz, 3, 6, Terrestre, verdadero, verdadero),
+        orden("SO-4107", "Agroindustrias Bajío", "VL-220", 80 pz, 4, 7, Aereo, verdadero, verdadero),
+        orden("SO-4108", "Petroquímica Golfo", "CP-400", 400 pz, 4, 8, Terrestre, verdadero, verdadero),
+        orden("SO-4109", "Energía Altiplano", "KT-115", 300 pz, 5, 9, Terrestre, verdadero, verdadero),
+        orden("SO-4110", "Constructora Sierra Madre", "BM-310", 30 pz, 5, 10, Terrestre, falso, falso),
     ]
     # Días de conteo escalonados (lunes de esta semana = 1, domingo = 0, martes pasado = -5). Un conteo vence
     # cuando hoy menos `contado` pasa de 7: CP-400 vence el miércoles (3 - (-5) = 8), VL-220 el viernes
@@ -471,8 +471,8 @@ fn aplicar(m: Mundo, o: Orden, a: Accion) -> Resultado[Orden, ErrorAccion]
         error(YaEmbarcada)
     sino
         segun a
-            DiaMenos -> mover(o, -1)
-            DiaMas -> mover(o, 1)
+            DiaMenos -> mover(o, -1 dias)
+            DiaMas -> mover(o, 1 dias)
             CantidadMenos -> ajustar_cantidad(o, 0 - PASO_CANTIDAD)
             CantidadMas -> ajustar_cantidad(o, PASO_CANTIDAD)
             CambiarModo -> ok(o con { modo: siguiente_modo(o.modo), pfa: sin_pfa() })
@@ -810,11 +810,11 @@ fn dibujo_recuadro(r: Recuadro) -> Lista[Figura]
             Caja(x, 82, 552, 24, 6, AMBAR_SUAVE),
             Etiqueta(x + 10, 98, "Recontar " ++ r.sku, 12, 700, TINTA),
         ]
-        ++ boton(x + 120, 84, 30, 20, "−10", SumarRecuento(-10), "#ebe7df", TINTA)
-        ++ boton(x + 154, 84, 24, 20, "−1", SumarRecuento(-1), "#ebe7df", TINTA)
+        ++ boton(x + 120, 84, 30, 20, "−10", SumarRecuento(-10 pz), "#ebe7df", TINTA)
+        ++ boton(x + 154, 84, 24, 20, "−1", SumarRecuento(-1 pz), "#ebe7df", TINTA)
         ++ [Letrero(x + 212, 98, texto(r.cantidad) ++ " pz", 12, TINTA)]
-        ++ boton(x + 246, 84, 24, 20, "+1", SumarRecuento(1), "#ebe7df", TINTA)
-        ++ boton(x + 274, 84, 30, 20, "+10", SumarRecuento(10), "#ebe7df", TINTA)
+        ++ boton(x + 246, 84, 24, 20, "+1", SumarRecuento(1 pz), "#ebe7df", TINTA)
+        ++ boton(x + 274, 84, 30, 20, "+10", SumarRecuento(10 pz), "#ebe7df", TINTA)
         ++ boton(x + 316, 84, 124, 20, "Guardar conteo", GuardarRecuento, VERDE, BLANCO)
         ++ boton(x + 448, 84, 84, 20, "Cancelar", CancelarRecuento, "#ebe7df", TINTA)
     )

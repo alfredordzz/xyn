@@ -228,35 +228,35 @@ fn pronostico_m25(k: Flotante) -> Flotante motores
     efectos: ninguno
 =
     segun k
-        0 -> 5
-        1 -> 4
-        2 -> 4
-        3 -> 5
-        _ -> 3
+        0 -> 5 motores
+        1 -> 4 motores
+        2 -> 4 motores
+        3 -> 5 motores
+        _ -> 3 motores
 
 fn pronostico_m40(k: Flotante) -> Flotante motores
     efectos: ninguno
 =
     segun k
-        0 -> 2
-        1 -> 3
-        2 -> 2
-        3 -> 2
-        _ -> 3
+        0 -> 2 motores
+        1 -> 3 motores
+        2 -> 2 motores
+        3 -> 2 motores
+        _ -> 3 motores
 
 fn firme_inicial(motor: Texto, k: Flotante) -> Flotante motores
     efectos: ninguno
 =
     si motor == "M25" y k == 2
-        2
+        2 motores
     sino si motor == "M40" y k == 6
-        3
+        3 motores
     sino si motor == "M25" y k == 10
-        4
+        4 motores
     sino si motor == "M40" y k == 11
-        2
+        2 motores
     sino
-        0
+        0 motores
 
 fn dia_semana_de(k: Flotante) -> Flotante
     efectos: ninguno
@@ -691,12 +691,12 @@ fn dibujo_recuadro(r: Recuadro) -> Lista[Figura]
             Caja(x, 82, ANCHO - x - LISTA_X, 26, 6, AZUL_SUAVE),
             Etiqueta(x + 10, 99, "Recontar " ++ r.parte, 12, 700, TINTA),
         ]
-        ++ boton(x + 120, 85, 34, 20, "−10", SumarRecuento(-10), BOTON, TINTA)
-        ++ boton(x + 158, 85, 26, 20, "−1", SumarRecuento(-1), BOTON, TINTA)
+        ++ boton(x + 120, 85, 34, 20, "−10", SumarRecuento(-10 pz), BOTON, TINTA)
+        ++ boton(x + 158, 85, 26, 20, "−1", SumarRecuento(-1 pz), BOTON, TINTA)
         ++ [Letrero(x + 220, 99, texto(r.cantidad) ++ " pz", 12, TINTA)]
-        ++ boton(x + 256, 85, 26, 20, "+1", SumarRecuento(1), BOTON, TINTA)
-        ++ boton(x + 286, 85, 34, 20, "+10", SumarRecuento(10), BOTON, TINTA)
-        ++ boton(x + 324, 85, 40, 20, "+100", SumarRecuento(100), BOTON, TINTA)
+        ++ boton(x + 256, 85, 26, 20, "+1", SumarRecuento(1 pz), BOTON, TINTA)
+        ++ boton(x + 286, 85, 34, 20, "+10", SumarRecuento(10 pz), BOTON, TINTA)
+        ++ boton(x + 324, 85, 40, 20, "+100", SumarRecuento(100 pz), BOTON, TINTA)
         ++ boton(x + 372, 85, 116, 20, "Guardar conteo", GuardarRecuento, VERDE, BLANCO)
         ++ boton(x + 494, 85, 72, 20, "Cancelar", CancelarRecuento, BOTON, TINTA)
     )

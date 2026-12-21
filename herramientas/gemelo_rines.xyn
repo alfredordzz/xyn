@@ -156,18 +156,18 @@ fn mundo_inicial() -> Mundo
     # maquina(clave, línea, operación, nombre, ciclo ideal, ciclo real, scrap cada, husillo, límite)
     # Las horas de husillo son la lectura del contador al arrancar el turno, con fecha HOY.
     linea_a = [
-        maquina("A-OP10", "A", "OP10", "Torno CNC: cara exterior", 95, 102, 15, 120, 250),
-        maquina("A-OP20", "A", "OP20", "Torno CNC: cara interior", 110, 118, 20, 245, 240),
-        maquina("A-OP30", "A", "OP30", "Centro de maquinado: barrenos de birlos y de válvula", 140, 150, 12, 300, 400),
-        maquina("A-OP40", "A", "OP40", "Prueba de fugas", 60, 64, 25, 90, 160),
-        maquina("A-OP50", "A", "OP50", "Balanceo y medición final", 75, 80, 30, 150, 300),
+        maquina("A-OP10", "A", "OP10", "Torno CNC: cara exterior", 95 s/rin, 102 s/rin, 15, 120 h, 250 h),
+        maquina("A-OP20", "A", "OP20", "Torno CNC: cara interior", 110 s/rin, 118 s/rin, 20, 245 h, 240 h),
+        maquina("A-OP30", "A", "OP30", "Centro de maquinado: barrenos de birlos y de válvula", 140 s/rin, 150 s/rin, 12, 300 h, 400 h),
+        maquina("A-OP40", "A", "OP40", "Prueba de fugas", 60 s/rin, 64 s/rin, 25, 90 h, 160 h),
+        maquina("A-OP50", "A", "OP50", "Balanceo y medición final", 75 s/rin, 80 s/rin, 30, 150 h, 300 h),
     ]
     linea_b = [
-        maquina("B-OP10", "B", "OP10", "Torno CNC: cara exterior", 92, 100, 18, 200, 260),
-        maquina("B-OP20", "B", "OP20", "Torno CNC: cara interior", 105, 112, 16, 80, 240) con { estado: Parada(CambioHerramienta) },
-        maquina("B-OP30", "B", "OP30", "Centro de maquinado: barrenos de birlos y de válvula", 135, 146, 10, 352, 360),
-        maquina("B-OP40", "B", "OP40", "Prueba de fugas", 62, 66, 22, 158, 160),
-        maquina("B-OP50", "B", "OP50", "Balanceo y medición final", 78, 85, 28, 40, 320),
+        maquina("B-OP10", "B", "OP10", "Torno CNC: cara exterior", 92 s/rin, 100 s/rin, 18, 200 h, 260 h),
+        maquina("B-OP20", "B", "OP20", "Torno CNC: cara interior", 105 s/rin, 112 s/rin, 16, 80 h, 240 h) con { estado: Parada(CambioHerramienta) },
+        maquina("B-OP30", "B", "OP30", "Centro de maquinado: barrenos de birlos y de válvula", 135 s/rin, 146 s/rin, 10, 352 h, 360 h),
+        maquina("B-OP40", "B", "OP40", "Prueba de fugas", 62 s/rin, 66 s/rin, 22, 158 h, 160 h),
+        maquina("B-OP50", "B", "OP50", "Balanceo y medición final", 78 s/rin, 85 s/rin, 28, 40 h, 320 h),
     ]
     maquinas = linea_a ++ linea_b
     fallas = [

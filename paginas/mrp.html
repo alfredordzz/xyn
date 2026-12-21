@@ -160,7 +160,7 @@ tipo Parte = {
     entrega: Flotante dias,
     lote_min: Flotante pz,
     multiplo: Flotante pz,
-    seguridad: Flotante pz,
+    seguridad: Flotante pz o falta,
 }
 
 # Lista de materiales: lo que lleva cada motor (piezas por motor) y lo que lleva cada subensamble
@@ -295,7 +295,7 @@ fn partes_iniciales() -> Lista[Parte]
         Parte { clave: "ROD-62", nombre: "Rodamiento 62", nivel: 1, comprada: verdadero, a_mano: 150 pz, contado: 1 fecha, entrega: 4 dias, lote_min: 200 pz, multiplo: 100 pz, seguridad: 30 pz },
         Parte { clave: "TOR-08", nombre: "Tornillería M8", nivel: 2, comprada: verdadero, a_mano: 900 pz, contado: -1, entrega: 3 dias, lote_min: 1000 pz, multiplo: 500 pz, seguridad: 200 pz },
         Parte { clave: "LAM-01", nombre: "Lámina de acero eléctrico", nivel: 2, comprada: verdadero, a_mano: 3000 pz, contado: -4, entrega: 4 dias, lote_min: 2000 pz, multiplo: 1000 pz, seguridad: 500 pz },
-        Parte { clave: "ALA-01", nombre: "Bobina de alambre de cobre", nivel: 2, comprada: verdadero, a_mano: 60 pz, contado: 1 fecha, entrega: 6 dias, lote_min: 50 pz, multiplo: 25 pz, seguridad: 20 pz },
+        Parte { clave: "ALA-01", nombre: "Bobina de alambre de cobre", nivel: 2, comprada: verdadero, a_mano: 60 pz, contado: 1 fecha, entrega: 6 dias, lote_min: 50 pz, multiplo: 25 pz, seguridad: Falta },
         Parte { clave: "FLE-01", nombre: "Flecha de rotor", nivel: 2, comprada: verdadero, a_mano: 35 pz, contado: 0, entrega: 5 dias, lote_min: 40 pz, multiplo: 20 pz, seguridad: 10 pz },
     ]
 
@@ -486,12 +486,28 @@ fn lote(p: Parte, neto: Flotante pz supuesto) -> Flotante pz supuesto
 =
     si neto <= 0 entonces 0 sino techo(max(neto, p.lote_min) / p.multiplo) * p.multiplo
 
+# El stock de seguridad puede no saberse: entonces se planea con cero, y la tabla lo dice.
+# Un cero escrito sería una decisión (no guardar seguridad); «Falta» es que nadie la ha definido.
+fn seguridad_de(p: Parte) -> Flotante pz
+    efectos: ninguno
+=
+    segun p.seguridad
+        Hay(s) -> s
+        Falta -> 0 pz
+
+fn texto_seguridad(p: Parte) -> Texto
+    efectos: ninguno
+=
+    segun p.seguridad
+        Hay(s) -> "stock de seguridad " ++ texto(s) ++ " pz"
+        Falta -> "stock de seguridad SIN DATO: se planea con 0 pz"
+
 # Un día del plan a partir del anterior. Neto = lo que falta para no bajar del stock de seguridad.
 fn paso(p: Parte, ant: Renglon, e: Entrada) -> Renglon
     efectos: ninguno
 =
     disponible = ant.proyectado + e.recepciones - e.bruto
-    neto = max(0, p.seguridad - disponible)
+    neto = max(0, seguridad_de(p) - disponible)
     orden = lote(p, neto)
     Renglon {
         dia: e.dia,
@@ -840,7 +856,7 @@ fn tabla_de(m: Mundo, p: Parte) -> Lista[Figura]
     filas = filas_de(m, p.clave)
     tipo_parte = si p.comprada entonces "comprada" sino "fabricada"
     info = p.nombre ++ " · " ++ tipo_parte ++ " · entrega " ++ texto(p.entrega / UN_DIA) ++ " días hábiles · lote mínimo " ++
-           texto(p.lote_min) ++ " pz · múltiplo " ++ texto(p.multiplo) ++ " pz · stock de seguridad " ++ texto(p.seguridad) ++ " pz"
+           texto(p.lote_min) ++ " pz · múltiplo " ++ texto(p.multiplo) ++ " pz · " ++ texto_seguridad(p)
     y0 = TABLA_Y
     (
         [
@@ -1034,7 +1050,7 @@ fn p_hijo_de_sub(clave: Texto) -> Bool
 propiedad "1. después de las órdenes planeadas el proyectado nunca baja del stock de seguridad"
     para todo r: Recorrido
         m = p_correr(mundo_inicial(), r)
-        todas([todas([f.proyectado >= p.seguridad para f en filas_de(m, p.clave)]) para p en m.partes])
+        todas([todas([f.proyectado >= seguridad_de(p) para f en filas_de(m, p.clave)]) para p en m.partes])
 
 propiedad "2. cada orden planeada respeta el lote mínimo y el múltiplo"
     para todo r: Recorrido
@@ -1079,7 +1095,7 @@ propiedad "6. balance: proyectado = anterior + recepciones + orden - bruto, empe
 propiedad "7. el neto es lo que falta para el stock de seguridad, y la orden lo cubre o es cero"
     para todo r: Recorrido
         m = p_correr(mundo_inicial(), r)
-        todas([todas([casi_igual(f.neto, max(0, p.seguridad - (a + f.recepciones - f.bruto))) y
+        todas([todas([casi_igual(f.neto, max(0, seguridad_de(p) - (a + f.recepciones - f.bruto))) y
                       (si f.neto > 0 entonces f.orden >= f.neto sino f.orden == 0)
                       para f, a en filas_de(m, p.clave), p_previos(m, p)])
                para p en m.partes])
@@ -1297,6 +1313,49 @@ propiedad "33. con el pronóstico de M25 vencido (día 6), EST-25 solo pide los 
     m = p_correr(mundo_inicial(), [AvanzarDia, AvanzarDia, AvanzarDia, AvanzarDia, AvanzarDia])
     m.hoy == 6 y pronostico_vencido(m, "M25") y no pronostico_vencido(m, "M40") y
         [f.bruto para f en filas_de(m, "EST-25")] == [firme_de(m, "M25", d) * suma([l.por_motor para l en bom_motor() si l.parte == "EST-25"]) para d en horizonte(m)]
+
+propiedad "el stock de seguridad con el que se planea es el de los datos, escrito a mano, y cero solo donde falta"
+    m = mundo_inicial()
+    esperado = [10 pz, 5 pz, 10 pz, 8 pz, 4 pz, 30 pz, 200 pz, 500 pz, 0 pz, 10 pz]
+    [seguridad_de(p) para p en m.partes] == esperado
+
+propiedad "solo ALA-01 empieza sin dato de seguridad, y se planea con cero"
+    m = mundo_inicial()
+    todas([(p.clave == "ALA-01") == (p.seguridad es Falta) para p en m.partes]) y
+    todas([seguridad_de(p) == 0 pz para p en m.partes si p.seguridad es Falta])
+
+fn p_falta_seg(p: Parte) -> Bool
+    efectos: ninguno
+=
+    segun p.seguridad
+        Hay(_) -> falso
+        Falta -> verdadero
+
+fn p_seg_es(x: Flotante pz, b: Parte) -> Bool
+    efectos: ninguno
+=
+    segun b.seguridad
+        Hay(otra) -> x == otra
+        Falta -> falso
+
+fn p_misma_seg(a: Parte, b: Parte) -> Bool
+    efectos: ninguno
+=
+    segun a.seguridad
+        Hay(x) -> p_seg_es(x, b)
+        Falta -> p_falta_seg(b)
+
+propiedad "35. la tabla de la parte elegida dice SIN DATO justo cuando falta su stock de seguridad"
+    para todo r: Recorrido
+        m = p_correr(mundo_inicial(), r)
+        ts = textos_en(dibujar(m))
+        todas([alguna([incluye(t, "SIN DATO") para t en ts]) == p_falta_seg(p) para p en m.partes si p.clave == m.seleccion])
+
+propiedad "36. ningún evento inventa, borra ni cambia el stock de seguridad (salvo Deshacer y Reiniciar)"
+    para todo r: Recorrido, ev: Evento
+        m = p_correr(mundo_inicial(), r)
+        d = actualizar(m, ev)
+        ev es Deshacer | Reiniciar o todas([p_misma_seg(a, b) para a, b en m.partes, d.partes])
 </script>
 <script id="fuenteDe" type="text/plain"># register: produktion
 # numeros: flotante
@@ -1371,7 +1430,7 @@ typ Parte = {
     entrega: Gleitkomma tage,
     lote_min: Gleitkomma pz,
     multiplo: Gleitkomma pz,
-    seguridad: Gleitkomma pz,
+    seguridad: Gleitkomma pz oder falta,
 }
 
 # Lista de materiales: lo que lleva cada motor (piezas por motor) y lo que lleva cada subensamble
@@ -1506,7 +1565,7 @@ fn partes_iniciales() -> Liste[Parte]
         Parte { clave: "ROD-62", nombre: "Rodamiento 62", nivel: 1, comprada: wahr, a_mano: 150 pz, contado: 1 fecha, entrega: 4 tage, lote_min: 200 pz, multiplo: 100 pz, seguridad: 30 pz },
         Parte { clave: "TOR-08", nombre: "Tornillería M8", nivel: 2, comprada: wahr, a_mano: 900 pz, contado: -1, entrega: 3 tage, lote_min: 1000 pz, multiplo: 500 pz, seguridad: 200 pz },
         Parte { clave: "LAM-01", nombre: "Lámina de acero eléctrico", nivel: 2, comprada: wahr, a_mano: 3000 pz, contado: -4, entrega: 4 tage, lote_min: 2000 pz, multiplo: 1000 pz, seguridad: 500 pz },
-        Parte { clave: "ALA-01", nombre: "Bobina de alambre de cobre", nivel: 2, comprada: wahr, a_mano: 60 pz, contado: 1 fecha, entrega: 6 tage, lote_min: 50 pz, multiplo: 25 pz, seguridad: 20 pz },
+        Parte { clave: "ALA-01", nombre: "Bobina de alambre de cobre", nivel: 2, comprada: wahr, a_mano: 60 pz, contado: 1 fecha, entrega: 6 tage, lote_min: 50 pz, multiplo: 25 pz, seguridad: Falta },
         Parte { clave: "FLE-01", nombre: "Flecha de rotor", nivel: 2, comprada: wahr, a_mano: 35 pz, contado: 0, entrega: 5 tage, lote_min: 40 pz, multiplo: 20 pz, seguridad: 10 pz },
     ]
 
@@ -1697,12 +1756,28 @@ fn lote(p: Parte, neto: Gleitkomma pz angenommen) -> Gleitkomma pz angenommen
 =
     wenn neto <= 0 dann 0 sonst aufrunden(max(neto, p.lote_min) / p.multiplo) * p.multiplo
 
+# El stock de seguridad puede no saberse: entonces se planea con cero, y la tabla lo dice.
+# Un cero escrito sería una decisión (no guardar seguridad); «Falta» es que nadie la ha definido.
+fn seguridad_de(p: Parte) -> Gleitkomma pz
+    effekte: keine
+=
+    gemäß p.seguridad
+        Hay(s) -> s
+        Falta -> 0 pz
+
+fn texto_seguridad(p: Parte) -> Text
+    effekte: keine
+=
+    gemäß p.seguridad
+        Hay(s) -> "stock de seguridad " ++ text(s) ++ " pz"
+        Falta -> "stock de seguridad SIN DATO: se planea con 0 pz"
+
 # Un día del plan a partir del anterior. Neto = lo que falta para no bajar del stock de seguridad.
 fn paso(p: Parte, ant: Renglon, e: Entrada) -> Renglon
     effekte: keine
 =
     disponible = ant.proyectado + e.recepciones - e.bruto
-    neto = max(0, p.seguridad - disponible)
+    neto = max(0, seguridad_de(p) - disponible)
     orden = lote(p, neto)
     Renglon {
         dia: e.dia,
@@ -2051,7 +2126,7 @@ fn tabla_de(m: Mundo, p: Parte) -> Liste[Figur]
     filas = filas_de(m, p.clave)
     tipo_parte = wenn p.comprada dann "comprada" sonst "fabricada"
     info = p.nombre ++ " · " ++ tipo_parte ++ " · entrega " ++ text(p.entrega / UN_DIA) ++ " días hábiles · lote mínimo " ++
-           text(p.lote_min) ++ " pz · múltiplo " ++ text(p.multiplo) ++ " pz · stock de seguridad " ++ text(p.seguridad) ++ " pz"
+           text(p.lote_min) ++ " pz · múltiplo " ++ text(p.multiplo) ++ " pz · " ++ texto_seguridad(p)
     y0 = TABLA_Y
     (
         [
@@ -2245,7 +2320,7 @@ fn p_hijo_de_sub(clave: Text) -> Wahrheit
 eigenschaft "1. después de las órdenes planeadas el proyectado nunca baja del stock de seguridad"
     für alle r: Recorrido
         m = p_correr(mundo_inicial(), r)
-        jede([jede([f.proyectado >= p.seguridad für f in filas_de(m, p.clave)]) für p in m.partes])
+        jede([jede([f.proyectado >= seguridad_de(p) für f in filas_de(m, p.clave)]) für p in m.partes])
 
 eigenschaft "2. cada orden planeada respeta el lote mínimo y el múltiplo"
     für alle r: Recorrido
@@ -2290,7 +2365,7 @@ eigenschaft "6. balance: proyectado = anterior + recepciones + orden - bruto, em
 eigenschaft "7. el neto es lo que falta para el stock de seguridad, y la orden lo cubre o es cero"
     für alle r: Recorrido
         m = p_correr(mundo_inicial(), r)
-        jede([jede([fast_gleich(f.neto, max(0, p.seguridad - (a + f.recepciones - f.bruto))) und
+        jede([jede([fast_gleich(f.neto, max(0, seguridad_de(p) - (a + f.recepciones - f.bruto))) und
                       (wenn f.neto > 0 dann f.orden >= f.neto sonst f.orden == 0)
                       für f, a in filas_de(m, p.clave), p_previos(m, p)])
                für p in m.partes])
@@ -2508,6 +2583,49 @@ eigenschaft "33. con el pronóstico de M25 vencido (día 6), EST-25 solo pide lo
     m = p_correr(mundo_inicial(), [AvanzarDia, AvanzarDia, AvanzarDia, AvanzarDia, AvanzarDia])
     m.hoy == 6 und pronostico_vencido(m, "M25") und nicht pronostico_vencido(m, "M40") und
         [f.bruto für f in filas_de(m, "EST-25")] == [firme_de(m, "M25", d) * summe([l.por_motor für l in bom_motor() wenn l.parte == "EST-25"]) für d in horizonte(m)]
+
+eigenschaft "el stock de seguridad con el que se planea es el de los datos, escrito a mano, y cero solo donde falta"
+    m = mundo_inicial()
+    esperado = [10 pz, 5 pz, 10 pz, 8 pz, 4 pz, 30 pz, 200 pz, 500 pz, 0 pz, 10 pz]
+    [seguridad_de(p) für p in m.partes] == esperado
+
+eigenschaft "solo ALA-01 empieza sin dato de seguridad, y se planea con cero"
+    m = mundo_inicial()
+    jede([(p.clave == "ALA-01") == (p.seguridad ist Falta) für p in m.partes]) und
+    jede([seguridad_de(p) == 0 pz für p in m.partes wenn p.seguridad ist Falta])
+
+fn p_falta_seg(p: Parte) -> Wahrheit
+    effekte: keine
+=
+    gemäß p.seguridad
+        Hay(_) -> falsch
+        Falta -> wahr
+
+fn p_seg_es(x: Gleitkomma pz, b: Parte) -> Wahrheit
+    effekte: keine
+=
+    gemäß b.seguridad
+        Hay(otra) -> x == otra
+        Falta -> falsch
+
+fn p_misma_seg(a: Parte, b: Parte) -> Wahrheit
+    effekte: keine
+=
+    gemäß a.seguridad
+        Hay(x) -> p_seg_es(x, b)
+        Falta -> p_falta_seg(b)
+
+eigenschaft "35. la tabla de la parte elegida dice SIN DATO justo cuando falta su stock de seguridad"
+    für alle r: Recorrido
+        m = p_correr(mundo_inicial(), r)
+        ts = texte_in(zeichnen(m))
+        jede([irgendeine([enthält(t, "SIN DATO") für t in ts]) == p_falta_seg(p) für p in m.partes wenn p.clave == m.seleccion])
+
+eigenschaft "36. ningún evento inventa, borra ni cambia el stock de seguridad (salvo Deshacer y Reiniciar)"
+    für alle r: Recorrido, ev: Evento
+        m = p_correr(mundo_inicial(), r)
+        d = aktualisieren(m, ev)
+        ev ist Deshacer | Reiniciar oder jede([p_misma_seg(a, b) für a, b in m.partes, d.partes])
 </script>
 <script id="fuenteJs" type="text/plain">"use strict";
 const __host = { mostrar: (t) => console.log(t) };
@@ -2573,7 +2691,7 @@ function f_bom_sub() {
 }
 function f_partes_iniciales() {
   let __r;
-  try { __r = [({clave: "EST-25", nombre: "Estator 25 kW", nivel: 1, comprada: false, a_mano: 30, contado: 0, entrega: 2, lote_min: 20, multiplo: 10, seguridad: 10}), ({clave: "EST-40", nombre: "Estator 40 kW", nivel: 1, comprada: false, a_mano: 12, contado: 1, entrega: 2, lote_min: 10, multiplo: 5, seguridad: 5}), ({clave: "ROT-01", nombre: "Rotor (los dos motores)", nivel: 1, comprada: false, a_mano: 40, contado: (-2), entrega: 2, lote_min: 30, multiplo: 10, seguridad: 10}), ({clave: "CAR-25", nombre: "Carcasa 25 kW", nivel: 1, comprada: true, a_mano: 25, contado: (-5), entrega: 5, lote_min: 40, multiplo: 20, seguridad: 8}), ({clave: "CAR-40", nombre: "Carcasa 40 kW", nivel: 1, comprada: true, a_mano: 20, contado: 0, entrega: 5, lote_min: 20, multiplo: 10, seguridad: 4}), ({clave: "ROD-62", nombre: "Rodamiento 62", nivel: 1, comprada: true, a_mano: 150, contado: 1, entrega: 4, lote_min: 200, multiplo: 100, seguridad: 30}), ({clave: "TOR-08", nombre: "Tornillería M8", nivel: 2, comprada: true, a_mano: 900, contado: (-1), entrega: 3, lote_min: 1000, multiplo: 500, seguridad: 200}), ({clave: "LAM-01", nombre: "Lámina de acero eléctrico", nivel: 2, comprada: true, a_mano: 3000, contado: (-4), entrega: 4, lote_min: 2000, multiplo: 1000, seguridad: 500}), ({clave: "ALA-01", nombre: "Bobina de alambre de cobre", nivel: 2, comprada: true, a_mano: 60, contado: 1, entrega: 6, lote_min: 50, multiplo: 25, seguridad: 20}), ({clave: "FLE-01", nombre: "Flecha de rotor", nivel: 2, comprada: true, a_mano: 35, contado: 0, entrega: 5, lote_min: 40, multiplo: 20, seguridad: 10})]; } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = [({clave: "EST-25", nombre: "Estator 25 kW", nivel: 1, comprada: false, a_mano: 30, contado: 0, entrega: 2, lote_min: 20, multiplo: 10, seguridad: 10}), ({clave: "EST-40", nombre: "Estator 40 kW", nivel: 1, comprada: false, a_mano: 12, contado: 1, entrega: 2, lote_min: 10, multiplo: 5, seguridad: 5}), ({clave: "ROT-01", nombre: "Rotor (los dos motores)", nivel: 1, comprada: false, a_mano: 40, contado: (-2), entrega: 2, lote_min: 30, multiplo: 10, seguridad: 10}), ({clave: "CAR-25", nombre: "Carcasa 25 kW", nivel: 1, comprada: true, a_mano: 25, contado: (-5), entrega: 5, lote_min: 40, multiplo: 20, seguridad: 8}), ({clave: "CAR-40", nombre: "Carcasa 40 kW", nivel: 1, comprada: true, a_mano: 20, contado: 0, entrega: 5, lote_min: 20, multiplo: 10, seguridad: 4}), ({clave: "ROD-62", nombre: "Rodamiento 62", nivel: 1, comprada: true, a_mano: 150, contado: 1, entrega: 4, lote_min: 200, multiplo: 100, seguridad: 30}), ({clave: "TOR-08", nombre: "Tornillería M8", nivel: 2, comprada: true, a_mano: 900, contado: (-1), entrega: 3, lote_min: 1000, multiplo: 500, seguridad: 200}), ({clave: "LAM-01", nombre: "Lámina de acero eléctrico", nivel: 2, comprada: true, a_mano: 3000, contado: (-4), entrega: 4, lote_min: 2000, multiplo: 1000, seguridad: 500}), ({clave: "ALA-01", nombre: "Bobina de alambre de cobre", nivel: 2, comprada: true, a_mano: 60, contado: 1, entrega: 6, lote_min: 50, multiplo: 25, seguridad: null}), ({clave: "FLE-01", nombre: "Flecha de rotor", nivel: 2, comprada: true, a_mano: 35, contado: 0, entrega: 5, lote_min: 40, multiplo: 20, seguridad: 10})]; } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_transito_inicial() {
@@ -2684,9 +2802,19 @@ function f_lote(v_p, v_neto) {
     if (!(__r && __r.ok === false) && !((v_resultado >= v_neto))) throw new ContratoRoto("contrato roto: «lote» asegura resultado >= neto"); }
   return __r;
 }
+function f_seguridad_de(v_p) {
+  let __r;
+  try { __r = ((v_p.seguridad === null) ? 0 : (() => { let v_s = v_p.seguridad; return v_s; })()); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_texto_seguridad(v_p) {
+  let __r;
+  try { __r = ((v_p.seguridad === null) ? "stock de seguridad SIN DATO: se planea con 0 pz" : (() => { let v_s = v_p.seguridad; return __unir(__unir("stock de seguridad ", String(v_s)), " pz"); })()); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
 function f_paso(v_p, v_ant, v_e) {
   let __r;
-  try { __r = (() => { let v_disponible = ((v_ant.proyectado + v_e.recepciones) - v_e.bruto); let v_neto = Math.max(0, (v_p.seguridad - v_disponible)); let v_orden = f_lote(v_p, v_neto); return ({dia: v_e.dia, bruto: v_e.bruto, recepciones: v_e.recepciones, proyectado: (v_disponible + v_orden), neto: v_neto, orden: v_orden, liberacion: (v_e.dia - v_p.entrega)}); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_disponible = ((v_ant.proyectado + v_e.recepciones) - v_e.bruto); let v_neto = Math.max(0, (f_seguridad_de(v_p) - v_disponible)); let v_orden = f_lote(v_p, v_neto); return ({dia: v_e.dia, bruto: v_e.bruto, recepciones: v_e.recepciones, proyectado: (v_disponible + v_orden), neto: v_neto, orden: v_orden, liberacion: (v_e.dia - v_p.entrega)}); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_plan_de(v_m, v_p, v_padres) {
@@ -2846,7 +2974,7 @@ function f_col_x(v_k) {
 }
 function f_tabla_de(v_m, v_p) {
   let __r;
-  try { __r = (() => { let v_filas = f_filas_de(v_m, v_p.clave); let v_tipo_parte = (v_p.comprada ? "comprada" : "fabricada"); let v_info = __unir(__unir(__unir(__unir(__unir(__unir(__unir(__unir(__unir(__unir(__unir(v_p.nombre, " · "), v_tipo_parte), " · entrega "), String((v_p.entrega / C_UN_DIA))), " días hábiles · lote mínimo "), String(v_p.lote_min)), " pz · múltiplo "), String(v_p.multiplo)), " pz · stock de seguridad "), String(v_p.seguridad)), " pz"); let v_y0 = C_TABLA_Y; return __unir(__unir(__unir(__unir(__unir(__unir(__unir(__unir(__unir(__unir([({c: "Caja", a: [(C_TABLA_X - 8), (v_y0 - 6), ((C_ANCHO - C_TABLA_X) - 8), 300, 8, C_BLANCO]}), ({c: "Etiqueta", a: [C_TABLA_X, (v_y0 + 14), v_p.clave, 16, 700, C_TINTA]}), ({c: "Etiqueta", a: [(C_TABLA_X + 90), (v_y0 + 14), v_info, 11, 400, C_GRIS]})], ((v_filas).flatMap((v_r, v_k) => (true) ? [[({c: "Letrero", a: [(f_col_x(v_k) + (C_COL_PASO / 2)), (v_y0 + 40), f_nombre_dia(v_r.dia), 10, (__igual(v_r.dia, v_m.hoy) ? C_ACENTO : C_GRIS)]})]] : [])).flat()), f_fila_numeros("Bruto", ((v_y0 + 40) + C_FILA_PASO), (v_filas).map((v_r) => v_r.bruto))), f_fila_numeros("Recepciones", ((v_y0 + 40) + (2 * C_FILA_PASO)), (v_filas).map((v_r) => v_r.recepciones))), f_fila_numeros("Proyectado", ((v_y0 + 40) + (3 * C_FILA_PASO)), (v_filas).map((v_r) => v_r.proyectado))), f_fila_numeros("Neto", ((v_y0 + 40) + (4 * C_FILA_PASO)), (v_filas).map((v_r) => v_r.neto))), [({c: "Etiqueta", a: [C_TABLA_X, ((v_y0 + 40) + (5 * C_FILA_PASO)), "Orden (recibe)", 11, 700, C_TINTA]})]), ((v_filas).flatMap((v_r, v_k) => (true) ? [f_celda_orden(v_m, v_p, v_r, f_col_x(v_k), ((v_y0 + 40) + (5 * C_FILA_PASO)))] : [])).flat()), f_fila_numeros("Liberación", ((v_y0 + 40) + (6 * C_FILA_PASO)), (v_filas).map((v_r) => f_liberacion_en(v_m, v_filas, v_r.dia)))), [({c: "Etiqueta", a: [C_TABLA_X, ((v_y0 + 40) + (7 * C_FILA_PASO)), "Clic en una orden para liberarla (roja: ya debió liberarse).", 10, 400, C_GRIS]})]), f_recepciones_texto(v_m, v_p, ((v_y0 + 40) + (8 * C_FILA_PASO)))); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_filas = f_filas_de(v_m, v_p.clave); let v_tipo_parte = (v_p.comprada ? "comprada" : "fabricada"); let v_info = __unir(__unir(__unir(__unir(__unir(__unir(__unir(__unir(__unir(__unir(v_p.nombre, " · "), v_tipo_parte), " · entrega "), String((v_p.entrega / C_UN_DIA))), " días hábiles · lote mínimo "), String(v_p.lote_min)), " pz · múltiplo "), String(v_p.multiplo)), " pz · "), f_texto_seguridad(v_p)); let v_y0 = C_TABLA_Y; return __unir(__unir(__unir(__unir(__unir(__unir(__unir(__unir(__unir(__unir([({c: "Caja", a: [(C_TABLA_X - 8), (v_y0 - 6), ((C_ANCHO - C_TABLA_X) - 8), 300, 8, C_BLANCO]}), ({c: "Etiqueta", a: [C_TABLA_X, (v_y0 + 14), v_p.clave, 16, 700, C_TINTA]}), ({c: "Etiqueta", a: [(C_TABLA_X + 90), (v_y0 + 14), v_info, 11, 400, C_GRIS]})], ((v_filas).flatMap((v_r, v_k) => (true) ? [[({c: "Letrero", a: [(f_col_x(v_k) + (C_COL_PASO / 2)), (v_y0 + 40), f_nombre_dia(v_r.dia), 10, (__igual(v_r.dia, v_m.hoy) ? C_ACENTO : C_GRIS)]})]] : [])).flat()), f_fila_numeros("Bruto", ((v_y0 + 40) + C_FILA_PASO), (v_filas).map((v_r) => v_r.bruto))), f_fila_numeros("Recepciones", ((v_y0 + 40) + (2 * C_FILA_PASO)), (v_filas).map((v_r) => v_r.recepciones))), f_fila_numeros("Proyectado", ((v_y0 + 40) + (3 * C_FILA_PASO)), (v_filas).map((v_r) => v_r.proyectado))), f_fila_numeros("Neto", ((v_y0 + 40) + (4 * C_FILA_PASO)), (v_filas).map((v_r) => v_r.neto))), [({c: "Etiqueta", a: [C_TABLA_X, ((v_y0 + 40) + (5 * C_FILA_PASO)), "Orden (recibe)", 11, 700, C_TINTA]})]), ((v_filas).flatMap((v_r, v_k) => (true) ? [f_celda_orden(v_m, v_p, v_r, f_col_x(v_k), ((v_y0 + 40) + (5 * C_FILA_PASO)))] : [])).flat()), f_fila_numeros("Liberación", ((v_y0 + 40) + (6 * C_FILA_PASO)), (v_filas).map((v_r) => f_liberacion_en(v_m, v_filas, v_r.dia)))), [({c: "Etiqueta", a: [C_TABLA_X, ((v_y0 + 40) + (7 * C_FILA_PASO)), "Clic en una orden para liberarla (roja: ya debió liberarse).", 10, 400, C_GRIS]})]), f_recepciones_texto(v_m, v_p, ((v_y0 + 40) + (8 * C_FILA_PASO)))); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_liberacion_en(v_m, v_filas, v_d) {
@@ -2974,7 +3102,22 @@ function f_p_liberar_conserva(v_m, v_p, v_f) {
   try { __r = (() => { let v_d = f_actualizar(v_m, ({c: "Liberar", a: [v_p.clave, v_f.dia]})); let v_antes = f_filas_de(v_m, v_p.clave); let v_despues = f_filas_de(v_d, v_p.clave); return (__igual((v_d.liberadas).length, (v_m.liberadas).length) || (__igual((v_despues).map((v_x) => v_x.proyectado), (v_antes).map((v_x) => v_x.proyectado)) && ((v_despues).filter((v_x) => __igual(v_x.dia, v_f.dia)).map((v_x) => __igual(v_x.orden, 0))).every((b) => b))); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { recepciones_texto: f_recepciones_texto, p_recepciones: f_p_recepciones, avisos: f_avisos, recontada: f_recontada, tabla: f_tabla, lote: f_lote, p_demanda_dia: f_p_demanda_dia, celda_orden: f_celda_orden, mundo_inicial: f_mundo_inicial, fila_numeros: f_fila_numeros, p_tarde: f_p_tarde, usa: f_usa, p_liberar_conserva: f_p_liberar_conserva, p_liberar_ok: f_p_liberar_ok, total_expeditar: f_total_expeditar, pronostico_vencido: f_pronostico_vencido, foto: f_foto, paso: f_paso, lista_excepciones: f_lista_excepciones, bom_motor: f_bom_motor, plan_de: f_plan_de, demanda_de: f_demanda_de, recuadro: f_recuadro, p_es_multiplo: f_p_es_multiplo, por_recontar: f_por_recontar, firme_de: f_firme_de, demanda_dia: f_demanda_dia, fila_motor: f_fila_motor, conteo_vencido: f_conteo_vencido, p_correr: f_p_correr, ficha_parte: f_ficha_parte, p_vencido: f_p_vencido, p_previos: f_p_previos, deshacer: f_deshacer, texto_excepcion: f_texto_excepcion, total_recontar: f_total_recontar, guardar_recuento: f_guardar_recuento, col_x: f_col_x, p_hijo_de_sub: f_p_hijo_de_sub, liberacion_en: f_liberacion_en, p_explosion: f_p_explosion, sumar_recuento: f_sumar_recuento, demanda: f_demanda, recepciones_dia: f_recepciones_dia, excepciones: f_excepciones, cae_en: f_cae_en, pronostico_m25: f_pronostico_m25, dias_plan: f_dias_plan, lista_partes: f_lista_partes, dibujo_recuadro: f_dibujo_recuadro, motores_vencidos: f_motores_vencidos, bruto_dia: f_bruto_dia, bom_sub: f_bom_sub, plan: f_plan, dibujar: f_dibujar, p_bruto_nivel1: f_p_bruto_nivel1, partes_iniciales: f_partes_iniciales, encabezado: f_encabezado, conteo_vigente: f_conteo_vigente, tabla_de: f_tabla_de, p_inicial: f_p_inicial, pronostico_m40: f_pronostico_m40, motores: f_motores, actualizar: f_actualizar, horizonte: f_horizonte, color_linea: f_color_linea, nombre_dia: f_nombre_dia, boton: f_boton, celda_firme: f_celda_firme, p_libera_padre: f_p_libera_padre, cambiar_firme: f_cambiar_firme, filas_de: f_filas_de, abrir_recuento: f_abrir_recuento, liberado_en: f_liberado_en, firme_inicial: f_firme_inicial, componentes: f_componentes, avanzar_dia: f_avanzar_dia, p_necesita: f_p_necesita, total_planeadas: f_total_planeadas, transito_inicial: f_transito_inicial, liberar: f_liberar, dia_semana_de: f_dia_semana_de, demandas_iniciales: f_demandas_iniciales, constantes: { PASO_FIRME: C_PASO_FIRME, VIGENCIA_PRONOSTICO: C_VIGENCIA_PRONOSTICO, DEMANDA_Y: C_DEMANDA_Y, TINTA: C_TINTA, LISTA_Y: C_LISTA_Y, TABLA_X: C_TABLA_X, FONDO: C_FONDO, CALCULO_M25: C_CALCULO_M25, DIAS_PLAN: C_DIAS_PLAN, BLANCO: C_BLANCO, ROJO: C_ROJO, TABLA_Y: C_TABLA_Y, UN_DIA: C_UN_DIA, LINEA: C_LINEA, AZUL_SUAVE: C_AZUL_SUAVE, VIGENCIA_CONTEO: C_VIGENCIA_CONTEO, LISTA_X: C_LISTA_X, EXCEPCIONES_Y: C_EXCEPCIONES_Y, AMBAR: C_AMBAR, RECUADRO_X: C_RECUADRO_X, AMBAR_SUAVE: C_AMBAR_SUAVE, LISTA_PASO: C_LISTA_PASO, ALTO: C_ALTO, GRIS: C_GRIS, ACENTO: C_ACENTO, PRIMER_DIA: C_PRIMER_DIA, ULTIMO_DIA: C_ULTIMO_DIA, COL_PASO: C_COL_PASO, VERDE: C_VERDE, OSCURO: C_OSCURO, CALCULO_M40: C_CALCULO_M40, FILA_PASO: C_FILA_PASO, BOTON: C_BOTON, ANCHO: C_ANCHO, COL0: C_COL0, VERDE_SUAVE: C_VERDE_SUAVE, ROJO_SUAVE: C_ROJO_SUAVE }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
+function f_p_falta_seg(v_p) {
+  let __r;
+  try { __r = ((v_p.seguridad === null) ? true : false); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_p_seg_es(v_x, v_b) {
+  let __r;
+  try { __r = ((v_b.seguridad === null) ? false : (() => { let v_otra = v_b.seguridad; return __igual(v_x, v_otra); })()); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_p_misma_seg(v_a, v_b) {
+  let __r;
+  try { __r = ((v_a.seguridad === null) ? f_p_falta_seg(v_b) : (() => { let v_x = v_a.seguridad; return f_p_seg_es(v_x, v_b); })()); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+const Xyn = { por_recontar: f_por_recontar, bom_sub: f_bom_sub, tabla: f_tabla, excepciones: f_excepciones, p_tarde: f_p_tarde, dias_plan: f_dias_plan, p_liberar_conserva: f_p_liberar_conserva, p_bruto_nivel1: f_p_bruto_nivel1, p_necesita: f_p_necesita, recepciones_dia: f_recepciones_dia, guardar_recuento: f_guardar_recuento, sumar_recuento: f_sumar_recuento, deshacer: f_deshacer, dibujo_recuadro: f_dibujo_recuadro, color_linea: f_color_linea, dia_semana_de: f_dia_semana_de, partes_iniciales: f_partes_iniciales, lista_partes: f_lista_partes, demanda_de: f_demanda_de, abrir_recuento: f_abrir_recuento, plan: f_plan, total_expeditar: f_total_expeditar, horizonte: f_horizonte, demanda_dia: f_demanda_dia, tabla_de: f_tabla_de, motores: f_motores, bom_motor: f_bom_motor, celda_firme: f_celda_firme, p_libera_padre: f_p_libera_padre, encabezado: f_encabezado, mundo_inicial: f_mundo_inicial, liberacion_en: f_liberacion_en, filas_de: f_filas_de, pronostico_m40: f_pronostico_m40, conteo_vigente: f_conteo_vigente, ficha_parte: f_ficha_parte, foto: f_foto, total_recontar: f_total_recontar, firme_de: f_firme_de, p_hijo_de_sub: f_p_hijo_de_sub, fila_motor: f_fila_motor, p_previos: f_p_previos, liberar: f_liberar, plan_de: f_plan_de, paso: f_paso, demanda: f_demanda, boton: f_boton, recepciones_texto: f_recepciones_texto, p_seg_es: f_p_seg_es, componentes: f_componentes, p_inicial: f_p_inicial, motores_vencidos: f_motores_vencidos, fila_numeros: f_fila_numeros, avanzar_dia: f_avanzar_dia, nombre_dia: f_nombre_dia, avisos: f_avisos, conteo_vencido: f_conteo_vencido, p_demanda_dia: f_p_demanda_dia, cambiar_firme: f_cambiar_firme, celda_orden: f_celda_orden, texto_seguridad: f_texto_seguridad, cae_en: f_cae_en, p_explosion: f_p_explosion, actualizar: f_actualizar, total_planeadas: f_total_planeadas, demandas_iniciales: f_demandas_iniciales, p_es_multiplo: f_p_es_multiplo, transito_inicial: f_transito_inicial, usa: f_usa, bruto_dia: f_bruto_dia, recuadro: f_recuadro, lote: f_lote, firme_inicial: f_firme_inicial, lista_excepciones: f_lista_excepciones, p_misma_seg: f_p_misma_seg, p_liberar_ok: f_p_liberar_ok, liberado_en: f_liberado_en, seguridad_de: f_seguridad_de, texto_excepcion: f_texto_excepcion, recontada: f_recontada, pronostico_vencido: f_pronostico_vencido, p_recepciones: f_p_recepciones, col_x: f_col_x, p_correr: f_p_correr, dibujar: f_dibujar, pronostico_m25: f_pronostico_m25, p_vencido: f_p_vencido, p_falta_seg: f_p_falta_seg, constantes: { PRIMER_DIA: C_PRIMER_DIA, TABLA_Y: C_TABLA_Y, AZUL_SUAVE: C_AZUL_SUAVE, VIGENCIA_CONTEO: C_VIGENCIA_CONTEO, AMBAR_SUAVE: C_AMBAR_SUAVE, PASO_FIRME: C_PASO_FIRME, RECUADRO_X: C_RECUADRO_X, ROJO_SUAVE: C_ROJO_SUAVE, BOTON: C_BOTON, BLANCO: C_BLANCO, ALTO: C_ALTO, ULTIMO_DIA: C_ULTIMO_DIA, DEMANDA_Y: C_DEMANDA_Y, EXCEPCIONES_Y: C_EXCEPCIONES_Y, VERDE_SUAVE: C_VERDE_SUAVE, LISTA_Y: C_LISTA_Y, GRIS: C_GRIS, TABLA_X: C_TABLA_X, DIAS_PLAN: C_DIAS_PLAN, FONDO: C_FONDO, COL0: C_COL0, ACENTO: C_ACENTO, CALCULO_M25: C_CALCULO_M25, VERDE: C_VERDE, ROJO: C_ROJO, COL_PASO: C_COL_PASO, LINEA: C_LINEA, CALCULO_M40: C_CALCULO_M40, LISTA_X: C_LISTA_X, OSCURO: C_OSCURO, UN_DIA: C_UN_DIA, VIGENCIA_PRONOSTICO: C_VIGENCIA_PRONOSTICO, ANCHO: C_ANCHO, LISTA_PASO: C_LISTA_PASO, TINTA: C_TINTA, AMBAR: C_AMBAR, FILA_PASO: C_FILA_PASO }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
 <script id="fuenteHo" type="text/plain">// Anfitrión genérico para módulos de Xyn con interfaz. No sabe nada de embarques:
 // pinta las figuras que devuelve dibujar, entrega como evento el valor que lleva la Zona donde se hizo clic
 // y guarda el modelo en el navegador para que los cambios sobrevivan a una recarga.
@@ -3088,7 +3231,7 @@ function f_bom_sub() {
 }
 function f_partes_iniciales() {
   let __r;
-  try { __r = [({clave: "EST-25", nombre: "Estator 25 kW", nivel: 1, comprada: false, a_mano: 30, contado: 0, entrega: 2, lote_min: 20, multiplo: 10, seguridad: 10}), ({clave: "EST-40", nombre: "Estator 40 kW", nivel: 1, comprada: false, a_mano: 12, contado: 1, entrega: 2, lote_min: 10, multiplo: 5, seguridad: 5}), ({clave: "ROT-01", nombre: "Rotor (los dos motores)", nivel: 1, comprada: false, a_mano: 40, contado: (-2), entrega: 2, lote_min: 30, multiplo: 10, seguridad: 10}), ({clave: "CAR-25", nombre: "Carcasa 25 kW", nivel: 1, comprada: true, a_mano: 25, contado: (-5), entrega: 5, lote_min: 40, multiplo: 20, seguridad: 8}), ({clave: "CAR-40", nombre: "Carcasa 40 kW", nivel: 1, comprada: true, a_mano: 20, contado: 0, entrega: 5, lote_min: 20, multiplo: 10, seguridad: 4}), ({clave: "ROD-62", nombre: "Rodamiento 62", nivel: 1, comprada: true, a_mano: 150, contado: 1, entrega: 4, lote_min: 200, multiplo: 100, seguridad: 30}), ({clave: "TOR-08", nombre: "Tornillería M8", nivel: 2, comprada: true, a_mano: 900, contado: (-1), entrega: 3, lote_min: 1000, multiplo: 500, seguridad: 200}), ({clave: "LAM-01", nombre: "Lámina de acero eléctrico", nivel: 2, comprada: true, a_mano: 3000, contado: (-4), entrega: 4, lote_min: 2000, multiplo: 1000, seguridad: 500}), ({clave: "ALA-01", nombre: "Bobina de alambre de cobre", nivel: 2, comprada: true, a_mano: 60, contado: 1, entrega: 6, lote_min: 50, multiplo: 25, seguridad: 20}), ({clave: "FLE-01", nombre: "Flecha de rotor", nivel: 2, comprada: true, a_mano: 35, contado: 0, entrega: 5, lote_min: 40, multiplo: 20, seguridad: 10})]; } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = [({clave: "EST-25", nombre: "Estator 25 kW", nivel: 1, comprada: false, a_mano: 30, contado: 0, entrega: 2, lote_min: 20, multiplo: 10, seguridad: 10}), ({clave: "EST-40", nombre: "Estator 40 kW", nivel: 1, comprada: false, a_mano: 12, contado: 1, entrega: 2, lote_min: 10, multiplo: 5, seguridad: 5}), ({clave: "ROT-01", nombre: "Rotor (los dos motores)", nivel: 1, comprada: false, a_mano: 40, contado: (-2), entrega: 2, lote_min: 30, multiplo: 10, seguridad: 10}), ({clave: "CAR-25", nombre: "Carcasa 25 kW", nivel: 1, comprada: true, a_mano: 25, contado: (-5), entrega: 5, lote_min: 40, multiplo: 20, seguridad: 8}), ({clave: "CAR-40", nombre: "Carcasa 40 kW", nivel: 1, comprada: true, a_mano: 20, contado: 0, entrega: 5, lote_min: 20, multiplo: 10, seguridad: 4}), ({clave: "ROD-62", nombre: "Rodamiento 62", nivel: 1, comprada: true, a_mano: 150, contado: 1, entrega: 4, lote_min: 200, multiplo: 100, seguridad: 30}), ({clave: "TOR-08", nombre: "Tornillería M8", nivel: 2, comprada: true, a_mano: 900, contado: (-1), entrega: 3, lote_min: 1000, multiplo: 500, seguridad: 200}), ({clave: "LAM-01", nombre: "Lámina de acero eléctrico", nivel: 2, comprada: true, a_mano: 3000, contado: (-4), entrega: 4, lote_min: 2000, multiplo: 1000, seguridad: 500}), ({clave: "ALA-01", nombre: "Bobina de alambre de cobre", nivel: 2, comprada: true, a_mano: 60, contado: 1, entrega: 6, lote_min: 50, multiplo: 25, seguridad: null}), ({clave: "FLE-01", nombre: "Flecha de rotor", nivel: 2, comprada: true, a_mano: 35, contado: 0, entrega: 5, lote_min: 40, multiplo: 20, seguridad: 10})]; } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_transito_inicial() {
@@ -3199,9 +3342,19 @@ function f_lote(v_p, v_neto) {
     if (!(__r && __r.ok === false) && !((v_resultado >= v_neto))) throw new ContratoRoto("contrato roto: «lote» asegura resultado >= neto"); }
   return __r;
 }
+function f_seguridad_de(v_p) {
+  let __r;
+  try { __r = ((v_p.seguridad === null) ? 0 : (() => { let v_s = v_p.seguridad; return v_s; })()); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_texto_seguridad(v_p) {
+  let __r;
+  try { __r = ((v_p.seguridad === null) ? "stock de seguridad SIN DATO: se planea con 0 pz" : (() => { let v_s = v_p.seguridad; return __unir(__unir("stock de seguridad ", String(v_s)), " pz"); })()); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
 function f_paso(v_p, v_ant, v_e) {
   let __r;
-  try { __r = (() => { let v_disponible = ((v_ant.proyectado + v_e.recepciones) - v_e.bruto); let v_neto = Math.max(0, (v_p.seguridad - v_disponible)); let v_orden = f_lote(v_p, v_neto); return ({dia: v_e.dia, bruto: v_e.bruto, recepciones: v_e.recepciones, proyectado: (v_disponible + v_orden), neto: v_neto, orden: v_orden, liberacion: (v_e.dia - v_p.entrega)}); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_disponible = ((v_ant.proyectado + v_e.recepciones) - v_e.bruto); let v_neto = Math.max(0, (f_seguridad_de(v_p) - v_disponible)); let v_orden = f_lote(v_p, v_neto); return ({dia: v_e.dia, bruto: v_e.bruto, recepciones: v_e.recepciones, proyectado: (v_disponible + v_orden), neto: v_neto, orden: v_orden, liberacion: (v_e.dia - v_p.entrega)}); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_plan_de(v_m, v_p, v_padres) {
@@ -3361,7 +3514,7 @@ function f_col_x(v_k) {
 }
 function f_tabla_de(v_m, v_p) {
   let __r;
-  try { __r = (() => { let v_filas = f_filas_de(v_m, v_p.clave); let v_tipo_parte = (v_p.comprada ? "comprada" : "fabricada"); let v_info = __unir(__unir(__unir(__unir(__unir(__unir(__unir(__unir(__unir(__unir(__unir(v_p.nombre, " · "), v_tipo_parte), " · entrega "), String((v_p.entrega / C_UN_DIA))), " días hábiles · lote mínimo "), String(v_p.lote_min)), " pz · múltiplo "), String(v_p.multiplo)), " pz · stock de seguridad "), String(v_p.seguridad)), " pz"); let v_y0 = C_TABLA_Y; return __unir(__unir(__unir(__unir(__unir(__unir(__unir(__unir(__unir(__unir([({c: "Caja", a: [(C_TABLA_X - 8), (v_y0 - 6), ((C_ANCHO - C_TABLA_X) - 8), 300, 8, C_BLANCO]}), ({c: "Etiqueta", a: [C_TABLA_X, (v_y0 + 14), v_p.clave, 16, 700, C_TINTA]}), ({c: "Etiqueta", a: [(C_TABLA_X + 90), (v_y0 + 14), v_info, 11, 400, C_GRIS]})], ((v_filas).flatMap((v_r, v_k) => (true) ? [[({c: "Letrero", a: [(f_col_x(v_k) + (C_COL_PASO / 2)), (v_y0 + 40), f_nombre_dia(v_r.dia), 10, (__igual(v_r.dia, v_m.hoy) ? C_ACENTO : C_GRIS)]})]] : [])).flat()), f_fila_numeros("Bruto", ((v_y0 + 40) + C_FILA_PASO), (v_filas).map((v_r) => v_r.bruto))), f_fila_numeros("Recepciones", ((v_y0 + 40) + (2 * C_FILA_PASO)), (v_filas).map((v_r) => v_r.recepciones))), f_fila_numeros("Proyectado", ((v_y0 + 40) + (3 * C_FILA_PASO)), (v_filas).map((v_r) => v_r.proyectado))), f_fila_numeros("Neto", ((v_y0 + 40) + (4 * C_FILA_PASO)), (v_filas).map((v_r) => v_r.neto))), [({c: "Etiqueta", a: [C_TABLA_X, ((v_y0 + 40) + (5 * C_FILA_PASO)), "Orden (recibe)", 11, 700, C_TINTA]})]), ((v_filas).flatMap((v_r, v_k) => (true) ? [f_celda_orden(v_m, v_p, v_r, f_col_x(v_k), ((v_y0 + 40) + (5 * C_FILA_PASO)))] : [])).flat()), f_fila_numeros("Liberación", ((v_y0 + 40) + (6 * C_FILA_PASO)), (v_filas).map((v_r) => f_liberacion_en(v_m, v_filas, v_r.dia)))), [({c: "Etiqueta", a: [C_TABLA_X, ((v_y0 + 40) + (7 * C_FILA_PASO)), "Clic en una orden para liberarla (roja: ya debió liberarse).", 10, 400, C_GRIS]})]), f_recepciones_texto(v_m, v_p, ((v_y0 + 40) + (8 * C_FILA_PASO)))); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_filas = f_filas_de(v_m, v_p.clave); let v_tipo_parte = (v_p.comprada ? "comprada" : "fabricada"); let v_info = __unir(__unir(__unir(__unir(__unir(__unir(__unir(__unir(__unir(__unir(v_p.nombre, " · "), v_tipo_parte), " · entrega "), String((v_p.entrega / C_UN_DIA))), " días hábiles · lote mínimo "), String(v_p.lote_min)), " pz · múltiplo "), String(v_p.multiplo)), " pz · "), f_texto_seguridad(v_p)); let v_y0 = C_TABLA_Y; return __unir(__unir(__unir(__unir(__unir(__unir(__unir(__unir(__unir(__unir([({c: "Caja", a: [(C_TABLA_X - 8), (v_y0 - 6), ((C_ANCHO - C_TABLA_X) - 8), 300, 8, C_BLANCO]}), ({c: "Etiqueta", a: [C_TABLA_X, (v_y0 + 14), v_p.clave, 16, 700, C_TINTA]}), ({c: "Etiqueta", a: [(C_TABLA_X + 90), (v_y0 + 14), v_info, 11, 400, C_GRIS]})], ((v_filas).flatMap((v_r, v_k) => (true) ? [[({c: "Letrero", a: [(f_col_x(v_k) + (C_COL_PASO / 2)), (v_y0 + 40), f_nombre_dia(v_r.dia), 10, (__igual(v_r.dia, v_m.hoy) ? C_ACENTO : C_GRIS)]})]] : [])).flat()), f_fila_numeros("Bruto", ((v_y0 + 40) + C_FILA_PASO), (v_filas).map((v_r) => v_r.bruto))), f_fila_numeros("Recepciones", ((v_y0 + 40) + (2 * C_FILA_PASO)), (v_filas).map((v_r) => v_r.recepciones))), f_fila_numeros("Proyectado", ((v_y0 + 40) + (3 * C_FILA_PASO)), (v_filas).map((v_r) => v_r.proyectado))), f_fila_numeros("Neto", ((v_y0 + 40) + (4 * C_FILA_PASO)), (v_filas).map((v_r) => v_r.neto))), [({c: "Etiqueta", a: [C_TABLA_X, ((v_y0 + 40) + (5 * C_FILA_PASO)), "Orden (recibe)", 11, 700, C_TINTA]})]), ((v_filas).flatMap((v_r, v_k) => (true) ? [f_celda_orden(v_m, v_p, v_r, f_col_x(v_k), ((v_y0 + 40) + (5 * C_FILA_PASO)))] : [])).flat()), f_fila_numeros("Liberación", ((v_y0 + 40) + (6 * C_FILA_PASO)), (v_filas).map((v_r) => f_liberacion_en(v_m, v_filas, v_r.dia)))), [({c: "Etiqueta", a: [C_TABLA_X, ((v_y0 + 40) + (7 * C_FILA_PASO)), "Clic en una orden para liberarla (roja: ya debió liberarse).", 10, 400, C_GRIS]})]), f_recepciones_texto(v_m, v_p, ((v_y0 + 40) + (8 * C_FILA_PASO)))); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_liberacion_en(v_m, v_filas, v_d) {
@@ -3489,7 +3642,22 @@ function f_p_liberar_conserva(v_m, v_p, v_f) {
   try { __r = (() => { let v_d = f_actualizar(v_m, ({c: "Liberar", a: [v_p.clave, v_f.dia]})); let v_antes = f_filas_de(v_m, v_p.clave); let v_despues = f_filas_de(v_d, v_p.clave); return (__igual((v_d.liberadas).length, (v_m.liberadas).length) || (__igual((v_despues).map((v_x) => v_x.proyectado), (v_antes).map((v_x) => v_x.proyectado)) && ((v_despues).filter((v_x) => __igual(v_x.dia, v_f.dia)).map((v_x) => __igual(v_x.orden, 0))).every((b) => b))); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { recepciones_texto: f_recepciones_texto, p_recepciones: f_p_recepciones, avisos: f_avisos, recontada: f_recontada, tabla: f_tabla, lote: f_lote, p_demanda_dia: f_p_demanda_dia, celda_orden: f_celda_orden, mundo_inicial: f_mundo_inicial, fila_numeros: f_fila_numeros, p_tarde: f_p_tarde, usa: f_usa, p_liberar_conserva: f_p_liberar_conserva, p_liberar_ok: f_p_liberar_ok, total_expeditar: f_total_expeditar, pronostico_vencido: f_pronostico_vencido, foto: f_foto, paso: f_paso, lista_excepciones: f_lista_excepciones, bom_motor: f_bom_motor, plan_de: f_plan_de, demanda_de: f_demanda_de, recuadro: f_recuadro, p_es_multiplo: f_p_es_multiplo, por_recontar: f_por_recontar, firme_de: f_firme_de, demanda_dia: f_demanda_dia, fila_motor: f_fila_motor, conteo_vencido: f_conteo_vencido, p_correr: f_p_correr, ficha_parte: f_ficha_parte, p_vencido: f_p_vencido, p_previos: f_p_previos, deshacer: f_deshacer, texto_excepcion: f_texto_excepcion, total_recontar: f_total_recontar, guardar_recuento: f_guardar_recuento, col_x: f_col_x, p_hijo_de_sub: f_p_hijo_de_sub, liberacion_en: f_liberacion_en, p_explosion: f_p_explosion, sumar_recuento: f_sumar_recuento, demanda: f_demanda, recepciones_dia: f_recepciones_dia, excepciones: f_excepciones, cae_en: f_cae_en, pronostico_m25: f_pronostico_m25, dias_plan: f_dias_plan, lista_partes: f_lista_partes, dibujo_recuadro: f_dibujo_recuadro, motores_vencidos: f_motores_vencidos, bruto_dia: f_bruto_dia, bom_sub: f_bom_sub, plan: f_plan, dibujar: f_dibujar, p_bruto_nivel1: f_p_bruto_nivel1, partes_iniciales: f_partes_iniciales, encabezado: f_encabezado, conteo_vigente: f_conteo_vigente, tabla_de: f_tabla_de, p_inicial: f_p_inicial, pronostico_m40: f_pronostico_m40, motores: f_motores, actualizar: f_actualizar, horizonte: f_horizonte, color_linea: f_color_linea, nombre_dia: f_nombre_dia, boton: f_boton, celda_firme: f_celda_firme, p_libera_padre: f_p_libera_padre, cambiar_firme: f_cambiar_firme, filas_de: f_filas_de, abrir_recuento: f_abrir_recuento, liberado_en: f_liberado_en, firme_inicial: f_firme_inicial, componentes: f_componentes, avanzar_dia: f_avanzar_dia, p_necesita: f_p_necesita, total_planeadas: f_total_planeadas, transito_inicial: f_transito_inicial, liberar: f_liberar, dia_semana_de: f_dia_semana_de, demandas_iniciales: f_demandas_iniciales, constantes: { PASO_FIRME: C_PASO_FIRME, VIGENCIA_PRONOSTICO: C_VIGENCIA_PRONOSTICO, DEMANDA_Y: C_DEMANDA_Y, TINTA: C_TINTA, LISTA_Y: C_LISTA_Y, TABLA_X: C_TABLA_X, FONDO: C_FONDO, CALCULO_M25: C_CALCULO_M25, DIAS_PLAN: C_DIAS_PLAN, BLANCO: C_BLANCO, ROJO: C_ROJO, TABLA_Y: C_TABLA_Y, UN_DIA: C_UN_DIA, LINEA: C_LINEA, AZUL_SUAVE: C_AZUL_SUAVE, VIGENCIA_CONTEO: C_VIGENCIA_CONTEO, LISTA_X: C_LISTA_X, EXCEPCIONES_Y: C_EXCEPCIONES_Y, AMBAR: C_AMBAR, RECUADRO_X: C_RECUADRO_X, AMBAR_SUAVE: C_AMBAR_SUAVE, LISTA_PASO: C_LISTA_PASO, ALTO: C_ALTO, GRIS: C_GRIS, ACENTO: C_ACENTO, PRIMER_DIA: C_PRIMER_DIA, ULTIMO_DIA: C_ULTIMO_DIA, COL_PASO: C_COL_PASO, VERDE: C_VERDE, OSCURO: C_OSCURO, CALCULO_M40: C_CALCULO_M40, FILA_PASO: C_FILA_PASO, BOTON: C_BOTON, ANCHO: C_ANCHO, COL0: C_COL0, VERDE_SUAVE: C_VERDE_SUAVE, ROJO_SUAVE: C_ROJO_SUAVE }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
+function f_p_falta_seg(v_p) {
+  let __r;
+  try { __r = ((v_p.seguridad === null) ? true : false); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_p_seg_es(v_x, v_b) {
+  let __r;
+  try { __r = ((v_b.seguridad === null) ? false : (() => { let v_otra = v_b.seguridad; return __igual(v_x, v_otra); })()); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+function f_p_misma_seg(v_a, v_b) {
+  let __r;
+  try { __r = ((v_a.seguridad === null) ? f_p_falta_seg(v_b) : (() => { let v_x = v_a.seguridad; return f_p_seg_es(v_x, v_b); })()); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
+const Xyn = { por_recontar: f_por_recontar, bom_sub: f_bom_sub, tabla: f_tabla, excepciones: f_excepciones, p_tarde: f_p_tarde, dias_plan: f_dias_plan, p_liberar_conserva: f_p_liberar_conserva, p_bruto_nivel1: f_p_bruto_nivel1, p_necesita: f_p_necesita, recepciones_dia: f_recepciones_dia, guardar_recuento: f_guardar_recuento, sumar_recuento: f_sumar_recuento, deshacer: f_deshacer, dibujo_recuadro: f_dibujo_recuadro, color_linea: f_color_linea, dia_semana_de: f_dia_semana_de, partes_iniciales: f_partes_iniciales, lista_partes: f_lista_partes, demanda_de: f_demanda_de, abrir_recuento: f_abrir_recuento, plan: f_plan, total_expeditar: f_total_expeditar, horizonte: f_horizonte, demanda_dia: f_demanda_dia, tabla_de: f_tabla_de, motores: f_motores, bom_motor: f_bom_motor, celda_firme: f_celda_firme, p_libera_padre: f_p_libera_padre, encabezado: f_encabezado, mundo_inicial: f_mundo_inicial, liberacion_en: f_liberacion_en, filas_de: f_filas_de, pronostico_m40: f_pronostico_m40, conteo_vigente: f_conteo_vigente, ficha_parte: f_ficha_parte, foto: f_foto, total_recontar: f_total_recontar, firme_de: f_firme_de, p_hijo_de_sub: f_p_hijo_de_sub, fila_motor: f_fila_motor, p_previos: f_p_previos, liberar: f_liberar, plan_de: f_plan_de, paso: f_paso, demanda: f_demanda, boton: f_boton, recepciones_texto: f_recepciones_texto, p_seg_es: f_p_seg_es, componentes: f_componentes, p_inicial: f_p_inicial, motores_vencidos: f_motores_vencidos, fila_numeros: f_fila_numeros, avanzar_dia: f_avanzar_dia, nombre_dia: f_nombre_dia, avisos: f_avisos, conteo_vencido: f_conteo_vencido, p_demanda_dia: f_p_demanda_dia, cambiar_firme: f_cambiar_firme, celda_orden: f_celda_orden, texto_seguridad: f_texto_seguridad, cae_en: f_cae_en, p_explosion: f_p_explosion, actualizar: f_actualizar, total_planeadas: f_total_planeadas, demandas_iniciales: f_demandas_iniciales, p_es_multiplo: f_p_es_multiplo, transito_inicial: f_transito_inicial, usa: f_usa, bruto_dia: f_bruto_dia, recuadro: f_recuadro, lote: f_lote, firme_inicial: f_firme_inicial, lista_excepciones: f_lista_excepciones, p_misma_seg: f_p_misma_seg, p_liberar_ok: f_p_liberar_ok, liberado_en: f_liberado_en, seguridad_de: f_seguridad_de, texto_excepcion: f_texto_excepcion, recontada: f_recontada, pronostico_vencido: f_pronostico_vencido, p_recepciones: f_p_recepciones, col_x: f_col_x, p_correr: f_p_correr, dibujar: f_dibujar, pronostico_m25: f_pronostico_m25, p_vencido: f_p_vencido, p_falta_seg: f_p_falta_seg, constantes: { PRIMER_DIA: C_PRIMER_DIA, TABLA_Y: C_TABLA_Y, AZUL_SUAVE: C_AZUL_SUAVE, VIGENCIA_CONTEO: C_VIGENCIA_CONTEO, AMBAR_SUAVE: C_AMBAR_SUAVE, PASO_FIRME: C_PASO_FIRME, RECUADRO_X: C_RECUADRO_X, ROJO_SUAVE: C_ROJO_SUAVE, BOTON: C_BOTON, BLANCO: C_BLANCO, ALTO: C_ALTO, ULTIMO_DIA: C_ULTIMO_DIA, DEMANDA_Y: C_DEMANDA_Y, EXCEPCIONES_Y: C_EXCEPCIONES_Y, VERDE_SUAVE: C_VERDE_SUAVE, LISTA_Y: C_LISTA_Y, GRIS: C_GRIS, TABLA_X: C_TABLA_X, DIAS_PLAN: C_DIAS_PLAN, FONDO: C_FONDO, COL0: C_COL0, ACENTO: C_ACENTO, CALCULO_M25: C_CALCULO_M25, VERDE: C_VERDE, ROJO: C_ROJO, COL_PASO: C_COL_PASO, LINEA: C_LINEA, CALCULO_M40: C_CALCULO_M40, LISTA_X: C_LISTA_X, OSCURO: C_OSCURO, UN_DIA: C_UN_DIA, VIGENCIA_PRONOSTICO: C_VIGENCIA_PRONOSTICO, ANCHO: C_ANCHO, LISTA_PASO: C_LISTA_PASO, TINTA: C_TINTA, AMBAR: C_AMBAR, FILA_PASO: C_FILA_PASO }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
 </script>
 <script>
 {

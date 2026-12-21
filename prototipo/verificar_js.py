@@ -77,6 +77,8 @@ fs.writeFileSync(process.argv[3], JSON.stringify({ resultados: salida, ms: Date.
 
 def plano(v, M=None):
     M = M or xyn  # el compilador cuyos valores se pasan; la regresión usa también el anterior
+    if v is getattr(M, 'FALTA', None):
+        return None          # un dato que falta: null en la página
     if isinstance(v, M.Ctor):
         return v.nombre if not v.args else {'c': v.nombre, 'a': [plano(x, M) for x in v.args]}
     if isinstance(v, list):
@@ -94,6 +96,8 @@ def plano(v, M=None):
 
 def desplano(v, t, gen):
     """Del valor de JavaScript al del intérprete, guiándose por el tipo."""
+    if v is None and t[0] != 'Nada':
+        return xyn.FALTA
     n = t[0]
     if n == 'Recorrido':
         return desplano(v, ('Lista', gen.evento()), gen)

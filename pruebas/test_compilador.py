@@ -42,6 +42,8 @@ TRAMPAS = {
     'edicion944/K04_recalcular_desde_un_conteo.xyn': 'XE01',
     'edicion945/L01_rearmar_estudios_al_avanzar.xyn': 'XE02',
     'edicion945/L02_minutos_como_horas.xyn': 'XU02',
+    'edicion946/M01_falta_sin_marca.xyn': 'XD01',
+    'edicion946/M02_hay_y_falta_juntos.xyn': 'XD01',
 }
 
 

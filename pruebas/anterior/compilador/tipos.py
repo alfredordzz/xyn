@@ -139,6 +139,8 @@ class Verificador:
         self.fns = {d[1]: d for d in decl if d[0] == 'fn'}
         self.registros = {d[1]: dict(d[2]) for d in decl if d[0] == 'registro'}
         self.vig = vigencias_de(decl)
+        # campos que pueden faltar: «seguridad: Flotante pz o falta»
+        self.faltas = {(d[1], c) for d in decl if d[0] == 'falta_campos' for c in d[2]}
         self.consts = {d[1]: d[2] for d in decl if d[0] == 'const'}
         self.const_neg = {d[1] for d in decl if d[0] == 'const' and isinstance(d[3], tuple) and
                           (d[3][:1] == ('neg',) or (d[3][:1] == ('num',) and float(d[3][1]) < 0))}
@@ -202,6 +204,10 @@ class Verificador:
                         else:
                             msg = 'la fecha de «segun ... al» tiene que ser una constante del programa (como HOY) o un campo declarado «reloj» (como m.hoy): con otra fecha cualquier dato pasaría por vigente'
                         self.err(x[6], msg)
+
+    def campo_que_falta(self, ce, env, ret):
+        tobj, _ = self.expr(ce[1], env, ret)
+        return tobj not in (None, COMODIN) and (tobj[0], ce[2]) in self.faltas
 
     def efecto_renovar(self, reg, campo, valor=None):
         # contar (como medido) es «cuenta» aunque el campo sea supuesto: el husillo se lee al cerrar el mantenimiento
@@ -485,6 +491,17 @@ class Verificador:
 
     def expr(self, e, env, ret):
         k = e[0]
+        if k == 'falta':
+            self.err(e[1], '«Falta» solo va como valor de un campo marcado «o falta»: un dato que falta no entra a una cuenta, una lista ni una función')
+            return COMODIN, set()
+        if k == 'es_falta':
+            t, ef = self.expr(e[1], env, ret)
+            tobj, _ = self.expr(e[1][1], env, ret)
+            if tobj not in (None, COMODIN) and tobj[0] in self.registros and (tobj[0], e[1][2]) not in self.faltas:
+                # sin la marca, «Hay» atraparía cualquier valor y la rama «Falta» nunca se usaría
+                self.err(e[2], f'«{e[1][2]}» de {tobj[0]} no está marcado «o falta»: la rama Falta nunca se usaría. '
+                               f'Márcalo en el tipo si de verdad puede no saberse, o léelo directamente')
+            return BOOL, ef
         if k == 'num':
             return self.NUM, set()
         if k == 'str':
@@ -496,7 +513,10 @@ class Verificador:
                 return env[e[1]], set()
             if e[1] in self.ctor_tipo:
                 return (self.ctor_tipo[e[1]],), set()
-            self.err(e[2], f'nombre desconocido «{e[1]}»')
+            if e[1] == 'Falta':
+                self.err(e[2], '«Falta» solo existe en un programa con algún campo marcado «o falta»: márcalo en el tipo si de verdad puede no saberse')
+            else:
+                self.err(e[2], f'nombre desconocido «{e[1]}»')
             return COMODIN, set()
         if k in ('ok', 'error'):
             t, ef = self.expr(e[1], env, ret)
@@ -707,6 +727,14 @@ class Verificador:
                     if reg == nombre and isinstance(v, tuple) and v[:1] == ('campo',) and v[2] in relojes:
                         ef |= {self.efecto_renovar(reg, campo, valores.get(campo))}
             for cn, ce in campos:
+                if (isinstance(ce, tuple) and ce[:1] == ('campo',) and len(ce) == 4 and (nombre, cn) in self.faltas
+                        and self.campo_que_falta(ce, env, ret)):
+                    # «seguridad: p.seguridad»: copiar un dato que puede faltar a otro campo que puede faltar lo conserva tal cual
+                    continue
+                if isinstance(ce, tuple) and ce[:1] == ('falta',):
+                    if (nombre, cn) not in self.faltas:
+                        self.err(ce[1], f'«{cn}: Falta»: el campo «{cn}» de {nombre} no puede faltar; márcalo «o falta» en el tipo si de verdad puede no saberse')
+                    continue
                 t, ec = self.expr(ce, env, ret); ef |= ec
                 if cn not in esperado:
                     self.err(n, f'{nombre} no tiene el campo «{cn}»')
@@ -727,6 +755,10 @@ class Verificador:
                 self.err(e[3], f'{t[0]} no tiene el campo «{e[2]}»')
                 return COMODIN, ef
             self.reg_de[id(e)] = t[0]
+            if (t[0], e[2]) in self.faltas and not (len(e) > 4 and e[4] == 'falta'):
+                self.err(e[3], f'«{e[2]}» de {t[0]} puede faltar: ábrelo con «segun x.{e[2]}» y los casos Hay(q) y Falta, '
+                               f'para decir qué hacer cuando no se sabe')
+                return self.registros[t[0]][e[2]], ef
             if e[2] in self.vig and self.vig[e[2]][0] == t[0] and len(e) < 5:
                 self.err(e[3], f'«{e[2]}» de {t[0]} vale {texto_expr(self.vig[e[2]][1])} días desde «{self.vig[e[2]][2]}»: ábrelo con «segun x.{e[2]} al HOY» (o con el reloj, «al m.hoy»), con los casos Vigente(d) y Vencido(d, dias), o léelo a la vista con «x.{e[2]} aunque vencido»')
             return self.registros[t[0]][e[2]], ef
@@ -749,6 +781,14 @@ class Verificador:
                     if reg == t[0] and fecha in valores and not (isinstance(valores[fecha], tuple) and valores[fecha][:1] == ('campo',) and valores[fecha][2] == fecha):
                         ef = set(ef) | {self.efecto_renovar(reg, campo, valores.get(campo))}
             for cn, ce in e[2]:
+                if (isinstance(ce, tuple) and ce[:1] == ('campo',) and len(ce) == 4 and (t[0], cn) in self.faltas
+                        and self.campo_que_falta(ce, env, ret)):
+                    # «seguridad: p.seguridad»: copiar un dato que puede faltar a otro campo que puede faltar lo conserva tal cual
+                    continue
+                if isinstance(ce, tuple) and ce[:1] == ('falta',):
+                    if (t[0], cn) not in self.faltas:
+                        self.err(ce[1], f'«{cn}: Falta»: el campo «{cn}» de {t[0]} no puede faltar; márcalo «o falta» en el tipo si de verdad puede no saberse')
+                    continue
                 tc, ec = self.expr(ce, env, ret); ef |= ec
                 if cn not in self.registros[t[0]]:
                     self.err(e[3], f'{t[0]} no tiene el campo «{cn}»')

@@ -1,0 +1,82 @@
+# registro: produccion
+# numeros: flotante
+
+# Prueba de la edición 9.56: un anfitrión chico que toca lo que las herramientas no tocan.
+# Quitar de más rompe un contrato, y el mensaje tiene que ser el mismo en las dos versiones.
+# El modelo tiene un dato que falta, un caso con datos, listas dentro de listas y un Resultado.
+
+constante ANCHO: Flotante = 400
+constante ALTO: Flotante = 200
+
+tipo Marca =
+    | Nada_
+    | Puesta(Texto, Flotante)
+
+tipo Renglon = { nombre: Texto, pz: Flotante o falta, nota: Texto o falta, marca: Marca, visto: Bool }
+
+tipo Mundo = { cuenta: Flotante, renglones: Lista[Renglon], pasos: Lista[Lista[Flotante]], ultimo: Resultado[Flotante, Texto] }
+
+tipo Evento =
+    | Sumar(Flotante)
+    | Quitar(Flotante)
+    | Marcar(Texto)
+    | Borrar
+
+anfitrion
+    modelo: Mundo
+    evento: Evento
+    inicio: inicio
+    actualizar: actualizar
+    dibujar: dibujar
+
+fn inicio() -> Mundo
+    efectos: ninguno
+=
+    Mundo { cuenta: 3, renglones: [Renglon { nombre: "año «1»", pz: Falta, nota: Falta, marca: Nada_, visto: falso }], pasos: [[]], ultimo: error("nada aún") }
+
+fn quitar(n: Flotante, q: Flotante) -> Flotante
+    requiere: q <= n
+    efectos: ninguno
+=
+    n - q
+
+fn sumar(n: Flotante, q: Flotante) -> Flotante
+    asegura: resultado < 40
+    efectos: ninguno
+=
+    n + q
+
+fn actualizar(m: Mundo, e: Evento) -> Mundo
+    efectos: ninguno
+=
+    segun e
+        Sumar(q) -> m con { cuenta: sumar(m.cuenta, q), pasos: m.pasos ++ [[q, m.cuenta]], ultimo: ok(q / 3) }
+        Quitar(q) -> m con { cuenta: quitar(m.cuenta, q), ultimo: error("quité " ++ texto(q)) }
+        Marcar(t) -> m con { renglones: m.renglones ++ [Renglon { nombre: t ++ texto(m.cuenta / 7), pz: m.cuenta / 3, nota: t, marca: Puesta(t, m.cuenta), visto: verdadero }] }
+        Borrar -> m con { renglones: ultimos(m.renglones, 2) }
+
+fn letra(r: Renglon) -> Texto
+    efectos: ninguno
+=
+    segun r.pz
+        Hay(q) -> r.nombre ++ ": " ++ texto(q)
+        Falta -> r.nombre ++ ": sin dato"
+
+fn nota_de(r: Renglon) -> Texto
+    efectos: ninguno
+=
+    segun r.nota
+        Hay(t) -> " (" ++ t ++ ")"
+        Falta -> " (sin nota)"
+
+fn resumen(m: Mundo) -> Texto
+    efectos: ninguno
+=
+    segun m.ultimo
+        ok(q) -> "sumé un tercio: " ++ texto(q)
+        error(t) -> t
+
+fn dibujar(m: Mundo) -> Lista[Figura]
+    efectos: ninguno
+=
+    [Rect(0, 0, ANCHO, ALTO, "#ffffff"), Letrero(200, 30, texto(m.cuenta) ++ " · " ++ resumen(m), 14, "#000000")] ++ [Etiqueta(10, 50 + i * 12, letra(r) ++ nota_de(r), 11, 400, "#333333") para r, i en m.renglones] ++ [Zona(0, 150, 100, 50, Sumar(2.5)), Zona(100, 150, 100, 50, Quitar(4)), Zona(200, 150, 100, 50, Marcar("ñu ")), Zona(300, 150, 100, 50, Borrar)]

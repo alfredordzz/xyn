@@ -126,6 +126,12 @@ class WASM:
         self.datos = bytearray()                # los textos escritos en el programa
         self.escritos = {}
         self.usa_mayusculas = False
+        # cada contrato tiene su número (requiere y asegura, en el orden del programa): quien llama sabe cuál se rompió
+        self.contratos = {}
+        for n, f in self.fns.items():
+            for verbo, cond in (('requiere', f[5]), ('asegura', f[6])):
+                if cond is not None:
+                    self.contratos[n, verbo] = len(self.contratos) + 1
         ok = set(self.regs) | set(self.tipos)
         cambio = True
         while cambio:
@@ -906,7 +912,7 @@ class WASM:
         cuerpo, locs = [], []
         req, aseg = f[5], f[6]
         if req is not None:
-            cuerpo.append('(if (i32.eqz'); self.e(req, env, cuerpo, locs); cuerpo.append(') (then (unreachable)))')
+            cuerpo.append('(if (i32.eqz'); self.e(req, env, cuerpo, locs); cuerpo.append(f') (then (global.set $__motivo (i32.const {self.contratos[n, "requiere"]})) (unreachable)))')
         self.e(f[7], env, cuerpo, locs)
         if aseg is not None:
             locs.append(('resultado', self.wt(ret)))
@@ -917,7 +923,7 @@ class WASM:
                 cuerpo.append('(if (i32.load (local.get $resultado)) (then')
                 cuerpo.append(f'(local.set $valor ({self.wt(ret[1])}.load offset=8 (local.get $resultado)))')
             env2 = dict(env); env2['resultado'] = (ret[1], 'valor') if ret[0] == 'Resultado' else (ret, 'resultado')
-            cuerpo.append('(if (i32.eqz'); self.e(aseg, env2, cuerpo, locs); cuerpo.append(') (then (unreachable)))')
+            cuerpo.append('(if (i32.eqz'); self.e(aseg, env2, cuerpo, locs); cuerpo.append(f') (then (global.set $__motivo (i32.const {self.contratos[n, "asegura"]})) (unreachable)))')
             if ret[0] == 'Resultado':
                 cuerpo.append('))')
             cuerpo.append('(local.get $resultado)')
@@ -977,6 +983,7 @@ class WASM:
             textos.append(f'  (data (i32.const {INICIO_DATOS}) "' + ''.join(f'\\{b:02x}' for b in self.datos) + '")')
         memoria = [
             f'  (memory (export "memoria") {(tope >> 16) + 1})',
+            '  (global $__motivo (export "__motivo") (mut i32) (i32.const 0))',
             f'  (global $__hp (mut i32) (i32.const {tope}))',
             f'  (global $__base (mut i32) (i32.const {tope}))',
             # pide n bytes (múltiplo de 8); la memoria crece si hace falta

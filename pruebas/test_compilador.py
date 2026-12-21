@@ -143,6 +143,24 @@ class WebAssembly(unittest.TestCase):
             p = subprocess.run(['node', os.path.join(RAIZ, 'scripts', 'probar_textos_wasm.js'), f.name, '5000'], capture_output=True, text=True)
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
 
+    def test_sesiones_clic_por_clic(self):
+        # 9.56: la herramienta completa, con su anfitrión: la misma sesión en JavaScript y en WebAssembly
+        import shutil
+        if not shutil.which('node') or not os.path.isdir(os.path.join(RAIZ, 'wasm', 'node_modules', 'wabt')):
+            self.skipTest('falta node o wabt (npm install en wasm/)')
+        sys.path.insert(0, os.path.join(RAIZ, 'scripts'))
+        from comparar_sesiones import sesiones
+        w04 = os.path.join(RAIZ, 'experimentos', 'fase7_anfitrion', 'W04_contador_con_contrato.xyn')
+        for limite in (None, 0):          # 0: compacta la memoria en cada clic
+            r = sesiones(w04, 60, 60, 1, limite)
+            self.assertEqual(r['difieren'], [])
+            self.assertGreater(r['contratos'], 0)
+            self.assertEqual(r['sin_tocar'], [])
+        self.assertGreater(r['compactadas'], 0)
+        for h in HERRAMIENTAS:
+            with self.subTest(h):
+                self.assertEqual(sesiones(os.path.join(RAIZ, 'herramientas', h + '.xyn'), 5, 30)['difieren'], [])
+
     def test_textos_como_javascript(self):
         # 9.55: el intérprete escribe los números como String(x) y ordena los textos por unidades UTF-16
         fuente = open(os.path.join(RAIZ, 'experimentos', 'fase7_textos', 'W03_textos_y_datos_que_faltan.xyn')).read()

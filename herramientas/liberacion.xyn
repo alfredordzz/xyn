@@ -27,6 +27,8 @@ constante PANEL_ANCHO: Flotante = 272
 constante PASO_CANTIDAD: Flotante ud = 5
 # el lunes de esta semana: los días de la tabla se cuentan desde aquí
 constante PRIMER_DIA: Flotante fecha = 1
+# un día, para contar cuántos días caben en una distancia: la pantalla no se mide en días
+constante UN_DIA: Flotante dias = 1
 constante ULTIMO_DIA: Flotante fecha = 5
 # Un conteo cíclico vale 10 días; después hay que volver a contar antes de liberar con él.
 constante VIGENCIA_CONTEO: Flotante dias = 10
@@ -495,7 +497,7 @@ fn editar_orden(m: Mundo, o: OrdenFab, accion: Accion) -> Mundo
                 # En el mínimo, bajar la cantidad avisa y no registra un cambio que no cambia nada.
                 si o.cantidad <= PASO_CANTIDAD
                     aviso = o.folio ++ ": la cantidad ya está en el mínimo, " ++
-                            texto(PASO_CANTIDAD) ++ " pz"
+                            texto(PASO_CANTIDAD) ++ " ud"
                     m con { aviso: [aviso] }
                 sino
                     menor = ajustar(o, 0 - PASO_CANTIDAD)
@@ -868,7 +870,7 @@ fn columna(m: Mundo, d: Flotante fecha) -> Lista[Figura]
     efectos: ninguno
     requiere: d >= 1 y d <= ULTIMO_DIA
 =
-    x = COL_X + (d - PRIMER_DIA) * COL_PASO
+    x = COL_X + (d - PRIMER_DIA) / UN_DIA * COL_PASO
     fondo = si d < m.hoy entonces "#e4e0d7" sino "#ebe7df"
     marca = si d == m.hoy entonces "hoy" sino ""
     piezas = suma([o.cantidad para o en m.ordenes si o.dia == d y no o.liberada])
@@ -888,7 +890,7 @@ fn posicion(m: Mundo, o: OrdenFab) -> Flotante
 fn tarjeta(m: Mundo, o: OrdenFab) -> Lista[Figura]
     efectos: ninguno
 =
-    x = COL_X + (o.dia - PRIMER_DIA) * COL_PASO + 6
+    x = COL_X + (o.dia - PRIMER_DIA) / UN_DIA * COL_PASO + 6
     # con más de cinco órdenes en un día, las tarjetas se compactan para caber en la columna
     n = largo([z para z en m.ordenes si z.dia == o.dia])
     compacta = n > 5
@@ -901,7 +903,7 @@ fn tarjeta(m: Mundo, o: OrdenFab) -> Lista[Figura]
         []
     sino
         [
-            Etiqueta(x + 14, y + 38, o.producto ++ " · " ++ texto(o.cantidad) ++ " pz", 11, 400, GRIS),
+            Etiqueta(x + 14, y + 38, o.producto ++ " · " ++ texto(o.cantidad) ++ " ud", 11, 400, GRIS),
             Etiqueta(x + 14, y + 56, "prioridad " ++ texto(o.prioridad), 11, 400, TINTA),
         ]
     cuerpo = [
@@ -954,7 +956,7 @@ fn ficha(m: Mundo, o: OrdenFab) -> Lista[Figura]
     lineas_partes(m, o, usos, x, y + 116) ++
     recontar ++
     fila(x, y + 200, "Día", nombre_dia(o.dia), Editar(o.folio, DiaMenos), Editar(o.folio, DiaMas)) ++
-    fila(x, y + 236, "Cantidad", texto(o.cantidad) ++ " pz", Editar(o.folio, CantidadMenos), Editar(o.folio, CantidadMas)) ++
+    fila(x, y + 236, "Cantidad", texto(o.cantidad) ++ " ud", Editar(o.folio, CantidadMenos), Editar(o.folio, CantidadMas)) ++
     fila(x, y + 272, "Prioridad", texto(o.prioridad), Editar(o.folio, Subir), Editar(o.folio, Bajar)) ++
     boton(x, y + 322, 240, 30, retener, Editar(o.folio, Retener), AMBAR_SUAVE, AMBAR) ++
     boton(x, y + 368, 240, 34, "Liberar a piso", Editar(o.folio, Liberar), TINTA, BLANCO)

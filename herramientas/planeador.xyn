@@ -26,6 +26,8 @@ constante PASO_CANTIDAD: Flotante pz = 10
 constante VIGENCIA_CONTEO: Flotante dias = 7
 # el lunes de esta semana: los días de la tabla se cuentan desde aquí
 constante PRIMER_DIA: Flotante fecha = 1
+# un día, para contar cuántos días caben en una distancia: la pantalla no se mide en días
+constante UN_DIA: Flotante dias = 1
 constante ULTIMO_DIA: Flotante fecha = 5
 # El renglón de cada conteo en el encabezado y su botón Recontar; el recuadro del recuento.
 constante CONTEO_X: Flotante = 284
@@ -849,7 +851,7 @@ fn columna(m: Mundo, d: Flotante fecha) -> Lista[Figura]
     efectos: ninguno
     requiere: d >= 1 y d <= 5
 =
-    x = COL_X + (d - PRIMER_DIA) * COL_PASO
+    x = COL_X + (d - PRIMER_DIA) / UN_DIA * COL_PASO
     carga = tarimas_del_dia(m, d)
     ancho_barra = (COL_ANCHO - 24) * min(1, carga / CAPACIDAD_TARIMAS)
     color = si carga > CAPACIDAD_TARIMAS entonces ROJO sino VERDE
@@ -895,7 +897,7 @@ fn posicion(m: Mundo, o: Orden) -> Flotante
 fn tarjeta(m: Mundo, o: Orden) -> Lista[Figura]
     efectos: ninguno
 =
-    x = COL_X + (o.dia - PRIMER_DIA) * COL_PASO + 6
+    x = COL_X + (o.dia - PRIMER_DIA) / UN_DIA * COL_PASO + 6
     y = TABLERO_Y + 66 + posicion(m, o) * TARJETA_PASO
     e = estado(m, o)
     marco = si m.seleccion == o.folio entonces [Caja(x - 3, y - 3, COL_ANCHO - 6, TARJETA_ALTO + 6, 9, TINTA)] sino []
@@ -1597,7 +1599,7 @@ propiedad "las órdenes de la próxima semana no cuentan en las tarimas de lunes
 propiedad "la barra del día se pinta roja solo si pasa de 20 tarimas"
     para todo r: Recorrido
         m = correr(mundo_inicial(), r)
-        todos([alguno([f == Caja(COL_X + (d - 1) * COL_PASO + 12, TABLERO_Y + 52, (COL_ANCHO - 24) * min(1, tarimas_del_dia(m, d) / 20), 5, 2, ROJO) para f en columna(m, d)]) == (tarimas_del_dia(m, d) > 20) para d en [1, 2, 3, 4, 5]])
+        todos([alguno([f == Caja(COL_X + (d - 1) * COL_PASO + 12, TABLERO_Y + 52, (COL_ANCHO - 24) * min(1, tarimas_del_dia(m, d) / CAPACIDAD_TARIMAS), 5, 2, ROJO) para f en columna(m, d)]) == (tarimas_del_dia(m, d) > 20) para d en [1, 2, 3, 4, 5]])
 
 # Acciones sobre una orden
 

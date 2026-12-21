@@ -21,35 +21,43 @@ VALORES = [math.inf, -math.inf, math.nan, 0.0, -0.0, 1.0, -1.0, 0.5, -0.5, 2.5, 
 FL, BO = ('Flotante',), ('Bool',)
 
 
-def numero(rng):
-    return rng.choice(VALORES) if rng.random() < 0.7 else round(rng.uniform(-50, 50), rng.choice([0, 1, 2, 3]))
+def numero(rng, chicos=False):
+    # con `chicos`, nada que pase de 10,000: una función que llega a `rango` haría listas enormes
+    pool = [v for v in VALORES if not (chicos and abs(v) > 1e4 and v == v and abs(v) != math.inf)] if chicos else VALORES
+    return rng.choice(pool) if rng.random() < 0.7 else round(rng.uniform(-50, 50), rng.choice([0, 1, 2, 3]))
 
 
-def generar(t, rng, disp, prof=0):
+def generar(t, rng, disp, prof=0, chicos=False):
     """Un valor al azar del tipo t, como lo maneja el intérprete (dict para un registro, Ctor para un caso)."""
     if t == FL:
-        return numero(rng)
+        return numero(rng, chicos)
     if t == BO:
         return rng.random() < 0.5
     if prof > 12:
         raise RecursionError('un tipo sin fondo')
+    if t[0] == 'Lista':
+        largo = rng.choice([0, 0, 1, 2, 3, 4, 6]) if prof < 3 else rng.choice([0, 1])
+        return [generar(t[1], rng, disp, prof + 1, chicos) for _ in range(largo)]
     d = disp[t[0]]
     if 'campos' in d:
-        return {n: generar(nombre_a_tipo(ft), rng, disp, prof + 1) for n, ft in d['campos']}
+        return {n: generar(nombre_a_tipo(ft), rng, disp, prof + 1, chicos) for n, ft in d['campos']}
     ctores = d['ctores']
     if prof >= 3:
         # cada vez más hondo, se prefieren las formas que no traen otros registros o casos
         menos = min(sum(a not in ('F', 'B') for a in args) for _, args in ctores)
         ctores = [(c, args) for c, args in ctores if sum(a not in ('F', 'B') for a in args) == menos]
     c, args = rng.choice(ctores)
-    return X.Ctor(c, [generar(nombre_a_tipo(a), rng, disp, prof + 1) for a in args])
+    return X.Ctor(c, [generar(nombre_a_tipo(a), rng, disp, prof + 1, chicos) for a in args])
 
 
 def copia(v, rng, cambiar):
     """Una copia nueva de v (otros registros y casos, los mismos números); con `cambiar`, un dato distinto."""
     hojas = []
     def contar(x):
-        if isinstance(x, dict):
+        if isinstance(x, list):
+            for y in x:
+                contar(y)
+        elif isinstance(x, dict):
             for y in x.values():
                 contar(y)
         elif isinstance(x, X.Ctor):
@@ -61,6 +69,8 @@ def copia(v, rng, cambiar):
     blanco = rng.randrange(len(hojas)) if cambiar and hojas else -1
     cuenta = [0]
     def copiar(x):
+        if isinstance(x, list):
+            return [copiar(y) for y in x]
         if isinstance(x, dict):
             return {k: copiar(y) for k, y in x.items()}
         if isinstance(x, X.Ctor):
@@ -74,7 +84,7 @@ def copia(v, rng, cambiar):
     return copiar(v)
 
 
-def argumentos(tipos, rng, disp):
+def argumentos(tipos, rng, disp, chicos=False):
     """Argumentos al azar; si dos son del mismo registro o caso, a veces el segundo es el mismo valor,
     una copia, o una copia con un dato cambiado: así se pone a prueba la igualdad."""
     args = []
@@ -84,15 +94,19 @@ def argumentos(tipos, rng, disp):
             v = rng.choice(previos)
             args.append(rng.choice([lambda: v, lambda: copia(v, rng, False), lambda: copia(v, rng, True)])())
         else:
-            args.append(generar(t, rng, disp))
+            args.append(generar(t, rng, disp, chicos=chicos))
     return args
 
 
 def nombre_a_tipo(n):
+    if isinstance(n, list):
+        return ('Lista', nombre_a_tipo(n[1]))
     return FL if n == 'F' else BO if n == 'B' else (n,)
 
 
 def tipo_a_nombre(t):
+    if t[0] == 'Lista':
+        return ['L', tipo_a_nombre(t[1])]
     return 'F' if t == FL else 'B' if t == BO else t[0]
 
 
@@ -101,6 +115,8 @@ def codificar(v):
         return v
     if isinstance(v, dict):
         return {k: codificar(x) for k, x in v.items()}
+    if isinstance(v, list):
+        return [codificar(x) for x in v]
     if isinstance(v, X.Ctor):
         return {'c': v.nombre, 'a': [codificar(x) for x in v.args]}
     if isinstance(v, float) and math.isnan(v):
@@ -120,6 +136,8 @@ def igual(a, o):
         return o is a
     if isinstance(a, dict):
         return isinstance(o, dict) and set(a) == set(o) and all(igual(a[k], o[k]) for k in a)
+    if isinstance(a, list):
+        return isinstance(o, list) and len(a) == len(o) and all(map(igual, a, o))
     if isinstance(a, X.Ctor):
         return (isinstance(o, dict) and o.get('c') == a.nombre and len(o['a']) == len(a.args)
                 and all(igual(x, y) for x, y in zip(a.args, o['a'])))
@@ -155,16 +173,29 @@ def comparar(ruta, casos=30, semilla=2026):
         return {'traducidas': 0, 'fuera': len(fuera), 'llamadas': 0, 'difieren': [], 'motivos': fuera}
     rng = random.Random(semilla)
     fns = {d[1]: d for d in decl if d[0] == 'fn'}
+    llama = {}
+    for n, f in fns.items():
+        usa = set()
+        def junta(x):
+            if isinstance(x, tuple):
+                if x[:1] == ('llamada',):
+                    usa.add(x[1])
+                for y in x:
+                    junta(y)
+        junta(f[5:8])
+        llama[n] = usa
+    def llega_a_rango(n, vistos=()):
+        return 'rango' in llama.get(n, ()) or any(m not in vistos and llega_a_rango(m, vistos + (n,)) for m in llama.get(n, ()) if m in fns)
     llamadas, esperado = [], []
     for n in hechas:
         tipos = [t for _, t in fns[n][2]]
         for _ in range(casos if tipos else 1):
             try:
-                args = argumentos(tipos, rng, disp)
+                args = argumentos(tipos, rng, disp, chicos=llega_a_rango(n))
             except RecursionError:
                 break
             # el mismo registro o caso dos veces viaja como la misma dirección, no como dos copias
-            cod = [next(({'$mismo': i} for i in range(j) if args[i] is a and isinstance(a, (dict, X.Ctor))), None)
+            cod = [next(({'$mismo': i} for i in range(j) if args[i] is a and isinstance(a, (dict, list, X.Ctor))), None)
                    or codificar(a) for j, a in enumerate(args)]
             try:
                 r = ('v', it.llamar(n, list(args)))

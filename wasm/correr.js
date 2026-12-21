@@ -3,7 +3,7 @@
 // La entrada es {tipos, llamadas}: `tipos` dice cómo está cada registro o caso en memoria
 // ({campos: [[nombre, tipo]]} o {ctores: [[nombre, [tipos]]]}); cada llamada es
 // [función, argumentos, tipos de los argumentos, tipo del resultado]. Un tipo es 'F' (Flotante),
-// 'B' (sí o no) o el nombre de un registro o caso.
+// 'B' (sí o no), ['L', tipo] (una lista) o el nombre de un registro o caso.
 // Un registro va como objeto {campo: valor}; un caso, como {c: nombre, a: [datos]}; {$mismo: i}
 // es el mismo valor que el argumento i (la misma dirección, no una copia).
 // Los números que JSON no tiene (NaN, infinito, -0) van como texto, en las dos direcciones.
@@ -28,9 +28,15 @@ require('wabt')().then((wabt) => {
   const vista = () => new DataView(ex.memoria.buffer);
   const poner = (dir, x, t) => (t === 'F' ? vista().setFloat64(dir, x, true) : vista().setInt32(dir, x, true));
   const sacar = (dir, t) => (t === 'F' ? vista().getFloat64(dir, true) : vista().getInt32(dir, true));
+  const nuevaLista = (n) => { const p = ex.__nuevo(8 + 8 * n); poner(p, n, 'B'); return p; };
   const aMemoria = (v, t) => {
     if (t === 'F') return leer(v);
     if (t === 'B') return v ? 1 : 0;
+    if (Array.isArray(t)) {
+      const p = nuevaLista(v.length);
+      v.forEach((x, j) => poner(p + 8 + 8 * j, aMemoria(x, t[1]), t[1]));
+      return p;
+    }
     const d = tipos[t];
     if (d.campos) {
       const p = ex.__nuevo(8 * d.campos.length);
@@ -47,6 +53,10 @@ require('wabt')().then((wabt) => {
   const deMemoria = (x, t) => {
     if (t === 'F') return escribir(x);
     if (t === 'B') return x !== 0;
+    if (Array.isArray(t)) {
+      const n = sacar(x, 'B');
+      return Array.from({ length: n }, (_, j) => deMemoria(sacar(x + 8 + 8 * j, t[1]), t[1]));
+    }
     const d = tipos[t];
     if (d.campos) {
       const r = {};

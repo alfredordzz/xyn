@@ -125,6 +125,24 @@ class WebAssembly(unittest.TestCase):
         r = comparar_wasm.comparar(os.path.join(RAIZ, 'experimentos', 'fase7_registros', 'W01_registros_y_casos.xyn'))
         self.assertEqual(r['fuera'], 0)
         self.assertEqual(r['difieren'], [])
+        # 9.54: listas y recorridos, y las funciones de listas en sus bordes
+        r = comparar_wasm.comparar(os.path.join(RAIZ, 'experimentos', 'fase7_listas', 'W02_listas_y_recorridos.xyn'))
+        self.assertEqual(r['fuera'], 0)
+        self.assertEqual(r['difieren'], [])
+
+    def test_listas_como_javascript(self):
+        # 9.54: suma de izquierda a derecha, min con NaN y -0, y primeros, ultimos y rango con NaN, infinitos y fracciones
+        fuente = open(os.path.join(RAIZ, 'experimentos', 'fase7_listas', 'W02_listas_y_recorridos.xyn')).read()
+        it = X.Interprete(X.compilar(fuente)[0], [])
+        n, inf = float('nan'), float('inf')
+        self.assertEqual(it.llamar('total', [[-5.336, 10.0, -50.0, 7.0, -13.02, 10.0]]), -41.355999999999995)
+        self.assertNotEqual(it.llamar('menor_de_dos', [0.5, n]), it.llamar('menor_de_dos', [0.5, n]))
+        self.assertEqual(str(it.llamar('el_menor', [[0.0, -0.0], 1.0])), '-0.0')
+        self.assertEqual(it.llamar('los_ultimos', [[1.0, 2.0, 3.0], 0.5]), [1.0, 2.0, 3.0])
+        self.assertEqual(it.llamar('los_primeros', [[1.0, 2.0], n]), [])
+        self.assertEqual(it.llamar('los_ultimos', [[1.0, 2.0], inf]), [1.0, 2.0])
+        self.assertEqual(it.llamar('hasta', [n]), [])
+        self.assertEqual(it.llamar('hasta', [2.7]), [0.0, 1.0])
 
     def test_igualdad_como_javascript(self):
         # 9.53: una copia de un registro con NaN adentro no es igual (como __igual en JavaScript), el mismo sí;

@@ -121,6 +121,22 @@ class WebAssembly(unittest.TestCase):
                 r = comparar_wasm.comparar(os.path.join(RAIZ, 'herramientas', h + '.xyn'), casos=20)
                 self.assertGreater(r['traducidas'], 0)
                 self.assertEqual(r['difieren'], [])
+        # 9.53: registros y casos (igualdad con NaN adentro, formas anidadas, «con», constantes de registro)
+        r = comparar_wasm.comparar(os.path.join(RAIZ, 'experimentos', 'fase7_registros', 'W01_registros_y_casos.xyn'))
+        self.assertEqual(r['fuera'], 0)
+        self.assertEqual(r['difieren'], [])
+
+    def test_igualdad_como_javascript(self):
+        # 9.53: una copia de un registro con NaN adentro no es igual (como __igual en JavaScript), el mismo sí;
+        # y 0 y -0 no comparten la memoria de llamadas
+        fuente = open(os.path.join(RAIZ, 'experimentos', 'fase7_registros', 'W01_registros_y_casos.xyn')).read()
+        it = X.Interprete(X.compilar(fuente)[0], [])
+        n = float('nan')
+        p = {'x': 1.0, 'y': n}
+        self.assertFalse(it.llamar('mismo_punto', [p, {'x': 1.0, 'y': n}]))
+        self.assertTrue(it.llamar('mismo_punto', [p, p]))
+        self.assertEqual(str(it.llamar('sumar', [{'x': 0.0, 'y': 0.0}, {'x': 0.0, 'y': 0.0}])['x']), '0.0')
+        self.assertEqual(str(it.llamar('sumar', [{'x': -0.0, 'y': 0.0}, {'x': -0.0, 'y': 0.0}])['x']), '-0.0')
 
 
 class Herramientas(unittest.TestCase):

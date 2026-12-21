@@ -1,4 +1,4 @@
-# Guía de Xyn · forma estable · edición 9.52
+# Guía de Xyn · forma estable · edición 9.53
 
 Xyn es un lenguaje experimental. Sus programas se revisan antes de correr: el verificador comprueba tipos, efectos, casos completos y contratos, unidades, el origen de cada dato y su vigencia, y prueba las propiedades con miles de casos al azar. Esta guía describe la **forma estable** del lenguaje: todo lo que necesitas para escribir una herramienta, y nada que pueda cambiar sin aviso.
 

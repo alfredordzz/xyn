@@ -1,11 +1,16 @@
 """Regresión de una edición de Xyn contra la anterior, sobre el corpus y las cuatro herramientas.
 
     python3 regresion.py arboles       todo programa válido antes debe dar el mismo árbol ahora
-    python3 regresion.py propiedades   toda propiedad debe dar el mismo resultado (200 casos cada una)
+    python3 regresion.py propiedades   toda propiedad debe dar el mismo resultado (200 casos cada una), en el intérprete
+    python3 regresion.py js            lo mismo, sobre el JavaScript que corre en la página; mucho más rápido.
+                                       Un programa cuyo JavaScript no cambió no se vuelve a correr;
+                                       con --todo se corren todos.
+
+La regresión en JavaScript usa también pruebas/anterior/xyn_js.py, la copia del traductor, si existe.
 
 La versión anterior es la carpeta pruebas/anterior/compilador/ (desde la edición 9.39, el compilador
 vive en compilador/, una etapa por archivo), o, si no existe, pruebas/anterior/xyn_anterior.py.
-Antes de cambiar el lenguaje, copia compilador/ en pruebas/anterior/compilador/."""
+Antes de cambiar el lenguaje, copia compilador/ en pruebas/anterior/compilador/ y prototipo/xyn_js.py en pruebas/anterior/."""
 import sys, os, glob, importlib.util, multiprocessing as mp
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ANTERIOR = os.path.join(RAIZ, 'pruebas', 'anterior', 'xyn_anterior.py')
@@ -90,5 +95,75 @@ def propiedades():
                 dif += 1; print('DIFIERE', os.path.basename(f))
     print(f'programas con propiedades: {n}; propiedades: {props}; difieren: {dif}')
 
+TRADUCTOR = os.path.join(RAIZ, 'prototipo', 'xyn_js.py')
+TRADUCTOR_ANTERIOR = os.path.join(RAIZ, 'pruebas', 'anterior', 'xyn_js.py')
+TODO = '--todo' in sys.argv
+
+def traductor(ruta, M, nombre):
+    # el traductor hace «import xyn»: se carga viendo el compilador de su misma versión
+    previo = sys.modules.get('xyn'); sys.modules['xyn'] = M
+    try:
+        return cargar(ruta, nombre)
+    finally:
+        if previo is None:
+            sys.modules.pop('xyn', None)
+        else:
+            sys.modules['xyn'] = previo
+
+def una_js(f):
+    if not _cargados:
+        sys.path.insert(0, os.path.join(RAIZ, 'prototipo'))
+        import verificar_js
+        _cargados['v'] = verificar_js
+        _cargados['a'] = cargar(ANTERIOR, 'xa'); _cargados['n'] = cargar(NUEVO, 'xn')
+        _cargados['ja'] = traductor(TRADUCTOR_ANTERIOR if os.path.exists(TRADUCTOR_ANTERIOR) else TRADUCTOR, _cargados['a'], 'ja')
+        _cargados['jn'] = traductor(TRADUCTOR, _cargados['n'], 'jn')
+    V, ANT, NUE, JA, JN = (_cargados[k] for k in ('v', 'a', 'n', 'ja', 'jn'))
+    src = open(f).read(); loc = 'de' if f.endswith('_de.xyn') else 'es'
+    try:
+        da = ANT.compilar(src, loc)[0]
+    except Exception:
+        return None
+    if not any(x[0] == 'propiedad' for x in da):
+        return None
+    try:
+        dn = NUE.compilar(src, loc)[0]
+    except Exception as e:
+        return f, 'roto', str(e)[:80]
+    try:
+        # los programas con números Decimal no corren en la página; aquí se traducen con flotantes,
+        # porque solo se comparan dos traducciones entre sí
+        ja, jn = JA.compilar_js(da, propiedades=True, forzar_flotante=True), JN.compilar_js(dn, propiedades=True, forzar_flotante=True)
+    except Exception as e:
+        return f, 'roto', 'traducción: ' + str(e)[:80]
+    if ja == jn and not TODO:
+        return f, 'igual', sum(1 for x in da if x[0] == 'propiedad')
+    def correr(M, J, d):
+        try:
+            props, res, _, _ = V.correr_en_node(d, casos=200, trabajos=1, M=M, J=J, forzar_flotante=True)
+            return [(p[1], r['falla'] is None) for p, r in zip(props, res['resultados'])]
+        except Exception as e:
+            return ('err', str(e)[:80])
+    a, b = correr(ANT, JA, da), correr(NUE, JN, dn)
+    if isinstance(a, tuple) or isinstance(b, tuple):
+        return f, 'error', f'anterior: {a[1] if isinstance(a, tuple) else "bien"}; nueva: {b[1] if isinstance(b, tuple) else "bien"}'
+    return f, ('mismo' if a == b else 'difiere'), (len(a) if isinstance(a, list) else 0)
+
+def js():
+    import time
+    t = time.time(); cuenta = {'igual': 0, 'mismo': 0, 'difiere': 0, 'roto': 0, 'error': 0}; props = 0
+    with mp.Pool(os.cpu_count() or 2) as p:
+        for r in p.imap_unordered(una_js, programas(FUERA_PROPIEDADES)):
+            if not r:
+                continue
+            f, que, x = r; cuenta[que] += 1
+            if que in ('difiere', 'roto', 'error'):
+                print(que.upper(), os.path.basename(f), x if que != 'difiere' else '')
+            else:
+                props += x
+    print(f"programas con propiedades: {sum(cuenta.values())}; mismo JavaScript (no se corren): {cuenta['igual']}; "
+          f"corridos con el mismo resultado: {cuenta['mismo']}; difieren: {cuenta['difiere']}; ya no compilan: {cuenta['roto']}; no corren en Node: {cuenta['error']}; "
+          f"propiedades: {props}; {time.time() - t:.0f} s")
+
 if __name__ == '__main__':
-    {'arboles': arboles, 'propiedades': propiedades}[sys.argv[1] if len(sys.argv) > 1 else 'arboles']()
+    {'arboles': arboles, 'propiedades': propiedades, 'js': js}[next((a for a in sys.argv[1:] if not a.startswith('--')), 'arboles')]()

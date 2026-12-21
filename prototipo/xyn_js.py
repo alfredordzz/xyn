@@ -285,9 +285,10 @@ class TraduccionRechazada(Exception):
     pass
 
 
-def compilar_js(decl, propiedades=False):
+def compilar_js(decl, propiedades=False, forzar_flotante=False):
+    # forzar_flotante: solo para la regresión, que compara dos traducciones entre sí y no con el intérprete
     numeros = next((d[1] for d in decl if d[0] == 'numeros'), 'decimal')
-    if numeros != 'flotante':
+    if numeros != 'flotante' and not forzar_flotante:
         raise TraduccionRechazada(
             'este módulo declara números Decimal, y JavaScript solo tiene números de punto flotante; '
             'el traductor se niega a cambiar el significado del programa. Declara «# numeros: flotante» '

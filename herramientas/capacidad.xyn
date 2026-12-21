@@ -1117,3 +1117,25 @@ propiedad "al inicio falta justo el reporte de Pintura, que tiene carga, y las d
     uso(m, Pintura, 1) == SinHoras y
     casi_igual(o_cap(Torneado), 16 h) y
     todas([casi_igual(u, o_carga(m, Torneado, 1, verdadero) / 16 h) para Util(u) en [uso(m, Torneado, 1)]])
+
+propiedad "el pronóstico se calculó el día -3 y vale 7 días: al empezar y hasta el día 4 no está vencido; el día 5 sí, en cada producto y día"
+    m4 = correr(mundo_inicial(), [AvanzarDia, AvanzarDia, AvanzarDia])
+    m5 = correr(mundo_inicial(), [AvanzarDia, AvanzarDia, AvanzarDia, AvanzarDia])
+    m4.hoy == 4 y m5.hoy == 5 y
+        pron_vencido(mundo_inicial()) == falso y pron_vencido(m4) == falso y pron_vencido(m5) == verdadero y
+        todas([pron_vencido_dia(m4, pr.producto, pr.dia) == falso para pr en m4.pronostico]) y
+        todas([pron_vencido_dia(m5, pr.producto, pr.dia) == verdadero para pr en m5.pronostico]) y largo(m5.pronostico) > 0
+
+propiedad "la utilización de Torneado el día 1, a mano: (50 + 20) x 6 + (80 + 30) x 3.5 = 805 min; entre 60, entre 0.85 y entre 16 h da 0.99"
+    m = mundo_inicial()
+    texto_uso(uso(m, Torneado, 1)) == "0.99" y
+        todas([casi_igual(u, 805 / 60 / 0.85 / 16) para Util(u) en [uso(m, Torneado, 1)]])
+
+propiedad "las casillas se acomodan a mano: el día 0 en x = 230 y cada día 100 más; la fila 0 en y = 222 y cada celda 62 más"
+    [x_dia(0), x_dia(2), y_fila(0), y_fila(3)] == [230, 430, 222, 408]
+
+propiedad "la tabla del pronóstico, a mano: BR-10 son 20 pz el día 1, 20 x 1.1 = 22 el día 2, 20 x 0.3 = 6 el día 7 y otra vez 20 el día 8; CJ-05 el día 3 son 30 x 1.2 = 36"
+    [tabla_pron("BR-10", 1), tabla_pron("BR-10", 2), tabla_pron("BR-10", 7), tabla_pron("BR-10", 8), tabla_pron("CJ-05", 3)] == [20 pz, 22 pz, 6 pz, 20 pz, 36 pz]
+
+propiedad "el horizonte son los días 1 a 10, escritos a mano"
+    dias_horizonte() == [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]

@@ -2012,3 +2012,12 @@ propiedad "una orden de hoy o de antes que su tarjeta da por LISTA se puede libe
                 == (etiqueta_tarjeta(m, o, estado(m, o)) == "LISTA")
             para o en m.ordenes si o.dia <= m.hoy y no o.liberada y no o.retenida
         ])
+
+propiedad "una orden tiene lista de materiales solo si su producto la tiene: todas al inicio, ninguna si no hay productos"
+    m = mundo_inicial()
+    todas([tiene_lista(m, o) == verdadero para o en m.ordenes]) y
+        todas([tiene_lista(m con { productos: [] }, o) == falso para o en m.ordenes])
+
+propiedad "el estado de dos órdenes al inicio, a mano: OF-201 pide 10 estatores ES-11 y hay 18, está lista; OF-204 pide 12 y quedan 18 - 10 = 8, le faltan 4"
+    m = mundo_inicial()
+    [estado(m, o) para o en m.ordenes si o.folio == "OF-201" o o.folio == "OF-204"] == [Lista, Faltan("ES-11", 4 pz)]

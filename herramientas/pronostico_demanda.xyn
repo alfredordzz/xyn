@@ -1327,3 +1327,8 @@ propiedad "la fila «Demanda real» de los meses 31 a 36 es la demanda medida de
         d = r_dem(m)
         reales = [real_del_mes(demanda_de(m), t) para t en [31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42]]
         reales == [[r_D(d, 31)], [r_D(d, 32)], [r_D(d, 33)], [r_D(d, 34)], [r_D(d, 35)], [r_D(d, 36)], [], [], [], [], [], []]
+
+propiedad "la demanda es la de la refacción elegida, a mano: FX-10 empieza 445, 485, 435; BD-22, 158, 162, 162"
+    m = mundo_inicial()
+    [x para x, k en demanda_de(m) si k < 3] == [445 pz, 485 pz, 435 pz] y
+        [x para x, k en demanda_de(m con { sel: "BD-22" }) si k < 3] == [158 pz, 162 pz, 162 pz]

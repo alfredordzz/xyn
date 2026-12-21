@@ -31,9 +31,15 @@ def compilar_o_explicar(fuente, loc):
         ds = X.diagnosticos(e)
         for d in ds:
             print(d.texto(fuente)); print()
-        familias = sorted({d.codigo for d in ds})
-        print(f'{len(ds)} error{"es" if len(ds) != 1 else ""} ({", ".join(familias)}). '
-              f'«xync explicar {familias[0]}» dice qué significa.')
+        errores = [d for d in ds if d.codigo not in X.AVISOS]
+        avisos = [d for d in ds if d.codigo in X.AVISOS]
+        familias = sorted({d.codigo for d in (errores or ds)})
+        partes = []
+        if errores:
+            partes.append(f'{len(errores)} error{"es" if len(errores) != 1 else ""} ({", ".join(sorted({d.codigo for d in errores}))})')
+        if avisos:
+            partes.append(f'{len(avisos)} aviso{"s" if len(avisos) != 1 else ""} ({", ".join(sorted({d.codigo for d in avisos}))})')
+        print(' y '.join(partes) + f'. «xync explicar {familias[0]}» dice qué significa.')
         return None
 
 

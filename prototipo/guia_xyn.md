@@ -1,4 +1,4 @@
-# Guía de Xyn · edición 9.48
+# Guía de Xyn · edición 9.49
 
 Xyn es un lenguaje experimental. Sus programas se revisan antes de correr: el verificador comprueba tipos, efectos, casos completos y contratos, y prueba las propiedades con miles de casos al azar. Esta guía describe todo lo que necesitas para escribir programas en Xyn.
 
@@ -255,6 +255,28 @@ Si la propiedad falla, el contraejemplo es la lista más corta de clics que toda
   Úsalo siempre que el cuerpo nombre valores intermedios o llame una función con `requiere`: con `k > 0 o ...` en la última línea, los nombres de arriba ya se calcularon, y un contrato roto cuenta como falla. Para una condición corta sin nombres intermedios, `o` sigue sirviendo (`k > 0 o ...`).
 - Lo que la herramienta muestra en un número también es una regla: un indicador como «órdenes con faltante» o «tarimas por salir» decide lo que hace quien la usa. Escribe una propiedad para cada indicador, igual que para el reparto o las existencias.
 - Compara contra un cálculo propio, no contra la función que pruebas: si la propiedad usa la misma función, un error en ella rompe los dos lados por igual y la propiedad sigue pasando.
+
+### Una propiedad no se prueba a sí misma
+
+Una propiedad compara lo que hace la herramienta con una referencia. Si la referencia usa una función que lo probado también usa por dentro, un error en esa función sale igual en los dos lados y la propiedad pasa con el error adentro:
+
+    propiedad "el neto es lo que falta para el stock de seguridad"
+        ... casi_igual(f.neto, max(0, seguridad_de(p) - disponible)) ...
+
+El plan usa `seguridad_de` para calcular el neto, y la referencia también. Si `seguridad_de` diera cero donde no debe, los dos lados darían lo mismo. El compilador lo dice con un aviso (XP01), salvo que esa función tenga su **ancla**: otra propiedad que la compare con valores escritos a mano.
+
+    propiedad "el stock de seguridad con el que se planea es el de los datos, escrito a mano"
+        m = mundo_inicial()
+        [seguridad_de(p) para p en m.partes] == [10 pz, 5 pz, 10 pz, 8 pz, 4 pz, 30 pz, 200 pz, 500 pz, 0 pz, 10 pz]
+
+- Un ancla es una igualdad (`==` o `casi_igual`) que fija el valor de la función tal cual, contra algo escrito a mano: números, textos, constantes, casos y cuentas con eso. Puede tomar una parte de una lista escrita (`primeros`, `ultimos`) o usar una tabla escrita de las pruebas (un `segun` con valores fijos). No ancla un umbral (`> 1`), un `largo(...)`, una llamada a otra función (`min(...)`, `dias_plan()`) ni una igualdad dentro de un `o`.
+- Escribe el ancla con los datos y la cuenta a la vista, en el nombre de la propiedad: «día 1 = 120/20 + techo(40/6) = 13».
+- Comparar una función consigo misma a la vista, con otros datos (deshacer, reiniciar, una orden de más), no avisa: ahí la función es lo que se prueba.
+- A la vista, una función que lee el modelo (`estado(m, x)`, `faltante(m, o)`) es lo que se observa. Es ingrediente de la referencia si da la lista que se recorre (`para d en horizonte(m)`) o si está escondida en una función de prueba.
+- Combinar en un mismo lado un valor calculado con su propio ingrediente (`f.proyectado - seguridad_de(p) >= 0`) también avisa.
+- Las tablas sin parámetros y los `segun` con valores fijos son datos, no ingredientes; una lista generada con `rango` es una cuenta. Las conversiones ya tienen su ancla obligatoria (XU06).
+- El aviso se dice y no bloquea, ni en una herramienta: una propiedad sin ancla es una prueba débil, no un valor equivocado. Las herramientas publicadas no llevan ningún aviso.
+- Lo que el aviso no puede ver: un ancla honesta pero parcial (que fija un solo caso de la función) y una referencia escrita aparte que repite el mismo error. Para eso siguen las pruebas escritas aparte.
 
 ## Datos de fuera: de dónde vienen y cuándo vencen
 

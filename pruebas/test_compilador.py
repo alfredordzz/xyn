@@ -65,7 +65,28 @@ def codigos(ruta):
         return {d.codigo for d in X.diagnosticos(e)}
 
 
+# propiedades que se prueban a sí mismas: compilan, pero con el aviso XP01
+SIN_ANCLA = ['fase3_autorreferencia/P01_seguridad_sin_ancla.xyn',
+             'fase3_autorreferencia/P02_carga_con_el_pronostico_de_la_herramienta.xyn',
+             'fase3_autorreferencia/P03_ancla_dentro_de_un_o.xyn',
+             'fase3_autorreferencia/P04_combinar_en_un_lado.xyn',
+             'fase3_autorreferencia/P05_ancla_con_largo.xyn']
+
+
 class Herramientas(unittest.TestCase):
+    def test_sin_avisos(self):
+        # lo publicado no lleva avisos, ni siquiera los que no bloquean
+        for h in HERRAMIENTAS:
+            with self.subTest(h):
+                X.compilar(open(os.path.join(RAIZ, 'herramientas', h + '.xyn')).read())
+                self.assertEqual(X.ultimos_avisos(), [])
+
+    def test_propiedad_sin_ancla_avisa(self):
+        for archivo in SIN_ANCLA:
+            with self.subTest(archivo):
+                X.compilar(open(os.path.join(RAIZ, 'experimentos', archivo)).read())
+                self.assertIn('XP01', {X.diagnosticos(t)[0].codigo for t, _ in X.ultimos_avisos()})
+
     def test_compilan(self):
         for h in HERRAMIENTAS:
             with self.subTest(h):

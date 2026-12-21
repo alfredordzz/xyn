@@ -76,8 +76,8 @@ CODIGOS = [
 
 
 class Diagnostico:
-    def __init__(self, linea, mensaje):
-        self.linea, self.mensaje = linea, mensaje
+    def __init__(self, linea, mensaje, columnas=None):
+        self.linea, self.mensaje, self.columnas = linea, mensaje, columnas
         for codigo, familia, patron, titulo, _, seccion in CODIGOS:
             if re.search(patron, mensaje):
                 self.codigo, self.familia, self.titulo, self.seccion = codigo, familia, titulo, seccion
@@ -92,7 +92,11 @@ class Diagnostico:
             return cab
         r = renglones[self.linea - 1]
         out = [cab, f'{self.linea:>6} | {r}']
-        # marca debajo del primer nombre entre «» del mensaje que aparece en el renglón
+        if self.columnas and 0 <= self.columnas[0] < self.columnas[1] <= len(r):
+            # el compilador sabe qué columnas ocupa lo que el error señala
+            out.append(' ' * 6 + ' | ' + ' ' * self.columnas[0] + '^' * (self.columnas[1] - self.columnas[0]))
+            return '\n'.join(out)
+        # si no, marca debajo del primer nombre entre «» del mensaje que aparece en el renglón
         for nombre in re.findall(r'«([^»]+)»', self.mensaje):
             i = r.find(nombre)
             if nombre.strip() and i >= 0:
@@ -104,10 +108,11 @@ class Diagnostico:
 def diagnosticos(error):
     """Los diagnósticos de un ErrorCompilacion (o de su texto), en el orden en que salieron."""
     out = []
-    for renglon in str(error).split('\n'):
+    columnas = getattr(error, 'columnas', None) or []
+    for k, renglon in enumerate(str(error).split('\n')):
         m = re.match(r'línea (\d+): (.*)', renglon)
         if m:
-            out.append(Diagnostico(int(m.group(1)), m.group(2)))
+            out.append(Diagnostico(int(m.group(1)), m.group(2), columnas[k] if k < len(columnas) else None))
         elif renglon.strip():
             out.append(Diagnostico(0, renglon.strip()))
     return out

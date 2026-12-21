@@ -144,7 +144,7 @@ class Verificador:
                           (d[3][:1] == ('neg',) or (d[3][:1] == ('num',) and float(d[3][1]) < 0))}
         ev = next((dict(d[1]).get('evento') for d in decl if d[0] == 'anfitrion'), None)
         self.evento = ev if ev else TXT
-        self.errores = []
+        self.errores = []; self.columnas = []
         self.revisiones = []
         self.inferidos = {}
         self.ef_inferidos = {}
@@ -205,6 +205,8 @@ class Verificador:
 
     def err(self, n, msg):
         self.errores.append(f'línea {n}: {msg}')
+        # las columnas de lo que se marca, si se saben: los diagnósticos ponen la marca justo debajo
+        self.columnas.append((n.desde, n.hasta) if isinstance(n, Linea) and n.desde is not None else None)
 
     def numerico(self, t):
         return t is None or t == COMODIN or t in (DEC, FLO)
@@ -283,8 +285,13 @@ class Verificador:
                 forma = 'escribe la unidad junto al número' in self.errores[i] or 'no tiene una propiedad que la compare' in self.errores[i]
                 return (forma, n, etapa[i], i)
             orden = sorted(range(len(self.errores)), key=clave)
-            vistos = set()
-            raise ErrorCompilacion('\n'.join(e for e in (self.errores[i] for i in orden) if not (e in vistos or vistos.add(e))))
+            vistos, textos, columnas = set(), [], []
+            for i in orden:
+                if self.errores[i] not in vistos:
+                    vistos.add(self.errores[i]); textos.append(self.errores[i]); columnas.append(self.columnas[i])
+            error = ErrorCompilacion('\n'.join(textos))
+            error.columnas = columnas
+            raise error
         return self.revisiones
 
     def revisar_marcas(self, decl):

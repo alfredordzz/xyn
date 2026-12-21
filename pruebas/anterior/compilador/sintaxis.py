@@ -675,7 +675,10 @@ class P:
             if self.es('op', '?'):
                 self.i += 1; e = ('prueba', e, n)
             elif self.es('op', '.'):
-                self.i += 1; e = ('campo', e, self.nombre_campo(), n)
+                self.i += 1; tkc = self.ver(); nc = self.nombre_campo()
+                if len(tkc) > 3:
+                    nc = Pos(nc, int(tkc[2]), tkc[3][0], tkc[3][1])     # para marcar «x.ciclo_real» entero en un error
+                e = ('campo', e, nc, n)
                 if self.ver()[0] == 'name' and self.ver()[1] == 'aunque' and self.ver(1)[0] == 'name' and self.ver(1)[1] == 'vencido':
                     # «m.demanda aunque vencido»: lee un dato con vigencia sin abrirlo, a la vista de quien revisa
                     self.i += 2; e = e + ('libre',)
@@ -729,9 +732,12 @@ class P:
             self.i += 1
             u = self.unidad_opcional() if not getattr(self, 'sin_unidad_literal', False) else None
             # «7 dias», «20 tarimas»: un número escrito con su unidad
-            return ('num', tk[1], u) if u is not None else ('num', tk[1])
+            fin = self.t[self.i - 1]
+            v = Pos(tk[1], int(tk[2]), tk[3][0], fin[3][1] if len(fin) > 3 and fin[2] == tk[2] else tk[3][1]) if len(tk) > 3 else tk[1]
+            return ('num', v, u) if u is not None else ('num', v)
         if tk[0] == 'str':
-            self.i += 1; return ('str', tk[1][1:-1])
+            self.i += 1
+            return ('str', Pos(tk[1][1:-1], int(tk[2]), tk[3][0], tk[3][1]) if len(tk) > 3 else tk[1][1:-1])
         if self.es('kw', 'verdadero') or self.es('kw', 'falso'):
             self.i += 1; return ('bool', tk[1] == 'verdadero')
         if self.es('kw', 'ok') or self.es('kw', 'error'):

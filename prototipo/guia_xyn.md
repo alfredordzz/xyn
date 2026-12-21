@@ -1,4 +1,4 @@
-# Guía de Xyn · edición 9.42
+# Guía de Xyn · edición 9.43
 
 Xyn es un lenguaje experimental. Sus programas se revisan antes de correr: el verificador comprueba tipos, efectos, casos completos y contratos, y prueba las propiedades con miles de casos al azar. Esta guía describe todo lo que necesitas para escribir programas en Xyn.
 

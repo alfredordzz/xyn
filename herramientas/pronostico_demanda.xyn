@@ -647,8 +647,8 @@ fn grafica(m: Mundo) -> Lista[Figura]
              Etiqueta(GRAF_X + 16, PANEL_Y + 24, "DEMANDA MENSUAL (piezas)", 11, 700, GRIS)]
     franjas = [Rect(px(PRUEBA_DESDE) - paso_x() * UN_MES / 2, GY0, (MESES - PRUEBA_DESDE + UN_MES) * paso_x(), GY1 - GY0, FRANJA_PRUEBA),
                Rect(px(MESES + 1) - paso_x() * UN_MES / 2, GY0, HORIZONTE * paso_x(), GY1 - GY0, FRANJA_PRONOSTICO),
-               Letrero(px(33.5), GY0 + 14, "prueba", 10, GRIS),
-               Letrero(px(39.5), GY0 + 14, "pronóstico", 10, GRIS)]
+               Letrero(px(33.5 meses), GY0 + 14, "prueba", 10, GRIS),
+               Letrero(px(39.5 meses), GY0 + 14, "pronóstico", 10, GRIS)]
     guias = aplanar([guia(tp * k / 4, tp) para k en rango(5)])
     eje_x = [Linea(GX0, GY1, GX1, GY1, 1, GRIS)] ++ aplanar([marca_enero(t) para t en [1, 13, 25, 37]])
     ajuste = si m.ajuste entonces segmentos(ajuste_de(pts), tp, COLOR_AJUSTE, 2) sino []

@@ -6,10 +6,8 @@
 # Responde, en cada vuelta del surtidor: ¿qué contenedores repongo ahora y en
 # cuáles no puedo confiar en lo que dice el sistema? Todos los datos son inventados.
 #
-# El reloj cuenta horas del turno (0 a 8). Xyn escribe la vigencia como
-# «vale N dias desde fecha»; aquí la fecha y la vigencia son horas sin unidad
-# declarada (ver notas.md), y UNA_HORA convierte una diferencia de horas del
-# reloj en una duración en h.
+# El reloj cuenta horas del turno (0 a 8): es una fecha medida en horas, y la
+# hora menos la hora de un conteo son horas (h). Un conteo vale 2 h; el consumo, 8 h.
 #
 # El modelo guarda dos cosas por ubicación: lo que sabe el sistema (conteo,
 # consumo estimado, lo que reporta el almacén) y, en «real», lo que de verdad
@@ -21,12 +19,12 @@ unidad h, pz, cont, u
 constante ANCHO: Flotante = 1300
 constante ALTO: Flotante = 880
 
-constante HORA_INICIO: Flotante = 0
-constante HORA_FIN: Flotante = 8
-constante VIGENCIA_CONTEO: Flotante = 2
-constante VIGENCIA_CONSUMO: Flotante = 8
-constante CAMBIO_PLAN: Flotante = 4
-constante HORA_PARO: Flotante = 2
+constante HORA_INICIO: Flotante fecha = 0
+constante HORA_FIN: Flotante fecha = 8
+constante VIGENCIA_CONTEO: Flotante h = 2
+constante VIGENCIA_CONSUMO: Flotante h = 8
+constante CAMBIO_PLAN: Flotante fecha = 4
+constante HORA_PARO: Flotante fecha = 2
 constante UNA_HORA: Flotante h = 1
 
 constante FONDO: Texto = "#f4f1ea"
@@ -52,11 +50,11 @@ tipo Ubicacion = {
     pzc: Flotante pz/cont reportado o falta,
     maximo: Flotante cont,
     reorden: Flotante cont,
-    llenos: Flotante cont medido vale VIGENCIA_CONTEO dias desde contado,
-    contado: Flotante,
+    llenos: Flotante cont medido vale VIGENCIA_CONTEO h desde contado,
+    contado: Flotante fecha,
     por_unidad: Flotante pz/u,
-    consumo: Flotante pz/h supuesto vale VIGENCIA_CONSUMO dias desde calculado,
-    calculado: Flotante,
+    consumo: Flotante pz/h supuesto vale VIGENCIA_CONSUMO h desde calculado,
+    calculado: Flotante fecha,
     en_camino: Flotante cont reportado,
     real: Anaquel
 }
@@ -65,10 +63,10 @@ tipo Seleccion =
     | Ninguna
     | Elegida(Texto)
 
-tipo Foto = { hora: Flotante reloj, ubicaciones: Lista[Ubicacion], aviso: Texto }
+tipo Foto = { hora: Flotante fecha reloj, ubicaciones: Lista[Ubicacion], aviso: Texto }
 
 tipo Mundo = {
-    hora: Flotante reloj,
+    hora: Flotante fecha reloj,
     ubicaciones: Lista[Ubicacion],
     sel: Seleccion,
     historial: Lista[Foto],
@@ -148,13 +146,13 @@ fn mundo_inicial() -> Mundo
 # ---------------------------------------------------------------- plan y realidad
 
 # El plan de producción en unidades por hora: cambia en la hora 4.
-fn plan_unidades(hora: Flotante) -> Flotante u/h supuesto
+fn plan_unidades(hora: Flotante fecha) -> Flotante u/h supuesto
     efectos: ninguno
 =
     si hora < CAMBIO_PLAN entonces 20 u/h sino 15 u/h
 
 # Lo que de verdad produce la línea: sigue el plan, salvo un paro en la hora 2.
-fn produccion_real(hora: Flotante) -> Flotante u/h
+fn produccion_real(hora: Flotante fecha) -> Flotante u/h
     efectos: ninguno
 =
     si hora == HORA_PARO entonces 10 u/h sino si hora < CAMBIO_PLAN entonces 20 u/h sino 15 u/h
@@ -170,8 +168,8 @@ fn proyeccion(m: Mundo, ub: Ubicacion) -> Proyeccion
                 Vigente(n) ->
                     segun ub.consumo al m.hora
                         Vigente(c) ->
-                            ahora = n - c * ((m.hora - ub.contado) * UNA_HORA) / k + ub.en_camino
-                            luego = n - c * ((m.hora + 1 - ub.contado) * UNA_HORA) / k + ub.en_camino
+                            ahora = n - c * (m.hora - ub.contado) / k + ub.en_camino
+                            luego = n - c * (m.hora + UNA_HORA - ub.contado) / k + ub.en_camino
                             Proy(ahora, luego)
                         Vencido(_, _) -> ConsumoVencido
                 Vencido(_, _) -> ConteoVencido
@@ -224,7 +222,7 @@ fn elegida(m: Mundo) -> Lista[Ubicacion]
 
 # Lo que pasa en el anaquel durante una hora: llega lo que venía en camino y la
 # línea consume lo que de verdad produjo.
-fn consumir(ub: Ubicacion, hora: Flotante) -> Ubicacion
+fn consumir(ub: Ubicacion, hora: Flotante fecha) -> Ubicacion
     efectos: ninguno
 =
     entra = ub.real.pz + ub.real.por_llegar * ub.real.pzc
@@ -561,15 +559,15 @@ fn o_estado(m: Mundo, ub: Ubicacion) -> Texto
     segun ub.pzc
         Falta -> "Sin dato"
         Hay(k) ->
-            si m.hora - ub.contado > 2
+            si m.hora - ub.contado > 2 h
                 "Recontar"
-            sino si m.hora - ub.calculado > 8
+            sino si m.hora - ub.calculado > 8 h
                 "Recalcular consumo"
             sino
                 n = ub.llenos aunque vencido
                 c = ub.consumo aunque vencido
                 horas = m.hora - ub.contado
-                ahora = n + ub.en_camino - c * horas * UNA_HORA / k
+                ahora = n + ub.en_camino - c * horas / k
                 luego = ahora - c * UNA_HORA / k
                 si luego <= 0 cont
                     "URGENTE"
@@ -587,7 +585,7 @@ fn o_pedido(m: Mundo, ub: Ubicacion) -> Lista[Flotante cont vencido]
         Hay(k) ->
             n = ub.llenos aunque vencido
             c = ub.consumo aunque vencido
-            ahora = n + ub.en_camino - c * (m.hora - ub.contado) * UNA_HORA / k
+            ahora = n + ub.en_camino - c * (m.hora - ub.contado) / k
             hay = si ahora < 0 cont entonces 0 cont sino ahora
             q = piso(ub.maximo - hay)
             [si q < 1 cont entonces 1 cont sino q]
@@ -894,7 +892,7 @@ fn o_ahora(m: Mundo, ub: Ubicacion) -> Lista[Flotante cont vencido]
         Hay(k) ->
             n = ub.llenos aunque vencido
             c = ub.consumo aunque vencido
-            [n + ub.en_camino - c * (m.hora - ub.contado) * UNA_HORA / k]
+            [n + ub.en_camino - c * (m.hora - ub.contado) / k]
 
 propiedad "la tarjeta muestra los proyectados que se calculan a mano, con un decimal"
     para todo r: Recorrido
@@ -997,3 +995,12 @@ propiedad "el aviso de Surtir dice los contenedores que de verdad llegaron al an
 
 propiedad "una ubicación casi llena pide 1, nunca 0: a mano con el máximo de cada una"
     todas([a_pedir(x, x.maximo - 0.5 cont) == 1 cont y a_pedir(x, x.maximo) == 1 cont para x en mundo_inicial().ubicaciones])
+
+propiedad "Surtir deja el conteo con la hora de ahora: lo surtido cuenta como conteo nuevo"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        d = actualizar(m, Surtir)
+        todas([x.contado == d.hora para x, y en d.ubicaciones, m.ubicaciones si x.real.pz != y.real.pz])
+
+propiedad "el anaquel de A-01 sigue la producción real hora por hora, a mano: hora 2 = 1260 - 240 - 240 = 780, hora 3 = 780 - 12 x 10 = 660"
+    [x.real.pz para x en o_ub(o_hora(2), "A-01")] == [780 pz] y [x.real.pz para x en o_ub(o_hora(3), "A-01")] == [660 pz]

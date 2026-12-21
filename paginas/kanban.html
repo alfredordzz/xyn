@@ -95,10 +95,8 @@ footer{padding:36px 0 48px;color:var(--soft);font-size:14px}
 # Responde, en cada vuelta del surtidor: ¿qué contenedores repongo ahora y en
 # cuáles no puedo confiar en lo que dice el sistema? Todos los datos son inventados.
 #
-# El reloj cuenta horas del turno (0 a 8). Xyn escribe la vigencia como
-# «vale N dias desde fecha»; aquí la fecha y la vigencia son horas sin unidad
-# declarada (ver notas.md), y UNA_HORA convierte una diferencia de horas del
-# reloj en una duración en h.
+# El reloj cuenta horas del turno (0 a 8): es una fecha medida en horas, y la
+# hora menos la hora de un conteo son horas (h). Un conteo vale 2 h; el consumo, 8 h.
 #
 # El modelo guarda dos cosas por ubicación: lo que sabe el sistema (conteo,
 # consumo estimado, lo que reporta el almacén) y, en «real», lo que de verdad
@@ -110,12 +108,12 @@ unidad h, pz, cont, u
 constante ANCHO: Flotante = 1300
 constante ALTO: Flotante = 880
 
-constante HORA_INICIO: Flotante = 0
-constante HORA_FIN: Flotante = 8
-constante VIGENCIA_CONTEO: Flotante = 2
-constante VIGENCIA_CONSUMO: Flotante = 8
-constante CAMBIO_PLAN: Flotante = 4
-constante HORA_PARO: Flotante = 2
+constante HORA_INICIO: Flotante fecha = 0
+constante HORA_FIN: Flotante fecha = 8
+constante VIGENCIA_CONTEO: Flotante h = 2
+constante VIGENCIA_CONSUMO: Flotante h = 8
+constante CAMBIO_PLAN: Flotante fecha = 4
+constante HORA_PARO: Flotante fecha = 2
 constante UNA_HORA: Flotante h = 1
 
 constante FONDO: Texto = "#f4f1ea"
@@ -141,11 +139,11 @@ tipo Ubicacion = {
     pzc: Flotante pz/cont reportado o falta,
     maximo: Flotante cont,
     reorden: Flotante cont,
-    llenos: Flotante cont medido vale VIGENCIA_CONTEO dias desde contado,
-    contado: Flotante,
+    llenos: Flotante cont medido vale VIGENCIA_CONTEO h desde contado,
+    contado: Flotante fecha,
     por_unidad: Flotante pz/u,
-    consumo: Flotante pz/h supuesto vale VIGENCIA_CONSUMO dias desde calculado,
-    calculado: Flotante,
+    consumo: Flotante pz/h supuesto vale VIGENCIA_CONSUMO h desde calculado,
+    calculado: Flotante fecha,
     en_camino: Flotante cont reportado,
     real: Anaquel
 }
@@ -154,10 +152,10 @@ tipo Seleccion =
     | Ninguna
     | Elegida(Texto)
 
-tipo Foto = { hora: Flotante reloj, ubicaciones: Lista[Ubicacion], aviso: Texto }
+tipo Foto = { hora: Flotante fecha reloj, ubicaciones: Lista[Ubicacion], aviso: Texto }
 
 tipo Mundo = {
-    hora: Flotante reloj,
+    hora: Flotante fecha reloj,
     ubicaciones: Lista[Ubicacion],
     sel: Seleccion,
     historial: Lista[Foto],
@@ -237,13 +235,13 @@ fn mundo_inicial() -> Mundo
 # ---------------------------------------------------------------- plan y realidad
 
 # El plan de producción en unidades por hora: cambia en la hora 4.
-fn plan_unidades(hora: Flotante) -> Flotante u/h supuesto
+fn plan_unidades(hora: Flotante fecha) -> Flotante u/h supuesto
     efectos: ninguno
 =
     si hora < CAMBIO_PLAN entonces 20 u/h sino 15 u/h
 
 # Lo que de verdad produce la línea: sigue el plan, salvo un paro en la hora 2.
-fn produccion_real(hora: Flotante) -> Flotante u/h
+fn produccion_real(hora: Flotante fecha) -> Flotante u/h
     efectos: ninguno
 =
     si hora == HORA_PARO entonces 10 u/h sino si hora < CAMBIO_PLAN entonces 20 u/h sino 15 u/h
@@ -259,8 +257,8 @@ fn proyeccion(m: Mundo, ub: Ubicacion) -> Proyeccion
                 Vigente(n) ->
                     segun ub.consumo al m.hora
                         Vigente(c) ->
-                            ahora = n - c * ((m.hora - ub.contado) * UNA_HORA) / k + ub.en_camino
-                            luego = n - c * ((m.hora + 1 - ub.contado) * UNA_HORA) / k + ub.en_camino
+                            ahora = n - c * (m.hora - ub.contado) / k + ub.en_camino
+                            luego = n - c * (m.hora + UNA_HORA - ub.contado) / k + ub.en_camino
                             Proy(ahora, luego)
                         Vencido(_, _) -> ConsumoVencido
                 Vencido(_, _) -> ConteoVencido
@@ -313,7 +311,7 @@ fn elegida(m: Mundo) -> Lista[Ubicacion]
 
 # Lo que pasa en el anaquel durante una hora: llega lo que venía en camino y la
 # línea consume lo que de verdad produjo.
-fn consumir(ub: Ubicacion, hora: Flotante) -> Ubicacion
+fn consumir(ub: Ubicacion, hora: Flotante fecha) -> Ubicacion
     efectos: ninguno
 =
     entra = ub.real.pz + ub.real.por_llegar * ub.real.pzc
@@ -650,15 +648,15 @@ fn o_estado(m: Mundo, ub: Ubicacion) -> Texto
     segun ub.pzc
         Falta -> "Sin dato"
         Hay(k) ->
-            si m.hora - ub.contado > 2
+            si m.hora - ub.contado > 2 h
                 "Recontar"
-            sino si m.hora - ub.calculado > 8
+            sino si m.hora - ub.calculado > 8 h
                 "Recalcular consumo"
             sino
                 n = ub.llenos aunque vencido
                 c = ub.consumo aunque vencido
                 horas = m.hora - ub.contado
-                ahora = n + ub.en_camino - c * horas * UNA_HORA / k
+                ahora = n + ub.en_camino - c * horas / k
                 luego = ahora - c * UNA_HORA / k
                 si luego <= 0 cont
                     "URGENTE"
@@ -676,7 +674,7 @@ fn o_pedido(m: Mundo, ub: Ubicacion) -> Lista[Flotante cont vencido]
         Hay(k) ->
             n = ub.llenos aunque vencido
             c = ub.consumo aunque vencido
-            ahora = n + ub.en_camino - c * (m.hora - ub.contado) * UNA_HORA / k
+            ahora = n + ub.en_camino - c * (m.hora - ub.contado) / k
             hay = si ahora < 0 cont entonces 0 cont sino ahora
             q = piso(ub.maximo - hay)
             [si q < 1 cont entonces 1 cont sino q]
@@ -983,7 +981,7 @@ fn o_ahora(m: Mundo, ub: Ubicacion) -> Lista[Flotante cont vencido]
         Hay(k) ->
             n = ub.llenos aunque vencido
             c = ub.consumo aunque vencido
-            [n + ub.en_camino - c * (m.hora - ub.contado) * UNA_HORA / k]
+            [n + ub.en_camino - c * (m.hora - ub.contado) / k]
 
 propiedad "la tarjeta muestra los proyectados que se calculan a mano, con un decimal"
     para todo r: Recorrido
@@ -1086,6 +1084,15 @@ propiedad "el aviso de Surtir dice los contenedores que de verdad llegaron al an
 
 propiedad "una ubicación casi llena pide 1, nunca 0: a mano con el máximo de cada una"
     todas([a_pedir(x, x.maximo - 0.5 cont) == 1 cont y a_pedir(x, x.maximo) == 1 cont para x en mundo_inicial().ubicaciones])
+
+propiedad "Surtir deja el conteo con la hora de ahora: lo surtido cuenta como conteo nuevo"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        d = actualizar(m, Surtir)
+        todas([x.contado == d.hora para x, y en d.ubicaciones, m.ubicaciones si x.real.pz != y.real.pz])
+
+propiedad "el anaquel de A-01 sigue la producción real hora por hora, a mano: hora 2 = 1260 - 240 - 240 = 780, hora 3 = 780 - 12 x 10 = 660"
+    [x.real.pz para x en o_ub(o_hora(2), "A-01")] == [780 pz] y [x.real.pz para x en o_ub(o_hora(3), "A-01")] == [660 pz]
 </script>
 <script id="fuenteDe" type="text/plain"># register: produktion
 # numeros: flotante
@@ -1095,10 +1102,8 @@ propiedad "una ubicación casi llena pide 1, nunca 0: a mano con el máximo de c
 # Responde, en cada vuelta del surtidor: ¿qué contenedores repongo ahora y en
 # cuáles no puedo confiar en lo que dice el sistema? Todos los datos son inventados.
 #
-# El reloj cuenta horas del turno (0 a 8). Xyn escribe la vigencia como
-# «vale N dias desde fecha»; aquí la fecha y la vigencia son horas sin unidad
-# declarada (ver notas.md), y UNA_HORA convierte una diferencia de horas del
-# reloj en una duración en h.
+# El reloj cuenta horas del turno (0 a 8): es una fecha medida en horas, y la
+# hora menos la hora de un conteo son horas (h). Un conteo vale 2 h; el consumo, 8 h.
 #
 # El modelo guarda dos cosas por ubicación: lo que sabe el sistema (conteo,
 # consumo estimado, lo que reporta el almacén) y, en «real», lo que de verdad
@@ -1110,12 +1115,12 @@ unidad h, pz, cont, u
 konstante ANCHO: Gleitkomma = 1300
 konstante ALTO: Gleitkomma = 880
 
-konstante HORA_INICIO: Gleitkomma = 0
-konstante HORA_FIN: Gleitkomma = 8
-konstante VIGENCIA_CONTEO: Gleitkomma = 2
-konstante VIGENCIA_CONSUMO: Gleitkomma = 8
-konstante CAMBIO_PLAN: Gleitkomma = 4
-konstante HORA_PARO: Gleitkomma = 2
+konstante HORA_INICIO: Gleitkomma fecha = 0
+konstante HORA_FIN: Gleitkomma fecha = 8
+konstante VIGENCIA_CONTEO: Gleitkomma h = 2
+konstante VIGENCIA_CONSUMO: Gleitkomma h = 8
+konstante CAMBIO_PLAN: Gleitkomma fecha = 4
+konstante HORA_PARO: Gleitkomma fecha = 2
 konstante UNA_HORA: Gleitkomma h = 1
 
 konstante FONDO: Text = "#f4f1ea"
@@ -1141,11 +1146,11 @@ typ Ubicacion = {
     pzc: Gleitkomma pz/cont gemeldet oder falta,
     maximo: Gleitkomma cont,
     reorden: Gleitkomma cont,
-    llenos: Gleitkomma cont gemessen gilt VIGENCIA_CONTEO tage ab contado,
-    contado: Gleitkomma,
+    llenos: Gleitkomma cont gemessen gilt VIGENCIA_CONTEO h ab contado,
+    contado: Gleitkomma fecha,
     por_unidad: Gleitkomma pz/u,
-    consumo: Gleitkomma pz/h angenommen gilt VIGENCIA_CONSUMO tage ab calculado,
-    calculado: Gleitkomma,
+    consumo: Gleitkomma pz/h angenommen gilt VIGENCIA_CONSUMO h ab calculado,
+    calculado: Gleitkomma fecha,
     en_camino: Gleitkomma cont gemeldet,
     real: Anaquel
 }
@@ -1154,10 +1159,10 @@ typ Seleccion =
     | Ninguna
     | Elegida(Text)
 
-typ Foto = { hora: Gleitkomma uhr, ubicaciones: Liste[Ubicacion], aviso: Text }
+typ Foto = { hora: Gleitkomma fecha uhr, ubicaciones: Liste[Ubicacion], aviso: Text }
 
 typ Mundo = {
-    hora: Gleitkomma uhr,
+    hora: Gleitkomma fecha uhr,
     ubicaciones: Liste[Ubicacion],
     sel: Seleccion,
     historial: Liste[Foto],
@@ -1237,13 +1242,13 @@ fn mundo_inicial() -> Mundo
 # ---------------------------------------------------------------- plan y realidad
 
 # El plan de producción en unidades por hora: cambia en la hora 4.
-fn plan_unidades(hora: Gleitkomma) -> Gleitkomma u/h angenommen
+fn plan_unidades(hora: Gleitkomma fecha) -> Gleitkomma u/h angenommen
     effekte: keine
 =
     wenn hora < CAMBIO_PLAN dann 20 u/h sonst 15 u/h
 
 # Lo que de verdad produce la línea: sigue el plan, salvo un paro en la hora 2.
-fn produccion_real(hora: Gleitkomma) -> Gleitkomma u/h
+fn produccion_real(hora: Gleitkomma fecha) -> Gleitkomma u/h
     effekte: keine
 =
     wenn hora == HORA_PARO dann 10 u/h sonst wenn hora < CAMBIO_PLAN dann 20 u/h sonst 15 u/h
@@ -1259,8 +1264,8 @@ fn proyeccion(m: Mundo, ub: Ubicacion) -> Proyeccion
                 Gueltig(n) ->
                     gemäß ub.consumo am m.hora
                         Gueltig(c) ->
-                            ahora = n - c * ((m.hora - ub.contado) * UNA_HORA) / k + ub.en_camino
-                            luego = n - c * ((m.hora + 1 - ub.contado) * UNA_HORA) / k + ub.en_camino
+                            ahora = n - c * (m.hora - ub.contado) / k + ub.en_camino
+                            luego = n - c * (m.hora + UNA_HORA - ub.contado) / k + ub.en_camino
                             Proy(ahora, luego)
                         Abgelaufen(_, _) -> ConsumoVencido
                 Abgelaufen(_, _) -> ConteoVencido
@@ -1313,7 +1318,7 @@ fn elegida(m: Mundo) -> Liste[Ubicacion]
 
 # Lo que pasa en el anaquel durante una hora: llega lo que venía en camino y la
 # línea consume lo que de verdad produjo.
-fn consumir(ub: Ubicacion, hora: Gleitkomma) -> Ubicacion
+fn consumir(ub: Ubicacion, hora: Gleitkomma fecha) -> Ubicacion
     effekte: keine
 =
     entra = ub.real.pz + ub.real.por_llegar * ub.real.pzc
@@ -1650,15 +1655,15 @@ fn o_estado(m: Mundo, ub: Ubicacion) -> Text
     gemäß ub.pzc
         Falta -> "Sin dato"
         Hay(k) ->
-            wenn m.hora - ub.contado > 2
+            wenn m.hora - ub.contado > 2 h
                 "Recontar"
-            sonst wenn m.hora - ub.calculado > 8
+            sonst wenn m.hora - ub.calculado > 8 h
                 "Recalcular consumo"
             sonst
                 n = ub.llenos obwohl abgelaufen
                 c = ub.consumo obwohl abgelaufen
                 horas = m.hora - ub.contado
-                ahora = n + ub.en_camino - c * horas * UNA_HORA / k
+                ahora = n + ub.en_camino - c * horas / k
                 luego = ahora - c * UNA_HORA / k
                 wenn luego <= 0 cont
                     "URGENTE"
@@ -1676,7 +1681,7 @@ fn o_pedido(m: Mundo, ub: Ubicacion) -> Liste[Gleitkomma cont abgelaufen]
         Hay(k) ->
             n = ub.llenos obwohl abgelaufen
             c = ub.consumo obwohl abgelaufen
-            ahora = n + ub.en_camino - c * (m.hora - ub.contado) * UNA_HORA / k
+            ahora = n + ub.en_camino - c * (m.hora - ub.contado) / k
             hay = wenn ahora < 0 cont dann 0 cont sonst ahora
             q = abrunden(ub.maximo - hay)
             [wenn q < 1 cont dann 1 cont sonst q]
@@ -1983,7 +1988,7 @@ fn o_ahora(m: Mundo, ub: Ubicacion) -> Liste[Gleitkomma cont abgelaufen]
         Hay(k) ->
             n = ub.llenos obwohl abgelaufen
             c = ub.consumo obwohl abgelaufen
-            [n + ub.en_camino - c * (m.hora - ub.contado) * UNA_HORA / k]
+            [n + ub.en_camino - c * (m.hora - ub.contado) / k]
 
 eigenschaft "la tarjeta muestra los proyectados que se calculan a mano, con un decimal"
     für alle r: Recorrido
@@ -2086,6 +2091,15 @@ eigenschaft "el aviso de Surtir dice los contenedores que de verdad llegaron al 
 
 eigenschaft "una ubicación casi llena pide 1, nunca 0: a mano con el máximo de cada una"
     jede([a_pedir(x, x.maximo - 0.5 cont) == 1 cont und a_pedir(x, x.maximo) == 1 cont für x in mundo_inicial().ubicaciones])
+
+eigenschaft "Surtir deja el conteo con la hora de ahora: lo surtido cuenta como conteo nuevo"
+    für alle r: Recorrido
+        m = correr(mundo_inicial(), r)
+        d = aktualisieren(m, Surtir)
+        jede([x.contado == d.hora für x, y in d.ubicaciones, m.ubicaciones wenn x.real.pz != y.real.pz])
+
+eigenschaft "el anaquel de A-01 sigue la producción real hora por hora, a mano: hora 2 = 1260 - 240 - 240 = 780, hora 3 = 780 - 12 x 10 = 660"
+    [x.real.pz für x in o_ub(o_hora(2), "A-01")] == [780 pz] und [x.real.pz für x in o_ub(o_hora(3), "A-01")] == [660 pz]
 </script>
 <script id="fuenteJs" type="text/plain">"use strict";
 const __host = { mostrar: (t) => console.log(t) };
@@ -2139,7 +2153,7 @@ function f_produccion_real(v_hora) {
 }
 function f_proyeccion(v_m, v_ub) {
   let __r;
-  try { __r = ((v_ub.pzc === null) ? "SinPiezas" : (() => { let v_k = v_ub.pzc; return (((v_m.hora - v_ub.contado) <= C_VIGENCIA_CONTEO) ? (() => { let v_n = v_ub.llenos; return (((v_m.hora - v_ub.calculado) <= C_VIGENCIA_CONSUMO) ? (() => { let v_c = v_ub.consumo; let v_ahora = ((v_n - ((v_c * ((v_m.hora - v_ub.contado) * C_UNA_HORA)) / v_k)) + v_ub.en_camino); let v_luego = ((v_n - ((v_c * (((v_m.hora + 1) - v_ub.contado) * C_UNA_HORA)) / v_k)) + v_ub.en_camino); return ({c: "Proy", a: [v_ahora, v_luego]}); })() : (() => { let v__ = v_ub.consumo; v__ = (v_m.hora - v_ub.calculado); return "ConsumoVencido"; })()); })() : (() => { let v__ = v_ub.llenos; v__ = (v_m.hora - v_ub.contado); return "ConteoVencido"; })()); })()); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = ((v_ub.pzc === null) ? "SinPiezas" : (() => { let v_k = v_ub.pzc; return (((v_m.hora - v_ub.contado) <= C_VIGENCIA_CONTEO) ? (() => { let v_n = v_ub.llenos; return (((v_m.hora - v_ub.calculado) <= C_VIGENCIA_CONSUMO) ? (() => { let v_c = v_ub.consumo; let v_ahora = ((v_n - ((v_c * (v_m.hora - v_ub.contado)) / v_k)) + v_ub.en_camino); let v_luego = ((v_n - ((v_c * ((v_m.hora + C_UNA_HORA) - v_ub.contado)) / v_k)) + v_ub.en_camino); return ({c: "Proy", a: [v_ahora, v_luego]}); })() : (() => { let v__ = v_ub.consumo; v__ = (v_m.hora - v_ub.calculado); return "ConsumoVencido"; })()); })() : (() => { let v__ = v_ub.llenos; v__ = (v_m.hora - v_ub.contado); return "ConteoVencido"; })()); })()); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_a_pedir(v_ub, v_p) {
@@ -2326,12 +2340,12 @@ function f_o_pasos(v_m, v_pasos) {
 }
 function f_o_estado(v_m, v_ub) {
   let __r;
-  try { __r = ((v_ub.pzc === null) ? "Sin dato" : (() => { let v_k = v_ub.pzc; return (((v_m.hora - v_ub.contado) > 2) ? "Recontar" : (((v_m.hora - v_ub.calculado) > 8) ? "Recalcular consumo" : (() => { let v_n = v_ub.llenos; let v_c = v_ub.consumo; let v_horas = (v_m.hora - v_ub.contado); let v_ahora = ((v_n + v_ub.en_camino) - (((v_c * v_horas) * C_UNA_HORA) / v_k)); let v_luego = (v_ahora - ((v_c * C_UNA_HORA) / v_k)); return ((v_luego <= 0) ? "URGENTE" : ((v_ahora <= v_ub.reorden) ? "Reponer" : "En orden")); })())); })()); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = ((v_ub.pzc === null) ? "Sin dato" : (() => { let v_k = v_ub.pzc; return (((v_m.hora - v_ub.contado) > 2) ? "Recontar" : (((v_m.hora - v_ub.calculado) > 8) ? "Recalcular consumo" : (() => { let v_n = v_ub.llenos; let v_c = v_ub.consumo; let v_horas = (v_m.hora - v_ub.contado); let v_ahora = ((v_n + v_ub.en_camino) - ((v_c * v_horas) / v_k)); let v_luego = (v_ahora - ((v_c * C_UNA_HORA) / v_k)); return ((v_luego <= 0) ? "URGENTE" : ((v_ahora <= v_ub.reorden) ? "Reponer" : "En orden")); })())); })()); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_o_pedido(v_m, v_ub) {
   let __r;
-  try { __r = ((v_ub.pzc === null) ? [] : (() => { let v_k = v_ub.pzc; let v_n = v_ub.llenos; let v_c = v_ub.consumo; let v_ahora = ((v_n + v_ub.en_camino) - (((v_c * (v_m.hora - v_ub.contado)) * C_UNA_HORA) / v_k)); let v_hay = ((v_ahora < 0) ? 0 : v_ahora); let v_q = Math.floor((v_ub.maximo - v_hay)); return [((v_q < 1) ? 1 : v_q)]; })()); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = ((v_ub.pzc === null) ? [] : (() => { let v_k = v_ub.pzc; let v_n = v_ub.llenos; let v_c = v_ub.consumo; let v_ahora = ((v_n + v_ub.en_camino) - ((v_c * (v_m.hora - v_ub.contado)) / v_k)); let v_hay = ((v_ahora < 0) ? 0 : v_ahora); let v_q = Math.floor((v_ub.maximo - v_hay)); return [((v_q < 1) ? 1 : v_q)]; })()); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_o_proy(v_e) {
@@ -2376,7 +2390,7 @@ function f_o_n(v_m, v_texto_buscado) {
 }
 function f_o_ahora(v_m, v_ub) {
   let __r;
-  try { __r = ((v_ub.pzc === null) ? [] : (() => { let v_k = v_ub.pzc; let v_n = v_ub.llenos; let v_c = v_ub.consumo; return [((v_n + v_ub.en_camino) - (((v_c * (v_m.hora - v_ub.contado)) * C_UNA_HORA) / v_k))]; })()); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = ((v_ub.pzc === null) ? [] : (() => { let v_k = v_ub.pzc; let v_n = v_ub.llenos; let v_c = v_ub.consumo; return [((v_n + v_ub.en_camino) - ((v_c * (v_m.hora - v_ub.contado)) / v_k))]; })()); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_o_resultado(v_nombre, v_p, v_q) {
@@ -2399,7 +2413,7 @@ function f_o_linea(v_f) {
   try { __r = (() => { const __t19 = v_f; if ((__t19 && __t19.c === "Linea" && true && true && true && true && true && true)) { const v_a = __t19.a[0]; const v_b = __t19.a[1]; const v_c = __t19.a[2]; const v_d = __t19.a[3]; return (__igual(v_b, v_d) ? [v_b] : [v_b, v_d, (-1000)]); } if ((__t19 && __t19.c === "Rect" && true && true && true && true && true)) {  return []; } if ((__t19 && __t19.c === "Circulo" && true && true && true && true)) {  return []; } if ((__t19 && __t19.c === "Letrero" && true && true && true && true && true)) {  return []; } if ((__t19 && __t19.c === "Etiqueta" && true && true && true && true && true && true)) {  return []; } if ((__t19 && __t19.c === "Caja" && true && true && true && true && true && true)) {  return []; } if ((__t19 && __t19.c === "Zona" && true && true && true && true && true)) {  return []; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { o_pedido: f_o_pedido, o_n: f_o_n, cuantos: f_cuantos, avanzar: f_avanzar, correr: f_correr, o_hora: f_o_hora, pide: f_pide, estado: f_estado, consumir: f_consumir, surtir_ub: f_surtir_ub, o_resultado: f_o_resultado, mundo_inicial: f_mundo_inicial, nivel: f_nivel, o_lineas: f_o_lineas, botones: f_botones, o_q: f_o_q, dibujar: f_dibujar, entregados: f_entregados, o_detalle: f_o_detalle, produccion_real: f_produccion_real, tarjeta: f_tarjeta, texto_conteo: f_texto_conteo, o_proy: f_o_proy, ubicaciones_iniciales: f_ubicaciones_iniciales, texto_pzc: f_texto_pzc, actualizar: f_actualizar, contar: f_contar, o_proy_de: f_o_proy_de, elegida: f_elegida, recalcular: f_recalcular, boton: f_boton, o_linea: f_o_linea, renglones: f_renglones, surtir: f_surtir, nombre_estado: f_nombre_estado, foto: f_foto, o_ahora: f_o_ahora, detalle: f_detalle, deshacer: f_deshacer, texto_consumo: f_texto_consumo, plan_unidades: f_plan_unidades, o_estado: f_o_estado, o_pasos: f_o_pasos, recalcular_ub: f_recalcular_ub, o_pzc: f_o_pzc, estados: f_estados, o_consumos: f_o_consumos, color_estado: f_color_estado, encabezado: f_encabezado, texto_resultado: f_texto_resultado, o_llenos: f_o_llenos, a_pedir: f_a_pedir, contar_ub: f_contar_ub, proyeccion: f_proyeccion, o_ub: f_o_ub, barra: f_barra, constantes: { FONDO: C_FONDO, VIGENCIA_CONTEO: C_VIGENCIA_CONTEO, ANCHO: C_ANCHO, GRIS: C_GRIS, UNA_HORA: C_UNA_HORA, VERDE: C_VERDE, ALTO: C_ALTO, CAMBIO_PLAN: C_CAMBIO_PLAN, BLANCO: C_BLANCO, HORA_INICIO: C_HORA_INICIO, PIZARRA: C_PIZARRA, TINTA: C_TINTA, AZUL: C_AZUL, MORADO: C_MORADO, ROJO: C_ROJO, HORA_FIN: C_HORA_FIN, VIGENCIA_CONSUMO: C_VIGENCIA_CONSUMO, HORA_PARO: C_HORA_PARO, GRIS_CLARO: C_GRIS_CLARO, AMBAR: C_AMBAR }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
+const Xyn = { deshacer: f_deshacer, recalcular: f_recalcular, o_consumos: f_o_consumos, nivel: f_nivel, pide: f_pide, ubicaciones_iniciales: f_ubicaciones_iniciales, o_estado: f_o_estado, renglones: f_renglones, o_pasos: f_o_pasos, encabezado: f_encabezado, o_llenos: f_o_llenos, o_detalle: f_o_detalle, actualizar: f_actualizar, correr: f_correr, o_proy: f_o_proy, proyeccion: f_proyeccion, texto_pzc: f_texto_pzc, estado: f_estado, detalle: f_detalle, barra: f_barra, contar_ub: f_contar_ub, cuantos: f_cuantos, o_pzc: f_o_pzc, o_resultado: f_o_resultado, avanzar: f_avanzar, produccion_real: f_produccion_real, elegida: f_elegida, consumir: f_consumir, o_ahora: f_o_ahora, o_pedido: f_o_pedido, o_n: f_o_n, surtir: f_surtir, contar: f_contar, texto_resultado: f_texto_resultado, color_estado: f_color_estado, texto_consumo: f_texto_consumo, estados: f_estados, recalcular_ub: f_recalcular_ub, o_ub: f_o_ub, boton: f_boton, botones: f_botones, o_proy_de: f_o_proy_de, foto: f_foto, o_hora: f_o_hora, nombre_estado: f_nombre_estado, o_lineas: f_o_lineas, tarjeta: f_tarjeta, surtir_ub: f_surtir_ub, entregados: f_entregados, dibujar: f_dibujar, mundo_inicial: f_mundo_inicial, o_q: f_o_q, o_linea: f_o_linea, plan_unidades: f_plan_unidades, a_pedir: f_a_pedir, texto_conteo: f_texto_conteo, constantes: { ROJO: C_ROJO, BLANCO: C_BLANCO, AZUL: C_AZUL, ALTO: C_ALTO, VIGENCIA_CONSUMO: C_VIGENCIA_CONSUMO, AMBAR: C_AMBAR, UNA_HORA: C_UNA_HORA, HORA_FIN: C_HORA_FIN, FONDO: C_FONDO, TINTA: C_TINTA, VERDE: C_VERDE, VIGENCIA_CONTEO: C_VIGENCIA_CONTEO, ANCHO: C_ANCHO, GRIS: C_GRIS, HORA_INICIO: C_HORA_INICIO, HORA_PARO: C_HORA_PARO, MORADO: C_MORADO, CAMBIO_PLAN: C_CAMBIO_PLAN, GRIS_CLARO: C_GRIS_CLARO, PIZARRA: C_PIZARRA }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
 <script id="fuenteHo" type="text/plain">// Anfitrión genérico para módulos de Xyn con interfaz. No sabe nada de embarques:
 // pinta las figuras que devuelve dibujar, entrega como evento el valor que lleva la Zona donde se hizo clic
 // y guarda el modelo en el navegador para que los cambios sobrevivan a una recarga.
@@ -2501,7 +2515,7 @@ function f_produccion_real(v_hora) {
 }
 function f_proyeccion(v_m, v_ub) {
   let __r;
-  try { __r = ((v_ub.pzc === null) ? "SinPiezas" : (() => { let v_k = v_ub.pzc; return (((v_m.hora - v_ub.contado) <= C_VIGENCIA_CONTEO) ? (() => { let v_n = v_ub.llenos; return (((v_m.hora - v_ub.calculado) <= C_VIGENCIA_CONSUMO) ? (() => { let v_c = v_ub.consumo; let v_ahora = ((v_n - ((v_c * ((v_m.hora - v_ub.contado) * C_UNA_HORA)) / v_k)) + v_ub.en_camino); let v_luego = ((v_n - ((v_c * (((v_m.hora + 1) - v_ub.contado) * C_UNA_HORA)) / v_k)) + v_ub.en_camino); return ({c: "Proy", a: [v_ahora, v_luego]}); })() : (() => { let v__ = v_ub.consumo; v__ = (v_m.hora - v_ub.calculado); return "ConsumoVencido"; })()); })() : (() => { let v__ = v_ub.llenos; v__ = (v_m.hora - v_ub.contado); return "ConteoVencido"; })()); })()); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = ((v_ub.pzc === null) ? "SinPiezas" : (() => { let v_k = v_ub.pzc; return (((v_m.hora - v_ub.contado) <= C_VIGENCIA_CONTEO) ? (() => { let v_n = v_ub.llenos; return (((v_m.hora - v_ub.calculado) <= C_VIGENCIA_CONSUMO) ? (() => { let v_c = v_ub.consumo; let v_ahora = ((v_n - ((v_c * (v_m.hora - v_ub.contado)) / v_k)) + v_ub.en_camino); let v_luego = ((v_n - ((v_c * ((v_m.hora + C_UNA_HORA) - v_ub.contado)) / v_k)) + v_ub.en_camino); return ({c: "Proy", a: [v_ahora, v_luego]}); })() : (() => { let v__ = v_ub.consumo; v__ = (v_m.hora - v_ub.calculado); return "ConsumoVencido"; })()); })() : (() => { let v__ = v_ub.llenos; v__ = (v_m.hora - v_ub.contado); return "ConteoVencido"; })()); })()); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_a_pedir(v_ub, v_p) {
@@ -2688,12 +2702,12 @@ function f_o_pasos(v_m, v_pasos) {
 }
 function f_o_estado(v_m, v_ub) {
   let __r;
-  try { __r = ((v_ub.pzc === null) ? "Sin dato" : (() => { let v_k = v_ub.pzc; return (((v_m.hora - v_ub.contado) > 2) ? "Recontar" : (((v_m.hora - v_ub.calculado) > 8) ? "Recalcular consumo" : (() => { let v_n = v_ub.llenos; let v_c = v_ub.consumo; let v_horas = (v_m.hora - v_ub.contado); let v_ahora = ((v_n + v_ub.en_camino) - (((v_c * v_horas) * C_UNA_HORA) / v_k)); let v_luego = (v_ahora - ((v_c * C_UNA_HORA) / v_k)); return ((v_luego <= 0) ? "URGENTE" : ((v_ahora <= v_ub.reorden) ? "Reponer" : "En orden")); })())); })()); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = ((v_ub.pzc === null) ? "Sin dato" : (() => { let v_k = v_ub.pzc; return (((v_m.hora - v_ub.contado) > 2) ? "Recontar" : (((v_m.hora - v_ub.calculado) > 8) ? "Recalcular consumo" : (() => { let v_n = v_ub.llenos; let v_c = v_ub.consumo; let v_horas = (v_m.hora - v_ub.contado); let v_ahora = ((v_n + v_ub.en_camino) - ((v_c * v_horas) / v_k)); let v_luego = (v_ahora - ((v_c * C_UNA_HORA) / v_k)); return ((v_luego <= 0) ? "URGENTE" : ((v_ahora <= v_ub.reorden) ? "Reponer" : "En orden")); })())); })()); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_o_pedido(v_m, v_ub) {
   let __r;
-  try { __r = ((v_ub.pzc === null) ? [] : (() => { let v_k = v_ub.pzc; let v_n = v_ub.llenos; let v_c = v_ub.consumo; let v_ahora = ((v_n + v_ub.en_camino) - (((v_c * (v_m.hora - v_ub.contado)) * C_UNA_HORA) / v_k)); let v_hay = ((v_ahora < 0) ? 0 : v_ahora); let v_q = Math.floor((v_ub.maximo - v_hay)); return [((v_q < 1) ? 1 : v_q)]; })()); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = ((v_ub.pzc === null) ? [] : (() => { let v_k = v_ub.pzc; let v_n = v_ub.llenos; let v_c = v_ub.consumo; let v_ahora = ((v_n + v_ub.en_camino) - ((v_c * (v_m.hora - v_ub.contado)) / v_k)); let v_hay = ((v_ahora < 0) ? 0 : v_ahora); let v_q = Math.floor((v_ub.maximo - v_hay)); return [((v_q < 1) ? 1 : v_q)]; })()); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_o_proy(v_e) {
@@ -2738,7 +2752,7 @@ function f_o_n(v_m, v_texto_buscado) {
 }
 function f_o_ahora(v_m, v_ub) {
   let __r;
-  try { __r = ((v_ub.pzc === null) ? [] : (() => { let v_k = v_ub.pzc; let v_n = v_ub.llenos; let v_c = v_ub.consumo; return [((v_n + v_ub.en_camino) - (((v_c * (v_m.hora - v_ub.contado)) * C_UNA_HORA) / v_k))]; })()); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = ((v_ub.pzc === null) ? [] : (() => { let v_k = v_ub.pzc; let v_n = v_ub.llenos; let v_c = v_ub.consumo; return [((v_n + v_ub.en_camino) - ((v_c * (v_m.hora - v_ub.contado)) / v_k))]; })()); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_o_resultado(v_nombre, v_p, v_q) {
@@ -2761,7 +2775,7 @@ function f_o_linea(v_f) {
   try { __r = (() => { const __t19 = v_f; if ((__t19 && __t19.c === "Linea" && true && true && true && true && true && true)) { const v_a = __t19.a[0]; const v_b = __t19.a[1]; const v_c = __t19.a[2]; const v_d = __t19.a[3]; return (__igual(v_b, v_d) ? [v_b] : [v_b, v_d, (-1000)]); } if ((__t19 && __t19.c === "Rect" && true && true && true && true && true)) {  return []; } if ((__t19 && __t19.c === "Circulo" && true && true && true && true)) {  return []; } if ((__t19 && __t19.c === "Letrero" && true && true && true && true && true)) {  return []; } if ((__t19 && __t19.c === "Etiqueta" && true && true && true && true && true && true)) {  return []; } if ((__t19 && __t19.c === "Caja" && true && true && true && true && true && true)) {  return []; } if ((__t19 && __t19.c === "Zona" && true && true && true && true && true)) {  return []; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { o_pedido: f_o_pedido, o_n: f_o_n, cuantos: f_cuantos, avanzar: f_avanzar, correr: f_correr, o_hora: f_o_hora, pide: f_pide, estado: f_estado, consumir: f_consumir, surtir_ub: f_surtir_ub, o_resultado: f_o_resultado, mundo_inicial: f_mundo_inicial, nivel: f_nivel, o_lineas: f_o_lineas, botones: f_botones, o_q: f_o_q, dibujar: f_dibujar, entregados: f_entregados, o_detalle: f_o_detalle, produccion_real: f_produccion_real, tarjeta: f_tarjeta, texto_conteo: f_texto_conteo, o_proy: f_o_proy, ubicaciones_iniciales: f_ubicaciones_iniciales, texto_pzc: f_texto_pzc, actualizar: f_actualizar, contar: f_contar, o_proy_de: f_o_proy_de, elegida: f_elegida, recalcular: f_recalcular, boton: f_boton, o_linea: f_o_linea, renglones: f_renglones, surtir: f_surtir, nombre_estado: f_nombre_estado, foto: f_foto, o_ahora: f_o_ahora, detalle: f_detalle, deshacer: f_deshacer, texto_consumo: f_texto_consumo, plan_unidades: f_plan_unidades, o_estado: f_o_estado, o_pasos: f_o_pasos, recalcular_ub: f_recalcular_ub, o_pzc: f_o_pzc, estados: f_estados, o_consumos: f_o_consumos, color_estado: f_color_estado, encabezado: f_encabezado, texto_resultado: f_texto_resultado, o_llenos: f_o_llenos, a_pedir: f_a_pedir, contar_ub: f_contar_ub, proyeccion: f_proyeccion, o_ub: f_o_ub, barra: f_barra, constantes: { FONDO: C_FONDO, VIGENCIA_CONTEO: C_VIGENCIA_CONTEO, ANCHO: C_ANCHO, GRIS: C_GRIS, UNA_HORA: C_UNA_HORA, VERDE: C_VERDE, ALTO: C_ALTO, CAMBIO_PLAN: C_CAMBIO_PLAN, BLANCO: C_BLANCO, HORA_INICIO: C_HORA_INICIO, PIZARRA: C_PIZARRA, TINTA: C_TINTA, AZUL: C_AZUL, MORADO: C_MORADO, ROJO: C_ROJO, HORA_FIN: C_HORA_FIN, VIGENCIA_CONSUMO: C_VIGENCIA_CONSUMO, HORA_PARO: C_HORA_PARO, GRIS_CLARO: C_GRIS_CLARO, AMBAR: C_AMBAR }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
+const Xyn = { deshacer: f_deshacer, recalcular: f_recalcular, o_consumos: f_o_consumos, nivel: f_nivel, pide: f_pide, ubicaciones_iniciales: f_ubicaciones_iniciales, o_estado: f_o_estado, renglones: f_renglones, o_pasos: f_o_pasos, encabezado: f_encabezado, o_llenos: f_o_llenos, o_detalle: f_o_detalle, actualizar: f_actualizar, correr: f_correr, o_proy: f_o_proy, proyeccion: f_proyeccion, texto_pzc: f_texto_pzc, estado: f_estado, detalle: f_detalle, barra: f_barra, contar_ub: f_contar_ub, cuantos: f_cuantos, o_pzc: f_o_pzc, o_resultado: f_o_resultado, avanzar: f_avanzar, produccion_real: f_produccion_real, elegida: f_elegida, consumir: f_consumir, o_ahora: f_o_ahora, o_pedido: f_o_pedido, o_n: f_o_n, surtir: f_surtir, contar: f_contar, texto_resultado: f_texto_resultado, color_estado: f_color_estado, texto_consumo: f_texto_consumo, estados: f_estados, recalcular_ub: f_recalcular_ub, o_ub: f_o_ub, boton: f_boton, botones: f_botones, o_proy_de: f_o_proy_de, foto: f_foto, o_hora: f_o_hora, nombre_estado: f_nombre_estado, o_lineas: f_o_lineas, tarjeta: f_tarjeta, surtir_ub: f_surtir_ub, entregados: f_entregados, dibujar: f_dibujar, mundo_inicial: f_mundo_inicial, o_q: f_o_q, o_linea: f_o_linea, plan_unidades: f_plan_unidades, a_pedir: f_a_pedir, texto_conteo: f_texto_conteo, constantes: { ROJO: C_ROJO, BLANCO: C_BLANCO, AZUL: C_AZUL, ALTO: C_ALTO, VIGENCIA_CONSUMO: C_VIGENCIA_CONSUMO, AMBAR: C_AMBAR, UNA_HORA: C_UNA_HORA, HORA_FIN: C_HORA_FIN, FONDO: C_FONDO, TINTA: C_TINTA, VERDE: C_VERDE, VIGENCIA_CONTEO: C_VIGENCIA_CONTEO, ANCHO: C_ANCHO, GRIS: C_GRIS, HORA_INICIO: C_HORA_INICIO, HORA_PARO: C_HORA_PARO, MORADO: C_MORADO, CAMBIO_PLAN: C_CAMBIO_PLAN, GRIS_CLARO: C_GRIS_CLARO, PIZARRA: C_PIZARRA }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
 </script>
 <script>
 {

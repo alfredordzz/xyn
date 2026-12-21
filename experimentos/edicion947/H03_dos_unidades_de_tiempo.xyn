@@ -1,0 +1,1006 @@
+# registro: produccion
+# numeros: flotante
+# pruebas: ubicaciones_iniciales, mundo_inicial, plan_unidades, produccion_real, proyeccion, a_pedir, estado, estados, pide, foto, elegida, consumir, avanzar, contar_ub, contar, entregados, surtir_ub, surtir, recalcular_ub, recalcular, deshacer, actualizar, nombre_estado, color_estado, renglones, nivel, barra, tarjeta, boton, botones, texto_pzc, texto_conteo, texto_consumo, texto_resultado, detalle, cuantos, encabezado, dibujar
+
+# Supermercado de línea con kanban.
+# Responde, en cada vuelta del surtidor: ¿qué contenedores repongo ahora y en
+# cuáles no puedo confiar en lo que dice el sistema? Todos los datos son inventados.
+#
+# El reloj cuenta horas del turno (0 a 8): es una fecha medida en horas, y la
+# hora menos la hora de un conteo son horas (h). Un conteo vale 2 h; el consumo, 8 h.
+#
+# El modelo guarda dos cosas por ubicación: lo que sabe el sistema (conteo,
+# consumo estimado, lo que reporta el almacén) y, en «real», lo que de verdad
+# hay en el anaquel. Contar y Surtir leen el anaquel: así un conteo es medir
+# algo de fuera y no copiar la proyección del sistema.
+
+unidad h, pz, cont, u, dias
+
+constante ANCHO: Flotante = 1300
+constante ALTO: Flotante = 880
+
+constante HORA_INICIO: Flotante fecha = 0
+constante HORA_FIN: Flotante fecha = 8
+constante VIGENCIA_CONTEO: Flotante h = 2
+constante VIGENCIA_CONSUMO: Flotante h = 8
+constante CAMBIO_PLAN: Flotante fecha = 4
+constante HORA_PARO: Flotante fecha = 2
+constante UNA_HORA: Flotante h = 1
+
+constante FONDO: Texto = "#f4f1ea"
+constante TINTA: Texto = "#22313f"
+constante GRIS: Texto = "#7a8590"
+constante GRIS_CLARO: Texto = "#dfe3e6"
+constante BLANCO: Texto = "#ffffff"
+constante VERDE: Texto = "#3f7d4e"
+constante AMBAR: Texto = "#c98a1b"
+constante ROJO: Texto = "#b23a30"
+constante MORADO: Texto = "#6a4c93"
+constante AZUL: Texto = "#2f5d8a"
+constante PIZARRA: Texto = "#55606b"
+
+# Lo que de verdad hay en el anaquel: piezas (con el contenedor abierto),
+# contenedores que el almacén ya mandó y llegan en la siguiente hora, y las
+# piezas que de verdad trae cada contenedor (el sistema puede no saberlo).
+tipo Anaquel = { pz: Flotante pz, por_llegar: Flotante cont, pzc: Flotante pz/cont }
+
+tipo Ubicacion = {
+    clave: Texto,
+    parte: Texto,
+    pzc: Flotante pz/cont reportado o falta,
+    maximo: Flotante cont,
+    reorden: Flotante cont,
+    llenos: Flotante cont medido vale VIGENCIA_CONTEO h desde contado,
+    contado: Flotante fecha,
+    por_unidad: Flotante pz/u,
+    consumo: Flotante pz/h supuesto vale 1 dias desde calculado,
+    calculado: Flotante fecha,
+    en_camino: Flotante cont reportado,
+    real: Anaquel
+}
+
+tipo Seleccion =
+    | Ninguna
+    | Elegida(Texto)
+
+tipo Foto = { hora: Flotante fecha reloj, ubicaciones: Lista[Ubicacion], aviso: Texto }
+
+tipo Mundo = {
+    hora: Flotante fecha reloj,
+    ubicaciones: Lista[Ubicacion],
+    sel: Seleccion,
+    historial: Lista[Foto],
+    aviso: Texto
+}
+
+tipo Evento =
+    | Seleccionar(Texto)
+    | Avanzar
+    | Contar
+    | Surtir
+    | Recalcular
+    | Deshacer
+    | Reiniciar
+
+# Proyectados ahora y en la siguiente vuelta, o por qué no se pueden calcular.
+tipo Proyeccion =
+    | Proy(Flotante cont supuesto, Flotante cont supuesto)
+    | ConteoVencido
+    | ConsumoVencido
+    | SinPiezas
+
+tipo Estado =
+    | EnOrden(Flotante cont supuesto)
+    | Reponer(Flotante cont supuesto, Flotante cont supuesto)
+    | Urgente(Flotante cont supuesto, Flotante cont supuesto)
+    | Recontar
+    | SinConsumo
+    | SinDato
+
+# ---------------------------------------------------------------- datos
+
+fn ubicaciones_iniciales() -> Lista[Ubicacion]
+    efectos: ninguno
+=
+    [
+        Ubicacion { clave: "A-01", parte: "Tornillo M6 x 20", pzc: 500 pz/cont,
+                    maximo: 6 cont, reorden: 2 cont, llenos: 3 cont, contado: -1,
+                    por_unidad: 12 pz/u, consumo: 240 pz/h, calculado: 0, en_camino: 0 cont,
+                    real: Anaquel { pz: 1260 pz, por_llegar: 0 cont, pzc: 500 pz/cont } },
+        Ubicacion { clave: "A-02", parte: "Arnés de tablero", pzc: 20 pz/cont,
+                    maximo: 5 cont, reorden: 2 cont, llenos: 3 cont, contado: 0,
+                    por_unidad: 1 pz/u, consumo: 20 pz/h, calculado: 0, en_camino: 1 cont,
+                    real: Anaquel { pz: 60 pz, por_llegar: 1 cont, pzc: 20 pz/cont } },
+        Ubicacion { clave: "A-03", parte: "Soporte de bomba", pzc: 40 pz/cont,
+                    maximo: 6 cont, reorden: 2 cont, llenos: 2 cont, contado: 0,
+                    por_unidad: 2 pz/u, consumo: 40 pz/h, calculado: 0, en_camino: 0 cont,
+                    real: Anaquel { pz: 80 pz, por_llegar: 0 cont, pzc: 40 pz/cont } },
+        Ubicacion { clave: "A-04", parte: "Junta tórica 32 mm", pzc: 200 pz/cont,
+                    maximo: 8 cont, reorden: 3 cont, llenos: 4 cont, contado: -2,
+                    por_unidad: 4 pz/u, consumo: 80 pz/h, calculado: 0, en_camino: 0 cont,
+                    real: Anaquel { pz: 640 pz, por_llegar: 0 cont, pzc: 200 pz/cont } },
+        Ubicacion { clave: "A-05", parte: "Abrazadera 1/2 in", pzc: 100 pz/cont,
+                    maximo: 6 cont, reorden: 2 cont, llenos: 1 cont, contado: 0,
+                    por_unidad: 3 pz/u, consumo: 60 pz/h, calculado: 0, en_camino: 0 cont,
+                    real: Anaquel { pz: 100 pz, por_llegar: 0 cont, pzc: 100 pz/cont } },
+        Ubicacion { clave: "A-06", parte: "Manguera hidráulica", pzc: 10 pz/cont,
+                    maximo: 8 cont, reorden: 3 cont, llenos: 1 cont, contado: 0,
+                    por_unidad: 1 pz/u, consumo: 20 pz/h, calculado: 0, en_camino: 0 cont,
+                    real: Anaquel { pz: 10 pz, por_llegar: 0 cont, pzc: 10 pz/cont } },
+        Ubicacion { clave: "A-07", parte: "Sensor de presión (nuevo)", pzc: Falta,
+                    maximo: 4 cont, reorden: 1 cont, llenos: 3 cont, contado: 0,
+                    por_unidad: 1 pz/u, consumo: 20 pz/h, calculado: 0, en_camino: 0 cont,
+                    real: Anaquel { pz: 85 pz, por_llegar: 0 cont, pzc: 25 pz/cont } },
+        Ubicacion { clave: "A-08", parte: "Tapa de filtro", pzc: 30 pz/cont,
+                    maximo: 6 cont, reorden: 2 cont, llenos: 4 cont, contado: -1,
+                    por_unidad: 1 pz/u, consumo: 20 pz/h, calculado: 0, en_camino: 2 cont,
+                    real: Anaquel { pz: 100 pz, por_llegar: 2 cont, pzc: 30 pz/cont } },
+    ]
+
+fn mundo_inicial() -> Mundo
+    efectos: ninguno
+=
+    Mundo { hora: 0, ubicaciones: ubicaciones_iniciales(), sel: Ninguna, historial: [],
+            aviso: "Turno nuevo: hora 0" }
+
+# ---------------------------------------------------------------- plan y realidad
+
+# El plan de producción en unidades por hora: cambia en la hora 4.
+fn plan_unidades(hora: Flotante fecha) -> Flotante u/h supuesto
+    efectos: ninguno
+=
+    si hora < CAMBIO_PLAN entonces 20 u/h sino 15 u/h
+
+# Lo que de verdad produce la línea: sigue el plan, salvo un paro en la hora 2.
+fn produccion_real(hora: Flotante fecha) -> Flotante u/h
+    efectos: ninguno
+=
+    si hora == HORA_PARO entonces 10 u/h sino si hora < CAMBIO_PLAN entonces 20 u/h sino 15 u/h
+
+# ---------------------------------------------------------------- cálculo
+
+fn proyeccion(m: Mundo, ub: Ubicacion) -> Proyeccion
+    efectos: ninguno
+=
+    segun ub.pzc
+        Hay(k) ->
+            segun ub.llenos al m.hora
+                Vigente(n) ->
+                    segun ub.consumo al m.hora
+                        Vigente(c) ->
+                            ahora = n - c * (m.hora - ub.contado) / k + ub.en_camino
+                            luego = n - c * (m.hora + UNA_HORA - ub.contado) / k + ub.en_camino
+                            Proy(ahora, luego)
+                        Vencido(_, _) -> ConsumoVencido
+                Vencido(_, _) -> ConteoVencido
+        Falta -> SinPiezas
+
+fn a_pedir(ub: Ubicacion, p: Flotante cont supuesto) -> Flotante cont supuesto
+    efectos: ninguno
+    asegura: resultado >= 1 cont
+=
+    max(1 cont, piso(ub.maximo - max(0 cont, p)))
+
+fn estado(m: Mundo, ub: Ubicacion) -> Estado
+    efectos: ninguno
+=
+    segun proyeccion(m, ub)
+        SinPiezas -> SinDato
+        ConteoVencido -> Recontar
+        ConsumoVencido -> SinConsumo
+        Proy(ahora, luego) ->
+            si luego <= 0 cont
+                Urgente(ahora, a_pedir(ub, ahora))
+            sino si ahora <= ub.reorden
+                Reponer(ahora, a_pedir(ub, ahora))
+            sino
+                EnOrden(ahora)
+
+fn estados(m: Mundo) -> Lista[Estado]
+    efectos: ninguno
+=
+    [estado(m, ub) para ub en m.ubicaciones]
+
+fn pide(e: Estado) -> Bool
+    efectos: ninguno
+=
+    e es Reponer | Urgente
+
+# ---------------------------------------------------------------- eventos
+
+fn foto(m: Mundo) -> Foto
+    efectos: ninguno
+=
+    Foto { hora: m.hora, ubicaciones: m.ubicaciones, aviso: m.aviso }
+
+fn elegida(m: Mundo) -> Lista[Ubicacion]
+    efectos: ninguno
+=
+    segun m.sel
+        Ninguna -> []
+        Elegida(c) -> [ub para ub en m.ubicaciones si ub.clave == c]
+
+# Lo que pasa en el anaquel durante una hora: llega lo que venía en camino y la
+# línea consume lo que de verdad produjo.
+fn consumir(ub: Ubicacion, hora: Flotante fecha) -> Ubicacion
+    efectos: ninguno
+=
+    entra = ub.real.pz + ub.real.por_llegar * ub.real.pzc
+    sale = produccion_real(hora) * ub.por_unidad * UNA_HORA
+    ub con { real: ub.real con { pz: max(0 pz, entra - sale), por_llegar: 0 cont } }
+
+fn avanzar(m: Mundo) -> Mundo
+    efectos: ninguno
+=
+    si m.hora >= HORA_FIN
+        m con { aviso: "El turno terminó en la hora 8: usa Deshacer o Reiniciar" }
+    sino
+        m con {
+            hora: m.hora + 1,
+            ubicaciones: [consumir(ub, m.hora) para ub en m.ubicaciones],
+            historial: [foto(m)] ++ m.historial,
+            aviso: "Avanzó el reloj a la hora " ++ texto(m.hora + 1)
+        }
+
+# El surtidor cuenta los contenedores llenos del anaquel y pregunta al almacén
+# lo que todavía viene en camino.
+fn contar_ub(m: Mundo, ub: Ubicacion) -> Ubicacion
+    efectos: cuenta
+=
+    ub con {
+        llenos: piso(ub.real.pz / ub.real.pzc) como medido,
+        contado: m.hora,
+        en_camino: ub.real.por_llegar
+    }
+
+fn contar(m: Mundo) -> Mundo
+    efectos: cuenta
+=
+    segun elegida(m)
+        [ub, ..._] ->
+            m con {
+                ubicaciones: [si x.clave == ub.clave entonces contar_ub(m, x) sino x para x en m.ubicaciones],
+                historial: [foto(m)] ++ m.historial,
+                aviso: "Contaste " ++ ub.clave
+            }
+        [] -> m con { aviso: "Selecciona una ubicación para contarla" }
+
+# Lo que de verdad cabe para llegar al máximo, visto en el anaquel: con un
+# consumo bien estimado es igual a lo que pide el sistema.
+fn entregados(ub: Ubicacion) -> Flotante cont
+    efectos: ninguno
+=
+    hay = ub.real.pz / ub.real.pzc + ub.real.por_llegar
+    max(1 cont, piso(ub.maximo - max(0 cont, hay)))
+
+fn surtir_ub(m: Mundo, ub: Ubicacion) -> Ubicacion
+    efectos: cuenta
+=
+    nuevas = ub.real.pz + entregados(ub) * ub.real.pzc
+    ub con {
+        real: ub.real con { pz: nuevas },
+        llenos: piso(nuevas / ub.real.pzc) como medido,
+        contado: m.hora,
+        en_camino: ub.real.por_llegar
+    }
+
+fn surtir(m: Mundo) -> Mundo
+    efectos: cuenta
+=
+    segun elegida(m)
+        [ub, ..._] ->
+            si pide(estado(m, ub))
+                m con {
+                    ubicaciones: [si x.clave == ub.clave entonces surtir_ub(m, x) sino x para x en m.ubicaciones],
+                    historial: [foto(m)] ++ m.historial,
+                    aviso: "Surtiste " ++ ub.clave ++ ": llegaron " ++ texto(entregados(ub)) ++ " cont"
+                }
+            sino
+                m con { aviso: ub.clave ++ " no pide surtido ahora" }
+        [] -> m con { aviso: "Selecciona una ubicación para surtirla" }
+
+fn recalcular_ub(m: Mundo, ub: Ubicacion) -> Ubicacion
+    efectos: recalcula
+=
+    ub con { consumo: ub.por_unidad * plan_unidades(m.hora), calculado: m.hora }
+
+fn recalcular(m: Mundo) -> Mundo
+    efectos: recalcula
+=
+    m con {
+        ubicaciones: [recalcular_ub(m, ub) para ub en m.ubicaciones],
+        historial: [foto(m)] ++ m.historial,
+        aviso: "Consumo recalculado con el plan de la hora " ++ texto(m.hora)
+    }
+
+fn deshacer(m: Mundo) -> Mundo
+    efectos: regresa
+=
+    segun m.historial
+        [] -> m con { aviso: "No hay nada que deshacer" }
+        [f, ...resto] ->
+            m con { hora: f.hora como regreso, ubicaciones: f.ubicaciones, historial: resto,
+                    aviso: "Deshecho: de vuelta en la hora " ++ texto(f.hora) }
+
+fn actualizar(m: Mundo, e: Evento) -> Mundo
+    efectos: cuenta, recalcula, regresa
+=
+    segun e
+        Seleccionar(c) -> m con { sel: Elegida(c), aviso: "Seleccionaste " ++ c }
+        Avanzar -> avanzar(m)
+        Contar -> contar(m)
+        Surtir -> surtir(m)
+        Recalcular -> recalcular(m)
+        Deshacer -> deshacer(m)
+        Reiniciar -> mundo_inicial()
+
+# ---------------------------------------------------------------- pantalla
+
+fn nombre_estado(e: Estado) -> Texto
+    efectos: ninguno
+=
+    segun e
+        EnOrden(_) -> "En orden"
+        Reponer(_, _) -> "Reponer"
+        Urgente(_, _) -> "URGENTE"
+        Recontar -> "Recontar"
+        SinConsumo -> "Recalcular consumo"
+        SinDato -> "Sin dato"
+
+fn color_estado(e: Estado) -> Texto
+    efectos: ninguno
+=
+    segun e
+        EnOrden(_) -> VERDE
+        Reponer(_, _) -> AMBAR
+        Urgente(_, _) -> ROJO
+        Recontar -> MORADO
+        SinConsumo -> MORADO
+        SinDato -> PIZARRA
+
+# Los renglones de texto que la tarjeta muestra debajo del estado.
+fn renglones(ub: Ubicacion, e: Estado) -> Lista[Texto]
+    efectos: ninguno
+=
+    segun e
+        EnOrden(p) -> ["Proyectados " ++ texto(redondear(p, 1)) ++ " cont", "No pedir"]
+        Reponer(p, q) -> ["Proyectados " ++ texto(redondear(p, 1)) ++ " cont", "Pedir " ++ texto(q) ++ " cont"]
+        Urgente(p, q) -> ["Proyectados " ++ texto(redondear(p, 1)) ++ " cont", "Pedir " ++ texto(q) ++ " cont"]
+        Recontar -> ["Conteo vencido", "No se pide: recontar"]
+        SinConsumo -> ["Consumo vencido", "No se pide: recalcular"]
+        SinDato -> ["Falta pz por contenedor", "No se calcula pedido"]
+
+fn nivel(e: Estado) -> Lista[Flotante cont supuesto]
+    efectos: ninguno
+=
+    segun e
+        EnOrden(p) -> [p]
+        Reponer(p, _) -> [p]
+        Urgente(p, _) -> [p]
+        Recontar -> []
+        SinConsumo -> []
+        SinDato -> []
+
+fn barra(ub: Ubicacion, e: Estado, x: Flotante, y: Flotante) -> Lista[Figura]
+    efectos: ninguno
+=
+    alto = 140
+    marca = y + alto * (1 - ub.reorden / ub.maximo)
+    relleno = aplanar([
+        [Rect(x, y + alto * (1 - acotar(p / ub.maximo, 0, 1)), 36, alto * acotar(p / ub.maximo, 0, 1), color_estado(e))]
+        para p en nivel(e)
+    ])
+    [Rect(x, y, 36, alto, GRIS_CLARO)] ++ relleno ++
+        [Linea(x - 4, marca, x + 40, marca, 2, TINTA),
+         Etiqueta(x + 44, marca - 6, "reorden " ++ texto(ub.reorden) ++ " cont", 10, 400, GRIS),
+         Etiqueta(x + 44, y - 4, "máx " ++ texto(ub.maximo) ++ " cont", 10, 400, GRIS)]
+
+fn tarjeta(m: Mundo, ub: Ubicacion, k: Flotante) -> Lista[Figura]
+    efectos: ninguno
+=
+    fila = si k < 4 entonces 0 sino 1
+    col = k - 4 * fila
+    x = 20 + col * 218
+    y = 96 + fila * 262
+    e = estado(m, ub)
+    marcada = segun m.sel
+        Ninguna -> falso
+        Elegida(c) -> c == ub.clave
+    borde = si marcada entonces AZUL sino color_estado(e)
+    textos = renglones(ub, e)
+    [
+        Caja(x - 3, y - 3, 214, 254, 10, borde),
+        Caja(x, y, 208, 248, 8, BLANCO),
+        Etiqueta(x + 12, y + 22, ub.clave, 16, 700, TINTA),
+        Etiqueta(x + 12, y + 40, ub.parte, 11, 400, GRIS),
+        Caja(x + 104, y + 8, 96, 22, 6, color_estado(e)),
+        Letrero(x + 152, y + 24, nombre_estado(e), 12, BLANCO),
+    ] ++ barra(ub, e, x + 14, y + 62) ++
+    [Etiqueta(x + 12, y + 222 + t * 16, txt, 12, si t == 0 entonces 400 sino 700, TINTA) para txt, t en textos] ++
+    [Zona(x, y, 208, 248, Seleccionar(ub.clave))]
+
+fn boton(x: Flotante, y: Flotante, ancho: Flotante, txt: Texto, ev: Evento, color: Texto) -> Lista[Figura]
+    efectos: ninguno
+=
+    [Caja(x, y, ancho, 40, 8, color), Letrero(x + ancho / 2, y + 26, txt, 14, BLANCO), Zona(x, y, ancho, 40, ev)]
+
+fn botones(m: Mundo) -> Lista[Figura]
+    efectos: ninguno
+=
+    y = 640
+    boton(20, y, 150, "Avanzar hora", Avanzar, si m.hora >= HORA_FIN entonces GRIS sino AZUL) ++
+    boton(180, y, 120, "Contar", Contar, VERDE) ++
+    boton(310, y, 120, "Surtir", Surtir, AMBAR) ++
+    boton(440, y, 190, "Recalcular consumo", Recalcular, MORADO) ++
+    boton(640, y, 110, "Deshacer", Deshacer, PIZARRA) ++
+    boton(760, y, 110, "Reiniciar", Reiniciar, ROJO)
+
+fn texto_pzc(ub: Ubicacion) -> Texto
+    efectos: ninguno
+=
+    segun ub.pzc
+        Hay(k) -> "Pz por contenedor: " ++ texto(k) ++ " pz/cont (dato de la parte, reportado)"
+        Falta -> "Pz por contenedor: falta (parte nueva); sin él no se calcula"
+
+fn texto_conteo(m: Mundo, ub: Ubicacion) -> Texto
+    efectos: ninguno
+=
+    segun ub.llenos al m.hora
+        Vigente(n) -> "Conteo: " ++ texto(n) ++ " cont a la hora " ++ texto(ub.contado) ++ " (medido, vigente)"
+        Vencido(n, _) -> "Conteo: " ++ texto(n) ++ " cont a la hora " ++ texto(ub.contado) ++ " (medido, VENCIDO: vale 2 h)"
+
+fn texto_consumo(m: Mundo, ub: Ubicacion) -> Texto
+    efectos: ninguno
+=
+    segun ub.consumo al m.hora
+        Vigente(c) -> "Consumo: " ++ texto(c) ++ " pz/h (supuesto, plan de la hora " ++ texto(ub.calculado) ++ ")"
+        Vencido(c, _) -> "Consumo: " ++ texto(c) ++ " pz/h (supuesto, VENCIDO)"
+
+fn texto_resultado(e: Estado) -> Texto
+    efectos: ninguno
+=
+    segun e
+        EnOrden(p) -> "Proyectados " ++ texto(redondear(p, 2)) ++ " cont: en orden (calculado, supuesto)"
+        Reponer(p, q) -> "Proyectados " ++ texto(redondear(p, 2)) ++ " cont: pedir " ++ texto(q) ++ " cont (calculado, supuesto)"
+        Urgente(p, q) -> "Proyectados " ++ texto(redondear(p, 2)) ++ " cont: urgente, pedir " ++ texto(q) ++ " cont (calculado, supuesto)"
+        Recontar -> "Conteo vencido: no se calcula reposición, hay que recontar"
+        SinConsumo -> "Consumo vencido: hay que recalcularlo"
+        SinDato -> "Sin dato de pz por contenedor: no se calcula reposición"
+
+fn detalle(m: Mundo) -> Lista[Figura]
+    efectos: ninguno
+=
+    x = 908
+    y = 96
+    marco = [Caja(x, y, 372, 516, 10, BLANCO), Etiqueta(x + 16, y + 28, "Detalle", 16, 700, TINTA)]
+    segun elegida(m)
+        [] -> marco ++ [Etiqueta(x + 16, y + 56, "Haz clic en una ubicación para ver su detalle", 12, 400, GRIS)]
+        [ub, ..._] ->
+            renglones_detalle = [
+                ub.clave ++ " · " ++ ub.parte,
+                texto_conteo(m, ub),
+                texto_consumo(m, ub),
+                "En camino: " ++ texto(ub.en_camino) ++ " cont (reportado por el almacén)",
+                texto_pzc(ub),
+                "Máximo " ++ texto(ub.maximo) ++ " cont, reorden " ++ texto(ub.reorden) ++ " cont (dato de la ubicación)",
+                texto_resultado(estado(m, ub)),
+            ]
+            marco ++ [Etiqueta(x + 16, y + 60 + t * 26, r, 11, si t == 0 entonces 700 sino 400, TINTA) para r, t en renglones_detalle]
+
+fn cuantos(es: Lista[Estado], nombre: Texto) -> Flotante
+    efectos: ninguno
+=
+    largo([e para e en es si nombre_estado(e) == nombre])
+
+fn encabezado(m: Mundo) -> Lista[Figura]
+    efectos: ninguno
+=
+    es = estados(m)
+    resumen = "Reponer: " ++ texto(cuantos(es, "Reponer")) ++
+              " · Urgentes: " ++ texto(cuantos(es, "URGENTE")) ++
+              " · Recontar: " ++ texto(cuantos(es, "Recontar")) ++
+              " · Sin dato: " ++ texto(cuantos(es, "Sin dato"))
+    [
+        Rect(0, 0, ANCHO, 72, TINTA),
+        Etiqueta(20, 32, "Supermercado de línea · kanban", 20, 700, BLANCO),
+        Etiqueta(20, 56, resumen, 12, 400, GRIS_CLARO),
+        Etiqueta(1060, 42, "Hora " ++ texto(m.hora) ++ " de 8", 22, 700, BLANCO),
+    ]
+
+fn dibujar(m: Mundo) -> Lista[Figura]
+    efectos: ninguno
+=
+    [Rect(0, 0, ANCHO, ALTO, FONDO)] ++
+    encabezado(m) ++
+    aplanar([tarjeta(m, ub, k) para ub, k en m.ubicaciones]) ++
+    detalle(m) ++
+    botones(m) ++
+    [
+        Etiqueta(20, 712, m.aviso, 13, 700, AZUL),
+        Etiqueta(20, 744, "Proyectados = contados − consumo desde el conteo ÷ pz por contenedor + en camino. Se repone en el punto de reorden o abajo.", 11, 400, GRIS),
+        Etiqueta(20, 762, "Un conteo vale 2 h. Urgente: se acaba antes de la siguiente vuelta. Contar y Surtir leen el anaquel; Recalcular usa el plan de ahora.", 11, 400, GRIS),
+    ]
+
+anfitrion
+    modelo: Mundo
+    evento: Evento
+    inicio: mundo_inicial
+    actualizar: actualizar
+    dibujar: dibujar
+    cuenta: Contar, Surtir
+    recalcula: Recalcular
+    regresa: Deshacer, Reiniciar
+
+# ================================================================ propiedades
+# Las referencias se escriben a mano o con un cálculo propio (o_...), no con
+# las funciones que se prueban.
+
+fn correr(m: Mundo, pasos: Lista[Evento]) -> Mundo
+    efectos: ninguno
+=
+    segun pasos
+        [] -> m
+        [e, ...resto] -> correr(actualizar(m, e), resto)
+
+fn o_ub(m: Mundo, c: Texto) -> Lista[Ubicacion]
+    efectos: ninguno
+=
+    [x para x en m.ubicaciones si x.clave == c]
+
+fn o_pasos(m: Mundo, pasos: Lista[Evento]) -> Mundo
+    efectos: ninguno
+=
+    correr(m, pasos)
+
+# El estado escrito otra vez, con la regla de la especificación.
+fn o_estado(m: Mundo, ub: Ubicacion) -> Texto
+    efectos: ninguno
+=
+    segun ub.pzc
+        Falta -> "Sin dato"
+        Hay(k) ->
+            si m.hora - ub.contado > 2 h
+                "Recontar"
+            sino si m.hora - ub.calculado > 8 h
+                "Recalcular consumo"
+            sino
+                n = ub.llenos aunque vencido
+                c = ub.consumo aunque vencido
+                horas = m.hora - ub.contado
+                ahora = n + ub.en_camino - c * horas / k
+                luego = ahora - c * UNA_HORA / k
+                si luego <= 0 cont
+                    "URGENTE"
+                sino si ahora <= ub.reorden
+                    "Reponer"
+                sino
+                    "En orden"
+
+# Lo que se pide, escrito otra vez: el mayor entero q con lo que hay + q <= máximo, al menos 1.
+fn o_pedido(m: Mundo, ub: Ubicacion) -> Lista[Flotante cont vencido]
+    efectos: ninguno
+=
+    segun ub.pzc
+        Falta -> []
+        Hay(k) ->
+            n = ub.llenos aunque vencido
+            c = ub.consumo aunque vencido
+            ahora = n + ub.en_camino - c * (m.hora - ub.contado) / k
+            hay = si ahora < 0 cont entonces 0 cont sino ahora
+            q = piso(ub.maximo - hay)
+            [si q < 1 cont entonces 1 cont sino q]
+
+fn o_proy(e: Estado) -> Lista[Flotante cont supuesto]
+    efectos: ninguno
+=
+    segun e
+        EnOrden(p) -> [p]
+        Reponer(p, _) -> [p]
+        Urgente(p, _) -> [p]
+        Recontar -> []
+        SinConsumo -> []
+        SinDato -> []
+
+fn o_q(e: Estado) -> Lista[Flotante cont supuesto]
+    efectos: ninguno
+=
+    segun e
+        EnOrden(_) -> []
+        Reponer(_, q) -> [q]
+        Urgente(_, q) -> [q]
+        Recontar -> []
+        SinConsumo -> []
+        SinDato -> []
+
+fn o_proy_de(m: Mundo, c: Texto) -> Lista[Flotante cont supuesto]
+    efectos: ninguno
+=
+    aplanar([o_proy(estado(m, x)) para x en o_ub(m, c)])
+
+fn o_pzc(ub: Ubicacion) -> Lista[Flotante pz/cont reportado]
+    efectos: ninguno
+=
+    segun ub.pzc
+        Hay(k) -> [k]
+        Falta -> []
+
+fn o_llenos(m: Mundo) -> Lista[Flotante cont vencido]
+    efectos: ninguno
+=
+    [x.llenos aunque vencido para x en m.ubicaciones]
+
+fn o_consumos(m: Mundo) -> Lista[Flotante pz/h vencido]
+    efectos: ninguno
+=
+    [x.consumo aunque vencido para x en m.ubicaciones]
+
+fn o_hora(n: Flotante) -> Mundo
+    efectos: ninguno
+=
+    correr(mundo_inicial(), [Avanzar para k en rango(n)])
+
+fn o_n(m: Mundo, texto_buscado: Texto) -> Flotante
+    efectos: ninguno
+=
+    largo([t para t en textos_en(dibujar(m)) si t == texto_buscado])
+
+propiedad "proyectados de A-01 a la hora 0, a mano: 3 - 240 x 1 / 500 = 2.52, en orden"
+    m = mundo_inicial()
+    ps = o_proy_de(m, "A-01")
+    (ps == [2.52] o (largo(ps) == 1 y casi_igual(suma(ps), 2.52))) y
+        todas([estado(m, x) es EnOrden para x en o_ub(m, "A-01")])
+
+propiedad "proyectados de A-08 a la hora 0, a mano: 4 - 20 x 1 / 30 + 2 en camino = 5.33"
+    ps = o_proy_de(mundo_inicial(), "A-08")
+    largo(ps) == 1 y abs(suma(ps) - 5.3333) < 0.001
+
+propiedad "proyectados de A-01 a la hora 1, a mano: 3 - 240 x 2 / 500 = 2.04, todavía en orden"
+    m = o_hora(1)
+    ps = o_proy_de(m, "A-01")
+    largo(ps) == 1 y casi_igual(suma(ps), 2.04) y todas([estado(m, x) es EnOrden para x en o_ub(m, "A-01")])
+
+propiedad "proyectados de A-03 a la hora 2, a mano: 2 - 40 x 2 / 40 = 0, y en la 3 su conteo ya venció"
+    ps = o_proy_de(o_hora(2), "A-03")
+    m3 = o_hora(3)
+    largo(ps) == 1 y casi_igual(suma(ps), 0) y todas([estado(m3, x) es Recontar para x en o_ub(m3, "A-03")])
+
+propiedad "pedidos a la hora 0, a mano: A-03 pide 6 - 2 = 4, A-05 pide 6 - 1 = 5, A-06 pide 8 - 1 = 7"
+    m = mundo_inicial()
+    a3 = aplanar([o_q(estado(m, x)) para x en o_ub(m, "A-03")])
+    a5 = aplanar([o_q(estado(m, x)) para x en o_ub(m, "A-05")])
+    a6 = aplanar([o_q(estado(m, x)) para x en o_ub(m, "A-06")])
+    a3 == [4] y a5 == [5] y a6 == [7]
+
+propiedad "urgente a mano: A-06 tiene 1 cont y gasta 2 por hora, se acaba antes de la vuelta"
+    m = mundo_inicial()
+    todas([estado(m, x) es Urgente para x en o_ub(m, "A-06")]) y
+        todas([estado(m, x) es Reponer para x en o_ub(m, "A-05")])
+
+propiedad "se pide justo lo que falta para el máximo, redondeado hacia abajo y nunca menos de 1"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todas([o_q(estado(m, x)) == o_pedido(m, x) para x en m.ubicaciones si pide(estado(m, x))])
+
+propiedad "lo pedido cabe: lo proyectado más lo pedido no pasa del máximo, y uno más sí pasaría"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todas(aplanar([
+            [q >= 1 cont y q == piso(q) y (q == 1 cont o max(0 cont, p) + q <= x.maximo) y max(0 cont, p) + q + 1 cont > x.maximo
+             para p, q en o_proy(estado(m, x)), o_q(estado(m, x))]
+            para x en m.ubicaciones]))
+
+propiedad "un conteo de hace más de 2 horas no se usa para pedir: la ubicación pide recontar"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todas([estado(m, x) es Recontar | SinDato y o_q(estado(m, x)) == []
+               para x en m.ubicaciones si m.hora - x.contado > 2])
+
+propiedad "A-04, contada en la hora -2, vence en la hora 1 y pide recontar sin pedir"
+    m0 = mundo_inicial()
+    m1 = o_hora(1)
+    todas([estado(m0, x) es EnOrden para x en o_ub(m0, "A-04")]) y
+        todas([estado(m1, x) es Recontar para x en o_ub(m1, "A-04")]) y
+        o_n(m1, "No se pide: recontar") == 1
+
+propiedad "una parte sin dato de pz por contenedor no tiene reposición y la pantalla lo dice"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        sin_dato = [x para x en m.ubicaciones si x.pzc es Falta]
+        todas([estado(m, x) es SinDato y o_q(estado(m, x)) == [] para x en sin_dato]) y
+            o_n(m, "Falta pz por contenedor") == largo(sin_dato) y
+            o_n(m, "Sin dato") == largo(sin_dato)
+
+propiedad "en los datos iniciales hay una parte nueva sin dato de pz por contenedor: A-07"
+    m = mundo_inicial()
+    [x.clave para x en m.ubicaciones si x.pzc es Falta] == ["A-07"]
+
+propiedad "el reloj solo avanza, salvo con Deshacer o Reiniciar"
+    para todo r: Recorrido, e: Evento
+        m = correr(mundo_inicial(), r)
+        d = actualizar(m, e)
+        e es Deshacer | Reiniciar o d.hora >= m.hora
+
+propiedad "Avanzar hora suma una hora hasta la 8 y ahí se detiene"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        d = actualizar(m, Avanzar)
+        (m.hora < 8 y d.hora == m.hora + 1) o (m.hora >= 8 y d.hora == m.hora)
+
+propiedad "la hora siempre está entre 0 y 8"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        m.hora >= 0 y m.hora <= 8
+
+propiedad "solo Contar y Surtir renuevan un conteo"
+    para todo r: Recorrido, e: Evento
+        m = correr(mundo_inicial(), r)
+        d = actualizar(m, e)
+        e es Contar | Surtir | Deshacer | Reiniciar o
+            ([x.contado para x en d.ubicaciones] == [x.contado para x en m.ubicaciones] y o_llenos(d) == o_llenos(m))
+
+propiedad "Contar y Surtir solo renuevan el conteo de la ubicación seleccionada"
+    para todo r: Recorrido, contar: Bool
+        m = correr(mundo_inicial(), r)
+        d = actualizar(m, si contar entonces Contar sino Surtir)
+        cambiadas = [a.clave para a, b en m.ubicaciones, d.ubicaciones si a.contado != b.contado o a.llenos aunque vencido != b.llenos aunque vencido]
+        todas([m.sel == Elegida(c) para c en cambiadas]) y largo(cambiadas) <= 1
+
+propiedad "solo Recalcular renueva el consumo"
+    para todo r: Recorrido, e: Evento
+        m = correr(mundo_inicial(), r)
+        d = actualizar(m, e)
+        e es Recalcular | Deshacer | Reiniciar o
+            ([x.calculado para x en d.ubicaciones] == [x.calculado para x en m.ubicaciones] y o_consumos(d) == o_consumos(m))
+
+propiedad "Recalcular no toca los conteos ni lo que viene en camino"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        d = actualizar(m, Recalcular)
+        o_llenos(d) == o_llenos(m) y [x.contado para x en d.ubicaciones] == [x.contado para x en m.ubicaciones] y
+            [x.en_camino para x en d.ubicaciones] == [x.en_camino para x en m.ubicaciones]
+
+propiedad "Recalcular en la hora 4 usa el plan nuevo: A-01 consume 12 x 15 = 180 pz/h"
+    d = actualizar(o_hora(4), Recalcular)
+    [x.consumo aunque vencido para x en o_ub(d, "A-01")] == [180 pz/h] y [x.calculado para x en o_ub(d, "A-01")] == [4]
+
+propiedad "ningún evento inventa ni borra el dato de pz por contenedor"
+    para todo r: Recorrido, e: Evento
+        m = correr(mundo_inicial(), r)
+        d = actualizar(m, e)
+        [x.pzc es Falta para x en d.ubicaciones] == [x.pzc es Falta para x en m.ubicaciones] y
+            [o_pzc(x) para x en d.ubicaciones] == [o_pzc(x) para x en m.ubicaciones]
+
+propiedad "la pantalla dice en cada tarjeta el estado que se calcula a mano"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todas([nombre_estado(estado(m, x)) == o_estado(m, x) para x en m.ubicaciones]) y
+            todas([o_n(m, nombre) == largo([x para x en m.ubicaciones si o_estado(m, x) == nombre])
+                   para nombre en ["En orden", "Reponer", "URGENTE", "Recontar", "Sin dato"]])
+
+propiedad "la pantalla pide en cada tarjeta lo que se calcula a mano"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todas(aplanar([[o_n(m, "Pedir " ++ texto(q) ++ " cont") >= 1 para q en o_pedido(m, x)]
+                       para x en m.ubicaciones si o_estado(m, x) == "Reponer" o o_estado(m, x) == "URGENTE"])) y
+            largo([t para t en textos_en(dibujar(m)) si empieza_con(t, "Pedir ")]) ==
+                largo([x para x en m.ubicaciones si o_estado(m, x) == "Reponer" o o_estado(m, x) == "URGENTE"])
+
+propiedad "el encabezado muestra la hora y cuenta bien cuántas reponer, urgentes, recontar y sin dato"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        cuenta_de = [largo([x para x en m.ubicaciones si o_estado(m, x) == nombre])
+                     para nombre en ["Reponer", "URGENTE", "Recontar", "Sin dato"]]
+        esperado = segun cuenta_de
+            [a, b, c, d] -> "Reponer: " ++ texto(a) ++ " · Urgentes: " ++ texto(b) ++ " · Recontar: " ++ texto(c) ++ " · Sin dato: " ++ texto(d)
+            otro -> "imposible"
+        o_n(m, esperado) == 1 y o_n(m, "Hora " ++ texto(m.hora) ++ " de 8") == 1
+
+propiedad "el encabezado de la hora 0, a mano: 2 por reponer, 1 urgente, 0 recontar, 1 sin dato"
+    o_n(mundo_inicial(), "Reponer: 2 · Urgentes: 1 · Recontar: 0 · Sin dato: 1") == 1
+
+propiedad "todo lo que se puede hacer está en la pantalla"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        zs = zonas_en(dibujar(m))
+        todas([largo([z para z en zs si z == ev]) >= 1
+               para ev en [Avanzar, Contar, Surtir, Recalcular, Deshacer, Reiniciar]]) y
+            todas([largo([z para z en zs si z == Seleccionar(x.clave)]) == 1 para x en m.ubicaciones])
+
+propiedad "Contar guarda los contenedores llenos que hay en el anaquel, medidos ahora"
+    para todo r: Recorrido, c: Texto
+        m = correr(mundo_inicial(), [Seleccionar(c)] ++ r)
+        d = actualizar(m, Contar)
+        todas([x.contado == d.hora y x.llenos aunque vencido <= x.real.pz / x.real.pzc y
+               x.real.pz / x.real.pzc < x.llenos aunque vencido + 1 cont y x.en_camino == x.real.por_llegar
+               para x en d.ubicaciones si m.sel == Elegida(x.clave)])
+
+propiedad "con el consumo bien estimado, contar da lo proyectado redondeado hacia abajo (hora 1: A-01 da 2, A-08 da 4)"
+    m = o_hora(1)
+    a = actualizar(actualizar(m, Seleccionar("A-01")), Contar)
+    b = actualizar(actualizar(m, Seleccionar("A-08")), Contar)
+    o_proy_de(a, "A-01") == [2] y o_proy_de(b, "A-08") == [4] y
+        [x.en_camino para x en o_ub(b, "A-08")] == [0]
+
+propiedad "con el consumo bien estimado, Surtir lleva lo que pide (hora 0: A-03 +4, A-05 +5, A-06 +7)"
+    m = mundo_inicial()
+    a = actualizar(actualizar(m, Seleccionar("A-03")), Surtir)
+    b = actualizar(actualizar(m, Seleccionar("A-05")), Surtir)
+    c = actualizar(actualizar(m, Seleccionar("A-06")), Surtir)
+    o_proy_de(a, "A-03") == [6] y o_proy_de(b, "A-05") == [6] y o_proy_de(c, "A-06") == [8] y
+        [x.contado para x en o_ub(a, "A-03")] == [0]
+
+propiedad "Surtir no toca una ubicación que no pide"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        d = actualizar(m, Surtir)
+        alguna([pide(estado(m, x)) y m.sel == Elegida(x.clave) para x en m.ubicaciones]) o
+            (d.ubicaciones == m.ubicaciones y d.hora == m.hora)
+
+propiedad "después de Contar, la ubicación ya no pide recontar"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        d = actualizar(m, Contar)
+        todas([no (estado(d, x) es Recontar) para x en d.ubicaciones si m.sel == Elegida(x.clave)])
+
+propiedad "Deshacer regresa al mundo de antes de cualquier evento que guardó una foto"
+    para todo r: Recorrido, e: Evento
+        m = correr(mundo_inicial(), r)
+        d = actualizar(m, e)
+        de = actualizar(d, Deshacer)
+        e es Deshacer | Reiniciar o largo(d.historial) != largo(m.historial) + 1 o
+            (de.hora == m.hora y de.ubicaciones == m.ubicaciones y de.historial == m.historial)
+
+propiedad "Reiniciar vuelve al inicio del turno"
+    para todo r: Recorrido
+        actualizar(correr(mundo_inicial(), r), Reiniciar) == mundo_inicial()
+
+propiedad "Seleccionar no cambia los datos ni la hora"
+    para todo r: Recorrido, c: Texto
+        m = correr(mundo_inicial(), r)
+        d = actualizar(m, Seleccionar(c))
+        d.ubicaciones == m.ubicaciones y d.hora == m.hora y d.historial == m.historial
+
+propiedad "el anaquel nunca queda en negativo"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todas([x.real.pz >= 0 pz y x.real.por_llegar >= 0 cont para x en m.ubicaciones])
+
+propiedad "los datos de las ubicaciones tienen sentido: reorden abajo del máximo y pz por contenedor mayor que 0"
+    m = mundo_inicial()
+    largo(m.ubicaciones) == 8 y
+        todas([x.reorden < x.maximo - 1 cont y x.real.pzc > 0 pz/cont para x en m.ubicaciones]) y
+        todas(aplanar([[k > 0 pz/cont y k == x.real.pzc para k en o_pzc(x)] para x en m.ubicaciones]))
+
+propiedad "el detalle dice de dónde viene cada número"
+    m = actualizar(mundo_inicial(), Seleccionar("A-01"))
+    o_n(m, "Conteo: 3 cont a la hora -1 (medido, vigente)") == 1 y
+        o_n(m, "Consumo: 240 pz/h (supuesto, plan de la hora 0)") == 1 y
+        o_n(m, "En camino: 0 cont (reportado por el almacén)") == 1 y
+        o_n(m, "Pz por contenedor: 500 pz/cont (dato de la parte, reportado)") == 1
+
+propiedad "el detalle de la parte nueva dice que falta el dato"
+    m = actualizar(mundo_inicial(), Seleccionar("A-07"))
+    o_n(m, "Pz por contenedor: falta (parte nueva); sin él no se calcula") == 1 y
+        o_n(m, "Sin dato de pz por contenedor: no se calcula reposición") == 1
+
+# Lo proyectado, escrito otra vez, para revisar el número de la tarjeta.
+fn o_ahora(m: Mundo, ub: Ubicacion) -> Lista[Flotante cont vencido]
+    efectos: ninguno
+=
+    segun ub.pzc
+        Falta -> []
+        Hay(k) ->
+            n = ub.llenos aunque vencido
+            c = ub.consumo aunque vencido
+            [n + ub.en_camino - c * (m.hora - ub.contado) / k]
+
+propiedad "la tarjeta muestra los proyectados que se calculan a mano, con un decimal"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todas(aplanar([[o_n(m, "Proyectados " ++ texto(redondear(p, 1)) ++ " cont") >= 1 para p en o_ahora(m, x)]
+                       para x en m.ubicaciones si o_estado(m, x) == "En orden" o o_estado(m, x) == "Reponer" o o_estado(m, x) == "URGENTE"]))
+
+propiedad "Surtir nunca deja la ubicación arriba de su máximo, ni en el anaquel ni en el sistema"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        d = actualizar(m, Surtir)
+        todas([x.real.pz / x.real.pzc + x.real.por_llegar <= x.maximo y
+               x.llenos aunque vencido + x.en_camino <= x.maximo
+               para x, y en d.ubicaciones, m.ubicaciones si x.contado != y.contado])
+
+propiedad "cada estado se pinta con su color: en orden verde, reponer ámbar, urgente rojo, recontar y consumo morado, sin dato pizarra"
+    [color_estado(e) para e en [EnOrden(3 cont), Reponer(1 cont, 5 cont), Urgente(0 cont, 6 cont), Recontar, SinConsumo, SinDato]] ==
+        ["#3f7d4e", "#c98a1b", "#b23a30", "#6a4c93", "#6a4c93", "#55606b"]
+
+# El renglón de resultado del detalle, escrito otra vez.
+fn o_resultado(nombre: Texto, p: Flotante cont vencido, q: Flotante cont vencido) -> Texto
+    efectos: ninguno
+=
+    lleva = "Proyectados " ++ texto(redondear(p, 2)) ++ " cont: "
+    si nombre == "URGENTE"
+        lleva ++ "urgente, pedir " ++ texto(q) ++ " cont (calculado, supuesto)"
+    sino si nombre == "Reponer"
+        lleva ++ "pedir " ++ texto(q) ++ " cont (calculado, supuesto)"
+    sino
+        lleva ++ "en orden (calculado, supuesto)"
+
+# El detalle de una ubicación, escrito otra vez renglón por renglón.
+fn o_detalle(m: Mundo, x: Ubicacion) -> Lista[Texto]
+    efectos: ninguno
+=
+    n = x.llenos aunque vencido
+    vencido = m.hora - x.contado > 2
+    cola = si vencido entonces " (medido, VENCIDO: vale 2 h)" sino " (medido, vigente)"
+    conteo = "Conteo: " ++ texto(n) ++ " cont a la hora " ++ texto(x.contado) ++ cola
+    nombre = o_estado(m, x)
+    calcula = nombre == "URGENTE" o nombre == "Reponer" o nombre == "En orden"
+    [conteo] ++ [o_resultado(nombre, p, q) para p, q en o_ahora(m, x), o_pedido(m, x) si calcula]
+
+propiedad "el detalle de cada ubicación dice el mismo conteo, su hora, si venció, y lo mismo que la tarjeta"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todas(aplanar([
+            [o_n(actualizar(m, Seleccionar(x.clave)), t) == 1 para t en o_detalle(m, x)]
+            para x en m.ubicaciones si x.pzc es Hay]))
+
+propiedad "Recalcular usa el plan de la hora de ahora, en cualquier hora: A-01 consume 12 pz/u x 20 u/h hasta la hora 3 y x 15 desde la 4"
+    [aplanar([[x.consumo aunque vencido para x en o_ub(actualizar(o_hora(h), Recalcular), "A-01")]]) para h en rango(9)] ==
+        [[240 pz/h], [240 pz/h], [240 pz/h], [240 pz/h], [180 pz/h], [180 pz/h], [180 pz/h], [180 pz/h], [180 pz/h]]
+
+propiedad "solo Contar y Surtir cambian lo que viene en camino"
+    para todo r: Recorrido, e: Evento
+        m = correr(mundo_inicial(), r)
+        d = actualizar(m, e)
+        e es Contar | Surtir | Deshacer | Reiniciar o
+            [x.en_camino para x en d.ubicaciones] == [x.en_camino para x en m.ubicaciones]
+
+propiedad "la barra llena lo proyectado, no lo que se pide"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todas(aplanar([
+            [largo(nivel(estado(m, x))) == 1 y abs(suma(nivel(estado(m, x))) - p) < 0.001 cont para p en o_ahora(m, x)]
+            para x en m.ubicaciones si o_estado(m, x) == "En orden" o o_estado(m, x) == "Reponer" o o_estado(m, x) == "URGENTE"]))
+
+# La altura de las líneas de una figura.
+fn o_lineas(fs: Lista[Figura]) -> Lista[Flotante]
+    efectos: ninguno
+=
+    aplanar([o_linea(f) para f en fs])
+
+fn o_linea(f: Figura) -> Lista[Flotante]
+    efectos: ninguno
+=
+    segun f
+        Linea(a, b, c, d, _, _) -> si b == d entonces [b] sino [b, d, -1000]
+        Rect(_, _, _, _, _) -> []
+        Circulo(_, _, _, _) -> []
+        Letrero(_, _, _, _, _) -> []
+        Etiqueta(_, _, _, _, _, _) -> []
+        Caja(_, _, _, _, _, _) -> []
+        Zona(_, _, _, _, _) -> []
+
+propiedad "la línea de reorden está a la altura del punto de reorden, medida desde abajo"
+    m = mundo_inicial()
+    todas(aplanar([
+        [abs(y - (140 - 140 * x.reorden / x.maximo)) < 0.001 para y en o_lineas(barra(x, estado(m, x), 0, 0))]
+        para x en m.ubicaciones])) y
+        todas([largo(o_lineas(barra(x, estado(m, x), 0, 0))) == 1 para x en m.ubicaciones])
+
+propiedad "el aviso de Surtir dice los contenedores que de verdad llegaron al anaquel"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        d = actualizar(m, Surtir)
+        todas([d.aviso == "Surtiste " ++ y.clave ++ ": llegaron " ++ texto((x.real.pz - y.real.pz) / x.real.pzc) ++ " cont"
+               para x, y en d.ubicaciones, m.ubicaciones si x.real.pz != y.real.pz])
+
+propiedad "una ubicación casi llena pide 1, nunca 0: a mano con el máximo de cada una"
+    todas([a_pedir(x, x.maximo - 0.5 cont) == 1 cont y a_pedir(x, x.maximo) == 1 cont para x en mundo_inicial().ubicaciones])
+
+propiedad "Surtir deja el conteo con la hora de ahora: lo surtido cuenta como conteo nuevo"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        d = actualizar(m, Surtir)
+        todas([x.contado == d.hora para x, y en d.ubicaciones, m.ubicaciones si x.real.pz != y.real.pz])
+
+propiedad "el anaquel de A-01 sigue la producción real hora por hora, a mano: hora 2 = 1260 - 240 - 240 = 780, hora 3 = 780 - 12 x 10 = 660"
+    [x.real.pz para x en o_ub(o_hora(2), "A-01")] == [780 pz] y [x.real.pz para x en o_ub(o_hora(3), "A-01")] == [660 pz]

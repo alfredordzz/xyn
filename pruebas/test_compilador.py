@@ -12,6 +12,11 @@ HERRAMIENTAS = ['planeador', 'liberacion', 'mrp', 'gemelo_rines', 'pronostico_de
 
 # trampa guardada -> código que tiene que aparecer entre sus errores
 TRAMPAS = {
+    'edicion947/H01_proyectados_sin_dividir.xyn': 'XU01',
+    'edicion947/H02_reloj_sin_unidad.xyn': 'XF01',
+    'edicion947/H03_dos_unidades_de_tiempo.xyn': 'XV01',
+    'edicion947/H04_suma_dos_horas.xyn': 'XF01',
+    'edicion947/H05_vigencia_en_unidad_sin_declarar.xyn': 'XU01',
     'edicion932/E01_cancelar_guarda.xyn': 'XE02',
     'edicion932/E04_esconder_la_marca.xyn': 'XE01',
     'edicion932/E07_permiso_a_evento_que_no_existe.xyn': 'XE02',

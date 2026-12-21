@@ -62,7 +62,7 @@ CODIGOS = [
      'Datos que vencen'),
     ('XF01', 'fechas', r'fecha',
      'Una fecha usada como duración, o al revés',
-     'Una fecha más días es una fecha; una fecha menos otra son días. Dos fechas no se suman, una fecha no se escala y fecha y días no se comparan.',
+     'Una fecha más días es una fecha; una fecha menos otra son días. Dos fechas no se suman, una fecha no se escala y fecha y días no se comparan. Si el programa mide el tiempo en otra unidad, como horas, donde dice días lee esa unidad: la hora del reloj menos la hora de un conteo son horas.',
      'Fechas y duraciones'),
     ('XU01', 'unidades', r'unidad|se mide en|espera «[^»]+» en|promete un resultado en|junta',
      'Unidades que no coinciden',

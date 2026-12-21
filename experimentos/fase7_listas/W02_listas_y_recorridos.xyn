@@ -1,0 +1,179 @@
+# numeros: flotante
+
+# Prueba de la edición 9.54: listas y recorridos en WebAssembly.
+# Cada función se llama en el intérprete y en WebAssembly con argumentos al azar,
+# y los resultados tienen que ser iguales bit a bit, elemento por elemento.
+# Todos los datos son inventados.
+
+tipo Lote = { pz: Flotante, listo: Bool }
+
+tipo Paso =
+    | Entra(Flotante)
+    | Sale(Flotante)
+    | Cuenta
+
+tipo Linea = { nombre_n: Flotante, lotes: Lista[Lote] }
+
+constante VACIA: Lista[Flotante] = []
+constante TRES: Lista[Flotante] = [1, 2, 3]
+
+fn total(l: Lista[Flotante]) -> Flotante
+    efectos: ninguno
+=
+    suma(l)
+
+fn cuantos(l: Lista[Lote]) -> Flotante
+    efectos: ninguno
+=
+    largo(l)
+
+fn dobles(l: Lista[Flotante]) -> Lista[Flotante]
+    efectos: ninguno
+=
+    [x * 2 para x en l]
+
+fn positivos(l: Lista[Flotante]) -> Lista[Flotante]
+    efectos: ninguno
+=
+    [x para x en l si x > 0]
+
+fn con_posicion(l: Lista[Flotante]) -> Lista[Flotante]
+    efectos: ninguno
+=
+    [x * i para x, i en l si i != 1]
+
+fn piezas_listas(l: Lista[Lote]) -> Flotante
+    efectos: ninguno
+=
+    suma([lt.pz para lt en l si lt.listo])
+
+fn entradas(pasos: Lista[Paso]) -> Lista[Flotante]
+    efectos: ninguno
+=
+    [q para Entra(q) en pasos]
+
+fn existencias(inicio: Flotante, pasos: Lista[Paso]) -> Lista[Flotante]
+    efectos: ninguno
+=
+    [s = inicio, mover(s, p) para p en pasos]
+
+fn mover(s: Flotante, p: Paso) -> Flotante
+    efectos: ninguno
+=
+    segun p
+        Entra(q) -> s + q
+        Sale(q) -> max(0, s - q)
+        Cuenta -> s
+
+fn diferencias(a: Lista[Flotante], b: Lista[Flotante]) -> Lista[Flotante]
+    efectos: ninguno
+=
+    [x - y para x, y en a, b]
+
+fn cabeza(l: Lista[Flotante]) -> Flotante
+    efectos: ninguno
+=
+    segun l
+        [] -> -1
+        [x] -> x
+        [x, ...resto] -> x + largo(resto)
+
+fn suma_rec(l: Lista[Flotante]) -> Flotante
+    efectos: ninguno
+=
+    segun l
+        [] -> 0
+        [x, ...resto] -> x + suma_rec(resto)
+
+fn segundo_par(l: Lista[Lote]) -> Bool
+    efectos: ninguno
+=
+    segun l
+        [_, b, ...resto] -> b.listo
+        [] -> falso
+        [_] -> falso
+
+fn misma_lista(a: Lista[Flotante], b: Lista[Flotante]) -> Bool
+    efectos: ninguno
+=
+    a == b
+
+fn mismos_lotes(a: Lista[Lote], b: Lista[Lote]) -> Bool
+    efectos: ninguno
+=
+    a != b
+
+fn misma_linea(a: Linea, b: Linea) -> Bool
+    efectos: ninguno
+=
+    a == b
+
+fn juntar_listas(a: Lista[Flotante], b: Lista[Flotante]) -> Lista[Flotante]
+    efectos: ninguno
+=
+    a ++ b ++ TRES
+
+fn aplanada(ll: Lista[Lista[Flotante]]) -> Lista[Flotante]
+    efectos: ninguno
+=
+    aplanar(ll)
+
+fn hasta(n: Flotante) -> Lista[Flotante]
+    efectos: ninguno
+=
+    rango(n)
+
+fn los_primeros(l: Lista[Flotante], n: Flotante) -> Lista[Flotante]
+    efectos: ninguno
+=
+    primeros(l, n)
+
+fn los_ultimos(l: Lista[Flotante], n: Flotante) -> Lista[Flotante]
+    efectos: ninguno
+=
+    ultimos(l, n)
+
+fn el_menor(l: Lista[Flotante], d: Flotante) -> Flotante
+    efectos: ninguno
+=
+    menor_de(l, d)
+
+fn el_mayor(l: Lista[Flotante], d: Flotante) -> Flotante
+    efectos: ninguno
+=
+    mayor_de(l, d)
+
+fn menor_de_dos(a: Flotante, b: Flotante) -> Flotante
+    efectos: ninguno
+=
+    min(a, b) + acotar(a, b, 10) * 0
+
+fn todos_listos(l: Lista[Lote]) -> Bool
+    efectos: ninguno
+=
+    todas([lt.listo para lt en l])
+
+fn alguno_listo(l: Lista[Lote]) -> Bool
+    efectos: ninguno
+=
+    alguna([lt.listo para lt en l])
+
+fn agregar_lote(ln: Linea, lt: Lote) -> Linea
+    efectos: ninguno
+=
+    ln con { lotes: ln.lotes ++ [lt] }
+
+fn vacia_o_no(b: Bool) -> Lista[Flotante]
+    efectos: ninguno
+=
+    si b entonces [] sino VACIA ++ [1]
+
+fn parejas(a: Lista[Flotante], b: Lista[Flotante]) -> Lista[Flotante]
+    efectos: ninguno
+=
+    [x * 10 + y para x en a para y en b si x != y]
+
+fn tabla(n: Flotante) -> Lista[Lista[Flotante]]
+    efectos: ninguno
+=
+    [[i * j para j en rango(3)] para i en rango(n)]

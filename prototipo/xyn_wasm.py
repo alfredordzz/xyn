@@ -20,7 +20,17 @@ Edición 9.53, registros y casos, en memoria lineal:
 - `segun` y `es` casan formas anidadas, nombres, `_`, números y sí o no escritos, y alternativas.
 - Las constantes de registro o de caso se construyen al cargar el módulo (`start`).
 
-Una función que usa algo más (textos, listas, resultados) no se traduce todavía: `traducir` dice
+Edición 9.54, listas y recorridos:
+- Una lista es la dirección de un bloque: su largo en los primeros 8 bytes y después un elemento
+  cada 8 bytes. Como todos los espacios miden lo mismo, copiar, cortar, unir y aplanar no dependen
+  del tipo de los elementos.
+- Recorridos (`[f(x) para x en l si c]`, con posición, con patrón, en pares) y acumulados.
+- `largo`, `suma` (de izquierda a derecha, como JavaScript), `rango`, `primeros`, `ultimos`,
+  `aplanar`, `todas`, `alguna`, `menor_de`, `mayor_de` y `++`, con el significado de JavaScript
+  en sus bordes (NaN, infinitos, fracciones, -0).
+- `segun` casa listas por su forma: `[]`, `[a, b]`, `[x, ...resto]`.
+
+Una función que usa algo más (textos, resultados) no se traduce todavía: `traducir` dice
 cuáles quedaron fuera y por qué. Un contrato roto detiene el módulo (`unreachable`), como el error
 que lanza el intérprete.
 """
@@ -102,7 +112,9 @@ class WASM:
     # ------------------------------------------------------------------ tipos
     @staticmethod
     def _base(t, ok):
-        return t in (FL, BO) or (len(t) == 1 and t[0] in ok)
+        if t in (FL, BO) or (len(t) == 1 and t[0] in ok):
+            return True
+        return len(t) == 2 and t[0] == 'Lista' and isinstance(t[1], tuple) and WASM._base(t[1], ok)
 
     def valido(self, t):
         if self._base(t, self.compuestos):
@@ -111,7 +123,38 @@ class WASM:
 
     @staticmethod
     def wt(t):
+        if t is None:
+            raise NoSoportado('una lista vacía de la que no se sabe el tipo')
         return 'f64' if t == FL else 'i32'
+
+    @staticmethod
+    def hueco(t):
+        # [] no dice de qué es la lista: su tipo lleva None hasta que otra rama lo diga
+        return t is None or (t[0] == 'Lista' and WASM.hueco(t[1]))
+
+    @staticmethod
+    def mangle(t):
+        if t == FL:
+            return 'F'
+        if t == BO:
+            return 'B'
+        if t[0] == 'Lista':
+            return 'L_' + WASM.mangle(t[1])
+        return t[0]
+
+    def elem(self, t):
+        if t is None or t[0] != 'Lista':
+            raise NoSoportado('un recorrido sobre algo que no es una lista')
+        if t[1] is None:
+            raise NoSoportado('una lista vacía de la que no se sabe el tipo')
+        return t[1]
+
+    def mejor(self, tipos):
+        # de varias ramas, el primer tipo completo
+        for t in tipos:
+            if not self.hueco(t):
+                return t
+        return tipos[0]
 
     def campo(self, t, nombre):
         if len(t) != 1 or t[0] not in self.regs:
@@ -147,13 +190,53 @@ class WASM:
                 return FL
             if x[1] in ('==', '!=', '<', '<=', '>', '>=', 'y', 'o'):
                 return BO
+            if x[1] == '++':
+                t = self.mejor([self.tipo(x[2], env), self.tipo(x[3], env)])
+                if t[0] != 'Lista':
+                    raise NoSoportado('«++» entre textos todavía no se traduce')
+                return t
             raise NoSoportado(f'«{x[1]}» todavía no se traduce')
+        if k == 'lista':
+            if not x[1]:
+                return ('Lista', None)
+            return ('Lista', self.mejor([self.tipo(y, env) for y in x[1]]))
+        if k == 'comp':
+            if len(x) > 7:
+                raise NoSoportado('un recorrido ordenado todavía no se traduce')
+            env2 = dict(env)
+            env2[x[2]] = self.elem(self.tipo(x[3], env))
+            if len(x) > 6 and x[6] is not None:
+                env2[x[6]] = FL
+            return ('Lista', self.tipo(x[1], env2))
+        if k == 'pcomp':
+            te = self.elem(self.tipo(x[3], env))
+            env2 = dict(env)
+            env2.update({n: t for n, t, _ in self.patron(x[2], te, '')[1]})
+            return ('Lista', self.tipo(x[1], env2))
+        if k == 'par':
+            env2 = dict(env)
+            env2[x[2]] = self.elem(self.tipo(x[3], env))
+            env2[x[4]] = self.elem(self.tipo(x[5], env))
+            return ('Lista', self.tipo(x[1], env2))
+        if k == 'acum':
+            return ('Lista', self.tipo(x[2], env))
         if k == 'llamada':
             n = x[1]
             if n in ('raiz', 'abs', 'min', 'max', 'acotar', 'piso', 'techo', 'redondear'):
                 return FL
             if n == 'casi_igual':
                 return BO
+            if n in ('largo', 'suma') or (n in ('menor_de', 'mayor_de') and n not in self.fns):
+                return FL
+            if n in ('todas', 'alguna') and n not in self.fns:
+                return BO
+            if n == 'rango':
+                return ('Lista', FL)
+            if n == 'ultimos' or (n == 'primeros' and n not in self.fns):
+                return self.tipo(x[2][0], env)
+            if n == 'aplanar':
+                t = self.tipo(x[2][0], env)
+                return t[1] if t[1] is not None else ('Lista', None)
             if n in self.ctor_de:
                 if len(self.ctor_de[n][2]) != len(x[2]):
                     raise NoSoportado(f'«{n}» con otro número de datos')
@@ -164,7 +247,8 @@ class WASM:
         if k == 'si':
             if x[3] is None:
                 raise NoSoportado('un «si» sin «si no»')
-            return self.tipo(x[2], env)
+            t = self.tipo(x[2], env)
+            return self.mejor([t, self.tipo(x[3], env)]) if self.hueco(t) else t
         if k == 'bloque':
             env = dict(env)
             for s in x[1]:
@@ -175,10 +259,14 @@ class WASM:
             return self.tipo(x[1][-1], env)
         if k == 'segun':
             ts = self.tipo(x[1], env)
-            pat, cuerpo = x[2][0]
-            env2 = dict(env)
-            env2.update({n: t for n, t, _ in self.patron(pat, ts, '')[1]})
-            return self.tipo(cuerpo, env2)
+            tipos = []
+            for pat, cuerpo in x[2]:
+                env2 = dict(env)
+                env2.update({n: t for n, t, _ in self.patron(pat, ts, '')[1]})
+                tipos.append(self.tipo(cuerpo, env2))
+                if not self.hueco(tipos[-1]):
+                    break
+            return self.mejor(tipos)
         if k == 'rec':
             if x[1] not in self.regs:
                 raise NoSoportado(f'«{x[1]}» no es un registro')
@@ -230,6 +318,20 @@ class WASM:
             if t == FL:
                 return f'(f64.eq {camino} (f64.const {_f64(v)}))', []
             return f'(i32.eq {camino} (i32.const {int(v)}))', []
+        if k == 'plista':
+            te = self.elem(t) if pat[1] or pat[2] is not None else None
+            subs, resto = pat[1], pat[2]
+            cmp = 'i32.eq' if resto is None else 'i32.ge_u'
+            pruebas = [f'({cmp} (i32.load {camino}) (i32.const {len(subs)}))']
+            ligs = []
+            for j, sp in enumerate(subs):
+                p, l = self.patron(sp, te, f'({self.wt(te)}.load offset={8 * (j + 1)} {camino})')
+                if p is not None:
+                    pruebas.append(p)
+                ligs += l
+            if resto is not None and resto != '_':
+                ligs.append((resto, t, f'(call $__desde {camino} (i32.const {len(subs)}))'))
+            return _y(pruebas), ligs
         if k == 'alt':
             ps = [self.patron(p, t, camino) for p in pat[1]]
             if any(l for _, l in ps):
@@ -293,6 +395,8 @@ class WASM:
             self.e(x[1][-1], env, out, locs)
         elif k == 'segun':
             self.segun(x, env, out, locs)
+        elif k in ('lista', 'comp', 'pcomp', 'par', 'acum'):
+            self.listas(x, env, out, locs)
         elif k == 'es':
             ts = self.tipo(x[1], self.te(env))
             v = self.local(locs, 'es', self.wt(ts))
@@ -339,6 +443,97 @@ class WASM:
         else:
             raise NoSoportado(f'«{k}» todavía no se traduce')
 
+    def etiqueta(self):
+        self.n_etiq = getattr(self, 'n_etiq', 0) + 1
+        return self.n_etiq
+
+    def listas(self, x, env, out, locs):
+        k = x[0]
+        t = self.tipo(x, self.te(env))
+        if k == 'lista':
+            p = self.local(locs, 'lista', 'i32')
+            out.append(f'(local.set ${p} (call $__lista (i32.const {len(x[1])})))')
+            for j, y in enumerate(x[1]):
+                out.append(f'({self.wt(t[1])}.store offset={8 * (j + 1)} (local.get ${p})'); self.e(y, env, out, locs); out.append(')')
+            out.append(f'(local.get ${p})')
+            return
+        n_ = self.etiqueta()
+        i, n, kk, res = (self.local(locs, a, 'i32') for a in ('i', 'n', 'k', 'res'))
+        elem = lambda lista, te: f'({self.wt(te)}.load offset=8 (i32.add (local.get ${lista}) (i32.shl (local.get ${i}) (i32.const 3))))'
+        env2 = dict(env)
+        cuerpo, filtro, ligar, prueba = None, None, [], None
+        if k == 'acum':
+            # [s para s = inicio, luego f(s, x) para x en l]: el estado inicial y uno más por elemento
+            src = self.local(locs, 'src', 'i32')
+            te = self.elem(self.tipo(x[5], self.te(env)))
+            ts = t[1]
+            s_ = self.local(locs, x[1], self.wt(ts))
+            xv = self.local(locs, x[4], self.wt(te))
+            self.e(x[2], env, out, locs); out.append(f'(local.set ${s_})')
+            self.e(x[5], env, out, locs); out.append(f'(local.set ${src})')
+            out.append(f'(local.set ${n} (i32.load (local.get ${src})))')
+            out.append(f'(local.set ${res} (call $__lista (i32.add (local.get ${n}) (i32.const 1))))')
+            out.append(f'({self.wt(ts)}.store offset=8 (local.get ${res}) (local.get ${s_}))')
+            env2[x[1]] = (ts, s_); env2[x[4]] = (te, xv)
+            out.append(f'(local.set ${i} (i32.const 0))')
+            out.append(f'(block $fin{n_} (loop $mas{n_} (br_if $fin{n_} (i32.ge_u (local.get ${i}) (local.get ${n})))')
+            out.append(f'(local.set ${xv} {elem(src, te)})')
+            self.e(x[3], env2, out, locs); out.append(f'(local.set ${s_})')
+            out.append(f'({self.wt(ts)}.store offset=16 (i32.add (local.get ${res}) (i32.shl (local.get ${i}) (i32.const 3))) (local.get ${s_}))')
+            out.append(f'(local.set ${i} (i32.add (local.get ${i}) (i32.const 1))) (br $mas{n_})))')
+            out.append(f'(local.get ${res})')
+            return
+        if k == 'par':
+            # en pares, hasta la lista más corta
+            a, b = self.local(locs, 'srca', 'i32'), self.local(locs, 'srcb', 'i32')
+            ta, tb = self.elem(self.tipo(x[3], self.te(env))), self.elem(self.tipo(x[5], self.te(env)))
+            va, vb = self.local(locs, x[2], self.wt(ta)), self.local(locs, x[4], self.wt(tb))
+            self.e(x[3], env, out, locs); out.append(f'(local.set ${a})')
+            self.e(x[5], env, out, locs); out.append(f'(local.set ${b})')
+            out.append(f'(local.set ${n} (select (i32.load (local.get ${a})) (i32.load (local.get ${b})) '
+                       f'(i32.lt_u (i32.load (local.get ${a})) (i32.load (local.get ${b})))))')
+            env2[x[2]] = (ta, va); env2[x[4]] = (tb, vb)
+            antes = [f'(local.set ${va} {elem(a, ta)})', f'(local.set ${vb} {elem(b, tb)})']
+            cuerpo, filtro = x[1], x[6]
+        else:
+            src = self.local(locs, 'src', 'i32')
+            te = self.elem(self.tipo(x[3], self.te(env)))
+            self.e(x[3], env, out, locs); out.append(f'(local.set ${src})')
+            out.append(f'(local.set ${n} (i32.load (local.get ${src})))')
+            xv = self.local(locs, 'elem', self.wt(te))
+            antes = [f'(local.set ${xv} {elem(src, te)})']
+            if k == 'comp':
+                env2[x[2]] = (te, xv)
+                if len(x) > 6 and x[6] is not None:
+                    pos = self.local(locs, x[6], 'f64')
+                    antes.append(f'(local.set ${pos} (f64.convert_i32_u (local.get ${i})))')
+                    env2[x[6]] = (FL, pos)
+                cuerpo, filtro = x[1], x[5]
+            else:   # pcomp: solo los elementos que casan con el patrón
+                prueba, ligs = self.patron(x[2], te, f'(local.get ${xv})')
+                for nombre, lt, cod in ligs:
+                    loc = self.local(locs, nombre, self.wt(lt))
+                    ligar.append(f'(local.set ${loc} {cod})')
+                    env2[nombre] = (lt, loc)
+                cuerpo, filtro = x[1], x[4]
+        tr = t[1]
+        out.append(f'(local.set ${res} (call $__lista (local.get ${n})))')
+        out.append(f'(local.set ${i} (i32.const 0)) (local.set ${kk} (i32.const 0))')
+        out.append(f'(block $fin{n_} (loop $mas{n_} (br_if $fin{n_} (i32.ge_u (local.get ${i}) (local.get ${n})))')
+        out.extend(antes)
+        cierres = 0
+        if prueba is not None:
+            out.append(f'(if {prueba} (then'); cierres += 1
+        out.extend(ligar)
+        if filtro is not None:
+            out.append('(if'); self.e(filtro, env2, out, locs); out.append('(then'); cierres += 1
+        out.append(f'({self.wt(tr)}.store offset=8 (i32.add (local.get ${res}) (i32.shl (local.get ${kk}) (i32.const 3)))')
+        self.e(cuerpo, env2, out, locs)
+        out.append(f') (local.set ${kk} (i32.add (local.get ${kk}) (i32.const 1)))')
+        out.append('))' * cierres)
+        out.append(f'(local.set ${i} (i32.add (local.get ${i}) (i32.const 1))) (br $mas{n_})))')
+        out.append(f'(i32.store (local.get ${res}) (local.get ${kk})) (local.get ${res})')
+
     def ctor(self, n, args, env, out, locs):
         tn, i, tipos = self.ctor_de[n]
         p = self.local(locs, 'caso', 'i32')
@@ -358,14 +553,20 @@ class WASM:
             else:
                 out.append('(then (i32.const 1)) (else'); self.e(x[3], env, out, locs); out.append('))')
             return
-        ta = self.tipo(x[2], self.te(env))
+        if op == '++':
+            self.tipo(x, self.te(env))
+            out.append('(call $__unir'); self.e(x[2], env, out, locs); self.e(x[3], env, out, locs); out.append(')')
+            return
+        ta = self.mejor([self.tipo(x[2], self.te(env)), self.tipo(x[3], self.te(env))])
         if ta not in (FL, BO):
             if op not in ('==', '!='):
-                raise NoSoportado(f'«{op}» entre registros o casos')
-            self.eqs.add(ta[0])
+                raise NoSoportado(f'«{op}» entre registros, casos o listas')
+            if self.hueco(ta):
+                raise NoSoportado('«==» entre listas vacías de las que no se sabe el tipo')
+            self.eqs.add(ta)
             if op == '!=':
                 out.append('(i32.eqz')
-            out.append(f'(call $__eq_{ta[0]}'); self.e(x[2], env, out, locs); self.e(x[3], env, out, locs); out.append(')')
+            out.append(f'(call $__eq_{self.mangle(ta)}'); self.e(x[2], env, out, locs); self.e(x[3], env, out, locs); out.append(')')
             if op == '!=':
                 out.append(')')
             return
@@ -388,6 +589,12 @@ class WASM:
             out.append(')'); self.e(args[2], env, out, locs); out.append(')')
         elif n in ('redondear', 'casi_igual'):
             out.append(f'(call $__{n}'); self.e(args[0], env, out, locs); self.e(args[1], env, out, locs); out.append(')')
+        elif n in ('largo', 'suma', 'rango', 'ultimos', 'aplanar') or (
+                n in ('primeros', 'menor_de', 'mayor_de', 'todas', 'alguna') and n not in self.fns):
+            out.append(f'(call $__{n}')
+            for a in args:
+                self.e(a, env, out, locs)
+            out.append(')')
         elif n in self.ctor_de:
             self.ctor(n, args, env, out, locs)
         else:
@@ -429,12 +636,25 @@ class WASM:
             return f'(f64.eq {a} {b})'
         if t == BO:
             return f'(i32.eq {a} {b})'
-        pendientes.add(t[0])
-        return f'(call $__eq_{t[0]} {a} {b})'
+        pendientes.add(t)
+        return f'(call $__eq_{self.mangle(t)} {a} {b})'
 
-    def fn_igual(self, n, pendientes):
+    def fn_igual(self, t, pendientes):
         # como __igual en JavaScript: el mismo valor es igual a sí mismo; si no, campo por campo
         ca = lambda off, t, q: f'({self.wt(t)}.load offset={off} (local.get ${q}))'
+        m = self.mangle(t)
+        if t[0] == 'Lista':
+            te = t[1]
+            el = lambda q: f'({self.wt(te)}.load offset=8 (i32.add (local.get ${q}) (i32.shl (local.get $i) (i32.const 3))))'
+            return (f'  (func $__eq_{m} (param $a i32) (param $b i32) (result i32) (local $i i32) (local $n i32)\n'
+                    f'    (if (i32.eq (local.get $a) (local.get $b)) (then (return (i32.const 1))))\n'
+                    f'    (local.set $n (i32.load (local.get $a)))\n'
+                    f'    (if (i32.ne (local.get $n) (i32.load (local.get $b))) (then (return (i32.const 0))))\n'
+                    f'    (block $fin (loop $mas (br_if $fin (i32.ge_u (local.get $i) (local.get $n)))\n'
+                    f'      (if (i32.eqz {self.igual_de(te, el("a"), el("b"), pendientes)}) (then (return (i32.const 0))))\n'
+                    f'      (local.set $i (i32.add (local.get $i) (i32.const 1))) (br $mas)))\n'
+                    f'    (i32.const 1))')
+        n = t[0]
         if n in self.regs:
             resto = _y([self.igual_de(t, ca(8 * j, t, 'a'), ca(8 * j, t, 'b'), pendientes)
                         for j, (_, t) in enumerate(self.regs[n])])
@@ -447,7 +667,7 @@ class WASM:
                     cadena = f'(if (result i32) (i32.eq (i32.load (local.get $a)) (i32.const {i})) (then {_y(pruebas)}) (else {cadena}))'
             resto = (f'(if (result i32) (i32.ne (i32.load (local.get $a)) (i32.load (local.get $b))) '
                      f'(then (i32.const 0)) (else {cadena}))')
-        return (f'  (func $__eq_{n} (param $a i32) (param $b i32) (result i32)\n'
+        return (f'  (func $__eq_{m} (param $a i32) (param $b i32) (result i32)\n'
                 f'    (if (result i32) (i32.eq (local.get $a) (local.get $b)) (then (i32.const 1)) (else {resto})))')
 
     def valor(self, v, t, out, locs):
@@ -456,6 +676,12 @@ class WASM:
             out.append(f'(f64.const {_f64(float(v))})')
         elif t == BO:
             out.append(f'(i32.const {1 if v else 0})')
+        elif t[0] == 'Lista':
+            p = self.local(locs, 'lista', 'i32')
+            out.append(f'(local.set ${p} (call $__lista (i32.const {len(v)})))')
+            for j, a in enumerate(v):
+                out.append(f'({self.wt(t[1])}.store offset={8 * (j + 1)} (local.get ${p})'); self.valor(a, t[1], out, locs); out.append(')')
+            out.append(f'(local.get ${p})')
         elif t[0] in self.regs:
             campos = self.regs[t[0]]
             p = self.local(locs, 'reg', 'i32')
@@ -537,7 +763,7 @@ class WASM:
         iguales, hechos_eq = [], set()
         pendientes = set(self.eqs)
         while pendientes - hechos_eq:
-            n = sorted(pendientes - hechos_eq)[0]
+            n = sorted(pendientes - hechos_eq, key=repr)[0]
             hechos_eq.add(n)
             iguales.append(self.fn_igual(n, pendientes))
         memoria = [
@@ -557,6 +783,93 @@ class WASM:
             '    ' + ' '.join(inicio) + ' (global.set $__base (global.get $__hp)))',
             '  (start $__inicio)',
         ]
+        listas = [
+            # una lista nueva de n elementos (el largo en los primeros 8 bytes)
+            '  (func $__lista (param $n i32) (result i32) (local $p i32)',
+            '    (if (i32.gt_u (local.get $n) (i32.const 0x0FFFFFFF)) (then (unreachable)))',
+            '    (local.set $p (call $__nuevo (i32.add (i32.const 8) (i32.shl (local.get $n) (i32.const 3)))))',
+            '    (i32.store (local.get $p) (local.get $n)) (local.get $p))',
+            # una copia de los elementos ini..fin; todos los espacios miden 8 bytes, sea cual sea el tipo
+            '  (func $__tramo (param $l i32) (param $ini i32) (param $fin i32) (result i32) (local $r i32) (local $i i32)',
+            '    (local.set $r (call $__lista (i32.sub (local.get $fin) (local.get $ini))))',
+            '    (block $f (loop $m (br_if $f (i32.ge_u (i32.add (local.get $ini) (local.get $i)) (local.get $fin)))',
+            '      (i64.store offset=8 (i32.add (local.get $r) (i32.shl (local.get $i) (i32.const 3)))',
+            '        (i64.load offset=8 (i32.add (local.get $l) (i32.shl (i32.add (local.get $ini) (local.get $i)) (i32.const 3)))))',
+            '      (local.set $i (i32.add (local.get $i) (i32.const 1))) (br $m)))',
+            '    (local.get $r))',
+            '  (func $__desde (param $l i32) (param $k i32) (result i32) (call $__tramo (local.get $l) (local.get $k) (i32.load (local.get $l))))',
+            '  (func $__unir (param $a i32) (param $b i32) (result i32) (local $r i32) (local $na i32) (local $nb i32) (local $i i32)',
+            '    (local.set $na (i32.load (local.get $a))) (local.set $nb (i32.load (local.get $b)))',
+            '    (local.set $r (call $__lista (i32.add (local.get $na) (local.get $nb))))',
+            '    (block $f (loop $m (br_if $f (i32.ge_u (local.get $i) (local.get $na)))',
+            '      (i64.store offset=8 (i32.add (local.get $r) (i32.shl (local.get $i) (i32.const 3))) (i64.load offset=8 (i32.add (local.get $a) (i32.shl (local.get $i) (i32.const 3)))))',
+            '      (local.set $i (i32.add (local.get $i) (i32.const 1))) (br $m)))',
+            '    (local.set $i (i32.const 0))',
+            '    (block $f (loop $m (br_if $f (i32.ge_u (local.get $i) (local.get $nb)))',
+            '      (i64.store offset=8 (i32.add (local.get $r) (i32.shl (i32.add (local.get $na) (local.get $i)) (i32.const 3))) (i64.load offset=8 (i32.add (local.get $b) (i32.shl (local.get $i) (i32.const 3)))))',
+            '      (local.set $i (i32.add (local.get $i) (i32.const 1))) (br $m)))',
+            '    (local.get $r))',
+            '  (func $__aplanar (param $ll i32) (result i32) (local $r i32) (local $i i32)',
+            '    (local.set $r (call $__lista (i32.const 0)))',
+            '    (block $f (loop $m (br_if $f (i32.ge_u (local.get $i) (i32.load (local.get $ll))))',
+            '      (local.set $r (call $__unir (local.get $r) (i32.load offset=8 (i32.add (local.get $ll) (i32.shl (local.get $i) (i32.const 3))))))',
+            '      (local.set $i (i32.add (local.get $i) (i32.const 1))) (br $m)))',
+            '    (local.get $r))',
+            '  (func $__largo (param $l i32) (result f64) (f64.convert_i32_u (i32.load (local.get $l))))',
+            # de izquierda a derecha, desde 0, como reduce en JavaScript
+            '  (func $__suma (param $l i32) (result f64) (local $s f64) (local $i i32)',
+            '    (block $f (loop $m (br_if $f (i32.ge_u (local.get $i) (i32.load (local.get $l))))',
+            '      (local.set $s (f64.add (local.get $s) (f64.load offset=8 (i32.add (local.get $l) (i32.shl (local.get $i) (i32.const 3))))))',
+            '      (local.set $i (i32.add (local.get $i) (i32.const 1))) (br $m)))',
+            '    (local.get $s))',
+            # Math.min(...l) y Math.max(...l); una lista vacía da d
+            '  (func $__menor_de (param $l i32) (param $d f64) (result f64) (local $s f64) (local $i i32)',
+            '    (if (i32.eqz (i32.load (local.get $l))) (then (return (local.get $d))))',
+            '    (local.set $s (f64.load offset=8 (local.get $l))) (local.set $i (i32.const 1))',
+            '    (block $f (loop $m (br_if $f (i32.ge_u (local.get $i) (i32.load (local.get $l))))',
+            '      (local.set $s (f64.min (local.get $s) (f64.load offset=8 (i32.add (local.get $l) (i32.shl (local.get $i) (i32.const 3))))))',
+            '      (local.set $i (i32.add (local.get $i) (i32.const 1))) (br $m)))',
+            '    (local.get $s))',
+            '  (func $__mayor_de (param $l i32) (param $d f64) (result f64) (local $s f64) (local $i i32)',
+            '    (if (i32.eqz (i32.load (local.get $l))) (then (return (local.get $d))))',
+            '    (local.set $s (f64.load offset=8 (local.get $l))) (local.set $i (i32.const 1))',
+            '    (block $f (loop $m (br_if $f (i32.ge_u (local.get $i) (i32.load (local.get $l))))',
+            '      (local.set $s (f64.max (local.get $s) (f64.load offset=8 (i32.add (local.get $l) (i32.shl (local.get $i) (i32.const 3))))))',
+            '      (local.set $i (i32.add (local.get $i) (i32.const 1))) (br $m)))',
+            '    (local.get $s))',
+            '  (func $__todas (param $l i32) (result i32) (local $i i32)',
+            '    (block $f (loop $m (br_if $f (i32.ge_u (local.get $i) (i32.load (local.get $l))))',
+            '      (if (i32.eqz (i32.load offset=8 (i32.add (local.get $l) (i32.shl (local.get $i) (i32.const 3))))) (then (return (i32.const 0))))',
+            '      (local.set $i (i32.add (local.get $i) (i32.const 1))) (br $m)))',
+            '    (i32.const 1))',
+            '  (func $__alguna (param $l i32) (result i32) (local $i i32)',
+            '    (block $f (loop $m (br_if $f (i32.ge_u (local.get $i) (i32.load (local.get $l))))',
+            '      (if (i32.load offset=8 (i32.add (local.get $l) (i32.shl (local.get $i) (i32.const 3)))) (then (return (i32.const 1))))',
+            '      (local.set $i (i32.add (local.get $i) (i32.const 1))) (br $m)))',
+            '    (i32.const 0))',
+            # Array.from({length: n}): NaN y los negativos dan []; más de 2^32 - 1 no cabe
+            '  (func $__rango (param $n f64) (result i32) (local $k i32) (local $r i32) (local $i i32)',
+            '    (if (f64.ge (local.get $n) (f64.const 4294967296)) (then (unreachable)))',
+            '    (if (f64.ge (local.get $n) (f64.const 1)) (then (local.set $k (i32.trunc_f64_u (local.get $n)))))',
+            '    (local.set $r (call $__lista (local.get $k)))',
+            '    (block $f (loop $m (br_if $f (i32.ge_u (local.get $i) (local.get $k)))',
+            '      (f64.store offset=8 (i32.add (local.get $r) (i32.shl (local.get $i) (i32.const 3))) (f64.convert_i32_u (local.get $i)))',
+            '      (local.set $i (i32.add (local.get $i) (i32.const 1))) (br $m)))',
+            '    (local.get $r))',
+            # l.slice(0, max(0, trunc(n)))
+            '  (func $__primeros (param $l i32) (param $n f64) (result i32) (local $fin i32)',
+            '    (if (f64.ge (local.get $n) (f64.convert_i32_u (i32.load (local.get $l))))',
+            '      (then (local.set $fin (i32.load (local.get $l))))',
+            '      (else (if (f64.ge (local.get $n) (f64.const 1)) (then (local.set $fin (i32.trunc_f64_u (local.get $n)))))))',
+            '    (call $__tramo (local.get $l) (i32.const 0) (local.get $fin)))',
+            # n > 0 ? l.slice(-n) : []; con 0 < n < 1, slice(-0) es toda la lista
+            '  (func $__ultimos (param $l i32) (param $n f64) (result i32) (local $len i32) (local $k i32)',
+            '    (local.set $len (i32.load (local.get $l)))',
+            '    (if (i32.eqz (f64.gt (local.get $n) (f64.const 0))) (then (return (call $__lista (i32.const 0)))))',
+            '    (if (f64.ge (local.get $n) (f64.convert_i32_u (local.get $len))) (then (return (call $__tramo (local.get $l) (i32.const 0) (local.get $len)))))',
+            '    (local.set $k (i32.trunc_f64_u (local.get $n)))',
+            '    (call $__tramo (local.get $l) (select (i32.const 0) (i32.sub (local.get $len) (local.get $k)) (i32.eqz (local.get $k))) (local.get $len)))',
+        ]
         ayudas = [
             # igual que Math.round en JavaScript y que el intérprete: piso(x * 10^d + 0.5) / 10^d
             '  (func $__pot10 (param $d f64) (result f64) (local $r f64) (local $n f64)',
@@ -575,12 +888,12 @@ class WASM:
             '    (f64.le (f64.abs (f64.sub (local.get $a) (local.get $b)))',
             '            (f64.mul (f64.const 1e-9) (f64.max (f64.const 1) (f64.max (f64.abs (local.get $a)) (f64.abs (local.get $b)))))))',
         ]
-        wat = '(module\n' + '\n'.join(memoria + globales + ayudas + iguales + list(hechas.values())) + '\n)\n'
+        wat = '(module\n' + '\n'.join(memoria + globales + listas + ayudas + iguales + list(hechas.values())) + '\n)\n'
         return wat, sorted(hechas), fuera
 
     def disposicion(self):
         """Cómo están en memoria los registros y casos que se traducen, para quien llama desde afuera."""
-        nombre = lambda t: 'F' if t == FL else 'B' if t == BO else t[0]
+        nombre = lambda t: 'F' if t == FL else 'B' if t == BO else ['L', nombre(t[1])] if t[0] == 'Lista' else t[0]
         d = {}
         for n in sorted(self.compuestos):
             if n in self.regs:

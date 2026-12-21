@@ -79,6 +79,32 @@ def _igual(a, b):
     return a == b
 
 
+def _min_js(a, b):
+    # Math.min: un NaN gana; entre 0 y -0, -0
+    if a != a or b != b:
+        return math.nan
+    if a == b:
+        return a if math.copysign(1.0, a) < 0 else b
+    return a if a < b else b
+
+
+def _max_js(a, b):
+    if a != a or b != b:
+        return math.nan
+    if a == b:
+        return b if math.copysign(1.0, a) < 0 else a
+    return a if a > b else b
+
+
+def _entero_js(n):
+    # ToIntegerOrInfinity: NaN es 0, lo demás se trunca hacia el cero
+    if n != n:
+        return 0
+    if math.isinf(n):
+        return n
+    return int(n)
+
+
 def _como_js(x, f, signo=None):
     # piso, techo y redondeo como en JavaScript: un infinito o un NaN pasan tal cual, y un cero conserva su signo
     # (Math.floor(-0) es -0, Math.ceil(-0.5) es -0, Math.round(-0.4) es -0)
@@ -130,7 +156,13 @@ class Interprete:
         if nombre == 'zonas_en' and nombre not in self.fns:
             return [f.args[4] for f in args[0] if isinstance(f, Ctor) and f.nombre == 'Zona']
         if nombre == 'suma':
-            return sum(args[0], 0.0 if self.flotante else Decimal(0))
+            if self.flotante:
+                # de izquierda a derecha, como reduce en JavaScript (sum de Python compensa el redondeo)
+                s_ = 0.0
+                for x in args[0]:
+                    s_ += x
+                return s_
+            return sum(args[0], Decimal(0))
         if nombre in ('techo', 'piso'):
             import math
             f = math.ceil if nombre == 'techo' else math.floor
@@ -147,14 +179,33 @@ class Interprete:
         if nombre == 'largo':
             return float(len(args[0])) if self.flotante else Decimal(len(args[0]))
         if nombre == 'ultimos':
+            if self.flotante:
+                # l.slice(-n) si n > 0: ultimos(l, 0.5) es toda la lista, como slice(-0)
+                if not args[1] > 0:
+                    return []
+                k = _entero_js(args[1])
+                return list(args[0][max(len(args[0]) - k, 0):]) if k else list(args[0])
             n = int(args[1])
             return list(args[0][-n:]) if n > 0 else []
         if nombre == 'primeros' and nombre not in self.fns:
+            if self.flotante:
+                k = max(0, _entero_js(args[1]))
+                return list(args[0][:k]) if k < len(args[0]) else list(args[0])
             n = int(args[1])
             return list(args[0][:n]) if n > 0 else []
         if nombre == 'menor_de' and nombre not in self.fns:
+            if self.flotante and args[0]:
+                r = args[0][0]
+                for x in args[0][1:]:
+                    r = _min_js(r, x)
+                return r
             return min(args[0]) if args[0] else args[1]
         if nombre == 'mayor_de' and nombre not in self.fns:
+            if self.flotante and args[0]:
+                r = args[0][0]
+                for x in args[0][1:]:
+                    r = _max_js(r, x)
+                return r
             return max(args[0]) if args[0] else args[1]
         if nombre == 'incluye' and nombre not in self.fns:
             return args[1] in args[0]
@@ -172,7 +223,13 @@ class Interprete:
         if nombre == 'termina_con' and nombre not in self.fns:
             return args[0].endswith(args[1])
         if nombre == 'rango':
-            return [float(i) if self.flotante else Decimal(i) for i in range(int(args[0]))]
+            if self.flotante:
+                # Array.from({length: n}): NaN y los negativos son 0; más de 2^32 - 1 no cabe
+                k = _entero_js(args[0])
+                if k > 2 ** 32 - 1:
+                    raise XynError('rango: la lista no cabe')
+                return [float(i) for i in range(max(k, 0))]
+            return [Decimal(i) for i in range(int(args[0]))]
         if nombre == 'flotante':
             return float(args[0])
         if nombre == 'decimal':
@@ -180,10 +237,12 @@ class Interprete:
         if nombre == 'abs':
             return abs(args[0])
         if nombre == 'min':
-            return min(args)
+            return _min_js(*args) if self.flotante else min(args)
         if nombre == 'max':
-            return max(args)
+            return _max_js(*args) if self.flotante else max(args)
         if nombre == 'acotar':
+            if self.flotante:
+                return _min_js(_max_js(args[0], args[1]), args[2])
             return min(max(args[0], args[1]), args[2])
         if nombre in self.puras:
             clave = (nombre,) + tuple(_clave(a) for a in args)

@@ -1,4 +1,4 @@
-# Guía de Xyn · forma estable · edición 9.53
+# Guía de Xyn · forma estable · edición 9.54
 
 Xyn es un lenguaje experimental. Sus programas se revisan antes de correr: el verificador comprueba tipos, efectos, casos completos y contratos, unidades, el origen de cada dato y su vigencia, y prueba las propiedades con miles de casos al azar. Esta guía describe la **forma estable** del lenguaje: todo lo que necesitas para escribir una herramienta, y nada que pueda cambiar sin aviso.
 
@@ -161,11 +161,11 @@ Una función que puede fallar devuelve `Resultado[T, E]`, donde E es un tipo con
 - Recorrido con un caso: `[ev para Zona(x, y, an, al, ev) en figuras]` toma solo los elementos de ese caso y nombra sus datos; los demás casos se saltan sin escribirlos. Puede llevar filtro: `[h para Elegir(h) en eventos si h.regla == 4]`. Los datos se toman con nombres o con `_` (`[ev para Zona(_, _, _, _, ev) en fs]`); para elegir por un valor, usa el filtro. No lleva posición, `por` ni otro `para`. Sustituye a las funciones que nombran todos los casos solo para quedarse con uno.
 - Dos recorridos juntan todos los pares, y el filtro ve los dos nombres: `[a.folio para a en ordenes para b en ordenes si a.dia == b.dia y a.folio != b.folio]`.
 - `largo(xs)`: cuántos elementos tiene, como número.
-- `suma(xs)`: suma de una lista de números (0 si está vacía).
-- `ultimos(xs, n)`: los últimos n elementos. Con n de 0 o menos da `[]`; con n mayor que el largo, toda la lista. `primeros` hace lo mismo.
+- `suma(xs)`: suma de una lista de números (0 si está vacía). Con `Flotante` suma de izquierda a derecha, como JavaScript, y el redondeo de cada paso se queda: `suma([0.1, 0.2, 0.3])` no es exactamente 0.6. Compara sumas con `casi_igual`.
+- `ultimos(xs, n)`: los últimos n elementos. Con n de 0 o menos da `[]`; con n mayor que el largo, toda la lista. `primeros` hace lo mismo. Con `Flotante`, un n con fracción se trunca y NaN cuenta como 0, como en JavaScript; un borde raro: `ultimos(xs, 0.5)` da toda la lista, porque es `slice(-0.5)`, que JavaScript lee como `slice(0)`.
 - `menor_de(xs, si_vacia)` y `mayor_de(xs, si_vacia)`: el menor y el mayor número de una lista. El segundo argumento es lo que dan si la lista está vacía, porque Xyn no inventa un valor por ti: `mayor_de([c.carga para c en dias], 0)`.
 - `primeros(xs, n)`: los primeros n elementos. Xyn no tiene índices, porque un índice fuera de la lista falla; el elemento número k se toma con `ultimos(primeros(xs, k), 1)`, que da una lista con ese elemento, o vacía si no existe, y se atiende con `segun`. Para saber en qué posición va cada elemento, usa un recorrido con posición (ver «Listas»).
-- `rango(n)`: la lista 0, 1, ..., n-1.
+- `rango(n)`: la lista 0, 1, ..., n-1. Un n con fracción se trunca; NaN o un número negativo dan `[]`.
 - `aplanar(xss)`: junta una lista de listas en una sola.
 - `todas(bs)` y `alguna(bs)`: reciben una lista de afirmaciones. `todas` es verdadero si ninguna es falsa (también con la lista vacía), y `alguna` si al menos una es verdadera. Así se dice «para toda orden»: `todas([o.cantidad > 0 para o en m.ordenes])`.
 - Las listas se comparan con `==`.

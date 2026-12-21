@@ -4,9 +4,22 @@
 # Todos los datos son inventados: planta, máquinas, ciclos, horas y fallas.
 # Dos líneas (A y B) con cinco operaciones cada una. El turno dura 8 horas y se simula hora por hora.
 
+# Unidades: s (segundos), min (minutos), h (horas), rin (rines, buenos o malos) y dias.
+# Con dias existe también fecha: el día del calendario en que pasa algo.
+unidad s, min, h, rin, dias
+
 constante ANCHO: Flotante = 1240
 constante ALTO: Flotante = 800
-constante HORAS_TURNO: Flotante = 8
+constante HORAS_TURNO: Flotante h = 8
+# Conversiones escritas como constantes, para que las unidades cuadren a la vista.
+constante SEG_POR_HORA: Flotante s/h = 3600
+constante SEG_POR_MIN: Flotante s/min = 60
+constante MIN_POR_HORA: Flotante min/h = 60
+constante UNA_HORA: Flotante h = 1
+# El día del turno que se simula. Las lecturas del contador de husillo se abren contra este día.
+constante HOY: Flotante fecha = 412
+# Una lectura del contador de horas de husillo vale 3 días: después ya no se sabe cuánto corrió la máquina.
+constante VIGENCIA_LECTURA: Flotante dias = 3
 constante MAX_BITACORA: Flotante = 6
 constante PLANO_X: Flotante = 20
 constante PLANO_Y: Flotante = 130
@@ -77,26 +90,38 @@ tipo Maquina = {
     linea: Texto,
     op: Texto,
     nombre: Texto,
-    ciclo_ideal: Flotante,
-    ciclo_real: Flotante,
-    scrap_cada: Flotante,
-    husillo: Flotante,
-    limite: Flotante,
+    # Dato de ingeniería del fabricante del equipo: alguien lo dijo, nadie lo midió aquí.
+    ciclo_ideal: Flotante s/rin reportado,
+    # Promedio del estudio de tiempos en piso: se midió.
+    ciclo_real: Flotante s/rin medido,
+    # Cada cuántos rines sale uno malo: tasa estimada con el historial de calidad.
+    scrap_cada: Flotante rin/rin supuesto,
+    # Horas de husillo: se leen del contador al arrancar el turno (leido) y el gemelo las proyecta
+    # hora por hora; por eso la marca es supuesto. La lectura vence a los VIGENCIA_LECTURA días.
+    husillo: Flotante h supuesto vale VIGENCIA_LECTURA dias desde leido,
+    leido: Flotante fecha,
+    # Límite del preventivo según el plan de mantenimiento del fabricante.
+    limite: Flotante h reportado,
     estado: EstadoMaq,
-    buenos: Flotante,
-    scrap: Flotante,
-    min_corriendo: Flotante,
-    min_detenida: Flotante
+    # Lo producido y los minutos salen de la simulación, no de un conteo en piso.
+    buenos: Flotante rin supuesto,
+    scrap: Flotante rin supuesto,
+    min_corriendo: Flotante min supuesto,
+    min_detenida: Flotante min supuesto
 }
 
-tipo Falla = { hora: Flotante, clave: Texto, motivo: Motivo }
+# Las fallas programadas son el escenario fijo de la simulación. La hora no se marca supuesto:
+# esa marca pasaba por el filtro de las fallas aplicadas hasta el número de renglón de la bitácora
+# (ver notas). Lo que la simulación produce ya va marcado supuesto en Maquina.
+tipo Falla = { hora: Flotante h, clave: Texto, motivo: Motivo }
 
-tipo Registro = { numero: Flotante, hora: Flotante, clave: Texto, detalle: Texto }
+# El detalle del renglón de cada hora lleva los rines que produjo la simulación: es supuesto.
+tipo Registro = { numero: Flotante, hora: Flotante h, clave: Texto, detalle: Texto supuesto }
 
 tipo Mundo = {
     maquinas: Lista[Maquina],
     fallas: Lista[Falla],
-    hora: Flotante,
+    hora: Flotante h reloj,
     seleccion: Texto,
     bitacora: Lista[Registro],
     aviso: Lista[Texto],
@@ -109,16 +134,20 @@ anfitrion
     inicio: mundo_inicial
     actualizar: actualizar
     dibujar: dibujar
+    # Solo una acción del panel (terminar un mantenimiento) pone el contador de husillo en 0: eso es contar.
+    cuenta: Hacer
+    # Reiniciar el turno regresa la hora a 0.
+    regresa: Reiniciar
 
 # ---- datos de ejemplo, todos inventados
 
-fn maquina(clave: Texto, linea: Texto, op: Texto, nombre: Texto, ideal: Flotante, real: Flotante, cada: Flotante, husillo: Flotante, limite: Flotante) -> Maquina
+fn maquina(clave: Texto, linea: Texto, op: Texto, nombre: Texto, ideal: Flotante s/rin reportado, real: Flotante s/rin medido, cada: Flotante rin/rin supuesto, husillo: Flotante h medido, limite: Flotante h reportado) -> Maquina
     efectos: ninguno
     requiere: ideal > 0 y real >= ideal y cada >= 2 y husillo >= 0 y limite > 0
 =
     Maquina {
         clave: clave, linea: linea, op: op, nombre: nombre,
-        ciclo_ideal: ideal, ciclo_real: real, scrap_cada: cada, husillo: husillo, limite: limite,
+        ciclo_ideal: ideal, ciclo_real: real, scrap_cada: cada, husillo: husillo, leido: HOY, limite: limite,
         estado: Corriendo, buenos: 0, scrap: 0, min_corriendo: 0, min_detenida: 0
     }
 
@@ -126,6 +155,7 @@ fn mundo_inicial() -> Mundo
     efectos: ninguno
 =
     # maquina(clave, línea, operación, nombre, ciclo ideal, ciclo real, scrap cada, husillo, límite)
+    # Las horas de husillo son la lectura del contador al arrancar el turno, con fecha HOY.
     linea_a = [
         maquina("A-OP10", "A", "OP10", "Torno CNC: cara exterior", 95, 102, 15, 120, 250),
         maquina("A-OP20", "A", "OP20", "Torno CNC: cara interior", 110, 118, 20, 245, 240),
@@ -152,23 +182,28 @@ fn mundo_inicial() -> Mundo
 # ---- reglas: estado, producción y OEE
 
 # Mantenimiento vencido: horas de husillo mayores que su límite.
+# Si la lectura del contador ya venció, no se sabe cuánto ha corrido la máquina: se trata como vencida
+# (lo conservador en planta) hasta que se lea de nuevo o se termine un mantenimiento.
 fn vencida(x: Maquina) -> Bool
     efectos: ninguno
 =
-    x.husillo > x.limite
+    segun x.husillo al HOY
+        Vigente(horas) -> horas > x.limite
+        Vencido(_, _) -> verdadero
 
-fn producidos(x: Maquina) -> Flotante
+fn producidos(x: Maquina) -> Flotante rin
     efectos: ninguno
 =
     x.buenos + x.scrap
 
-fn rines_por_hora(x: Maquina) -> Flotante
+# Rines que salen en una hora corriendo: (3600 s/h × 1 h) / ciclo real en s/rin.
+fn rines_por_hora(x: Maquina) -> Flotante rin
     efectos: ninguno
     requiere: x.ciclo_real > 0
 =
-    piso(3600 / x.ciclo_real)
+    piso(SEG_POR_HORA * UNA_HORA / x.ciclo_real)
 
-fn scrap_de_hora(x: Maquina, hechos: Flotante) -> Flotante
+fn scrap_de_hora(x: Maquina, hechos: Flotante rin) -> Flotante rin supuesto
     efectos: ninguno
     requiere: x.scrap_cada > 0
 =
@@ -176,6 +211,8 @@ fn scrap_de_hora(x: Maquina, hechos: Flotante) -> Flotante
     si vencida(x) entonces normal * 2 sino normal
 
 # Una hora de una máquina, ya con las fallas aplicadas.
+# El contador de husillo sube 1 h por hora corriendo sin cambiar la fecha de su lectura: no es contar.
+# Una lectura vencida no se proyecta: queda como está, marcada vencida, hasta el siguiente mantenimiento.
 fn producir(x: Maquina) -> Maquina
     efectos: ninguno
     asegura: resultado.min_corriendo + resultado.min_detenida == x.min_corriendo + x.min_detenida + 60
@@ -183,14 +220,16 @@ fn producir(x: Maquina) -> Maquina
     si x.estado es Corriendo
         hechos = rines_por_hora(x)
         malos = scrap_de_hora(x, hechos)
-        x con {
+        corrida = x con {
             buenos: x.buenos + hechos - malos,
             scrap: x.scrap + malos,
-            husillo: x.husillo + 1,
-            min_corriendo: x.min_corriendo + 60,
+            min_corriendo: x.min_corriendo + UNA_HORA * MIN_POR_HORA,
         }
+        segun x.husillo al HOY
+            Vigente(horas) -> corrida con { husillo: horas + UNA_HORA }
+            Vencido(_, _) -> corrida
     sino
-        x con { min_detenida: x.min_detenida + 60 }
+        x con { min_detenida: x.min_detenida + UNA_HORA * MIN_POR_HORA }
 
 fn fallas_de(m: Mundo, x: Maquina) -> Lista[Falla]
     efectos: ninguno
@@ -205,35 +244,36 @@ fn con_falla(m: Mundo, x: Maquina) -> Maquina
         [] -> x
         [f, ..._] -> si x.estado es Corriendo entonces x con { estado: Parada(f.motivo) } sino x
 
-fn minutos_turno(m: Mundo) -> Flotante
+fn minutos_turno(m: Mundo) -> Flotante min
     efectos: ninguno
 =
-    m.hora * 60
+    m.hora * MIN_POR_HORA
 
-fn disponibilidad(m: Mundo, x: Maquina) -> Flotante
+fn disponibilidad(m: Mundo, x: Maquina) -> Flotante min/min supuesto
     efectos: ninguno
     asegura: resultado >= 0 y resultado <= 1
 =
     si m.hora <= 0 entonces 0 sino acotar(x.min_corriendo / minutos_turno(m), 0, 1)
 
-fn rendimiento(m: Mundo, x: Maquina) -> Flotante
+fn rendimiento(m: Mundo, x: Maquina) -> Flotante s/s supuesto
     efectos: ninguno
     asegura: resultado >= 0
 =
-    si m.hora <= 0 o x.min_corriendo <= 0 entonces 0 sino (producidos(x) * x.ciclo_ideal) / (x.min_corriendo * 60)
+    si m.hora <= 0 o x.min_corriendo <= 0 entonces 0 sino (producidos(x) * x.ciclo_ideal) / (x.min_corriendo * SEG_POR_MIN)
 
-fn calidad(m: Mundo, x: Maquina) -> Flotante
+fn calidad(m: Mundo, x: Maquina) -> Flotante rin/rin supuesto
     efectos: ninguno
     asegura: resultado >= 0 y resultado <= 1
 =
     si m.hora <= 0 o producidos(x) <= 0 entonces 0 sino x.buenos / producidos(x)
 
-fn oee(m: Mundo, x: Maquina) -> Flotante
+# El OEE decide a qué máquina se atiende primero: sale de la simulación, es supuesto y sin unidad.
+fn oee(m: Mundo, x: Maquina) -> Flotante min/min supuesto
     efectos: ninguno
 =
     disponibilidad(m, x) * rendimiento(m, x) * calidad(m, x)
 
-fn oee_planta(m: Mundo) -> Flotante
+fn oee_planta(m: Mundo) -> Flotante min/min supuesto
     efectos: ninguno
 =
     si largo(m.maquinas) == 0 entonces 0 sino suma([oee(m, x) para x en m.maquinas]) / largo(m.maquinas)
@@ -325,14 +365,14 @@ fn maquinas_con(m: Mundo, clave: Texto) -> Lista[Maquina]
     [x para x en m.maquinas si x.clave == clave]
 
 fn hacer(m: Mundo, clave: Texto, mando: Mando) -> Mundo
-    efectos: ninguno
+    efectos: cuenta
 =
     segun maquinas_con(m, clave)
         [x] -> mandar(m, x, mando)
         _ -> m
 
 fn mandar(m: Mundo, x: Maquina, mando: Mando) -> Mundo
-    efectos: ninguno
+    efectos: cuenta
 =
     segun mando
         Arrancar ->
@@ -356,7 +396,8 @@ fn mandar(m: Mundo, x: Maquina, mando: Mando) -> Mundo
         Terminar ->
             segun x.estado
                 Mantenimiento(t) ->
-                    registrar(m, x con { estado: Corriendo, husillo: 0 },
+                    # El técnico pone el contador en 0 al cerrar la orden: es una lectura nueva, de hoy.
+                    registrar(m, x con { estado: Corriendo, husillo: 0 como medido, leido: HOY },
                               "termina mantenimiento " ++ nombre_mantto(t) ++ "; husillo en 0 h")
                 Corriendo | Parada(_) -> rechazar(m, x, SinMantenimiento)
 
@@ -384,7 +425,7 @@ fn registrar(m: Mundo, nueva: Maquina, detalle: Texto) -> Mundo
 
 # Un rin está terminado cuando sale bueno de la última operación de su línea (OP50).
 # Las piezas buenas de las otras operaciones siguen en proceso: sumarlas contaría el mismo rin varias veces.
-fn terminados(xs: Lista[Maquina]) -> Flotante
+fn terminados(xs: Lista[Maquina]) -> Flotante rin
     efectos: ninguno
 =
     suma([x.buenos para x en xs si x.op == "OP50"])
@@ -426,7 +467,7 @@ fn avanzar(m: Mundo) -> Mundo
         }
 
 fn actualizar(m: Mundo, e: Evento) -> Mundo
-    efectos: ninguno
+    efectos: cuenta, regresa
 =
     segun e
         Seleccionar(clave) -> m con { seleccion: clave, aviso: [] }
@@ -601,7 +642,8 @@ fn ficha(m: Mundo, x: Maquina) -> Lista[Figura]
         ["Ciclo real", texto(x.ciclo_real) ++ " s/rin"],
         ["Rines buenos", texto(x.buenos)],
         ["Scrap", texto(x.scrap)],
-        ["Horas de husillo", texto(x.husillo) ++ " / " ++ texto(x.limite) ++ " h"],
+        # Se muestra aunque la lectura esté vencida, con su marca abajo.
+        ["Horas de husillo", texto(x.husillo aunque vencido) ++ " / " ++ texto(x.limite) ++ " h"],
         ["Disponibilidad", pct_turno(m, disponibilidad(m, x))],
         ["Rendimiento", pct_turno(m, rendimiento(m, x))],
         ["Calidad", pct_turno(m, calidad(m, x))],
@@ -610,7 +652,10 @@ fn ficha(m: Mundo, x: Maquina) -> Lista[Figura]
     filas = aplanar([dato(px, y + 82 + k * 22, par, (si k == 4 entonces husillo_color sino TINTA))
                      para par, k en datos])
     vencido = si vencida(x) entonces [Etiqueta(px, y + 290, "⚠ Mantenimiento preventivo vencido", 11, 700, ROJO)] sino []
-    titulo ++ filas ++ vencido ++ botones_accion(x, px, y + 306)
+    lectura = segun x.husillo al HOY
+        Vigente(_) -> []
+        Vencido(_, dias) -> [Etiqueta(px, y + 272, "⚠ Lectura del contador de hace " ++ texto(dias) ++ " días: vencida", 11, 700, ROJO)]
+    titulo ++ filas ++ lectura ++ vencido ++ botones_accion(x, px, y + 306)
 
 fn dato(px: Flotante, y: Flotante, par: Lista[Texto], color: Texto) -> Lista[Figura]
     efectos: ninguno
@@ -711,27 +756,59 @@ fn r_estado_al_empezar(m: Mundo, maq: Maquina) -> EstadoMaq
         [] -> maq.estado
         [mo, ..._] -> si r_corre(maq.estado) entonces Parada(mo) sino maq.estado
 
+# Horas del contador tal como están guardadas, vigentes o no. Solo para comparar lo que se muestra:
+# un número leído con «aunque vencido» no puede entrar en un campo de Maquina.
+fn r_horas(maq: Maquina) -> Flotante h
+    efectos: ninguno
+=
+    maq.husillo aunque vencido
+
+# La lectura vale VIGENCIA_LECTURA días: vence cuando HOY menos el día de la lectura pasa de ahí.
+fn r_lectura_vigente(maq: Maquina) -> Bool
+    efectos: ninguno
+=
+    HOY - maq.leido <= VIGENCIA_LECTURA
+
+# Vencida: más horas que el límite, o una lectura vencida (se trata como vencida).
+# La fecha se revisa a mano con r_lectura_vigente; las horas se abren con «al», porque el compilador
+# no deja que una cuenta con «aunque vencido» llegue a buenos o scrap.
+fn r_vencida(maq: Maquina) -> Bool
+    efectos: ninguno
+=
+    no r_lectura_vigente(maq) o r_pasa_limite(maq)
+
+fn r_pasa_limite(maq: Maquina) -> Bool
+    efectos: ninguno
+=
+    segun maq.husillo al HOY
+        Vigente(horas) -> horas > maq.limite
+        Vencido(_, _) -> verdadero
+
 fn r_hora(m: Mundo, maq: Maquina) -> Maquina
     efectos: ninguno
 =
     e0 = r_estado_al_empezar(m, maq)
     si r_corre(e0)
-        hechos = piso(3600 / maq.ciclo_real)
-        factor = si maq.husillo > maq.limite entonces 2 sino 1
+        # 3600 s en una hora: escrito con unidades, porque 3600 / ciclo solo daría rin/s.
+        hechos = piso(SEG_POR_HORA * UNA_HORA / maq.ciclo_real)
+        factor = si r_vencida(maq) entonces 2 sino 1
         malos = piso(hechos / maq.scrap_cada) * factor
-        maq con { estado: e0, buenos: maq.buenos + (hechos - malos), scrap: maq.scrap + malos, husillo: maq.husillo + 1, min_corriendo: maq.min_corriendo + 60 }
+        base = maq con { estado: e0, buenos: maq.buenos + (hechos - malos), scrap: maq.scrap + malos, min_corriendo: maq.min_corriendo + 60 }
+        segun maq.husillo al HOY
+            Vigente(horas) -> base con { husillo: horas + 1 }
+            Vencido(_, _) -> base
     sino
         maq con { estado: e0, min_detenida: maq.min_detenida + 60 }
 
 fn r_disp(m: Mundo, maq: Maquina) -> Flotante
     efectos: ninguno
 =
-    si m.hora < 1 entonces 0 sino maq.min_corriendo / (m.hora * 60)
+    si m.hora < 1 entonces 0 sino maq.min_corriendo / (m.hora * MIN_POR_HORA)
 
 fn r_rend(m: Mundo, maq: Maquina) -> Flotante
     efectos: ninguno
 =
-    si m.hora < 1 o maq.min_corriendo == 0 entonces 0 sino ((maq.buenos + maq.scrap) * maq.ciclo_ideal) / (maq.min_corriendo * 60)
+    si m.hora < 1 o maq.min_corriendo == 0 entonces 0 sino ((maq.buenos + maq.scrap) * maq.ciclo_ideal) / (maq.min_corriendo * SEG_POR_MIN)
 
 fn r_cal(m: Mundo, maq: Maquina) -> Flotante
     efectos: ninguno
@@ -836,7 +913,7 @@ propiedad "la hora del turno queda entre 0 y 8"
 propiedad "cada máquina reparte los minutos del turno entre corriendo y detenida"
     para todo r: Recorrido
         m = correr(mundo_inicial(), r)
-        [maq para maq en m.maquinas si maq.min_corriendo + maq.min_detenida != m.hora * 60 o maq.min_corriendo < 0 o maq.min_detenida < 0] == []
+        [maq para maq en m.maquinas si maq.min_corriendo + maq.min_detenida != m.hora * MIN_POR_HORA o maq.min_corriendo < 0 o maq.min_detenida < 0] == []
 
 propiedad "buenos y scrap nunca son negativos y el scrap no pasa de lo producido"
     para todo r: Recorrido
@@ -899,10 +976,10 @@ propiedad "mandar a mantenimiento una máquina que corre o está parada la deja 
         m = correr(mundo_inicial(), r)
         [maq para maq en m.maquinas si r_mantto(maq.estado) == falso y r_maq(actualizar(m, Hacer(maq.clave, Mandar(t))), maq.clave) != [maq con { estado: Mantenimiento(t) }]] == []
 
-propiedad "terminar un mantenimiento pone el husillo en 0 y deja la máquina corriendo"
+propiedad "terminar un mantenimiento pone el husillo en 0, con lectura de hoy, y deja la máquina corriendo"
     para todo r: Recorrido
         m = correr(mundo_inicial(), r)
-        [maq para maq en m.maquinas si r_mantto(maq.estado) y (r_maq(actualizar(m, Hacer(maq.clave, Terminar)), maq.clave) != [maq con { estado: Corriendo, husillo: 0 }] o r_otras(actualizar(m, Hacer(maq.clave, Terminar)), maq.clave) != r_otras(m, maq.clave))] == []
+        [maq para maq en m.maquinas si r_mantto(maq.estado) y (r_maq(actualizar(m, Hacer(maq.clave, Terminar)), maq.clave) != [maq con { estado: Corriendo, husillo: 0, leido: HOY }] o r_otras(actualizar(m, Hacer(maq.clave, Terminar)), maq.clave) != r_otras(m, maq.clave))] == []
 
 propiedad "una acción sobre una clave que no existe no cambia nada"
     para todo r: Recorrido, clave: Texto, mando: Mando
@@ -978,10 +1055,10 @@ propiedad "el encabezado cuenta las máquinas en mantenimiento"
         m = correr(mundo_inicial(), r)
         junto(textos_en(encabezado(m)), texto(largo([maq para maq en m.maquinas si r_mantto(maq.estado)])), "en mantenimiento")
 
-propiedad "el encabezado cuenta los mantenimientos vencidos: horas de husillo mayores que el límite"
+propiedad "el encabezado cuenta los mantenimientos vencidos: horas de husillo mayores que el límite o lectura vencida"
     para todo r: Recorrido
         m = correr(mundo_inicial(), r)
-        junto(textos_en(encabezado(m)), texto(largo([maq para maq en m.maquinas si maq.husillo > maq.limite])), "mant. vencidos")
+        junto(textos_en(encabezado(m)), texto(largo([maq para maq en m.maquinas si r_vencida(maq)])), "mant. vencidos")
 
 propiedad "el encabezado muestra la hora del turno"
     para todo r: Recorrido
@@ -998,7 +1075,7 @@ propiedad "cada máquina del plano muestra su clave, su estado con su color y su
 propiedad "la marca de mantenimiento vencido aparece justo en las máquinas vencidas"
     para todo r: Recorrido
         m = correr(mundo_inicial(), r)
-        [maq para maq en m.maquinas si alguna([incluye(t, "VENCIDO") para t en textos_en(tarjeta_de(m, maq))]) != (maq.husillo > maq.limite)] == []
+        [maq para maq en m.maquinas si alguna([incluye(t, "VENCIDO") para t en textos_en(tarjeta_de(m, maq))]) != r_vencida(maq)] == []
 
 propiedad "en el plano se puede elegir cada una de las diez máquinas, cinco por línea"
     para todo r: Recorrido
@@ -1026,7 +1103,7 @@ propiedad "el panel muestra los rines buenos y el scrap de la máquina"
 propiedad "el panel muestra las horas de husillo contra su límite"
     para todo r: Recorrido
         m = correr(mundo_inicial(), r)
-        [maq para maq en m.maquinas si no junto(panel_de(m, maq.clave), "Horas de husillo", texto(maq.husillo) ++ " / " ++ texto(maq.limite) ++ " h")] == []
+        [maq para maq en m.maquinas si no junto(panel_de(m, maq.clave), "Horas de husillo", texto(r_horas(maq)) ++ " / " ++ texto(maq.limite) ++ " h")] == []
 
 propiedad "el panel muestra la disponibilidad: minutos corriendo entre minutos del turno"
     para todo r: Recorrido
@@ -1063,3 +1140,66 @@ propiedad "el panel de la máquina elegida ofrece las ocho acciones"
         m = correr(mundo_inicial(), r)
         zs = zonas_en(panel(m))
         r_maq(m, m.seleccion) == [] o [mando para mando en mandos() si largo([z para z en zs si z == Hacer(m.seleccion, mando)]) != 1] == []
+
+# ---- reglas nuevas: lectura del contador, quién la renueva y la hora del turno
+
+# Datos de prueba: una lectura nueva del contador, de «horas», tomada hace «edad» días.
+# El compilador no deja renovar la fecha con las horas viejas, ni en datos de prueba: hay que dar una lectura.
+fn envejecer(m: Mundo, edad: Flotante dias, horas: Flotante h) -> Mundo
+    efectos: cuenta
+=
+    m con { maquinas: [leida_hace(maq, edad, horas) para maq en m.maquinas] }
+
+fn leida_hace(maq: Maquina, edad: Flotante dias, horas: Flotante h) -> Maquina
+    efectos: cuenta
+=
+    Maquina {
+        clave: maq.clave, linea: maq.linea, op: maq.op, nombre: maq.nombre,
+        ciclo_ideal: maq.ciclo_ideal, ciclo_real: maq.ciclo_real, scrap_cada: maq.scrap_cada,
+        husillo: horas como medido, leido: HOY - edad, limite: maq.limite,
+        estado: maq.estado, buenos: maq.buenos, scrap: maq.scrap,
+        min_corriendo: maq.min_corriendo, min_detenida: maq.min_detenida
+    }
+
+propiedad "con una lectura de husillo vencida, avanzar duplica el scrap y no proyecta el contador; con una vigente, sí lo proyecta"
+    para todo r: Recorrido, edad: Flotante entre 0 y 10, horas: Flotante entre 0 y 500
+        m = envejecer(correr(mundo_inicial(), r), edad, horas)
+        d = actualizar(m, AvanzarHora)
+        m.hora >= 8 o d.maquinas == [r_hora(m, maq) para maq en m.maquinas]
+
+propiedad "una lectura vencida se cuenta como mantenimiento vencido en el encabezado y en el plano"
+    para todo r: Recorrido, edad: Flotante entre 0 y 10, horas: Flotante entre 0 y 500
+        m = envejecer(correr(mundo_inicial(), r), edad, horas)
+        junto(textos_en(encabezado(m)), texto(largo([maq para maq en m.maquinas si r_vencida(maq)])), "mant. vencidos") y
+        [maq para maq en m.maquinas si alguna([incluye(t, "VENCIDO") para t en textos_en(tarjeta_de(m, maq))]) != r_vencida(maq)] == []
+
+propiedad "el panel avisa la lectura vencida justo cuando pasa de la vigencia, con sus días"
+    para todo r: Recorrido, edad: Flotante entre 0 y 10, horas: Flotante entre 0 y 500 cuando edad == piso(edad)
+        m = envejecer(correr(mundo_inicial(), r), edad, horas)
+        [maq para maq en m.maquinas si alguna([incluye(t, "Lectura del contador") para t en panel_de(m, maq.clave)]) != (edad > 3) o (edad > 3 y no alguna([incluye(t, "hace " ++ texto(edad) ++ " días") para t en panel_de(m, maq.clave)]))] == []
+
+propiedad "la fecha de la lectura solo cambia al terminar un mantenimiento, y queda en hoy"
+    para todo r: Recorrido, e: Evento, edad: Flotante entre 0 y 10, horas: Flotante entre 0 y 500
+        m = envejecer(correr(mundo_inicial(), r), edad, horas)
+        d = actualizar(m, e)
+        e == Reiniciar o [x para maq en m.maquinas para x en d.maquinas si maq.clave == x.clave y maq.leido != x.leido y no (e == Hacer(maq.clave, Terminar) y r_mantto(maq.estado) y x.leido == HOY)] == []
+
+propiedad "la hora del turno solo avanza, de una en una; solo reiniciar la regresa a 0"
+    para todo r: Recorrido, e: Evento
+        m = correr(mundo_inicial(), r)
+        d = actualizar(m, e)
+        (e == Reiniciar y d.hora == 0) o d.hora == m.hora o (e == AvanzarHora y d.hora == m.hora + 1)
+
+propiedad "el renglón de la hora en la bitácora dice los rines terminados y el scrap que salieron en esa hora"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        d = actualizar(m, AvanzarHora)
+        mas_buenos = suma([maq.buenos para maq en d.maquinas si maq.op == "OP50"]) - suma([maq.buenos para maq en m.maquinas si maq.op == "OP50"])
+        mas_scrap = suma([maq.scrap para maq en d.maquinas]) - suma([maq.scrap para maq en m.maquinas])
+        m.hora >= 8 o alguna([b.clave == "turno" y incluye(b.detalle, "+" ++ texto(mas_buenos) ++ " rines terminados, +" ++ texto(mas_scrap) ++ " scrap") para b en primeros(d.bitacora, 1)])
+
+# Una falla capturada en minutos (180 en vez de 3) compila, porque un número escrito se acomoda a h,
+# y nunca se aplicaría. Esta propiedad revisa los datos del escenario.
+propiedad "las fallas programadas caen en una hora del turno, entre 0 y 7, y en una máquina que existe"
+    m = mundo_inicial()
+    [f para f en m.fallas si f.hora < 0 o f.hora >= HORAS_TURNO o f.hora != piso(f.hora) o r_maq(m, f.clave) == []] == []

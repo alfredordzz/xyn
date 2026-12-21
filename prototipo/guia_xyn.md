@@ -1,4 +1,4 @@
-# Guía de Xyn · edición 9.36
+# Guía de Xyn · edición 9.37
 
 Xyn es un lenguaje experimental. Sus programas se revisan antes de correr: el verificador comprueba tipos, efectos, casos completos y contratos, y prueba las propiedades con miles de casos al azar. Esta guía describe todo lo que necesitas para escribir programas en Xyn.
 
@@ -425,13 +425,15 @@ Un número puede decir en qué se mide. Las unidades se declaran una vez, antes 
 - Un campo, un parámetro, el resultado de una función, un dato de un caso o una constante con unidad la revisan al guardar, al llamar y al devolver: `faltante(o, e.contado)` no compila si `faltante` espera piezas.
 - Un número sin unidad declarada no se revisa, así que las unidades se pueden ir poniendo de a poco. Pon primero las de los campos de datos y las constantes; lo demás se deduce. Una función sin ninguna unidad declarada se revisa con las unidades que recibe en cada llamada: pasar dos fechas por `sumar(a, b)` no las deja sumar.
 - `abs`, `techo`, `piso`, `redondear`, `suma`, `menor_de` y `mayor_de` conservan la unidad; `texto` y `largo` no tienen.
-- Una lista se mide en lo que miden sus elementos: `Lista[Flotante pz]`. Con un reloj, la unidad va antes: `hoy: Flotante dias reloj`.
+- Una lista se mide en lo que miden sus elementos: `Lista[Flotante pz]`, y lleva su origen igual: `Lista[Flotante pz medido]` (o `Lista[Flotante pz] medido`). Con un reloj, la unidad va antes: `hoy: Flotante dias reloj`.
 - El cuerpo de una propiedad también se revisa: un error de unidades en una prueba la debilita sin avisar.
 - Si declaras la unidad `dias`, `vale N dias desde fecha` pide que N y la fecha se midan en días.
 - «Sin unidad» quiere decir dos cosas. Un resultado sin dimensión, como piezas entre piezas, sí se revisa: no entra donde van piezas. Un número sin unidad declarada (`largo`, una posición en pantalla, una prioridad) no se revisa y entra donde sea.
 - En un programa con unidades, una constante numérica sin unidad no tiene unidad: anchos, posiciones y márgenes de pantalla son números puros. Para convertir días en una distancia, cuenta los días con una constante de un día: `(o.dia - PRIMER_DIA) / UN_DIA * COL_PASO`.
 - Una figura se dibuja en la pantalla: sus posiciones y tamaños no tienen unidad. `Caja(x, y, ANCHO * carga / CAPACIDAD, ...)` compila si `carga` y `CAPACIDAD` se miden igual; con piezas entre tarimas no compila.
-- Una unidad escrita en un texto justo después de un número tiene que ser la suya: `texto(o.cantidad) ++ " pz"` no compila si la cantidad se mide en `ud`.
+- Una unidad escrita en un texto justo después de un número tiene que ser la suya: `texto(o.cantidad) ++ " pz"` no compila si la cantidad se mide en `ud`. Se reconoce con acento o en plural («días» para `dias`, «tarima» para `tarimas`); una palabra distinta del nombre de la unidad («horas» para `h`) no se revisa. Un número puro, como `texto(p.entrega / UN_DIA) ++ " días"`, puede llevar cualquier palabra.
+- Unir dos listas con `++` pide que sus elementos se midan igual.
+- En `Vencido(d, dias)`, `dias` es una duración: se compara con la vigencia, no con una fecha.
 - Lo que no alcanza todavía: no hay conversiones (días por semana), y un número en un texto sin unidad escrita junto a él (`texto(carga) ++ " de "`) no se revisa.
 
 ### Fechas y duraciones
@@ -469,6 +471,8 @@ El permiso es por evento, no por función: dentro de una rama permitida, cualqui
 - Volver a empezar también regresa el día. Si el modelo tiene reloj, una rama que llama a la función de inicio (`Reiniciar -> mundo_inicial()`) o arma el modelo con un día escrito (`Mundo { hoy: PRIMER_DIA, ... }`) llega a `regresa`, aunque no diga `como regreso`: escribe `regresa: Deshacer, Reiniciar`.
 - Dentro de la herramienta nadie llama a `actualizar`: cada evento llega una vez, por el anfitrión. Una función que la llama con otro evento (`cerrar(m) = actualizar(m, GuardarConteo)`) le saltaría los permisos, y no compila. Las propiedades y las funciones que solo usan las pruebas sí pueden llamarla.
 - Cambiar la cantidad de un conteo sin cambiar su fecha (descontar lo que se embarcó) no es contar, y no pide `como medido`.
+- Ponerle fecha nueva a un dato que vence (`m con { husillo: 0, leido: HOY }`) sí es decir que se acaba de contar, aunque no diga `como medido`: llega a `cuenta`.
+- Las funciones que solo usan las propiedades arman datos de prueba: no declaran `cuenta` ni `regresa`, no se revisa su origen, y sus constantes sin unidad no se toman como números puros.
 
 ## Programas con interfaz
 

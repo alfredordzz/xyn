@@ -2700,6 +2700,8 @@ def analizar_unidades(decl, reg_de):
     if not (ucampos or uctor or ufn or uconst):
         return []
     fns = {d[1]: d for d in decl if d[0] == 'fn'}
+    unidades_decl = {u for d in decl if d[0] == 'unidades' for u in d[1]}
+    ctores_figura = {c for d in decl if d[0] == 'tipo' and d[1] == 'Figura' for c in d[2]}
     vig = {}
     for d in decl:
         if d[0] == 'vigencia':
@@ -2769,6 +2771,23 @@ def analizar_unidades(decl, reg_de):
             return uni(e[1], env)
         if k == 'como':
             return uni(e[1], env)
+        if k == 'bin' and e[1] == '++':
+            # «texto(x) ++ " pz"»: la unidad escrita junto a un número tiene que ser la suya
+            izq, der = e[2], e[3]
+            while isinstance(izq, tuple) and izq[:2] == ('bin', '++'):
+                izq = izq[3]
+            while isinstance(der, tuple) and der[:2] == ('bin', '++'):
+                der = der[2]
+            if (isinstance(izq, tuple) and izq[:2] == ('llamada', 'texto') and len(izq[2]) == 1
+                    and isinstance(der, tuple) and der[:1] == ('str',)):
+                palabras = der[1].split()
+                escrita = palabras[0] if palabras and der[1][:1] == ' ' else None
+                if escrita in unidades_decl:
+                    u = uni(izq[2][0], env)
+                    if conocida(u) and u != ((escrita, 1),):
+                        err(e[4], f'el texto pone «{escrita}» junto a un número en {u_texto(u)}: escribe la unidad que es')
+            uni(e[2], env); uni(e[3], env)
+            return None
         if k == 'bin':
             op, a, b = e[1], uni(e[2], env), uni(e[3], env)
             if op in ('+', '-') and (a == FECHA or b == FECHA):
@@ -2867,6 +2886,13 @@ def analizar_unidades(decl, reg_de):
                         pila_u.pop()
                     return memo_u[clave]
                 return resumen.get(nombre)
+            # una figura se dibuja en la pantalla: sus posiciones y tamaños no se miden en piezas ni en días
+            if nombre in ctores_figura:
+                for i, u in enumerate(us):
+                    if conocida(u) and u != ():
+                        err(e[-1], f'«{nombre}» recibe un número en {u_texto(u)}: una posición o un tamaño en pantalla no tiene unidad; '
+                                   f'divide entre una cantidad de la misma unidad (por ejemplo, la capacidad) para sacar una proporción')
+                return None
             # constructor de un caso
             for i, u in enumerate(us):
                 esperado = uctor.get((nombre, i))
@@ -2917,6 +2943,10 @@ def analizar_unidades(decl, reg_de):
                 uni(x, env)
         return None
     base = dict(uconst)
+    # en un programa con unidades, una constante numérica sin unidad no tiene unidad (anchos, posiciones, proporciones)
+    for d in decl:
+        if d[0] == 'const' and d[1] not in base and d[2] in (('Flotante',), ('Decimal',), ('Entero',)) and unidades_decl:
+            base[d[1]] = ()
     def env_de(f):
         env = dict(base)
         env.update({pn: ufn.get(f[1], ({}, None))[0].get(pn) for pn, _ in f[2]})

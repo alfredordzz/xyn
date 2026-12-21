@@ -5,17 +5,31 @@
 # pruebas: refacciones_base, pronosticos, medidas
 # 36 meses de historia (enero 2024 = mes 1 ... diciembre 2026 = mes 36) y 6 meses de pronóstico (37 a 42).
 # α y β se guardan en décimas (1 a 9) para que subir y bajar de 0.1 en 0.1 no acumule error de punto flotante.
+#
+# Unidades: pz (piezas), meses (un mes del calendario o una duración en meses; la guía solo separa fecha y
+# duración para días) y decimas (α y β guardados en décimas: 10 décimas son 1).
+# Origen: la historia de demanda es medida (salidas registradas del almacén, mes cerrado); todo pronóstico,
+# el error que se mide con él, el total a pedir y el mejor método son supuestos.
+# No hay datos que venzan ni reloj: ver salida/notas.md.
+
+unidad pz, meses, decimas
 
 constante ANCHO: Flotante = 1240
 constante ALTO: Flotante = 800
-constante MESES: Flotante = 36
-constante HORIZONTE: Flotante = 6
-constante TOTAL_MESES: Flotante = 42
-constante PRUEBA_DESDE: Flotante = 31
-constante N_MIN: Flotante = 2
-constante N_MAX: Flotante = 12
-constante D_MIN: Flotante = 1
-constante D_MAX: Flotante = 9
+constante MESES: Flotante meses = 36
+constante HORIZONTE: Flotante meses = 6
+constante TOTAL_MESES: Flotante meses = 42
+constante PRUEBA_DESDE: Flotante meses = 31
+constante N_MIN: Flotante meses = 2
+constante N_MAX: Flotante meses = 12
+constante D_MIN: Flotante decimas = 1
+constante D_MAX: Flotante decimas = 9
+# Para pasar de décimas a número puro: alfa10 / DECIMAS_POR_UNO es α.
+constante DECIMAS_POR_UNO: Flotante decimas = 10
+constante UN_DECIMA: Flotante decimas = 1
+# Un mes, para contar meses como número puro (n / UN_MES) o volver una tendencia por mes a piezas.
+constante UN_MES: Flotante meses = 1
+constante MESES_POR_ANIO: Flotante meses = 12
 
 constante GX0: Flotante = 390
 constante GX1: Flotante = 1196
@@ -67,25 +81,28 @@ tipo Evento =
     | CambiarAjuste
     | CerrarAviso
 
-tipo Refaccion = { clave: Texto, nombre: Texto, demanda: Lista[Flotante] }
+tipo Refaccion = { clave: Texto, nombre: Texto, demanda: Lista[Flotante pz] medido }
 
-tipo Punto = { mes: Flotante, valor: Flotante }
+# Un pronóstico (o un punto de la demanda, en la gráfica): el valor es a lo más supuesto.
+tipo Punto = { mes: Flotante meses, valor: Flotante pz supuesto }
 
-tipo EstadoHolt = { mes: Flotante, nivel: Flotante, tend: Flotante }
+# La tendencia es un cambio de piezas por mes.
+tipo EstadoHolt = { mes: Flotante meses, nivel: Flotante pz, tend: Flotante pz/meses }
 
-tipo Par = { mes: Flotante, real: Flotante, pron: Flotante }
+tipo Par = { mes: Flotante meses, real: Flotante pz medido, pron: Flotante pz supuesto }
 
-tipo Medidas = { mape: Flotante, mae: Flotante, sesgo: Flotante }
+# MAPE en porcentaje (sin unidad); MAE y sesgo en piezas. Salen de pronósticos: son supuestos.
+tipo Medidas = { mape: Flotante supuesto, mae: Flotante pz supuesto, sesgo: Flotante pz supuesto }
 
-tipo Candidato = { metodo: Metodo, n: Flotante, alfa10: Flotante, beta10: Flotante, mape: Flotante }
+tipo Candidato = { metodo: Metodo, n: Flotante meses, alfa10: Flotante decimas, beta10: Flotante decimas, mape: Flotante supuesto }
 
 tipo Mundo = {
     refacciones: Lista[Refaccion],
     sel: Texto,
     metodo: Metodo,
-    n: Flotante,
-    alfa10: Flotante,
-    beta10: Flotante,
+    n: Flotante meses,
+    alfa10: Flotante decimas,
+    beta10: Flotante decimas,
     ajuste: Bool,
     aviso: Lista[Texto],
 }
@@ -148,14 +165,14 @@ fn refaccion_de(m: Mundo) -> Lista[Refaccion]
 =
     [r para r en m.refacciones si r.clave == m.sel]
 
-fn demanda_de(m: Mundo) -> Lista[Flotante]
+fn demanda_de(m: Mundo) -> Lista[Flotante pz] medido
     efectos: ninguno
 =
     segun refaccion_de(m)
         [r] -> r.demanda
         otro -> []
 
-fn puntos_demanda(d: Lista[Flotante]) -> Lista[Punto]
+fn puntos_demanda(d: Lista[Flotante pz] medido) -> Lista[Punto]
     efectos: ninguno
 =
     [Punto { mes: k + 1, valor: x } para x, k en d]
@@ -165,17 +182,18 @@ fn puntos_demanda(d: Lista[Flotante]) -> Lista[Punto]
 # y los meses 37 a 42 son el pronóstico con toda la historia.
 
 # Demanda de los meses c-n+1 ... c (posiciones c-n ... c-1): la ventana que termina justo antes del mes c+1.
-fn ventana(d: Lista[Flotante], c: Flotante, n: Flotante) -> Lista[Flotante]
+fn ventana(d: Lista[Flotante pz] medido, c: Flotante meses, n: Flotante meses) -> Lista[Flotante pz] medido
     efectos: ninguno
 =
     [x para x, j en d si j >= c - n y j < c]
 
 # F(t) = promedio de D(t-n) ... D(t-1), para t > n. Para t > 36 la ventana son los últimos n meses.
-fn movil(d: Lista[Flotante], n: Flotante) -> Lista[Punto]
+# El promedio divide entre cuántos meses hay en la ventana, un número puro: n / UN_MES.
+fn movil(d: Lista[Flotante pz] medido, n: Flotante meses) -> Lista[Punto]
     efectos: ninguno
     requiere: n >= 1
 =
-    [Punto { mes: k + 1, valor: suma(ventana(d, min(k, MESES), n)) / n }
+    [Punto { mes: k + 1, valor: suma(ventana(d, min(k, MESES), n)) / (n / UN_MES) }
      para k en rango(TOTAL_MESES)
      si k >= n]
 
@@ -188,9 +206,12 @@ fn extender(pts: Lista[Punto]) -> Lista[Punto]
         otro -> pts
 
 # F(2) = D(1); F(t+1) = α·D(t) + (1 − α)·F(t). Da los meses 2 ... 37 y los repite hasta el 42.
-fn simple(d: Lista[Flotante], a: Flotante) -> Lista[Punto]
+# α llega en décimas y se vuelve número puro aquí: un parámetro sin unidad declarada no se revisa, y a * x
+# perdería las piezas (ver notas). a sin dimensión sí se revisa.
+fn simple(d: Lista[Flotante pz] medido, alfa10: Flotante decimas) -> Lista[Punto]
     efectos: ninguno
 =
+    a = alfa10 / DECIMAS_POR_UNO
     segun d
         [] -> []
         [d1, ...resto] ->
@@ -198,48 +219,52 @@ fn simple(d: Lista[Flotante], a: Flotante) -> Lista[Punto]
             extender([Punto { mes: k + 2, valor: f } para f, k en fs])
 
 # Un mes de Holt: L(t) = α·D(t) + (1 − α)·(L(t−1) + T(t−1)); T(t) = β·(L(t) − L(t−1)) + (1 − β)·T(t−1).
-fn paso_holt(e: EstadoHolt, x: Flotante, a: Flotante, b: Flotante) -> EstadoHolt
+# La tendencia es por mes: L(t−1) + T(t−1) suma un mes de tendencia, y L(t) − L(t−1) es el cambio de un mes.
+fn paso_holt(e: EstadoHolt, x: Flotante pz, alfa10: Flotante decimas, beta10: Flotante decimas) -> EstadoHolt
     efectos: ninguno
 =
-    nivel = a * x + (1 - a) * (e.nivel + e.tend)
-    EstadoHolt { mes: e.mes + 1, nivel: nivel, tend: b * (nivel - e.nivel) + (1 - b) * e.tend }
+    a = alfa10 / DECIMAS_POR_UNO
+    b = beta10 / DECIMAS_POR_UNO
+    nivel = a * x + (1 - a) * (e.nivel + e.tend * UN_MES)
+    EstadoHolt { mes: e.mes + 1, nivel: nivel, tend: b * (nivel - e.nivel) / UN_MES + (1 - b) * e.tend }
 
 # Estados de Holt de los meses 1 ... 36: L(1) = D(1), T(1) = D(2) − D(1), y un paso por cada mes desde el 2.
-fn estados_holt(d: Lista[Flotante], a: Flotante, b: Flotante) -> Lista[EstadoHolt]
+fn estados_holt(d: Lista[Flotante pz] medido, alfa10: Flotante decimas, beta10: Flotante decimas) -> Lista[EstadoHolt]
     efectos: ninguno
 =
     segun d
         [d1, d2, ...resto] ->
-            [e = EstadoHolt { mes: 1, nivel: d1, tend: d2 - d1 }, paso_holt(e, x, a, b) para x en [d2] ++ resto]
+            [e = EstadoHolt { mes: 1, nivel: d1, tend: (d2 - d1) / UN_MES }, paso_holt(e, x, alfa10, beta10) para x en [d2] ++ resto]
         otro -> []
 
 # A un paso: F(t+1) = L(t) + T(t). Con toda la historia: L(36) + h·T(36).
-fn holt(d: Lista[Flotante], a: Flotante, b: Flotante) -> Lista[Punto]
+fn holt(d: Lista[Flotante pz] medido, alfa10: Flotante decimas, beta10: Flotante decimas) -> Lista[Punto]
     efectos: ninguno
 =
-    estados = estados_holt(d, a, b)
-    ajuste = [Punto { mes: e.mes + 1, valor: e.nivel + e.tend } para e en estados si e.mes < MESES]
+    estados = estados_holt(d, alfa10, beta10)
+    ajuste = [Punto { mes: e.mes + UN_MES, valor: e.nivel + e.tend * UN_MES } para e en estados si e.mes < MESES]
     futuro = segun ultimos(estados, 1)
-        [e] -> [Punto { mes: e.mes + h, valor: e.nivel + h * e.tend } para h en rango(HORIZONTE + 1) si h >= 1]
+        [e] -> [Punto { mes: e.mes + h * UN_MES, valor: e.nivel + (h * UN_MES) * e.tend } para h en rango(HORIZONTE / UN_MES + 1) si h >= 1]
         otro -> []
     ajuste ++ futuro
 
 # F(t) = D(t − 12), para t > 12; en 37 ... 42 es D(25) ... D(30).
-fn estacional(d: Lista[Flotante]) -> Lista[Punto]
+fn estacional(d: Lista[Flotante pz] medido) -> Lista[Punto]
     efectos: ninguno
 =
     [Punto { mes: k + 13, valor: x } para x, k en d si k + 13 <= TOTAL_MESES]
 
 # Los pronósticos a un paso de cada mes en que el método existe (meses 2 a 36) y los de los meses 37 a 42,
 # en orden de mes. α y β van en décimas: alfa10 = 3 es α = 0.3. n solo lo usa el promedio móvil.
-fn pronosticos(d: Lista[Flotante], metodo: Metodo, n: Flotante, alfa10: Flotante, beta10: Flotante) -> Lista[Punto]
+# La historia tiene que ser medida: un pronóstico o una demanda reportada no entran como historia.
+fn pronosticos(d: Lista[Flotante pz] medido, metodo: Metodo, n: Flotante meses, alfa10: Flotante decimas, beta10: Flotante decimas) -> Lista[Punto]
     efectos: ninguno
     requiere: n >= 1
 =
     segun metodo
         Movil -> movil(d, n)
-        Simple -> simple(d, alfa10 / 10)
-        Holt -> holt(d, alfa10 / 10, beta10 / 10)
+        Simple -> simple(d, alfa10)
+        Holt -> holt(d, alfa10, beta10)
         Estacional -> estacional(d)
 
 fn pron_de(m: Mundo) -> Lista[Punto]
@@ -257,14 +282,15 @@ fn futuro_de(pts: Lista[Punto]) -> Lista[Punto]
 =
     [p para p en pts si p.mes > MESES]
 
-fn total_futuro(m: Mundo) -> Flotante
+# Lo que el planeador pide: la suma de los seis meses pronosticados.
+fn total_futuro(m: Mundo) -> Flotante pz supuesto
     efectos: ninguno
 =
     suma([p.valor para p en futuro_de(pron_de(m))])
 
 # ---- el error en los meses de prueba (31 a 36)
 
-fn pares_prueba(d: Lista[Flotante], pts: Lista[Punto]) -> Lista[Par]
+fn pares_prueba(d: Lista[Flotante pz] medido, pts: Lista[Punto]) -> Lista[Par]
     efectos: ninguno
 =
     [Par { mes: p.mes, real: x, pron: p.valor }
@@ -277,14 +303,21 @@ fn promedio(xs: Lista[Flotante]) -> Flotante
 =
     si largo(xs) == 0 entonces 0 sino suma(xs) / largo(xs)
 
+# El mismo promedio, en piezas. Hace falta aparte: un número sin dimensión que pasa por una función sin unidades
+# declaradas sale «sin unidad» y ya no se revisa, así que con promedio() un MAE en proporción entraría en piezas.
+fn promedio_pz(xs: Lista[Flotante pz]) -> Flotante pz
+    efectos: ninguno
+=
+    si largo(xs) == 0 entonces 0 sino suma(xs) / largo(xs)
+
 # MAPE (en porcentaje), MAE y sesgo de los pronósticos en los meses de prueba, 31 a 36.
-fn medidas(d: Lista[Flotante], pts: Lista[Punto]) -> Medidas
+fn medidas(d: Lista[Flotante pz] medido, pts: Lista[Punto]) -> Medidas
     efectos: ninguno
 =
     ps = pares_prueba(d, pts)
     mape = promedio([(si q.real == 0 entonces 0 sino abs(q.real - q.pron) / q.real) para q en ps]) * 100
-    mae = promedio([abs(q.real - q.pron) para q en ps])
-    sesgo = promedio([q.pron - q.real para q en ps])
+    mae = promedio_pz([abs(q.real - q.pron) para q en ps])
+    sesgo = promedio_pz([q.pron - q.real para q en ps])
     Medidas { mape: mape, mae: mae, sesgo: sesgo }
 
 fn medidas_de(m: Mundo) -> Medidas
@@ -294,7 +327,7 @@ fn medidas_de(m: Mundo) -> Medidas
 
 # ---- el mejor método
 
-fn candidato(d: Lista[Flotante], metodo: Metodo, n: Flotante, alfa10: Flotante, beta10: Flotante) -> Candidato
+fn candidato(d: Lista[Flotante pz] medido, metodo: Metodo, n: Flotante meses, alfa10: Flotante decimas, beta10: Flotante decimas) -> Candidato
     efectos: ninguno
     requiere: n >= 1
 =
@@ -338,27 +371,29 @@ fn usa(metodo: Metodo, p: Param) -> Bool
         Holt -> p == Alfa o p == Beta
         Estacional -> falso
 
+# Los botones mueven un parámetro de paso en paso, y cada uno tiene su unidad (n en meses, α y β en décimas).
+# Por eso valor_param, minimo, maximo y texto_param cuentan pasos, un número puro: n / UN_MES y alfa10 / UN_DECIMA.
 fn valor_param(m: Mundo, p: Param) -> Flotante
     efectos: ninguno
 =
     segun p
-        N -> m.n
-        Alfa -> m.alfa10
-        Beta -> m.beta10
+        N -> m.n / UN_MES
+        Alfa -> m.alfa10 / UN_DECIMA
+        Beta -> m.beta10 / UN_DECIMA
 
 fn minimo(p: Param) -> Flotante
     efectos: ninguno
 =
     segun p
-        N -> N_MIN
-        Alfa | Beta -> D_MIN
+        N -> N_MIN / UN_MES
+        Alfa | Beta -> D_MIN / UN_DECIMA
 
 fn maximo(p: Param) -> Flotante
     efectos: ninguno
 =
     segun p
-        N -> N_MAX
-        Alfa | Beta -> D_MAX
+        N -> N_MAX / UN_MES
+        Alfa | Beta -> D_MAX / UN_DECIMA
 
 fn nombre_param(p: Param) -> Texto
     efectos: ninguno
@@ -368,21 +403,21 @@ fn nombre_param(p: Param) -> Texto
         Alfa -> "α"
         Beta -> "β"
 
-# El valor que se ve: n tal cual; α y β en décimas.
+# El valor que se ve, a partir de los pasos: n tal cual; α y β pasan de décimas a número.
 fn texto_param(p: Param, v: Flotante) -> Texto
     efectos: ninguno
 =
     segun p
         N -> texto(v)
-        Alfa | Beta -> texto(v / 10)
+        Alfa | Beta -> texto(v * UN_DECIMA / DECIMAS_POR_UNO)
 
 fn poner(m: Mundo, p: Param, v: Flotante) -> Mundo
     efectos: ninguno
 =
     segun p
-        N -> m con { n: v, aviso: [] }
-        Alfa -> m con { alfa10: v, aviso: [] }
-        Beta -> m con { beta10: v, aviso: [] }
+        N -> m con { n: v * UN_MES, aviso: [] }
+        Alfa -> m con { alfa10: v * UN_DECIMA, aviso: [] }
+        Beta -> m con { beta10: v * UN_DECIMA, aviso: [] }
 
 # Un botón en su límite no cambia nada: solo deja el aviso. Un parámetro que el método no usa no se mueve.
 fn mover(m: Mundo, p: Param, paso: Flotante) -> Mundo
@@ -428,8 +463,8 @@ fn texto_metodo(m: Mundo) -> Texto
 =
     segun m.metodo
         Movil -> "Promedio móvil n " ++ texto(m.n)
-        Simple -> "Suavizamiento simple α " ++ texto(m.alfa10 / 10)
-        Holt -> "Holt α " ++ texto(m.alfa10 / 10) ++ " β " ++ texto(m.beta10 / 10)
+        Simple -> "Suavizamiento simple α " ++ texto(m.alfa10 / DECIMAS_POR_UNO)
+        Holt -> "Holt α " ++ texto(m.alfa10 / DECIMAS_POR_UNO) ++ " β " ++ texto(m.beta10 / DECIMAS_POR_UNO)
         Estacional -> "Estacional ingenuo"
 
 # Un número con exactamente un decimal: 12 da "12.0".
@@ -451,11 +486,11 @@ fn entero(x: Flotante) -> Texto
 =
     texto(redondear(x, 0))
 
-fn nombre_mes(t: Flotante) -> Texto
+fn nombre_mes(t: Flotante meses) -> Texto
     efectos: ninguno
 =
-    anio = piso((t - 1) / 12)
-    corto = segun t - 1 - 12 * anio
+    anio = piso((t - UN_MES) / MESES_POR_ANIO)
+    corto = segun (t - UN_MES - MESES_POR_ANIO * anio) / UN_MES
         0 -> "ene"
         1 -> "feb"
         2 -> "mar"
@@ -472,7 +507,7 @@ fn nombre_mes(t: Flotante) -> Texto
 
 # ---- la gráfica: escalas
 
-fn valores_dibujados(m: Mundo) -> Lista[Flotante]
+fn valores_dibujados(m: Mundo) -> Lista[Flotante pz] supuesto
     efectos: ninguno
 =
     pts = pron_de(m)
@@ -481,7 +516,7 @@ fn valores_dibujados(m: Mundo) -> Lista[Flotante]
 
 # El menor múltiplo de 50 que sea >= 1.1 veces el mayor valor. Se calcula como 11·x / 500 porque en flotante
 # 1.1 · 1500 da 1650.0000000000002 y el tope subiría a 1700 en vez de 1650.
-fn tope(m: Mundo) -> Flotante
+fn tope(m: Mundo) -> Flotante pz supuesto
     efectos: ninguno
     asegura: resultado >= 50
 =
@@ -494,13 +529,13 @@ fn paso_x() -> Flotante
     (GX1 - GX0) / TOTAL_MESES
 
 # El centro del mes t: cada mes ocupa una columna del mismo ancho.
-fn px(t: Flotante) -> Flotante
+fn px(t: Flotante meses) -> Flotante
     efectos: ninguno
 =
     GX0 + (t - 0.5) * paso_x()
 
 # Un valor fuera de 0 ... tope (Holt puede dar negativos) se dibuja en el borde.
-fn py(v: Flotante, tp: Flotante) -> Flotante
+fn py(v: Flotante pz supuesto, tp: Flotante pz supuesto) -> Flotante
     efectos: ninguno
     requiere: tp > 0
 =
@@ -610,8 +645,8 @@ fn grafica(m: Mundo) -> Lista[Figura]
     pts = pron_de(m)
     marco = [Caja(GRAF_X, PANEL_Y, GRAF_ANCHO, 430, 10, BLANCO),
              Etiqueta(GRAF_X + 16, PANEL_Y + 24, "DEMANDA MENSUAL (piezas)", 11, 700, GRIS)]
-    franjas = [Rect(px(PRUEBA_DESDE) - paso_x() / 2, GY0, 6 * paso_x(), GY1 - GY0, FRANJA_PRUEBA),
-               Rect(px(MESES + 1) - paso_x() / 2, GY0, HORIZONTE * paso_x(), GY1 - GY0, FRANJA_PRONOSTICO),
+    franjas = [Rect(px(PRUEBA_DESDE) - paso_x() * UN_MES / 2, GY0, (MESES - PRUEBA_DESDE + UN_MES) * paso_x(), GY1 - GY0, FRANJA_PRUEBA),
+               Rect(px(MESES + 1) - paso_x() * UN_MES / 2, GY0, HORIZONTE * paso_x(), GY1 - GY0, FRANJA_PRONOSTICO),
                Letrero(px(33.5), GY0 + 14, "prueba", 10, GRIS),
                Letrero(px(39.5), GY0 + 14, "pronóstico", 10, GRIS)]
     guias = aplanar([guia(tp * k / 4, tp) para k en rango(5)])
@@ -622,19 +657,19 @@ fn grafica(m: Mundo) -> Lista[Figura]
            [Circulo(px(p.mes), py(p.valor, tp), 3, COLOR_DEMANDA) para p en dem]
     marco ++ franjas ++ guias ++ eje_x ++ ajuste ++ real ++ futuro ++ leyenda()
 
-fn guia(v: Flotante, tp: Flotante) -> Lista[Figura]
+fn guia(v: Flotante pz supuesto, tp: Flotante pz supuesto) -> Lista[Figura]
     efectos: ninguno
     requiere: tp > 0
 =
     [Linea(GX0, py(v, tp), GX1, py(v, tp), 1, GUIA), Etiqueta(GX0 - 46, py(v, tp) + 4, texto(v), 10, 400, GRIS)]
 
-fn marca_enero(t: Flotante) -> Lista[Figura]
+fn marca_enero(t: Flotante meses) -> Lista[Figura]
     efectos: ninguno
 =
     [Linea(px(t), GY1, px(t), GY1 + 6, 1, GRIS), Letrero(px(t), GY1 + 20, nombre_mes(t), 10, GRIS)]
 
 # Une cada punto con el siguiente.
-fn segmentos(pts: Lista[Punto], tp: Flotante, color: Texto, grosor: Flotante) -> Lista[Figura]
+fn segmentos(pts: Lista[Punto], tp: Flotante pz supuesto, color: Texto, grosor: Flotante) -> Lista[Figura]
     efectos: ninguno
     requiere: tp > 0
 =
@@ -651,6 +686,12 @@ fn leyenda() -> Lista[Figura]
 
 # ---- la tabla de los meses 31 a 42
 
+# La demanda real de un mes, tal como se midió: la fila «Demanda real» no puede mostrar un pronóstico.
+fn real_del_mes(d: Lista[Flotante pz] medido, t: Flotante meses) -> Lista[Flotante pz] medido
+    efectos: ninguno
+=
+    [v para v, j en d si j + 1 == t]
+
 fn tabla(m: Mundo) -> Lista[Figura]
     efectos: ninguno
 =
@@ -663,11 +704,11 @@ fn tabla(m: Mundo) -> Lista[Figura]
              Etiqueta(x, TABLA_Y + 162, "Error absoluto", 12, 400, GRIS)]
     marco ++ aplanar([columna(m, PRUEBA_DESDE + k, TABLA_X0 + k * TABLA_PASO) para k en rango(12)])
 
-fn columna(m: Mundo, t: Flotante, x: Flotante) -> Lista[Figura]
+fn columna(m: Mundo, t: Flotante meses, x: Flotante) -> Lista[Figura]
     efectos: ninguno
 =
     d = demanda_de(m)
-    reales = [v para v, j en d si j + 1 == t]
+    reales = real_del_mes(d, t)
     prons = [p.valor para p en pron_de(m) si p.mes == t]
     fondo = [Rect(x - TABLA_PASO / 2 + 2, TABLA_Y + 40, TABLA_PASO - 4, 150, si t > MESES entonces FRANJA_PRONOSTICO sino FRANJA_PRUEBA)]
     mes = [Letrero(x, TABLA_Y + 60, nombre_mes(t), 11, TINTA)]
@@ -1271,3 +1312,18 @@ propiedad "la tabla muestra cada mes 31 a 42: nombre, real (vacía en 37 a 42), 
         bien = [textos_columna(m, t) == fila_esperada(m, d, t) para t en [31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42]]
         todas(bien) y largo([t para t en textos_en(tabla(m)) si t == "jul 2026" o t == "jun 2027"]) == 2
 
+
+# ================================================================ origen y unidades
+
+propiedad "mostrar u ocultar el ajuste no cambia ningún número que decide: medidas, total y pronósticos"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        d = actualizar(m, CambiarAjuste)
+        medidas_de(d) == medidas_de(m) y total_futuro(d) == total_futuro(m) y pron_de(d) == pron_de(m)
+
+propiedad "la fila «Demanda real» de los meses 31 a 36 es la demanda medida de ese mes, y en 37 a 42 queda vacía"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        d = r_dem(m)
+        reales = [real_del_mes(demanda_de(m), t) para t en [31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42]]
+        reales == [[r_D(d, 31)], [r_D(d, 32)], [r_D(d, 33)], [r_D(d, 34)], [r_D(d, 35)], [r_D(d, 36)], [], [], [], [], [], []]

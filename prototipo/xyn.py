@@ -347,10 +347,12 @@ class P:
     def origen_opcional(self):
         # «Flotante medido», «Flotante reportado», «Flotante supuesto»: de dónde viene un número
         tk = self.ver()
+        interna = getattr(self, 'o_interna', None)
+        self.o_interna = None
         if tk[0] == 'name' and tk[1] in ORIGENES:
             self.i += 1
             return tk[1]
-        return None
+        return interna
 
     def campos_tipo(self):
         self.tomar('op', '{')
@@ -408,6 +410,8 @@ class P:
             u = self.unidad_opcional()
             if u is not None:
                 self.u_interna = u          # «Lista[Flotante pz]»: la lista se mide en lo que miden sus elementos
+            if self.ver()[0] == 'name' and self.ver()[1] in ORIGENES:
+                self.o_interna = self.ver()[1]; self.i += 1     # «Lista[Flotante pz medido]»: la lista lleva el origen de sus elementos
             while self.es('op', ','):
                 self.i += 1; args.append(self.tipo_expr())
             self.tomar('op', ']')
@@ -1064,6 +1068,26 @@ class Verificador:
         self.NUM = FLO if self.numeros == 'flotante' else DEC
         self.tipos = {d[1]: d[2] for d in decl if d[0] == 'tipo'}
         self.nombre_actualizar = next((dict(d[1]).get('actualizar') for d in decl if d[0] == 'anfitrion'), None)
+        # funciones que solo usan las propiedades: arman datos de prueba y no declaran «cuenta» ni «regresa»
+        cuerpos = {d[1]: d[7] for d in decl if d[0] == 'fn'}
+        def llamadas_de(e, out):
+            if isinstance(e, tuple):
+                if e[:1] == ('llamada',) and isinstance(e[1], str) and e[1] in cuerpos:
+                    out.add(e[1])
+                for x in e:
+                    llamadas_de(x, out)
+            return out
+        def alcanza_de(raices):
+            vistos, pend = set(), list(raices)
+            while pend:
+                x = pend.pop()
+                if x not in vistos:
+                    vistos.add(x); pend += list(llamadas_de(cuerpos[x], set()))
+            return vistos
+        de_props = alcanza_de(llamadas_de(tuple(d for d in decl if d[0] in ('propiedad', 'busqueda')), set()))
+        anf_fns = {v for d in decl if d[0] == 'anfitrion' for k, v in d[1] if isinstance(v, str) and v in cuerpos}
+        raices = anf_fns | (set(cuerpos) - de_props) if anf_fns else set(cuerpos) - de_props
+        self.solo_pruebas = de_props - alcanza_de(raices)
         self.ctor_args = {c: a for d in decl if d[0] == 'tipo' for c, a in zip(d[2], d[4])}
         self.ctor_tipo = {c: t for t, cs in self.tipos.items() for c in cs}
         self.fns = {d[1]: d for d in decl if d[0] == 'fn'}
@@ -1181,7 +1205,7 @@ class Verificador:
         for n, msg in analizar_origenes(decl, self.vig, self.reg_de):
             self.err(n, msg)
         self.revisar_marcas(decl)
-        for n, msg in analizar_unidades(decl, self.reg_de):
+        for n, msg in analizar_unidades(decl, self.reg_de, self.solo_pruebas):
             self.err(n, msg)
         if self.errores:
             raise ErrorCompilacion('\n'.join(self.errores))
@@ -1346,7 +1370,7 @@ class Verificador:
             if not compatible(t2, BOOL):
                 self.err(n, f'«asegura» de «{nombre}» debe ser Bool')
         if efectos is not None:
-            sobran = sorted(set(usados) - set(efectos))
+            sobran = sorted(set(usados) - set(efectos) - (MARCAS if nombre in self.solo_pruebas else set()))
             if sobran:
                 decl = 'ninguno' if not efectos else ', '.join(efectos)
                 self.err(n, f'«{nombre}» declara efectos: {decl}, pero usa: {", ".join(sobran)}')
@@ -1597,6 +1621,12 @@ class Verificador:
             for campo, (reg, _, fecha) in self.vig.items():
                 if reg == t[0] and fecha in cambiados and campo not in cambiados and not getattr(self, 'en_propiedad', False):
                     self.err(e[3], f'«con» cambia «{fecha}» sin cambiar «{campo}»: una fecha nueva necesita el dato nuevo que se calculó en ella')
+            # poner fecha nueva a un dato que vence es decir que se acaba de contar: el efecto «cuenta», con o sin «como medido»
+            valores = dict(e[2])
+            if not getattr(self, 'en_propiedad', False) and any(
+                    reg == t[0] and fecha in valores and not (isinstance(valores[fecha], tuple) and valores[fecha][:1] == ('campo',) and valores[fecha][2] == fecha)
+                    for campo, (reg, _, fecha) in self.vig.items()):
+                ef = set(ef) | {'cuenta'}
             for cn, ce in e[2]:
                 tc, ec = self.expr(ce, env, ret); ef |= ec
                 if cn not in self.registros[t[0]]:
@@ -2689,7 +2719,7 @@ def nombres_patron(p):
     return out
 
 
-def analizar_unidades(decl, reg_de):
+def analizar_unidades(decl, reg_de, solo_pruebas=frozenset()):
     """Revisa que no se sumen, comparen ni guarden números de unidades distintas (piezas con días, por ejemplo).
     Un número sin unidad declarada no se revisa: las unidades se pueden ir poniendo de a poco."""
     errores = []
@@ -2782,12 +2812,14 @@ def analizar_unidades(decl, reg_de):
                     and isinstance(der, tuple) and der[:1] == ('str',)):
                 palabras = der[1].split()
                 escrita = palabras[0] if palabras and der[1][:1] == ' ' else None
+                if escrita is not None:
+                    llana = escrita.lower().translate(str.maketrans('áéíóú', 'aeiou')).strip('.,;:')
+                    escrita = next((u for u in unidades_decl if llana in (u, u + 's', u + 'es') or u in (llana + 's', llana + 'es')), escrita)
                 if escrita in unidades_decl:
                     u = uni(izq[2][0], env)
-                    if conocida(u) and u != ((escrita, 1),):
+                    if conocida(u) and u != () and u != ((escrita, 1),):
                         err(e[4], f'el texto pone «{escrita}» junto a un número en {u_texto(u)}: escribe la unidad que es')
-            uni(e[2], env); uni(e[3], env)
-            return None
+            return juntar(uni(e[2], env), uni(e[3], env), e[4], 'une una lista de')
         if k == 'bin':
             op, a, b = e[1], uni(e[2], env), uni(e[3], env)
             if op in ('+', '-') and (a == FECHA or b == FECHA):
@@ -2837,7 +2869,7 @@ def analizar_unidades(decl, reg_de):
             env1 = dict(env); env1[nv[0]] = uc
             env2 = dict(env); env2[nd[0]] = uc
             if len(nd) > 1:
-                env2[nd[1]] = uf
+                env2[nd[1]] = DIAS if uf == FECHA else uf     # cuántos días tiene: una duración, no una fecha
             return juntar(uni(cv, env1), uni(cd, env2), n, 'una rama da')
         if k == 'bloque':
             env2 = dict(env); u = None
@@ -2876,7 +2908,7 @@ def analizar_unidades(decl, reg_de):
                         err(e[-1], f'«{nombre}» espera «{pn}» en {u_texto(esperado)} y recibe {u_texto(u)}')
                 if decl_u[1] is not None:
                     return decl_u[1]
-                if not decl_u[0] and any(conocida(u) for u in us) and len(pila_u) < 12 and nombre not in pila_u:
+                if not decl_u[0] and nombre not in solo_pruebas and any(conocida(u) for u in us) and len(pila_u) < 12 and nombre not in pila_u:
                     # una función sin unidades no lava las de quien la llama: se revisa con las unidades que recibe
                     clave = (nombre, tuple(us))
                     if clave not in memo_u:
@@ -2947,8 +2979,9 @@ def analizar_unidades(decl, reg_de):
     for d in decl:
         if d[0] == 'const' and d[1] not in base and d[2] in (('Flotante',), ('Decimal',), ('Entero',)) and unidades_decl:
             base[d[1]] = ()
+    base_pruebas = {k: v for k, v in base.items() if k in uconst}
     def env_de(f):
-        env = dict(base)
+        env = dict(base_pruebas if f[1] in solo_pruebas else base)
         env.update({pn: ufn.get(f[1], ({}, None))[0].get(pn) for pn, _ in f[2]})
         return env
     # resúmenes de las funciones sin unidad declarada en su resultado
@@ -2965,7 +2998,7 @@ def analizar_unidades(decl, reg_de):
     # el cuerpo de las propiedades también se revisa: un error de unidades en una prueba la debilita sin avisar
     for d in decl:
         if d[0] in ('propiedad', 'busqueda'):
-            uni(d[3], dict(base))
+            uni(d[3], dict(base_pruebas))
     # «vale N dias desde fecha»: N se mide en días y la fecha también, si hay unidad «dias»
     if any(d[0] == 'unidades' and 'dias' in d[1] for d in decl):
         dias = (('dias', 1),)
@@ -3312,8 +3345,9 @@ def analizar_origenes(decl, vig, reg_de=None):
         solo_pruebas[0] = n in prop_only
         topes, tope_ret = marcas.get(n, ({}, None))
         env = {pn: (NIVEL[topes[pn]] if pn in topes else 0, frozenset()) for pn, _ in f[2]}
-        o = origen(f[7], env, True)
-        if tope_ret is not None and o[0] > NIVEL[tope_ret]:
+        # una función que solo usan las pruebas arma datos de prueba: como las propiedades, no se revisa su origen
+        o = origen(f[7], env, n not in prop_only)
+        if tope_ret is not None and o[0] > NIVEL[tope_ret] and n not in prop_only:
             errores.append((f[-1], f'«{n}» promete datos hasta {tope_ret}, y su resultado es {ORIGENES[o[0]]}' + (de_donde(o) if o[0] == NIVEL['vencido'] else '')))
     for d in decl:
         if d[0] in ('propiedad', 'busqueda'):

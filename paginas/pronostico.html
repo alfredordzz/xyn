@@ -106,17 +106,31 @@ footer{padding:36px 0 48px;color:var(--soft);font-size:14px}
 # pruebas: refacciones_base, pronosticos, medidas
 # 36 meses de historia (enero 2024 = mes 1 ... diciembre 2026 = mes 36) y 6 meses de pronóstico (37 a 42).
 # α y β se guardan en décimas (1 a 9) para que subir y bajar de 0.1 en 0.1 no acumule error de punto flotante.
+#
+# Unidades: pz (piezas), meses (un mes del calendario o una duración en meses; la guía solo separa fecha y
+# duración para días) y decimas (α y β guardados en décimas: 10 décimas son 1).
+# Origen: la historia de demanda es medida (salidas registradas del almacén, mes cerrado); todo pronóstico,
+# el error que se mide con él, el total a pedir y el mejor método son supuestos.
+# No hay datos que venzan ni reloj: ver salida/notas.md.
+
+unidad pz, meses, decimas
 
 constante ANCHO: Flotante = 1240
 constante ALTO: Flotante = 800
-constante MESES: Flotante = 36
-constante HORIZONTE: Flotante = 6
-constante TOTAL_MESES: Flotante = 42
-constante PRUEBA_DESDE: Flotante = 31
-constante N_MIN: Flotante = 2
-constante N_MAX: Flotante = 12
-constante D_MIN: Flotante = 1
-constante D_MAX: Flotante = 9
+constante MESES: Flotante meses = 36
+constante HORIZONTE: Flotante meses = 6
+constante TOTAL_MESES: Flotante meses = 42
+constante PRUEBA_DESDE: Flotante meses = 31
+constante N_MIN: Flotante meses = 2
+constante N_MAX: Flotante meses = 12
+constante D_MIN: Flotante decimas = 1
+constante D_MAX: Flotante decimas = 9
+# Para pasar de décimas a número puro: alfa10 / DECIMAS_POR_UNO es α.
+constante DECIMAS_POR_UNO: Flotante decimas = 10
+constante UN_DECIMA: Flotante decimas = 1
+# Un mes, para contar meses como número puro (n / UN_MES) o volver una tendencia por mes a piezas.
+constante UN_MES: Flotante meses = 1
+constante MESES_POR_ANIO: Flotante meses = 12
 
 constante GX0: Flotante = 390
 constante GX1: Flotante = 1196
@@ -168,25 +182,28 @@ tipo Evento =
     | CambiarAjuste
     | CerrarAviso
 
-tipo Refaccion = { clave: Texto, nombre: Texto, demanda: Lista[Flotante] }
+tipo Refaccion = { clave: Texto, nombre: Texto, demanda: Lista[Flotante pz] medido }
 
-tipo Punto = { mes: Flotante, valor: Flotante }
+# Un pronóstico (o un punto de la demanda, en la gráfica): el valor es a lo más supuesto.
+tipo Punto = { mes: Flotante meses, valor: Flotante pz supuesto }
 
-tipo EstadoHolt = { mes: Flotante, nivel: Flotante, tend: Flotante }
+# La tendencia es un cambio de piezas por mes.
+tipo EstadoHolt = { mes: Flotante meses, nivel: Flotante pz, tend: Flotante pz/meses }
 
-tipo Par = { mes: Flotante, real: Flotante, pron: Flotante }
+tipo Par = { mes: Flotante meses, real: Flotante pz medido, pron: Flotante pz supuesto }
 
-tipo Medidas = { mape: Flotante, mae: Flotante, sesgo: Flotante }
+# MAPE en porcentaje (sin unidad); MAE y sesgo en piezas. Salen de pronósticos: son supuestos.
+tipo Medidas = { mape: Flotante supuesto, mae: Flotante pz supuesto, sesgo: Flotante pz supuesto }
 
-tipo Candidato = { metodo: Metodo, n: Flotante, alfa10: Flotante, beta10: Flotante, mape: Flotante }
+tipo Candidato = { metodo: Metodo, n: Flotante meses, alfa10: Flotante decimas, beta10: Flotante decimas, mape: Flotante supuesto }
 
 tipo Mundo = {
     refacciones: Lista[Refaccion],
     sel: Texto,
     metodo: Metodo,
-    n: Flotante,
-    alfa10: Flotante,
-    beta10: Flotante,
+    n: Flotante meses,
+    alfa10: Flotante decimas,
+    beta10: Flotante decimas,
     ajuste: Bool,
     aviso: Lista[Texto],
 }
@@ -249,14 +266,14 @@ fn refaccion_de(m: Mundo) -> Lista[Refaccion]
 =
     [r para r en m.refacciones si r.clave == m.sel]
 
-fn demanda_de(m: Mundo) -> Lista[Flotante]
+fn demanda_de(m: Mundo) -> Lista[Flotante pz] medido
     efectos: ninguno
 =
     segun refaccion_de(m)
         [r] -> r.demanda
         otro -> []
 
-fn puntos_demanda(d: Lista[Flotante]) -> Lista[Punto]
+fn puntos_demanda(d: Lista[Flotante pz] medido) -> Lista[Punto]
     efectos: ninguno
 =
     [Punto { mes: k + 1, valor: x } para x, k en d]
@@ -266,17 +283,18 @@ fn puntos_demanda(d: Lista[Flotante]) -> Lista[Punto]
 # y los meses 37 a 42 son el pronóstico con toda la historia.
 
 # Demanda de los meses c-n+1 ... c (posiciones c-n ... c-1): la ventana que termina justo antes del mes c+1.
-fn ventana(d: Lista[Flotante], c: Flotante, n: Flotante) -> Lista[Flotante]
+fn ventana(d: Lista[Flotante pz] medido, c: Flotante meses, n: Flotante meses) -> Lista[Flotante pz] medido
     efectos: ninguno
 =
     [x para x, j en d si j >= c - n y j < c]
 
 # F(t) = promedio de D(t-n) ... D(t-1), para t > n. Para t > 36 la ventana son los últimos n meses.
-fn movil(d: Lista[Flotante], n: Flotante) -> Lista[Punto]
+# El promedio divide entre cuántos meses hay en la ventana, un número puro: n / UN_MES.
+fn movil(d: Lista[Flotante pz] medido, n: Flotante meses) -> Lista[Punto]
     efectos: ninguno
     requiere: n >= 1
 =
-    [Punto { mes: k + 1, valor: suma(ventana(d, min(k, MESES), n)) / n }
+    [Punto { mes: k + 1, valor: suma(ventana(d, min(k, MESES), n)) / (n / UN_MES) }
      para k en rango(TOTAL_MESES)
      si k >= n]
 
@@ -289,9 +307,12 @@ fn extender(pts: Lista[Punto]) -> Lista[Punto]
         otro -> pts
 
 # F(2) = D(1); F(t+1) = α·D(t) + (1 − α)·F(t). Da los meses 2 ... 37 y los repite hasta el 42.
-fn simple(d: Lista[Flotante], a: Flotante) -> Lista[Punto]
+# α llega en décimas y se vuelve número puro aquí: un parámetro sin unidad declarada no se revisa, y a * x
+# perdería las piezas (ver notas). a sin dimensión sí se revisa.
+fn simple(d: Lista[Flotante pz] medido, alfa10: Flotante decimas) -> Lista[Punto]
     efectos: ninguno
 =
+    a = alfa10 / DECIMAS_POR_UNO
     segun d
         [] -> []
         [d1, ...resto] ->
@@ -299,48 +320,52 @@ fn simple(d: Lista[Flotante], a: Flotante) -> Lista[Punto]
             extender([Punto { mes: k + 2, valor: f } para f, k en fs])
 
 # Un mes de Holt: L(t) = α·D(t) + (1 − α)·(L(t−1) + T(t−1)); T(t) = β·(L(t) − L(t−1)) + (1 − β)·T(t−1).
-fn paso_holt(e: EstadoHolt, x: Flotante, a: Flotante, b: Flotante) -> EstadoHolt
+# La tendencia es por mes: L(t−1) + T(t−1) suma un mes de tendencia, y L(t) − L(t−1) es el cambio de un mes.
+fn paso_holt(e: EstadoHolt, x: Flotante pz, alfa10: Flotante decimas, beta10: Flotante decimas) -> EstadoHolt
     efectos: ninguno
 =
-    nivel = a * x + (1 - a) * (e.nivel + e.tend)
-    EstadoHolt { mes: e.mes + 1, nivel: nivel, tend: b * (nivel - e.nivel) + (1 - b) * e.tend }
+    a = alfa10 / DECIMAS_POR_UNO
+    b = beta10 / DECIMAS_POR_UNO
+    nivel = a * x + (1 - a) * (e.nivel + e.tend * UN_MES)
+    EstadoHolt { mes: e.mes + 1, nivel: nivel, tend: b * (nivel - e.nivel) / UN_MES + (1 - b) * e.tend }
 
 # Estados de Holt de los meses 1 ... 36: L(1) = D(1), T(1) = D(2) − D(1), y un paso por cada mes desde el 2.
-fn estados_holt(d: Lista[Flotante], a: Flotante, b: Flotante) -> Lista[EstadoHolt]
+fn estados_holt(d: Lista[Flotante pz] medido, alfa10: Flotante decimas, beta10: Flotante decimas) -> Lista[EstadoHolt]
     efectos: ninguno
 =
     segun d
         [d1, d2, ...resto] ->
-            [e = EstadoHolt { mes: 1, nivel: d1, tend: d2 - d1 }, paso_holt(e, x, a, b) para x en [d2] ++ resto]
+            [e = EstadoHolt { mes: 1, nivel: d1, tend: (d2 - d1) / UN_MES }, paso_holt(e, x, alfa10, beta10) para x en [d2] ++ resto]
         otro -> []
 
 # A un paso: F(t+1) = L(t) + T(t). Con toda la historia: L(36) + h·T(36).
-fn holt(d: Lista[Flotante], a: Flotante, b: Flotante) -> Lista[Punto]
+fn holt(d: Lista[Flotante pz] medido, alfa10: Flotante decimas, beta10: Flotante decimas) -> Lista[Punto]
     efectos: ninguno
 =
-    estados = estados_holt(d, a, b)
-    ajuste = [Punto { mes: e.mes + 1, valor: e.nivel + e.tend } para e en estados si e.mes < MESES]
+    estados = estados_holt(d, alfa10, beta10)
+    ajuste = [Punto { mes: e.mes + UN_MES, valor: e.nivel + e.tend * UN_MES } para e en estados si e.mes < MESES]
     futuro = segun ultimos(estados, 1)
-        [e] -> [Punto { mes: e.mes + h, valor: e.nivel + h * e.tend } para h en rango(HORIZONTE + 1) si h >= 1]
+        [e] -> [Punto { mes: e.mes + h * UN_MES, valor: e.nivel + (h * UN_MES) * e.tend } para h en rango(HORIZONTE / UN_MES + 1) si h >= 1]
         otro -> []
     ajuste ++ futuro
 
 # F(t) = D(t − 12), para t > 12; en 37 ... 42 es D(25) ... D(30).
-fn estacional(d: Lista[Flotante]) -> Lista[Punto]
+fn estacional(d: Lista[Flotante pz] medido) -> Lista[Punto]
     efectos: ninguno
 =
     [Punto { mes: k + 13, valor: x } para x, k en d si k + 13 <= TOTAL_MESES]
 
 # Los pronósticos a un paso de cada mes en que el método existe (meses 2 a 36) y los de los meses 37 a 42,
 # en orden de mes. α y β van en décimas: alfa10 = 3 es α = 0.3. n solo lo usa el promedio móvil.
-fn pronosticos(d: Lista[Flotante], metodo: Metodo, n: Flotante, alfa10: Flotante, beta10: Flotante) -> Lista[Punto]
+# La historia tiene que ser medida: un pronóstico o una demanda reportada no entran como historia.
+fn pronosticos(d: Lista[Flotante pz] medido, metodo: Metodo, n: Flotante meses, alfa10: Flotante decimas, beta10: Flotante decimas) -> Lista[Punto]
     efectos: ninguno
     requiere: n >= 1
 =
     segun metodo
         Movil -> movil(d, n)
-        Simple -> simple(d, alfa10 / 10)
-        Holt -> holt(d, alfa10 / 10, beta10 / 10)
+        Simple -> simple(d, alfa10)
+        Holt -> holt(d, alfa10, beta10)
         Estacional -> estacional(d)
 
 fn pron_de(m: Mundo) -> Lista[Punto]
@@ -358,14 +383,15 @@ fn futuro_de(pts: Lista[Punto]) -> Lista[Punto]
 =
     [p para p en pts si p.mes > MESES]
 
-fn total_futuro(m: Mundo) -> Flotante
+# Lo que el planeador pide: la suma de los seis meses pronosticados.
+fn total_futuro(m: Mundo) -> Flotante pz supuesto
     efectos: ninguno
 =
     suma([p.valor para p en futuro_de(pron_de(m))])
 
 # ---- el error en los meses de prueba (31 a 36)
 
-fn pares_prueba(d: Lista[Flotante], pts: Lista[Punto]) -> Lista[Par]
+fn pares_prueba(d: Lista[Flotante pz] medido, pts: Lista[Punto]) -> Lista[Par]
     efectos: ninguno
 =
     [Par { mes: p.mes, real: x, pron: p.valor }
@@ -378,14 +404,21 @@ fn promedio(xs: Lista[Flotante]) -> Flotante
 =
     si largo(xs) == 0 entonces 0 sino suma(xs) / largo(xs)
 
+# El mismo promedio, en piezas. Hace falta aparte: un número sin dimensión que pasa por una función sin unidades
+# declaradas sale «sin unidad» y ya no se revisa, así que con promedio() un MAE en proporción entraría en piezas.
+fn promedio_pz(xs: Lista[Flotante pz]) -> Flotante pz
+    efectos: ninguno
+=
+    si largo(xs) == 0 entonces 0 sino suma(xs) / largo(xs)
+
 # MAPE (en porcentaje), MAE y sesgo de los pronósticos en los meses de prueba, 31 a 36.
-fn medidas(d: Lista[Flotante], pts: Lista[Punto]) -> Medidas
+fn medidas(d: Lista[Flotante pz] medido, pts: Lista[Punto]) -> Medidas
     efectos: ninguno
 =
     ps = pares_prueba(d, pts)
     mape = promedio([(si q.real == 0 entonces 0 sino abs(q.real - q.pron) / q.real) para q en ps]) * 100
-    mae = promedio([abs(q.real - q.pron) para q en ps])
-    sesgo = promedio([q.pron - q.real para q en ps])
+    mae = promedio_pz([abs(q.real - q.pron) para q en ps])
+    sesgo = promedio_pz([q.pron - q.real para q en ps])
     Medidas { mape: mape, mae: mae, sesgo: sesgo }
 
 fn medidas_de(m: Mundo) -> Medidas
@@ -395,7 +428,7 @@ fn medidas_de(m: Mundo) -> Medidas
 
 # ---- el mejor método
 
-fn candidato(d: Lista[Flotante], metodo: Metodo, n: Flotante, alfa10: Flotante, beta10: Flotante) -> Candidato
+fn candidato(d: Lista[Flotante pz] medido, metodo: Metodo, n: Flotante meses, alfa10: Flotante decimas, beta10: Flotante decimas) -> Candidato
     efectos: ninguno
     requiere: n >= 1
 =
@@ -439,27 +472,29 @@ fn usa(metodo: Metodo, p: Param) -> Bool
         Holt -> p == Alfa o p == Beta
         Estacional -> falso
 
+# Los botones mueven un parámetro de paso en paso, y cada uno tiene su unidad (n en meses, α y β en décimas).
+# Por eso valor_param, minimo, maximo y texto_param cuentan pasos, un número puro: n / UN_MES y alfa10 / UN_DECIMA.
 fn valor_param(m: Mundo, p: Param) -> Flotante
     efectos: ninguno
 =
     segun p
-        N -> m.n
-        Alfa -> m.alfa10
-        Beta -> m.beta10
+        N -> m.n / UN_MES
+        Alfa -> m.alfa10 / UN_DECIMA
+        Beta -> m.beta10 / UN_DECIMA
 
 fn minimo(p: Param) -> Flotante
     efectos: ninguno
 =
     segun p
-        N -> N_MIN
-        Alfa | Beta -> D_MIN
+        N -> N_MIN / UN_MES
+        Alfa | Beta -> D_MIN / UN_DECIMA
 
 fn maximo(p: Param) -> Flotante
     efectos: ninguno
 =
     segun p
-        N -> N_MAX
-        Alfa | Beta -> D_MAX
+        N -> N_MAX / UN_MES
+        Alfa | Beta -> D_MAX / UN_DECIMA
 
 fn nombre_param(p: Param) -> Texto
     efectos: ninguno
@@ -469,21 +504,21 @@ fn nombre_param(p: Param) -> Texto
         Alfa -> "α"
         Beta -> "β"
 
-# El valor que se ve: n tal cual; α y β en décimas.
+# El valor que se ve, a partir de los pasos: n tal cual; α y β pasan de décimas a número.
 fn texto_param(p: Param, v: Flotante) -> Texto
     efectos: ninguno
 =
     segun p
         N -> texto(v)
-        Alfa | Beta -> texto(v / 10)
+        Alfa | Beta -> texto(v * UN_DECIMA / DECIMAS_POR_UNO)
 
 fn poner(m: Mundo, p: Param, v: Flotante) -> Mundo
     efectos: ninguno
 =
     segun p
-        N -> m con { n: v, aviso: [] }
-        Alfa -> m con { alfa10: v, aviso: [] }
-        Beta -> m con { beta10: v, aviso: [] }
+        N -> m con { n: v * UN_MES, aviso: [] }
+        Alfa -> m con { alfa10: v * UN_DECIMA, aviso: [] }
+        Beta -> m con { beta10: v * UN_DECIMA, aviso: [] }
 
 # Un botón en su límite no cambia nada: solo deja el aviso. Un parámetro que el método no usa no se mueve.
 fn mover(m: Mundo, p: Param, paso: Flotante) -> Mundo
@@ -529,8 +564,8 @@ fn texto_metodo(m: Mundo) -> Texto
 =
     segun m.metodo
         Movil -> "Promedio móvil n " ++ texto(m.n)
-        Simple -> "Suavizamiento simple α " ++ texto(m.alfa10 / 10)
-        Holt -> "Holt α " ++ texto(m.alfa10 / 10) ++ " β " ++ texto(m.beta10 / 10)
+        Simple -> "Suavizamiento simple α " ++ texto(m.alfa10 / DECIMAS_POR_UNO)
+        Holt -> "Holt α " ++ texto(m.alfa10 / DECIMAS_POR_UNO) ++ " β " ++ texto(m.beta10 / DECIMAS_POR_UNO)
         Estacional -> "Estacional ingenuo"
 
 # Un número con exactamente un decimal: 12 da "12.0".
@@ -552,11 +587,11 @@ fn entero(x: Flotante) -> Texto
 =
     texto(redondear(x, 0))
 
-fn nombre_mes(t: Flotante) -> Texto
+fn nombre_mes(t: Flotante meses) -> Texto
     efectos: ninguno
 =
-    anio = piso((t - 1) / 12)
-    corto = segun t - 1 - 12 * anio
+    anio = piso((t - UN_MES) / MESES_POR_ANIO)
+    corto = segun (t - UN_MES - MESES_POR_ANIO * anio) / UN_MES
         0 -> "ene"
         1 -> "feb"
         2 -> "mar"
@@ -573,7 +608,7 @@ fn nombre_mes(t: Flotante) -> Texto
 
 # ---- la gráfica: escalas
 
-fn valores_dibujados(m: Mundo) -> Lista[Flotante]
+fn valores_dibujados(m: Mundo) -> Lista[Flotante pz] supuesto
     efectos: ninguno
 =
     pts = pron_de(m)
@@ -582,7 +617,7 @@ fn valores_dibujados(m: Mundo) -> Lista[Flotante]
 
 # El menor múltiplo de 50 que sea >= 1.1 veces el mayor valor. Se calcula como 11·x / 500 porque en flotante
 # 1.1 · 1500 da 1650.0000000000002 y el tope subiría a 1700 en vez de 1650.
-fn tope(m: Mundo) -> Flotante
+fn tope(m: Mundo) -> Flotante pz supuesto
     efectos: ninguno
     asegura: resultado >= 50
 =
@@ -595,13 +630,13 @@ fn paso_x() -> Flotante
     (GX1 - GX0) / TOTAL_MESES
 
 # El centro del mes t: cada mes ocupa una columna del mismo ancho.
-fn px(t: Flotante) -> Flotante
+fn px(t: Flotante meses) -> Flotante
     efectos: ninguno
 =
     GX0 + (t - 0.5) * paso_x()
 
 # Un valor fuera de 0 ... tope (Holt puede dar negativos) se dibuja en el borde.
-fn py(v: Flotante, tp: Flotante) -> Flotante
+fn py(v: Flotante pz supuesto, tp: Flotante pz supuesto) -> Flotante
     efectos: ninguno
     requiere: tp > 0
 =
@@ -711,8 +746,8 @@ fn grafica(m: Mundo) -> Lista[Figura]
     pts = pron_de(m)
     marco = [Caja(GRAF_X, PANEL_Y, GRAF_ANCHO, 430, 10, BLANCO),
              Etiqueta(GRAF_X + 16, PANEL_Y + 24, "DEMANDA MENSUAL (piezas)", 11, 700, GRIS)]
-    franjas = [Rect(px(PRUEBA_DESDE) - paso_x() / 2, GY0, 6 * paso_x(), GY1 - GY0, FRANJA_PRUEBA),
-               Rect(px(MESES + 1) - paso_x() / 2, GY0, HORIZONTE * paso_x(), GY1 - GY0, FRANJA_PRONOSTICO),
+    franjas = [Rect(px(PRUEBA_DESDE) - paso_x() * UN_MES / 2, GY0, (MESES - PRUEBA_DESDE + UN_MES) * paso_x(), GY1 - GY0, FRANJA_PRUEBA),
+               Rect(px(MESES + 1) - paso_x() * UN_MES / 2, GY0, HORIZONTE * paso_x(), GY1 - GY0, FRANJA_PRONOSTICO),
                Letrero(px(33.5), GY0 + 14, "prueba", 10, GRIS),
                Letrero(px(39.5), GY0 + 14, "pronóstico", 10, GRIS)]
     guias = aplanar([guia(tp * k / 4, tp) para k en rango(5)])
@@ -723,19 +758,19 @@ fn grafica(m: Mundo) -> Lista[Figura]
            [Circulo(px(p.mes), py(p.valor, tp), 3, COLOR_DEMANDA) para p en dem]
     marco ++ franjas ++ guias ++ eje_x ++ ajuste ++ real ++ futuro ++ leyenda()
 
-fn guia(v: Flotante, tp: Flotante) -> Lista[Figura]
+fn guia(v: Flotante pz supuesto, tp: Flotante pz supuesto) -> Lista[Figura]
     efectos: ninguno
     requiere: tp > 0
 =
     [Linea(GX0, py(v, tp), GX1, py(v, tp), 1, GUIA), Etiqueta(GX0 - 46, py(v, tp) + 4, texto(v), 10, 400, GRIS)]
 
-fn marca_enero(t: Flotante) -> Lista[Figura]
+fn marca_enero(t: Flotante meses) -> Lista[Figura]
     efectos: ninguno
 =
     [Linea(px(t), GY1, px(t), GY1 + 6, 1, GRIS), Letrero(px(t), GY1 + 20, nombre_mes(t), 10, GRIS)]
 
 # Une cada punto con el siguiente.
-fn segmentos(pts: Lista[Punto], tp: Flotante, color: Texto, grosor: Flotante) -> Lista[Figura]
+fn segmentos(pts: Lista[Punto], tp: Flotante pz supuesto, color: Texto, grosor: Flotante) -> Lista[Figura]
     efectos: ninguno
     requiere: tp > 0
 =
@@ -752,6 +787,12 @@ fn leyenda() -> Lista[Figura]
 
 # ---- la tabla de los meses 31 a 42
 
+# La demanda real de un mes, tal como se midió: la fila «Demanda real» no puede mostrar un pronóstico.
+fn real_del_mes(d: Lista[Flotante pz] medido, t: Flotante meses) -> Lista[Flotante pz] medido
+    efectos: ninguno
+=
+    [v para v, j en d si j + 1 == t]
+
 fn tabla(m: Mundo) -> Lista[Figura]
     efectos: ninguno
 =
@@ -764,11 +805,11 @@ fn tabla(m: Mundo) -> Lista[Figura]
              Etiqueta(x, TABLA_Y + 162, "Error absoluto", 12, 400, GRIS)]
     marco ++ aplanar([columna(m, PRUEBA_DESDE + k, TABLA_X0 + k * TABLA_PASO) para k en rango(12)])
 
-fn columna(m: Mundo, t: Flotante, x: Flotante) -> Lista[Figura]
+fn columna(m: Mundo, t: Flotante meses, x: Flotante) -> Lista[Figura]
     efectos: ninguno
 =
     d = demanda_de(m)
-    reales = [v para v, j en d si j + 1 == t]
+    reales = real_del_mes(d, t)
     prons = [p.valor para p en pron_de(m) si p.mes == t]
     fondo = [Rect(x - TABLA_PASO / 2 + 2, TABLA_Y + 40, TABLA_PASO - 4, 150, si t > MESES entonces FRANJA_PRONOSTICO sino FRANJA_PRUEBA)]
     mes = [Letrero(x, TABLA_Y + 60, nombre_mes(t), 11, TINTA)]
@@ -1372,6 +1413,21 @@ propiedad "la tabla muestra cada mes 31 a 42: nombre, real (vacía en 37 a 42), 
         bien = [textos_columna(m, t) == fila_esperada(m, d, t) para t en [31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42]]
         todas(bien) y largo([t para t en textos_en(tabla(m)) si t == "jul 2026" o t == "jun 2027"]) == 2
 
+
+# ================================================================ origen y unidades
+
+propiedad "mostrar u ocultar el ajuste no cambia ningún número que decide: medidas, total y pronósticos"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        d = actualizar(m, CambiarAjuste)
+        medidas_de(d) == medidas_de(m) y total_futuro(d) == total_futuro(m) y pron_de(d) == pron_de(m)
+
+propiedad "la fila «Demanda real» de los meses 31 a 36 es la demanda medida de ese mes, y en 37 a 42 queda vacía"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        d = r_dem(m)
+        reales = [real_del_mes(demanda_de(m), t) para t en [31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42]]
+        reales == [[r_D(d, 31)], [r_D(d, 32)], [r_D(d, 33)], [r_D(d, 34)], [r_D(d, 35)], [r_D(d, 36)], [], [], [], [], [], []]
 </script>
 <script id="fuenteDe" type="text/plain"># register: produktion
 # numeros: flotante
@@ -1380,17 +1436,31 @@ propiedad "la tabla muestra cada mes 31 a 42: nombre, real (vacía en 37 a 42), 
 # pruebas: refacciones_base, pronosticos, medidas
 # 36 meses de historia (enero 2024 = mes 1 ... diciembre 2026 = mes 36) y 6 meses de pronóstico (37 a 42).
 # α y β se guardan en décimas (1 a 9) para que subir y bajar de 0.1 en 0.1 no acumule error de punto flotante.
+#
+# Unidades: pz (piezas), meses (un mes del calendario o una duración en meses; la guía solo separa fecha y
+# duración para días) y decimas (α y β guardados en décimas: 10 décimas son 1).
+# Origen: la historia de demanda es medida (salidas registradas del almacén, mes cerrado); todo pronóstico,
+# el error que se mide con él, el total a pedir y el mejor método son supuestos.
+# No hay datos que venzan ni reloj: ver salida/notas.md.
+
+unidad pz, meses, decimas
 
 konstante ANCHO: Gleitkomma = 1240
 konstante ALTO: Gleitkomma = 800
-konstante MESES: Gleitkomma = 36
-konstante HORIZONTE: Gleitkomma = 6
-konstante TOTAL_MESES: Gleitkomma = 42
-konstante PRUEBA_DESDE: Gleitkomma = 31
-konstante N_MIN: Gleitkomma = 2
-konstante N_MAX: Gleitkomma = 12
-konstante D_MIN: Gleitkomma = 1
-konstante D_MAX: Gleitkomma = 9
+konstante MESES: Gleitkomma meses = 36
+konstante HORIZONTE: Gleitkomma meses = 6
+konstante TOTAL_MESES: Gleitkomma meses = 42
+konstante PRUEBA_DESDE: Gleitkomma meses = 31
+konstante N_MIN: Gleitkomma meses = 2
+konstante N_MAX: Gleitkomma meses = 12
+konstante D_MIN: Gleitkomma decimas = 1
+konstante D_MAX: Gleitkomma decimas = 9
+# Para pasar de décimas a número puro: alfa10 / DECIMAS_POR_UNO es α.
+konstante DECIMAS_POR_UNO: Gleitkomma decimas = 10
+konstante UN_DECIMA: Gleitkomma decimas = 1
+# Un mes, para contar meses como número puro (n / UN_MES) o volver una tendencia por mes a piezas.
+konstante UN_MES: Gleitkomma meses = 1
+konstante MESES_POR_ANIO: Gleitkomma meses = 12
 
 konstante GX0: Gleitkomma = 390
 konstante GX1: Gleitkomma = 1196
@@ -1442,25 +1512,28 @@ typ Evento =
     | CambiarAjuste
     | CerrarAviso
 
-typ Refaccion = { clave: Text, nombre: Text, demanda: Liste[Gleitkomma] }
+typ Refaccion = { clave: Text, nombre: Text, demanda: Liste[Gleitkomma pz] gemessen }
 
-typ Punto = { mes: Gleitkomma, valor: Gleitkomma }
+# Un pronóstico (o un punto de la demanda, en la gráfica): el valor es a lo más supuesto.
+typ Punto = { mes: Gleitkomma meses, valor: Gleitkomma pz angenommen }
 
-typ EstadoHolt = { mes: Gleitkomma, nivel: Gleitkomma, tend: Gleitkomma }
+# La tendencia es un cambio de piezas por mes.
+typ EstadoHolt = { mes: Gleitkomma meses, nivel: Gleitkomma pz, tend: Gleitkomma pz/meses }
 
-typ Par = { mes: Gleitkomma, real: Gleitkomma, pron: Gleitkomma }
+typ Par = { mes: Gleitkomma meses, real: Gleitkomma pz gemessen, pron: Gleitkomma pz angenommen }
 
-typ Medidas = { mape: Gleitkomma, mae: Gleitkomma, sesgo: Gleitkomma }
+# MAPE en porcentaje (sin unidad); MAE y sesgo en piezas. Salen de pronósticos: son supuestos.
+typ Medidas = { mape: Gleitkomma angenommen, mae: Gleitkomma pz angenommen, sesgo: Gleitkomma pz angenommen }
 
-typ Candidato = { metodo: Metodo, n: Gleitkomma, alfa10: Gleitkomma, beta10: Gleitkomma, mape: Gleitkomma }
+typ Candidato = { metodo: Metodo, n: Gleitkomma meses, alfa10: Gleitkomma decimas, beta10: Gleitkomma decimas, mape: Gleitkomma angenommen }
 
 typ Mundo = {
     refacciones: Liste[Refaccion],
     sel: Text,
     metodo: Metodo,
-    n: Gleitkomma,
-    alfa10: Gleitkomma,
-    beta10: Gleitkomma,
+    n: Gleitkomma meses,
+    alfa10: Gleitkomma decimas,
+    beta10: Gleitkomma decimas,
     ajuste: Wahrheit,
     aviso: Liste[Text],
 }
@@ -1523,14 +1596,14 @@ fn refaccion_de(m: Mundo) -> Liste[Refaccion]
 =
     [r für r in m.refacciones wenn r.clave == m.sel]
 
-fn demanda_de(m: Mundo) -> Liste[Gleitkomma]
+fn demanda_de(m: Mundo) -> Liste[Gleitkomma pz] gemessen
     effekte: keine
 =
     gemäß refaccion_de(m)
         [r] -> r.demanda
         otro -> []
 
-fn puntos_demanda(d: Liste[Gleitkomma]) -> Liste[Punto]
+fn puntos_demanda(d: Liste[Gleitkomma pz] gemessen) -> Liste[Punto]
     effekte: keine
 =
     [Punto { mes: k + 1, valor: x } für x, k in d]
@@ -1540,17 +1613,18 @@ fn puntos_demanda(d: Liste[Gleitkomma]) -> Liste[Punto]
 # y los meses 37 a 42 son el pronóstico con toda la historia.
 
 # Demanda de los meses c-n+1 ... c (posiciones c-n ... c-1): la ventana que termina justo antes del mes c+1.
-fn ventana(d: Liste[Gleitkomma], c: Gleitkomma, n: Gleitkomma) -> Liste[Gleitkomma]
+fn ventana(d: Liste[Gleitkomma pz] gemessen, c: Gleitkomma meses, n: Gleitkomma meses) -> Liste[Gleitkomma pz] gemessen
     effekte: keine
 =
     [x für x, j in d wenn j >= c - n und j < c]
 
 # F(t) = promedio de D(t-n) ... D(t-1), para t > n. Para t > 36 la ventana son los últimos n meses.
-fn movil(d: Liste[Gleitkomma], n: Gleitkomma) -> Liste[Punto]
+# El promedio divide entre cuántos meses hay en la ventana, un número puro: n / UN_MES.
+fn movil(d: Liste[Gleitkomma pz] gemessen, n: Gleitkomma meses) -> Liste[Punto]
     effekte: keine
     erfordert: n >= 1
 =
-    [Punto { mes: k + 1, valor: summe(ventana(d, min(k, MESES), n)) / n }
+    [Punto { mes: k + 1, valor: summe(ventana(d, min(k, MESES), n)) / (n / UN_MES) }
      für k in bereich(TOTAL_MESES)
      wenn k >= n]
 
@@ -1563,9 +1637,12 @@ fn extender(pts: Liste[Punto]) -> Liste[Punto]
         otro -> pts
 
 # F(2) = D(1); F(t+1) = α·D(t) + (1 − α)·F(t). Da los meses 2 ... 37 y los repite hasta el 42.
-fn simple(d: Liste[Gleitkomma], a: Gleitkomma) -> Liste[Punto]
+# α llega en décimas y se vuelve número puro aquí: un parámetro sin unidad declarada no se revisa, y a * x
+# perdería las piezas (ver notas). a sin dimensión sí se revisa.
+fn simple(d: Liste[Gleitkomma pz] gemessen, alfa10: Gleitkomma decimas) -> Liste[Punto]
     effekte: keine
 =
+    a = alfa10 / DECIMAS_POR_UNO
     gemäß d
         [] -> []
         [d1, ...resto] ->
@@ -1573,48 +1650,52 @@ fn simple(d: Liste[Gleitkomma], a: Gleitkomma) -> Liste[Punto]
             extender([Punto { mes: k + 2, valor: f } für f, k in fs])
 
 # Un mes de Holt: L(t) = α·D(t) + (1 − α)·(L(t−1) + T(t−1)); T(t) = β·(L(t) − L(t−1)) + (1 − β)·T(t−1).
-fn paso_holt(e: EstadoHolt, x: Gleitkomma, a: Gleitkomma, b: Gleitkomma) -> EstadoHolt
+# La tendencia es por mes: L(t−1) + T(t−1) suma un mes de tendencia, y L(t) − L(t−1) es el cambio de un mes.
+fn paso_holt(e: EstadoHolt, x: Gleitkomma pz, alfa10: Gleitkomma decimas, beta10: Gleitkomma decimas) -> EstadoHolt
     effekte: keine
 =
-    nivel = a * x + (1 - a) * (e.nivel + e.tend)
-    EstadoHolt { mes: e.mes + 1, nivel: nivel, tend: b * (nivel - e.nivel) + (1 - b) * e.tend }
+    a = alfa10 / DECIMAS_POR_UNO
+    b = beta10 / DECIMAS_POR_UNO
+    nivel = a * x + (1 - a) * (e.nivel + e.tend * UN_MES)
+    EstadoHolt { mes: e.mes + 1, nivel: nivel, tend: b * (nivel - e.nivel) / UN_MES + (1 - b) * e.tend }
 
 # Estados de Holt de los meses 1 ... 36: L(1) = D(1), T(1) = D(2) − D(1), y un paso por cada mes desde el 2.
-fn estados_holt(d: Liste[Gleitkomma], a: Gleitkomma, b: Gleitkomma) -> Liste[EstadoHolt]
+fn estados_holt(d: Liste[Gleitkomma pz] gemessen, alfa10: Gleitkomma decimas, beta10: Gleitkomma decimas) -> Liste[EstadoHolt]
     effekte: keine
 =
     gemäß d
         [d1, d2, ...resto] ->
-            [e = EstadoHolt { mes: 1, nivel: d1, tend: d2 - d1 }, paso_holt(e, x, a, b) für x in [d2] ++ resto]
+            [e = EstadoHolt { mes: 1, nivel: d1, tend: (d2 - d1) / UN_MES }, paso_holt(e, x, alfa10, beta10) für x in [d2] ++ resto]
         otro -> []
 
 # A un paso: F(t+1) = L(t) + T(t). Con toda la historia: L(36) + h·T(36).
-fn holt(d: Liste[Gleitkomma], a: Gleitkomma, b: Gleitkomma) -> Liste[Punto]
+fn holt(d: Liste[Gleitkomma pz] gemessen, alfa10: Gleitkomma decimas, beta10: Gleitkomma decimas) -> Liste[Punto]
     effekte: keine
 =
-    estados = estados_holt(d, a, b)
-    ajuste = [Punto { mes: e.mes + 1, valor: e.nivel + e.tend } für e in estados wenn e.mes < MESES]
+    estados = estados_holt(d, alfa10, beta10)
+    ajuste = [Punto { mes: e.mes + UN_MES, valor: e.nivel + e.tend * UN_MES } für e in estados wenn e.mes < MESES]
     futuro = gemäß letzte(estados, 1)
-        [e] -> [Punto { mes: e.mes + h, valor: e.nivel + h * e.tend } für h in bereich(HORIZONTE + 1) wenn h >= 1]
+        [e] -> [Punto { mes: e.mes + h * UN_MES, valor: e.nivel + (h * UN_MES) * e.tend } für h in bereich(HORIZONTE / UN_MES + 1) wenn h >= 1]
         otro -> []
     ajuste ++ futuro
 
 # F(t) = D(t − 12), para t > 12; en 37 ... 42 es D(25) ... D(30).
-fn estacional(d: Liste[Gleitkomma]) -> Liste[Punto]
+fn estacional(d: Liste[Gleitkomma pz] gemessen) -> Liste[Punto]
     effekte: keine
 =
     [Punto { mes: k + 13, valor: x } für x, k in d wenn k + 13 <= TOTAL_MESES]
 
 # Los pronósticos a un paso de cada mes en que el método existe (meses 2 a 36) y los de los meses 37 a 42,
 # en orden de mes. α y β van en décimas: alfa10 = 3 es α = 0.3. n solo lo usa el promedio móvil.
-fn pronosticos(d: Liste[Gleitkomma], metodo: Metodo, n: Gleitkomma, alfa10: Gleitkomma, beta10: Gleitkomma) -> Liste[Punto]
+# La historia tiene que ser medida: un pronóstico o una demanda reportada no entran como historia.
+fn pronosticos(d: Liste[Gleitkomma pz] gemessen, metodo: Metodo, n: Gleitkomma meses, alfa10: Gleitkomma decimas, beta10: Gleitkomma decimas) -> Liste[Punto]
     effekte: keine
     erfordert: n >= 1
 =
     gemäß metodo
         Movil -> movil(d, n)
-        Simple -> simple(d, alfa10 / 10)
-        Holt -> holt(d, alfa10 / 10, beta10 / 10)
+        Simple -> simple(d, alfa10)
+        Holt -> holt(d, alfa10, beta10)
         Estacional -> estacional(d)
 
 fn pron_de(m: Mundo) -> Liste[Punto]
@@ -1632,14 +1713,15 @@ fn futuro_de(pts: Liste[Punto]) -> Liste[Punto]
 =
     [p für p in pts wenn p.mes > MESES]
 
-fn total_futuro(m: Mundo) -> Gleitkomma
+# Lo que el planeador pide: la suma de los seis meses pronosticados.
+fn total_futuro(m: Mundo) -> Gleitkomma pz angenommen
     effekte: keine
 =
     summe([p.valor für p in futuro_de(pron_de(m))])
 
 # ---- el error en los meses de prueba (31 a 36)
 
-fn pares_prueba(d: Liste[Gleitkomma], pts: Liste[Punto]) -> Liste[Par]
+fn pares_prueba(d: Liste[Gleitkomma pz] gemessen, pts: Liste[Punto]) -> Liste[Par]
     effekte: keine
 =
     [Par { mes: p.mes, real: x, pron: p.valor }
@@ -1652,14 +1734,21 @@ fn promedio(xs: Liste[Gleitkomma]) -> Gleitkomma
 =
     wenn länge(xs) == 0 dann 0 sonst summe(xs) / länge(xs)
 
+# El mismo promedio, en piezas. Hace falta aparte: un número sin dimensión que pasa por una función sin unidades
+# declaradas sale «sin unidad» y ya no se revisa, así que con promedio() un MAE en proporción entraría en piezas.
+fn promedio_pz(xs: Liste[Gleitkomma pz]) -> Gleitkomma pz
+    effekte: keine
+=
+    wenn länge(xs) == 0 dann 0 sonst summe(xs) / länge(xs)
+
 # MAPE (en porcentaje), MAE y sesgo de los pronósticos en los meses de prueba, 31 a 36.
-fn medidas(d: Liste[Gleitkomma], pts: Liste[Punto]) -> Medidas
+fn medidas(d: Liste[Gleitkomma pz] gemessen, pts: Liste[Punto]) -> Medidas
     effekte: keine
 =
     ps = pares_prueba(d, pts)
     mape = promedio([(wenn q.real == 0 dann 0 sonst betrag(q.real - q.pron) / q.real) für q in ps]) * 100
-    mae = promedio([betrag(q.real - q.pron) für q in ps])
-    sesgo = promedio([q.pron - q.real für q in ps])
+    mae = promedio_pz([betrag(q.real - q.pron) für q in ps])
+    sesgo = promedio_pz([q.pron - q.real für q in ps])
     Medidas { mape: mape, mae: mae, sesgo: sesgo }
 
 fn medidas_de(m: Mundo) -> Medidas
@@ -1669,7 +1758,7 @@ fn medidas_de(m: Mundo) -> Medidas
 
 # ---- el mejor método
 
-fn candidato(d: Liste[Gleitkomma], metodo: Metodo, n: Gleitkomma, alfa10: Gleitkomma, beta10: Gleitkomma) -> Candidato
+fn candidato(d: Liste[Gleitkomma pz] gemessen, metodo: Metodo, n: Gleitkomma meses, alfa10: Gleitkomma decimas, beta10: Gleitkomma decimas) -> Candidato
     effekte: keine
     erfordert: n >= 1
 =
@@ -1713,27 +1802,29 @@ fn usa(metodo: Metodo, p: Param) -> Wahrheit
         Holt -> p == Alfa oder p == Beta
         Estacional -> falsch
 
+# Los botones mueven un parámetro de paso en paso, y cada uno tiene su unidad (n en meses, α y β en décimas).
+# Por eso valor_param, minimo, maximo y texto_param cuentan pasos, un número puro: n / UN_MES y alfa10 / UN_DECIMA.
 fn valor_param(m: Mundo, p: Param) -> Gleitkomma
     effekte: keine
 =
     gemäß p
-        N -> m.n
-        Alfa -> m.alfa10
-        Beta -> m.beta10
+        N -> m.n / UN_MES
+        Alfa -> m.alfa10 / UN_DECIMA
+        Beta -> m.beta10 / UN_DECIMA
 
 fn minimo(p: Param) -> Gleitkomma
     effekte: keine
 =
     gemäß p
-        N -> N_MIN
-        Alfa | Beta -> D_MIN
+        N -> N_MIN / UN_MES
+        Alfa | Beta -> D_MIN / UN_DECIMA
 
 fn maximo(p: Param) -> Gleitkomma
     effekte: keine
 =
     gemäß p
-        N -> N_MAX
-        Alfa | Beta -> D_MAX
+        N -> N_MAX / UN_MES
+        Alfa | Beta -> D_MAX / UN_DECIMA
 
 fn nombre_param(p: Param) -> Text
     effekte: keine
@@ -1743,21 +1834,21 @@ fn nombre_param(p: Param) -> Text
         Alfa -> "α"
         Beta -> "β"
 
-# El valor que se ve: n tal cual; α y β en décimas.
+# El valor que se ve, a partir de los pasos: n tal cual; α y β pasan de décimas a número.
 fn texto_param(p: Param, v: Gleitkomma) -> Text
     effekte: keine
 =
     gemäß p
         N -> text(v)
-        Alfa | Beta -> text(v / 10)
+        Alfa | Beta -> text(v * UN_DECIMA / DECIMAS_POR_UNO)
 
 fn poner(m: Mundo, p: Param, v: Gleitkomma) -> Mundo
     effekte: keine
 =
     gemäß p
-        N -> m mit { n: v, aviso: [] }
-        Alfa -> m mit { alfa10: v, aviso: [] }
-        Beta -> m mit { beta10: v, aviso: [] }
+        N -> m mit { n: v * UN_MES, aviso: [] }
+        Alfa -> m mit { alfa10: v * UN_DECIMA, aviso: [] }
+        Beta -> m mit { beta10: v * UN_DECIMA, aviso: [] }
 
 # Un botón en su límite no cambia nada: solo deja el aviso. Un parámetro que el método no usa no se mueve.
 fn mover(m: Mundo, p: Param, paso: Gleitkomma) -> Mundo
@@ -1803,8 +1894,8 @@ fn texto_metodo(m: Mundo) -> Text
 =
     gemäß m.metodo
         Movil -> "Promedio móvil n " ++ text(m.n)
-        Simple -> "Suavizamiento simple α " ++ text(m.alfa10 / 10)
-        Holt -> "Holt α " ++ text(m.alfa10 / 10) ++ " β " ++ text(m.beta10 / 10)
+        Simple -> "Suavizamiento simple α " ++ text(m.alfa10 / DECIMAS_POR_UNO)
+        Holt -> "Holt α " ++ text(m.alfa10 / DECIMAS_POR_UNO) ++ " β " ++ text(m.beta10 / DECIMAS_POR_UNO)
         Estacional -> "Estacional ingenuo"
 
 # Un número con exactamente un decimal: 12 da "12.0".
@@ -1826,11 +1917,11 @@ fn entero(x: Gleitkomma) -> Text
 =
     text(runde(x, 0))
 
-fn nombre_mes(t: Gleitkomma) -> Text
+fn nombre_mes(t: Gleitkomma meses) -> Text
     effekte: keine
 =
-    anio = abrunden((t - 1) / 12)
-    corto = gemäß t - 1 - 12 * anio
+    anio = abrunden((t - UN_MES) / MESES_POR_ANIO)
+    corto = gemäß (t - UN_MES - MESES_POR_ANIO * anio) / UN_MES
         0 -> "ene"
         1 -> "feb"
         2 -> "mar"
@@ -1847,7 +1938,7 @@ fn nombre_mes(t: Gleitkomma) -> Text
 
 # ---- la gráfica: escalas
 
-fn valores_dibujados(m: Mundo) -> Liste[Gleitkomma]
+fn valores_dibujados(m: Mundo) -> Liste[Gleitkomma pz] angenommen
     effekte: keine
 =
     pts = pron_de(m)
@@ -1856,7 +1947,7 @@ fn valores_dibujados(m: Mundo) -> Liste[Gleitkomma]
 
 # El menor múltiplo de 50 que sea >= 1.1 veces el mayor valor. Se calcula como 11·x / 500 porque en flotante
 # 1.1 · 1500 da 1650.0000000000002 y el tope subiría a 1700 en vez de 1650.
-fn tope(m: Mundo) -> Gleitkomma
+fn tope(m: Mundo) -> Gleitkomma pz angenommen
     effekte: keine
     sichert: ergebnis >= 50
 =
@@ -1869,13 +1960,13 @@ fn paso_x() -> Gleitkomma
     (GX1 - GX0) / TOTAL_MESES
 
 # El centro del mes t: cada mes ocupa una columna del mismo ancho.
-fn px(t: Gleitkomma) -> Gleitkomma
+fn px(t: Gleitkomma meses) -> Gleitkomma
     effekte: keine
 =
     GX0 + (t - 0.5) * paso_x()
 
 # Un valor fuera de 0 ... tope (Holt puede dar negativos) se dibuja en el borde.
-fn py(v: Gleitkomma, tp: Gleitkomma) -> Gleitkomma
+fn py(v: Gleitkomma pz angenommen, tp: Gleitkomma pz angenommen) -> Gleitkomma
     effekte: keine
     erfordert: tp > 0
 =
@@ -1985,8 +2076,8 @@ fn grafica(m: Mundo) -> Liste[Figur]
     pts = pron_de(m)
     marco = [Kasten(GRAF_X, PANEL_Y, GRAF_ANCHO, 430, 10, BLANCO),
              Beschriftung(GRAF_X + 16, PANEL_Y + 24, "DEMANDA MENSUAL (piezas)", 11, 700, GRIS)]
-    franjas = [Rechteck(px(PRUEBA_DESDE) - paso_x() / 2, GY0, 6 * paso_x(), GY1 - GY0, FRANJA_PRUEBA),
-               Rechteck(px(MESES + 1) - paso_x() / 2, GY0, HORIZONTE * paso_x(), GY1 - GY0, FRANJA_PRONOSTICO),
+    franjas = [Rechteck(px(PRUEBA_DESDE) - paso_x() * UN_MES / 2, GY0, (MESES - PRUEBA_DESDE + UN_MES) * paso_x(), GY1 - GY0, FRANJA_PRUEBA),
+               Rechteck(px(MESES + 1) - paso_x() * UN_MES / 2, GY0, HORIZONTE * paso_x(), GY1 - GY0, FRANJA_PRONOSTICO),
                Schild(px(33.5), GY0 + 14, "prueba", 10, GRIS),
                Schild(px(39.5), GY0 + 14, "pronóstico", 10, GRIS)]
     guias = abflachen([guia(tp * k / 4, tp) für k in bereich(5)])
@@ -1997,19 +2088,19 @@ fn grafica(m: Mundo) -> Liste[Figur]
            [Kreis(px(p.mes), py(p.valor, tp), 3, COLOR_DEMANDA) für p in dem]
     marco ++ franjas ++ guias ++ eje_x ++ ajuste ++ real ++ futuro ++ leyenda()
 
-fn guia(v: Gleitkomma, tp: Gleitkomma) -> Liste[Figur]
+fn guia(v: Gleitkomma pz angenommen, tp: Gleitkomma pz angenommen) -> Liste[Figur]
     effekte: keine
     erfordert: tp > 0
 =
     [Linie(GX0, py(v, tp), GX1, py(v, tp), 1, GUIA), Beschriftung(GX0 - 46, py(v, tp) + 4, text(v), 10, 400, GRIS)]
 
-fn marca_enero(t: Gleitkomma) -> Liste[Figur]
+fn marca_enero(t: Gleitkomma meses) -> Liste[Figur]
     effekte: keine
 =
     [Linie(px(t), GY1, px(t), GY1 + 6, 1, GRIS), Schild(px(t), GY1 + 20, nombre_mes(t), 10, GRIS)]
 
 # Une cada punto con el siguiente.
-fn segmentos(pts: Liste[Punto], tp: Gleitkomma, color: Text, grosor: Gleitkomma) -> Liste[Figur]
+fn segmentos(pts: Liste[Punto], tp: Gleitkomma pz angenommen, color: Text, grosor: Gleitkomma) -> Liste[Figur]
     effekte: keine
     erfordert: tp > 0
 =
@@ -2026,6 +2117,12 @@ fn leyenda() -> Liste[Figur]
 
 # ---- la tabla de los meses 31 a 42
 
+# La demanda real de un mes, tal como se midió: la fila «Demanda real» no puede mostrar un pronóstico.
+fn real_del_mes(d: Liste[Gleitkomma pz] gemessen, t: Gleitkomma meses) -> Liste[Gleitkomma pz] gemessen
+    effekte: keine
+=
+    [v für v, j in d wenn j + 1 == t]
+
 fn tabla(m: Mundo) -> Liste[Figur]
     effekte: keine
 =
@@ -2038,11 +2135,11 @@ fn tabla(m: Mundo) -> Liste[Figur]
              Beschriftung(x, TABLA_Y + 162, "Error absoluto", 12, 400, GRIS)]
     marco ++ abflachen([columna(m, PRUEBA_DESDE + k, TABLA_X0 + k * TABLA_PASO) für k in bereich(12)])
 
-fn columna(m: Mundo, t: Gleitkomma, x: Gleitkomma) -> Liste[Figur]
+fn columna(m: Mundo, t: Gleitkomma meses, x: Gleitkomma) -> Liste[Figur]
     effekte: keine
 =
     d = demanda_de(m)
-    reales = [v für v, j in d wenn j + 1 == t]
+    reales = real_del_mes(d, t)
     prons = [p.valor für p in pron_de(m) wenn p.mes == t]
     fondo = [Rechteck(x - TABLA_PASO / 2 + 2, TABLA_Y + 40, TABLA_PASO - 4, 150, wenn t > MESES dann FRANJA_PRONOSTICO sonst FRANJA_PRUEBA)]
     mes = [Schild(x, TABLA_Y + 60, nombre_mes(t), 11, TINTA)]
@@ -2436,12 +2533,12 @@ eigenschaft "el ajuste existe justo en los meses que define cada método y el pr
     für alle r: Recorrido
         m = correr(mundo_inicial(), r)
         meses = [p.mes für p in pron_de(m)]
-        desde = gemäß m.metodo
+        ab = gemäß m.metodo
             Movil -> m.n + 1
             Simple -> 2
             Holt -> 2
             Estacional -> 13
-        meses == [k + desde für k in bereich(43 - desde)]
+        meses == [k + ab für k in bereich(43 - ab)]
 
 eigenschaft "a un paso: cambiar la demanda del mes t0 no cambia ningún pronóstico hasta t0 (salvo F(2) de Holt, que vale D(2))"
     für alle r: Recorrido, t0: Gleitkomma zwischen 1 und 36, v: Gleitkomma zwischen 1 und 900
@@ -2646,6 +2743,21 @@ eigenschaft "la tabla muestra cada mes 31 a 42: nombre, real (vacía en 37 a 42)
         bien = [textos_columna(m, t) == fila_esperada(m, d, t) für t in [31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42]]
         jede(bien) und länge([t für t in texte_in(tabla(m)) wenn t == "jul 2026" oder t == "jun 2027"]) == 2
 
+
+# ================================================================ origen y unidades
+
+eigenschaft "mostrar u ocultar el ajuste no cambia ningún número que decide: medidas, total y pronósticos"
+    für alle r: Recorrido
+        m = correr(mundo_inicial(), r)
+        d = aktualisieren(m, CambiarAjuste)
+        medidas_de(d) == medidas_de(m) und total_futuro(d) == total_futuro(m) und pron_de(d) == pron_de(m)
+
+eigenschaft "la fila «Demanda real» de los meses 31 a 36 es la demanda medida de ese mes, y en 37 a 42 queda vacía"
+    für alle r: Recorrido
+        m = correr(mundo_inicial(), r)
+        d = r_dem(m)
+        reales = [real_del_mes(demanda_de(m), t) für t in [31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42]]
+        reales == [[r_D(d, 31)], [r_D(d, 32)], [r_D(d, 33)], [r_D(d, 34)], [r_D(d, 35)], [r_D(d, 36)], [], [], [], [], [], []]
 </script>
 <script id="fuenteJs" type="text/plain">"use strict";
 const __host = { mostrar: (t) => console.log(t) };
@@ -2667,6 +2779,10 @@ const C_N_MIN = 2;
 const C_N_MAX = 12;
 const C_D_MIN = 1;
 const C_D_MAX = 9;
+const C_DECIMAS_POR_UNO = 10;
+const C_UN_DECIMA = 1;
+const C_UN_MES = 1;
+const C_MESES_POR_ANIO = 12;
 const C_GX0 = 390;
 const C_GX1 = 1196;
 const C_GY0 = 186;
@@ -2728,7 +2844,7 @@ function f_ventana(v_d, v_c, v_n) {
 function f_movil(v_d, v_n) {
   if (!((v_n >= 1))) throw new ContratoRoto("contrato roto: «movil» requiere n >= 1");
   let __r;
-  try { __r = (Array.from({length: C_TOTAL_MESES}, (_, i) => i)).filter((v_k) => (v_k >= v_n)).map((v_k) => ({mes: (v_k + 1), valor: ((f_ventana(v_d, Math.min(v_k, C_MESES), v_n)).reduce((s, v) => s + v, 0) / v_n)})); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (Array.from({length: C_TOTAL_MESES}, (_, i) => i)).filter((v_k) => (v_k >= v_n)).map((v_k) => ({mes: (v_k + 1), valor: ((f_ventana(v_d, Math.min(v_k, C_MESES), v_n)).reduce((s, v) => s + v, 0) / (v_n / C_UN_MES))})); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_extender(v_pts) {
@@ -2736,24 +2852,24 @@ function f_extender(v_pts) {
   try { __r = (() => { const __t2 = __ultimos(v_pts, 1); if ((Array.isArray(__t2) && __t2.length === 1 && true)) { const v_p = __t2[0]; return __unir(v_pts, (Array.from({length: ((C_TOTAL_MESES - v_p.mes) + 1)}, (_, i) => i)).filter((v_h) => (v_h >= 1)).map((v_h) => ({mes: (v_p.mes + v_h), valor: v_p.valor}))); } if (true) { const v_otro = __t2; return v_pts; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-function f_simple(v_d, v_a) {
+function f_simple(v_d, v_alfa10) {
   let __r;
-  try { __r = (() => { const __t3 = v_d; if ((Array.isArray(__t3) && __t3.length === 0)) {  return []; } if ((Array.isArray(__t3) && __t3.length >= 1 && true)) { const v_d1 = __t3[0]; const v_resto = __t3.slice(1); return (() => { let v_fs = (() => { let v_f = v_d1; const __t4 = [v_f]; for (const v_x of v_resto) { v_f = ((v_a * v_x) + ((1 - v_a) * v_f)); __t4.push(v_f); } return __t4; })(); return f_extender((v_fs).flatMap((v_f, v_k) => (true) ? [({mes: (v_k + 2), valor: v_f})] : [])); })(); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_a = (v_alfa10 / C_DECIMAS_POR_UNO); return (() => { const __t3 = v_d; if ((Array.isArray(__t3) && __t3.length === 0)) {  return []; } if ((Array.isArray(__t3) && __t3.length >= 1 && true)) { const v_d1 = __t3[0]; const v_resto = __t3.slice(1); return (() => { let v_fs = (() => { let v_f = v_d1; const __t4 = [v_f]; for (const v_x of v_resto) { v_f = ((v_a * v_x) + ((1 - v_a) * v_f)); __t4.push(v_f); } return __t4; })(); return f_extender((v_fs).flatMap((v_f, v_k) => (true) ? [({mes: (v_k + 2), valor: v_f})] : [])); })(); } throw new Error("segun sin caso"); })(); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-function f_paso_holt(v_e, v_x, v_a, v_b) {
+function f_paso_holt(v_e, v_x, v_alfa10, v_beta10) {
   let __r;
-  try { __r = (() => { let v_nivel = ((v_a * v_x) + ((1 - v_a) * (v_e.nivel + v_e.tend))); return ({mes: (v_e.mes + 1), nivel: v_nivel, tend: ((v_b * (v_nivel - v_e.nivel)) + ((1 - v_b) * v_e.tend))}); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_a = (v_alfa10 / C_DECIMAS_POR_UNO); let v_b = (v_beta10 / C_DECIMAS_POR_UNO); let v_nivel = ((v_a * v_x) + ((1 - v_a) * (v_e.nivel + (v_e.tend * C_UN_MES)))); return ({mes: (v_e.mes + 1), nivel: v_nivel, tend: (((v_b * (v_nivel - v_e.nivel)) / C_UN_MES) + ((1 - v_b) * v_e.tend))}); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-function f_estados_holt(v_d, v_a, v_b) {
+function f_estados_holt(v_d, v_alfa10, v_beta10) {
   let __r;
-  try { __r = (() => { const __t5 = v_d; if ((Array.isArray(__t5) && __t5.length >= 2 && true && true)) { const v_d1 = __t5[0]; const v_d2 = __t5[1]; const v_resto = __t5.slice(2); return (() => { let v_e = ({mes: 1, nivel: v_d1, tend: (v_d2 - v_d1)}); const __t6 = [v_e]; for (const v_x of __unir([v_d2], v_resto)) { v_e = f_paso_holt(v_e, v_x, v_a, v_b); __t6.push(v_e); } return __t6; })(); } if (true) { const v_otro = __t5; return []; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t5 = v_d; if ((Array.isArray(__t5) && __t5.length >= 2 && true && true)) { const v_d1 = __t5[0]; const v_d2 = __t5[1]; const v_resto = __t5.slice(2); return (() => { let v_e = ({mes: 1, nivel: v_d1, tend: ((v_d2 - v_d1) / C_UN_MES)}); const __t6 = [v_e]; for (const v_x of __unir([v_d2], v_resto)) { v_e = f_paso_holt(v_e, v_x, v_alfa10, v_beta10); __t6.push(v_e); } return __t6; })(); } if (true) { const v_otro = __t5; return []; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-function f_holt(v_d, v_a, v_b) {
+function f_holt(v_d, v_alfa10, v_beta10) {
   let __r;
-  try { __r = (() => { let v_estados = f_estados_holt(v_d, v_a, v_b); let v_ajuste = (v_estados).filter((v_e) => (v_e.mes < C_MESES)).map((v_e) => ({mes: (v_e.mes + 1), valor: (v_e.nivel + v_e.tend)})); let v_futuro = (() => { const __t7 = __ultimos(v_estados, 1); if ((Array.isArray(__t7) && __t7.length === 1 && true)) { const v_e = __t7[0]; return (Array.from({length: (C_HORIZONTE + 1)}, (_, i) => i)).filter((v_h) => (v_h >= 1)).map((v_h) => ({mes: (v_e.mes + v_h), valor: (v_e.nivel + (v_h * v_e.tend))})); } if (true) { const v_otro = __t7; return []; } throw new Error("segun sin caso"); })(); return __unir(v_ajuste, v_futuro); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_estados = f_estados_holt(v_d, v_alfa10, v_beta10); let v_ajuste = (v_estados).filter((v_e) => (v_e.mes < C_MESES)).map((v_e) => ({mes: (v_e.mes + C_UN_MES), valor: (v_e.nivel + (v_e.tend * C_UN_MES))})); let v_futuro = (() => { const __t7 = __ultimos(v_estados, 1); if ((Array.isArray(__t7) && __t7.length === 1 && true)) { const v_e = __t7[0]; return (Array.from({length: ((C_HORIZONTE / C_UN_MES) + 1)}, (_, i) => i)).filter((v_h) => (v_h >= 1)).map((v_h) => ({mes: (v_e.mes + (v_h * C_UN_MES)), valor: (v_e.nivel + ((v_h * C_UN_MES) * v_e.tend))})); } if (true) { const v_otro = __t7; return []; } throw new Error("segun sin caso"); })(); return __unir(v_ajuste, v_futuro); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_estacional(v_d) {
@@ -2764,7 +2880,7 @@ function f_estacional(v_d) {
 function f_pronosticos(v_d, v_metodo, v_n, v_alfa10, v_beta10) {
   if (!((v_n >= 1))) throw new ContratoRoto("contrato roto: «pronosticos» requiere n >= 1");
   let __r;
-  try { __r = (() => { const __t8 = v_metodo; if (__t8 === "Movil") {  return f_movil(v_d, v_n); } if (__t8 === "Simple") {  return f_simple(v_d, (v_alfa10 / 10)); } if (__t8 === "Holt") {  return f_holt(v_d, (v_alfa10 / 10), (v_beta10 / 10)); } if (__t8 === "Estacional") {  return f_estacional(v_d); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t8 = v_metodo; if (__t8 === "Movil") {  return f_movil(v_d, v_n); } if (__t8 === "Simple") {  return f_simple(v_d, v_alfa10); } if (__t8 === "Holt") {  return f_holt(v_d, v_alfa10, v_beta10); } if (__t8 === "Estacional") {  return f_estacional(v_d); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_pron_de(v_m) {
@@ -2797,9 +2913,14 @@ function f_promedio(v_xs) {
   try { __r = (__igual((v_xs).length, 0) ? 0 : ((v_xs).reduce((s, v) => s + v, 0) / (v_xs).length)); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
+function f_promedio_pz(v_xs) {
+  let __r;
+  try { __r = (__igual((v_xs).length, 0) ? 0 : ((v_xs).reduce((s, v) => s + v, 0) / (v_xs).length)); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
 function f_medidas(v_d, v_pts) {
   let __r;
-  try { __r = (() => { let v_ps = f_pares_prueba(v_d, v_pts); let v_mape = (f_promedio((v_ps).map((v_q) => (__igual(v_q.real, 0) ? 0 : (Math.abs((v_q.real - v_q.pron)) / v_q.real)))) * 100); let v_mae = f_promedio((v_ps).map((v_q) => Math.abs((v_q.real - v_q.pron)))); let v_sesgo = f_promedio((v_ps).map((v_q) => (v_q.pron - v_q.real))); return ({mape: v_mape, mae: v_mae, sesgo: v_sesgo}); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_ps = f_pares_prueba(v_d, v_pts); let v_mape = (f_promedio((v_ps).map((v_q) => (__igual(v_q.real, 0) ? 0 : (Math.abs((v_q.real - v_q.pron)) / v_q.real)))) * 100); let v_mae = f_promedio_pz((v_ps).map((v_q) => Math.abs((v_q.real - v_q.pron)))); let v_sesgo = f_promedio_pz((v_ps).map((v_q) => (v_q.pron - v_q.real))); return ({mape: v_mape, mae: v_mae, sesgo: v_sesgo}); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_medidas_de(v_m) {
@@ -2830,17 +2951,17 @@ function f_usa(v_metodo, v_p) {
 }
 function f_valor_param(v_m, v_p) {
   let __r;
-  try { __r = (() => { const __t11 = v_p; if (__t11 === "N") {  return v_m.n; } if (__t11 === "Alfa") {  return v_m.alfa10; } if (__t11 === "Beta") {  return v_m.beta10; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t11 = v_p; if (__t11 === "N") {  return (v_m.n / C_UN_MES); } if (__t11 === "Alfa") {  return (v_m.alfa10 / C_UN_DECIMA); } if (__t11 === "Beta") {  return (v_m.beta10 / C_UN_DECIMA); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_minimo(v_p) {
   let __r;
-  try { __r = (() => { const __t12 = v_p; if (__t12 === "N") {  return C_N_MIN; } if ((__t12 === "Alfa" || __t12 === "Beta")) {  return C_D_MIN; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t12 = v_p; if (__t12 === "N") {  return (C_N_MIN / C_UN_MES); } if ((__t12 === "Alfa" || __t12 === "Beta")) {  return (C_D_MIN / C_UN_DECIMA); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_maximo(v_p) {
   let __r;
-  try { __r = (() => { const __t13 = v_p; if (__t13 === "N") {  return C_N_MAX; } if ((__t13 === "Alfa" || __t13 === "Beta")) {  return C_D_MAX; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t13 = v_p; if (__t13 === "N") {  return (C_N_MAX / C_UN_MES); } if ((__t13 === "Alfa" || __t13 === "Beta")) {  return (C_D_MAX / C_UN_DECIMA); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_nombre_param(v_p) {
@@ -2850,12 +2971,12 @@ function f_nombre_param(v_p) {
 }
 function f_texto_param(v_p, v_v) {
   let __r;
-  try { __r = (() => { const __t15 = v_p; if (__t15 === "N") {  return String(v_v); } if ((__t15 === "Alfa" || __t15 === "Beta")) {  return String((v_v / 10)); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t15 = v_p; if (__t15 === "N") {  return String(v_v); } if ((__t15 === "Alfa" || __t15 === "Beta")) {  return String(((v_v * C_UN_DECIMA) / C_DECIMAS_POR_UNO)); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_poner(v_m, v_p, v_v) {
   let __r;
-  try { __r = (() => { const __t16 = v_p; if (__t16 === "N") {  return ({...v_m, n: v_v, aviso: []}); } if (__t16 === "Alfa") {  return ({...v_m, alfa10: v_v, aviso: []}); } if (__t16 === "Beta") {  return ({...v_m, beta10: v_v, aviso: []}); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t16 = v_p; if (__t16 === "N") {  return ({...v_m, n: (v_v * C_UN_MES), aviso: []}); } if (__t16 === "Alfa") {  return ({...v_m, alfa10: (v_v * C_UN_DECIMA), aviso: []}); } if (__t16 === "Beta") {  return ({...v_m, beta10: (v_v * C_UN_DECIMA), aviso: []}); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_mover(v_m, v_p, v_paso) {
@@ -2875,7 +2996,7 @@ function f_nombre_metodo(v_metodo) {
 }
 function f_texto_metodo(v_m) {
   let __r;
-  try { __r = (() => { const __t19 = v_m.metodo; if (__t19 === "Movil") {  return __unir("Promedio móvil n ", String(v_m.n)); } if (__t19 === "Simple") {  return __unir("Suavizamiento simple α ", String((v_m.alfa10 / 10))); } if (__t19 === "Holt") {  return __unir(__unir(__unir("Holt α ", String((v_m.alfa10 / 10))), " β "), String((v_m.beta10 / 10))); } if (__t19 === "Estacional") {  return "Estacional ingenuo"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t19 = v_m.metodo; if (__t19 === "Movil") {  return __unir("Promedio móvil n ", String(v_m.n)); } if (__t19 === "Simple") {  return __unir("Suavizamiento simple α ", String((v_m.alfa10 / C_DECIMAS_POR_UNO))); } if (__t19 === "Holt") {  return __unir(__unir(__unir("Holt α ", String((v_m.alfa10 / C_DECIMAS_POR_UNO))), " β "), String((v_m.beta10 / C_DECIMAS_POR_UNO))); } if (__t19 === "Estacional") {  return "Estacional ingenuo"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_un_decimal(v_x) {
@@ -2895,7 +3016,7 @@ function f_entero(v_x) {
 }
 function f_nombre_mes(v_t) {
   let __r;
-  try { __r = (() => { let v_anio = Math.floor(((v_t - 1) / 12)); let v_corto = (() => { const __t20 = ((v_t - 1) - (12 * v_anio)); if ((__t20 === 0)) {  return "ene"; } if ((__t20 === 1)) {  return "feb"; } if ((__t20 === 2)) {  return "mar"; } if ((__t20 === 3)) {  return "abr"; } if ((__t20 === 4)) {  return "may"; } if ((__t20 === 5)) {  return "jun"; } if ((__t20 === 6)) {  return "jul"; } if ((__t20 === 7)) {  return "ago"; } if ((__t20 === 8)) {  return "sep"; } if ((__t20 === 9)) {  return "oct"; } if ((__t20 === 10)) {  return "nov"; } if (true) { const v_otro = __t20; return "dic"; } throw new Error("segun sin caso"); })(); return __unir(__unir(v_corto, " "), String((2024 + v_anio))); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_anio = Math.floor(((v_t - C_UN_MES) / C_MESES_POR_ANIO)); let v_corto = (() => { const __t20 = (((v_t - C_UN_MES) - (C_MESES_POR_ANIO * v_anio)) / C_UN_MES); if ((__t20 === 0)) {  return "ene"; } if ((__t20 === 1)) {  return "feb"; } if ((__t20 === 2)) {  return "mar"; } if ((__t20 === 3)) {  return "abr"; } if ((__t20 === 4)) {  return "may"; } if ((__t20 === 5)) {  return "jun"; } if ((__t20 === 6)) {  return "jul"; } if ((__t20 === 7)) {  return "ago"; } if ((__t20 === 8)) {  return "sep"; } if ((__t20 === 9)) {  return "oct"; } if ((__t20 === 10)) {  return "nov"; } if (true) { const v_otro = __t20; return "dic"; } throw new Error("segun sin caso"); })(); return __unir(__unir(v_corto, " "), String((2024 + v_anio))); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_valores_dibujados(v_m) {
@@ -2968,7 +3089,7 @@ function f_fila_param(v_m, v_p, v_x, v_y0) {
 }
 function f_grafica(v_m) {
   let __r;
-  try { __r = (() => { let v_tp = f_tope(v_m); let v_d = f_demanda_de(v_m); let v_dem = f_puntos_demanda(v_d); let v_pts = f_pron_de(v_m); let v_marco = [({c: "Caja", a: [C_GRAF_X, C_PANEL_Y, C_GRAF_ANCHO, 430, 10, C_BLANCO]}), ({c: "Etiqueta", a: [(C_GRAF_X + 16), (C_PANEL_Y + 24), "DEMANDA MENSUAL (piezas)", 11, 700, C_GRIS]})]; let v_franjas = [({c: "Rect", a: [(f_px(C_PRUEBA_DESDE) - (f_paso_x() / 2)), C_GY0, (6 * f_paso_x()), (C_GY1 - C_GY0), C_FRANJA_PRUEBA]}), ({c: "Rect", a: [(f_px((C_MESES + 1)) - (f_paso_x() / 2)), C_GY0, (C_HORIZONTE * f_paso_x()), (C_GY1 - C_GY0), C_FRANJA_PRONOSTICO]}), ({c: "Letrero", a: [f_px(33.5), (C_GY0 + 14), "prueba", 10, C_GRIS]}), ({c: "Letrero", a: [f_px(39.5), (C_GY0 + 14), "pronóstico", 10, C_GRIS]})]; let v_guias = ((Array.from({length: 5}, (_, i) => i)).map((v_k) => f_guia(((v_tp * v_k) / 4), v_tp))).flat(); let v_eje_x = __unir([({c: "Linea", a: [C_GX0, C_GY1, C_GX1, C_GY1, 1, C_GRIS]})], (([1, 13, 25, 37]).map((v_t) => f_marca_enero(v_t))).flat()); let v_ajuste = (v_m.ajuste ? f_segmentos(f_ajuste_de(v_pts), v_tp, C_COLOR_AJUSTE, 2) : []); let v_futuro = f_segmentos(__unir((v_dem).filter((v_p) => __igual(v_p.mes, C_MESES)).map((v_p) => v_p), f_futuro_de(v_pts)), v_tp, C_COLOR_PRONOSTICO, 2); let v_real = __unir(f_segmentos(v_dem, v_tp, C_COLOR_DEMANDA, 2), (v_dem).map((v_p) => ({c: "Circulo", a: [f_px(v_p.mes), f_py(v_p.valor, v_tp), 3, C_COLOR_DEMANDA]}))); return __unir(__unir(__unir(__unir(__unir(__unir(__unir(v_marco, v_franjas), v_guias), v_eje_x), v_ajuste), v_real), v_futuro), f_leyenda()); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_tp = f_tope(v_m); let v_d = f_demanda_de(v_m); let v_dem = f_puntos_demanda(v_d); let v_pts = f_pron_de(v_m); let v_marco = [({c: "Caja", a: [C_GRAF_X, C_PANEL_Y, C_GRAF_ANCHO, 430, 10, C_BLANCO]}), ({c: "Etiqueta", a: [(C_GRAF_X + 16), (C_PANEL_Y + 24), "DEMANDA MENSUAL (piezas)", 11, 700, C_GRIS]})]; let v_franjas = [({c: "Rect", a: [(f_px(C_PRUEBA_DESDE) - ((f_paso_x() * C_UN_MES) / 2)), C_GY0, (((C_MESES - C_PRUEBA_DESDE) + C_UN_MES) * f_paso_x()), (C_GY1 - C_GY0), C_FRANJA_PRUEBA]}), ({c: "Rect", a: [(f_px((C_MESES + 1)) - ((f_paso_x() * C_UN_MES) / 2)), C_GY0, (C_HORIZONTE * f_paso_x()), (C_GY1 - C_GY0), C_FRANJA_PRONOSTICO]}), ({c: "Letrero", a: [f_px(33.5), (C_GY0 + 14), "prueba", 10, C_GRIS]}), ({c: "Letrero", a: [f_px(39.5), (C_GY0 + 14), "pronóstico", 10, C_GRIS]})]; let v_guias = ((Array.from({length: 5}, (_, i) => i)).map((v_k) => f_guia(((v_tp * v_k) / 4), v_tp))).flat(); let v_eje_x = __unir([({c: "Linea", a: [C_GX0, C_GY1, C_GX1, C_GY1, 1, C_GRIS]})], (([1, 13, 25, 37]).map((v_t) => f_marca_enero(v_t))).flat()); let v_ajuste = (v_m.ajuste ? f_segmentos(f_ajuste_de(v_pts), v_tp, C_COLOR_AJUSTE, 2) : []); let v_futuro = f_segmentos(__unir((v_dem).filter((v_p) => __igual(v_p.mes, C_MESES)).map((v_p) => v_p), f_futuro_de(v_pts)), v_tp, C_COLOR_PRONOSTICO, 2); let v_real = __unir(f_segmentos(v_dem, v_tp, C_COLOR_DEMANDA, 2), (v_dem).map((v_p) => ({c: "Circulo", a: [f_px(v_p.mes), f_py(v_p.valor, v_tp), 3, C_COLOR_DEMANDA]}))); return __unir(__unir(__unir(__unir(__unir(__unir(__unir(v_marco, v_franjas), v_guias), v_eje_x), v_ajuste), v_real), v_futuro), f_leyenda()); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_guia(v_v, v_tp) {
@@ -2993,6 +3114,11 @@ function f_leyenda() {
   try { __r = (() => { let v_y0 = (C_PANEL_Y + 20); return [({c: "Rect", a: [700, (v_y0 - 2), 18, 4, C_COLOR_DEMANDA]}), ({c: "Etiqueta", a: [724, (v_y0 + 4), "demanda real", 11, 400, C_GRIS]}), ({c: "Rect", a: [820, (v_y0 - 2), 18, 4, C_COLOR_AJUSTE]}), ({c: "Etiqueta", a: [844, (v_y0 + 4), "ajuste a un paso", 11, 400, C_GRIS]}), ({c: "Rect", a: [960, (v_y0 - 2), 18, 4, C_COLOR_PRONOSTICO]}), ({c: "Etiqueta", a: [984, (v_y0 + 4), "pronóstico 37 a 42", 11, 400, C_GRIS]})]; })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
+function f_real_del_mes(v_d, v_t) {
+  let __r;
+  try { __r = (v_d).flatMap((v_v, v_j) => (__igual((v_j + 1), v_t)) ? [v_v] : []); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
 function f_tabla(v_m) {
   let __r;
   try { __r = (() => { let v_x = (C_GRAF_X + 16); let v_marco = [({c: "Caja", a: [C_GRAF_X, C_TABLA_Y, C_GRAF_ANCHO, 208, 10, C_BLANCO]}), ({c: "Etiqueta", a: [v_x, (C_TABLA_Y + 24), "MESES DE PRUEBA Y DE PRONÓSTICO", 11, 700, C_GRIS]}), ({c: "Etiqueta", a: [v_x, (C_TABLA_Y + 60), "Mes", 12, 700, C_TINTA]}), ({c: "Etiqueta", a: [v_x, (C_TABLA_Y + 94), "Demanda real", 12, 400, C_GRIS]}), ({c: "Etiqueta", a: [v_x, (C_TABLA_Y + 128), "Pronóstico", 12, 400, C_GRIS]}), ({c: "Etiqueta", a: [v_x, (C_TABLA_Y + 162), "Error absoluto", 12, 400, C_GRIS]})]; return __unir(v_marco, ((Array.from({length: 12}, (_, i) => i)).map((v_k) => f_columna(v_m, (C_PRUEBA_DESDE + v_k), (C_TABLA_X0 + (v_k * C_TABLA_PASO))))).flat()); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
@@ -3000,7 +3126,7 @@ function f_tabla(v_m) {
 }
 function f_columna(v_m, v_t, v_x) {
   let __r;
-  try { __r = (() => { let v_d = f_demanda_de(v_m); let v_reales = (v_d).flatMap((v_v, v_j) => (__igual((v_j + 1), v_t)) ? [v_v] : []); let v_prons = (f_pron_de(v_m)).filter((v_p) => __igual(v_p.mes, v_t)).map((v_p) => v_p.valor); let v_fondo = [({c: "Rect", a: [((v_x - (C_TABLA_PASO / 2)) + 2), (C_TABLA_Y + 40), (C_TABLA_PASO - 4), 150, ((v_t > C_MESES) ? C_FRANJA_PRONOSTICO : C_FRANJA_PRUEBA)]})]; let v_mes = [({c: "Letrero", a: [v_x, (C_TABLA_Y + 60), f_nombre_mes(v_t), 11, C_TINTA]})]; let v_real = (v_reales).map((v_v) => ({c: "Letrero", a: [v_x, (C_TABLA_Y + 94), f_entero(v_v), 12, C_COLOR_DEMANDA]})); let v_pron = (v_prons).map((v_f) => ({c: "Letrero", a: [v_x, (C_TABLA_Y + 128), f_entero(v_f), 12, C_COLOR_PRONOSTICO]})); let v_err = ((v_reales).map((v_v) => (v_prons).map((v_f) => ({c: "Letrero", a: [v_x, (C_TABLA_Y + 162), f_un_decimal(Math.abs((v_v - v_f))), 12, C_TINTA]})))).flat(); return __unir(__unir(__unir(__unir(v_fondo, v_mes), v_real), v_pron), v_err); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_d = f_demanda_de(v_m); let v_reales = f_real_del_mes(v_d, v_t); let v_prons = (f_pron_de(v_m)).filter((v_p) => __igual(v_p.mes, v_t)).map((v_p) => v_p.valor); let v_fondo = [({c: "Rect", a: [((v_x - (C_TABLA_PASO / 2)) + 2), (C_TABLA_Y + 40), (C_TABLA_PASO - 4), 150, ((v_t > C_MESES) ? C_FRANJA_PRONOSTICO : C_FRANJA_PRUEBA)]})]; let v_mes = [({c: "Letrero", a: [v_x, (C_TABLA_Y + 60), f_nombre_mes(v_t), 11, C_TINTA]})]; let v_real = (v_reales).map((v_v) => ({c: "Letrero", a: [v_x, (C_TABLA_Y + 94), f_entero(v_v), 12, C_COLOR_DEMANDA]})); let v_pron = (v_prons).map((v_f) => ({c: "Letrero", a: [v_x, (C_TABLA_Y + 128), f_entero(v_f), 12, C_COLOR_PRONOSTICO]})); let v_err = ((v_reales).map((v_v) => (v_prons).map((v_f) => ({c: "Letrero", a: [v_x, (C_TABLA_Y + 162), f_un_decimal(Math.abs((v_v - v_f))), 12, C_TINTA]})))).flat(); return __unir(__unir(__unir(__unir(v_fondo, v_mes), v_real), v_pron), v_err); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_correr(v_m, v_pasos) {
@@ -3198,7 +3324,7 @@ function f_fila_esperada(v_m, v_d, v_t) {
   try { __r = (() => { let v_fs = f_r_pron(v_d, v_m.metodo, v_m.n, v_m.alfa10, v_m.beta10, v_t); let v_pron = (v_fs).map((v_f) => String(__redondear(v_f, 0))); return ((v_t <= 36) ? __unir(__unir([f_r_nombre_mes(v_t), String(f_r_D(v_d, v_t))], v_pron), (v_fs).map((v_f) => f_r_un_decimal(Math.abs((f_r_D(v_d, v_t) - v_f))))) : __unir([f_r_nombre_mes(v_t)], v_pron)); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { maximo: f_maximo, nombre_mes: f_nombre_mes, holt: f_holt, texto_param: f_texto_param, con_signo: f_con_signo, con_demanda: f_con_demanda, r_ses: f_r_ses, lineas: f_lineas, pares_prueba: f_pares_prueba, estacional: f_estacional, marca_enero: f_marca_enero, indicador: f_indicador, extender: f_extender, r_meses: f_r_meses, r_x: f_r_x, r_dibujados: f_r_dibujados, controles: f_controles, r_paso: f_r_paso, r_holt: f_r_holt, r_pron: f_r_pron, movil: f_movil, mejor: f_mejor, candidato: f_candidato, r_todos_metodos: f_r_todos_metodos, r_candidatos: f_r_candidatos, r_med: f_r_med, cerca: f_cerca, describe: f_describe, actualizar: f_actualizar, usa: f_usa, opcion: f_opcion, coincide: f_coincide, dibujar: f_dibujar, ventana: f_ventana, pron_de: f_pron_de, minimo: f_minimo, candidatos: f_candidatos, mundo_inicial: f_mundo_inicial, texto_metodo: f_texto_metodo, valores_mes: f_valores_mes, px: f_px, puntos_demanda: f_puntos_demanda, un_decimal: f_un_decimal, segmentos: f_segmentos, medidas_de: f_medidas_de, r_medidas: f_r_medidas, tope: f_tope, tabla: f_tabla, r_y: f_r_y, promedio: f_promedio, leyenda: f_leyenda, total_futuro: f_total_futuro, estados_holt: f_estados_holt, pronosticos: f_pronosticos, textos_columna: f_textos_columna, r_est: f_r_est, py: f_py, r_lt_lista: f_r_lt_lista, simple: f_simple, nombre_param: f_nombre_param, poner: f_poner, encabezado: f_encabezado, nombre_metodo: f_nombre_metodo, circulos: f_circulos, paso_holt: f_paso_holt, entero: f_entero, demanda_de: f_demanda_de, columna: f_columna, valor_param: f_valor_param, ajuste_de: f_ajuste_de, iguales: f_iguales, con_ref: f_con_ref, r_f_prueba: f_r_f_prueba, r_dem: f_r_dem, avisos: f_avisos, fila_esperada: f_fila_esperada, r_nombre_mes: f_r_nombre_mes, r_ses_lista: f_r_ses_lista, r_mov: f_r_mov, correr: f_correr, guia: f_guia, r_D: f_r_D, r_signo: f_r_signo, r_tope: f_r_tope, r_prueba: f_r_prueba, r_metodo_texto: f_r_metodo_texto, mover: f_mover, futuro_de: f_futuro_de, grafica: f_grafica, refacciones_base: f_refacciones_base, boton: f_boton, r_un_decimal: f_r_un_decimal, paso_x: f_paso_x, junto: f_junto, fila_param: f_fila_param, valores_dibujados: f_valores_dibujados, seg_de: f_seg_de, medidas: f_medidas, refaccion_de: f_refaccion_de, constantes: { D_MAX: C_D_MAX, BOTON: C_BOTON, FONDO: C_FONDO, FRANJA_PRONOSTICO: C_FRANJA_PRONOSTICO, D_MIN: C_D_MIN, PRUEBA_DESDE: C_PRUEBA_DESDE, N_MIN: C_N_MIN, PANEL_ANCHO: C_PANEL_ANCHO, MESES: C_MESES, COLOR_AJUSTE: C_COLOR_AJUSTE, PANEL_Y: C_PANEL_Y, ALTO: C_ALTO, COLOR_DEMANDA: C_COLOR_DEMANDA, GRAF_X: C_GRAF_X, OSCURO: C_OSCURO, TINTA: C_TINTA, GUIA: C_GUIA, TOTAL_MESES: C_TOTAL_MESES, ANCHO: C_ANCHO, TABLA_Y: C_TABLA_Y, ACENTO: C_ACENTO, PANEL_X: C_PANEL_X, GRIS: C_GRIS, GX0: C_GX0, GY1: C_GY1, TABLA_X0: C_TABLA_X0, N_MAX: C_N_MAX, FRANJA_PRUEBA: C_FRANJA_PRUEBA, BLANCO: C_BLANCO, ROJO_SUAVE: C_ROJO_SUAVE, TABLA_PASO: C_TABLA_PASO, GX1: C_GX1, COLOR_PRONOSTICO: C_COLOR_PRONOSTICO, HORIZONTE: C_HORIZONTE, GRAF_ANCHO: C_GRAF_ANCHO, GRIS_CLARO: C_GRIS_CLARO, GY0: C_GY0, ROJO: C_ROJO }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
+const Xyn = { r_prueba: f_r_prueba, maximo: f_maximo, poner: f_poner, tabla: f_tabla, usa: f_usa, candidato: f_candidato, minimo: f_minimo, circulos: f_circulos, holt: f_holt, con_ref: f_con_ref, ventana: f_ventana, un_decimal: f_un_decimal, valor_param: f_valor_param, r_dem: f_r_dem, con_demanda: f_con_demanda, r_x: f_r_x, extender: f_extender, pron_de: f_pron_de, columna: f_columna, py: f_py, estacional: f_estacional, entero: f_entero, nombre_param: f_nombre_param, avisos: f_avisos, r_f_prueba: f_r_f_prueba, iguales: f_iguales, con_signo: f_con_signo, mover: f_mover, nombre_metodo: f_nombre_metodo, r_holt: f_r_holt, junto: f_junto, r_meses: f_r_meses, paso_x: f_paso_x, texto_metodo: f_texto_metodo, r_ses_lista: f_r_ses_lista, opcion: f_opcion, r_mov: f_r_mov, lineas: f_lineas, r_todos_metodos: f_r_todos_metodos, texto_param: f_texto_param, r_med: f_r_med, r_ses: f_r_ses, indicador: f_indicador, refacciones_base: f_refacciones_base, r_candidatos: f_r_candidatos, r_nombre_mes: f_r_nombre_mes, actualizar: f_actualizar, r_metodo_texto: f_r_metodo_texto, pronosticos: f_pronosticos, nombre_mes: f_nombre_mes, refaccion_de: f_refaccion_de, textos_columna: f_textos_columna, r_paso: f_r_paso, segmentos: f_segmentos, cerca: f_cerca, r_medidas: f_r_medidas, candidatos: f_candidatos, pares_prueba: f_pares_prueba, mejor: f_mejor, puntos_demanda: f_puntos_demanda, controles: f_controles, ajuste_de: f_ajuste_de, correr: f_correr, encabezado: f_encabezado, r_lt_lista: f_r_lt_lista, demanda_de: f_demanda_de, fila_esperada: f_fila_esperada, leyenda: f_leyenda, promedio_pz: f_promedio_pz, r_signo: f_r_signo, medidas: f_medidas, dibujar: f_dibujar, seg_de: f_seg_de, r_dibujados: f_r_dibujados, r_D: f_r_D, paso_holt: f_paso_holt, r_est: f_r_est, boton: f_boton, estados_holt: f_estados_holt, mundo_inicial: f_mundo_inicial, promedio: f_promedio, valores_mes: f_valores_mes, valores_dibujados: f_valores_dibujados, futuro_de: f_futuro_de, movil: f_movil, tope: f_tope, real_del_mes: f_real_del_mes, r_y: f_r_y, total_futuro: f_total_futuro, coincide: f_coincide, medidas_de: f_medidas_de, simple: f_simple, marca_enero: f_marca_enero, describe: f_describe, r_tope: f_r_tope, px: f_px, grafica: f_grafica, r_un_decimal: f_r_un_decimal, r_pron: f_r_pron, guia: f_guia, fila_param: f_fila_param, constantes: { MESES: C_MESES, GY1: C_GY1, COLOR_DEMANDA: C_COLOR_DEMANDA, FRANJA_PRUEBA: C_FRANJA_PRUEBA, OSCURO: C_OSCURO, TABLA_PASO: C_TABLA_PASO, MESES_POR_ANIO: C_MESES_POR_ANIO, N_MIN: C_N_MIN, BOTON: C_BOTON, ALTO: C_ALTO, GX1: C_GX1, PANEL_ANCHO: C_PANEL_ANCHO, TOTAL_MESES: C_TOTAL_MESES, HORIZONTE: C_HORIZONTE, GRAF_X: C_GRAF_X, N_MAX: C_N_MAX, D_MAX: C_D_MAX, TABLA_X0: C_TABLA_X0, PANEL_X: C_PANEL_X, DECIMAS_POR_UNO: C_DECIMAS_POR_UNO, COLOR_AJUSTE: C_COLOR_AJUSTE, GY0: C_GY0, PANEL_Y: C_PANEL_Y, GRIS_CLARO: C_GRIS_CLARO, D_MIN: C_D_MIN, TINTA: C_TINTA, FRANJA_PRONOSTICO: C_FRANJA_PRONOSTICO, ANCHO: C_ANCHO, UN_MES: C_UN_MES, GRIS: C_GRIS, COLOR_PRONOSTICO: C_COLOR_PRONOSTICO, TABLA_Y: C_TABLA_Y, GUIA: C_GUIA, FONDO: C_FONDO, BLANCO: C_BLANCO, UN_DECIMA: C_UN_DECIMA, GRAF_ANCHO: C_GRAF_ANCHO, ROJO: C_ROJO, ACENTO: C_ACENTO, PRUEBA_DESDE: C_PRUEBA_DESDE, ROJO_SUAVE: C_ROJO_SUAVE, GX0: C_GX0 }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
 <script id="fuenteHo" type="text/plain">// Anfitrión genérico para módulos de Xyn con interfaz. No sabe nada de embarques:
 // pinta las figuras que devuelve dibujar, entrega como evento el valor que lleva la Zona donde se hizo clic
 // y guarda el modelo en el navegador para que los cambios sobrevivan a una recarga.
@@ -3268,6 +3394,10 @@ const C_N_MIN = 2;
 const C_N_MAX = 12;
 const C_D_MIN = 1;
 const C_D_MAX = 9;
+const C_DECIMAS_POR_UNO = 10;
+const C_UN_DECIMA = 1;
+const C_UN_MES = 1;
+const C_MESES_POR_ANIO = 12;
 const C_GX0 = 390;
 const C_GX1 = 1196;
 const C_GY0 = 186;
@@ -3329,7 +3459,7 @@ function f_ventana(v_d, v_c, v_n) {
 function f_movil(v_d, v_n) {
   if (!((v_n >= 1))) throw new ContratoRoto("contrato roto: «movil» requiere n >= 1");
   let __r;
-  try { __r = (Array.from({length: C_TOTAL_MESES}, (_, i) => i)).filter((v_k) => (v_k >= v_n)).map((v_k) => ({mes: (v_k + 1), valor: ((f_ventana(v_d, Math.min(v_k, C_MESES), v_n)).reduce((s, v) => s + v, 0) / v_n)})); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (Array.from({length: C_TOTAL_MESES}, (_, i) => i)).filter((v_k) => (v_k >= v_n)).map((v_k) => ({mes: (v_k + 1), valor: ((f_ventana(v_d, Math.min(v_k, C_MESES), v_n)).reduce((s, v) => s + v, 0) / (v_n / C_UN_MES))})); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_extender(v_pts) {
@@ -3337,24 +3467,24 @@ function f_extender(v_pts) {
   try { __r = (() => { const __t2 = __ultimos(v_pts, 1); if ((Array.isArray(__t2) && __t2.length === 1 && true)) { const v_p = __t2[0]; return __unir(v_pts, (Array.from({length: ((C_TOTAL_MESES - v_p.mes) + 1)}, (_, i) => i)).filter((v_h) => (v_h >= 1)).map((v_h) => ({mes: (v_p.mes + v_h), valor: v_p.valor}))); } if (true) { const v_otro = __t2; return v_pts; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-function f_simple(v_d, v_a) {
+function f_simple(v_d, v_alfa10) {
   let __r;
-  try { __r = (() => { const __t3 = v_d; if ((Array.isArray(__t3) && __t3.length === 0)) {  return []; } if ((Array.isArray(__t3) && __t3.length >= 1 && true)) { const v_d1 = __t3[0]; const v_resto = __t3.slice(1); return (() => { let v_fs = (() => { let v_f = v_d1; const __t4 = [v_f]; for (const v_x of v_resto) { v_f = ((v_a * v_x) + ((1 - v_a) * v_f)); __t4.push(v_f); } return __t4; })(); return f_extender((v_fs).flatMap((v_f, v_k) => (true) ? [({mes: (v_k + 2), valor: v_f})] : [])); })(); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_a = (v_alfa10 / C_DECIMAS_POR_UNO); return (() => { const __t3 = v_d; if ((Array.isArray(__t3) && __t3.length === 0)) {  return []; } if ((Array.isArray(__t3) && __t3.length >= 1 && true)) { const v_d1 = __t3[0]; const v_resto = __t3.slice(1); return (() => { let v_fs = (() => { let v_f = v_d1; const __t4 = [v_f]; for (const v_x of v_resto) { v_f = ((v_a * v_x) + ((1 - v_a) * v_f)); __t4.push(v_f); } return __t4; })(); return f_extender((v_fs).flatMap((v_f, v_k) => (true) ? [({mes: (v_k + 2), valor: v_f})] : [])); })(); } throw new Error("segun sin caso"); })(); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-function f_paso_holt(v_e, v_x, v_a, v_b) {
+function f_paso_holt(v_e, v_x, v_alfa10, v_beta10) {
   let __r;
-  try { __r = (() => { let v_nivel = ((v_a * v_x) + ((1 - v_a) * (v_e.nivel + v_e.tend))); return ({mes: (v_e.mes + 1), nivel: v_nivel, tend: ((v_b * (v_nivel - v_e.nivel)) + ((1 - v_b) * v_e.tend))}); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_a = (v_alfa10 / C_DECIMAS_POR_UNO); let v_b = (v_beta10 / C_DECIMAS_POR_UNO); let v_nivel = ((v_a * v_x) + ((1 - v_a) * (v_e.nivel + (v_e.tend * C_UN_MES)))); return ({mes: (v_e.mes + 1), nivel: v_nivel, tend: (((v_b * (v_nivel - v_e.nivel)) / C_UN_MES) + ((1 - v_b) * v_e.tend))}); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-function f_estados_holt(v_d, v_a, v_b) {
+function f_estados_holt(v_d, v_alfa10, v_beta10) {
   let __r;
-  try { __r = (() => { const __t5 = v_d; if ((Array.isArray(__t5) && __t5.length >= 2 && true && true)) { const v_d1 = __t5[0]; const v_d2 = __t5[1]; const v_resto = __t5.slice(2); return (() => { let v_e = ({mes: 1, nivel: v_d1, tend: (v_d2 - v_d1)}); const __t6 = [v_e]; for (const v_x of __unir([v_d2], v_resto)) { v_e = f_paso_holt(v_e, v_x, v_a, v_b); __t6.push(v_e); } return __t6; })(); } if (true) { const v_otro = __t5; return []; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t5 = v_d; if ((Array.isArray(__t5) && __t5.length >= 2 && true && true)) { const v_d1 = __t5[0]; const v_d2 = __t5[1]; const v_resto = __t5.slice(2); return (() => { let v_e = ({mes: 1, nivel: v_d1, tend: ((v_d2 - v_d1) / C_UN_MES)}); const __t6 = [v_e]; for (const v_x of __unir([v_d2], v_resto)) { v_e = f_paso_holt(v_e, v_x, v_alfa10, v_beta10); __t6.push(v_e); } return __t6; })(); } if (true) { const v_otro = __t5; return []; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-function f_holt(v_d, v_a, v_b) {
+function f_holt(v_d, v_alfa10, v_beta10) {
   let __r;
-  try { __r = (() => { let v_estados = f_estados_holt(v_d, v_a, v_b); let v_ajuste = (v_estados).filter((v_e) => (v_e.mes < C_MESES)).map((v_e) => ({mes: (v_e.mes + 1), valor: (v_e.nivel + v_e.tend)})); let v_futuro = (() => { const __t7 = __ultimos(v_estados, 1); if ((Array.isArray(__t7) && __t7.length === 1 && true)) { const v_e = __t7[0]; return (Array.from({length: (C_HORIZONTE + 1)}, (_, i) => i)).filter((v_h) => (v_h >= 1)).map((v_h) => ({mes: (v_e.mes + v_h), valor: (v_e.nivel + (v_h * v_e.tend))})); } if (true) { const v_otro = __t7; return []; } throw new Error("segun sin caso"); })(); return __unir(v_ajuste, v_futuro); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_estados = f_estados_holt(v_d, v_alfa10, v_beta10); let v_ajuste = (v_estados).filter((v_e) => (v_e.mes < C_MESES)).map((v_e) => ({mes: (v_e.mes + C_UN_MES), valor: (v_e.nivel + (v_e.tend * C_UN_MES))})); let v_futuro = (() => { const __t7 = __ultimos(v_estados, 1); if ((Array.isArray(__t7) && __t7.length === 1 && true)) { const v_e = __t7[0]; return (Array.from({length: ((C_HORIZONTE / C_UN_MES) + 1)}, (_, i) => i)).filter((v_h) => (v_h >= 1)).map((v_h) => ({mes: (v_e.mes + (v_h * C_UN_MES)), valor: (v_e.nivel + ((v_h * C_UN_MES) * v_e.tend))})); } if (true) { const v_otro = __t7; return []; } throw new Error("segun sin caso"); })(); return __unir(v_ajuste, v_futuro); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_estacional(v_d) {
@@ -3365,7 +3495,7 @@ function f_estacional(v_d) {
 function f_pronosticos(v_d, v_metodo, v_n, v_alfa10, v_beta10) {
   if (!((v_n >= 1))) throw new ContratoRoto("contrato roto: «pronosticos» requiere n >= 1");
   let __r;
-  try { __r = (() => { const __t8 = v_metodo; if (__t8 === "Movil") {  return f_movil(v_d, v_n); } if (__t8 === "Simple") {  return f_simple(v_d, (v_alfa10 / 10)); } if (__t8 === "Holt") {  return f_holt(v_d, (v_alfa10 / 10), (v_beta10 / 10)); } if (__t8 === "Estacional") {  return f_estacional(v_d); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t8 = v_metodo; if (__t8 === "Movil") {  return f_movil(v_d, v_n); } if (__t8 === "Simple") {  return f_simple(v_d, v_alfa10); } if (__t8 === "Holt") {  return f_holt(v_d, v_alfa10, v_beta10); } if (__t8 === "Estacional") {  return f_estacional(v_d); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_pron_de(v_m) {
@@ -3398,9 +3528,14 @@ function f_promedio(v_xs) {
   try { __r = (__igual((v_xs).length, 0) ? 0 : ((v_xs).reduce((s, v) => s + v, 0) / (v_xs).length)); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
+function f_promedio_pz(v_xs) {
+  let __r;
+  try { __r = (__igual((v_xs).length, 0) ? 0 : ((v_xs).reduce((s, v) => s + v, 0) / (v_xs).length)); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
 function f_medidas(v_d, v_pts) {
   let __r;
-  try { __r = (() => { let v_ps = f_pares_prueba(v_d, v_pts); let v_mape = (f_promedio((v_ps).map((v_q) => (__igual(v_q.real, 0) ? 0 : (Math.abs((v_q.real - v_q.pron)) / v_q.real)))) * 100); let v_mae = f_promedio((v_ps).map((v_q) => Math.abs((v_q.real - v_q.pron)))); let v_sesgo = f_promedio((v_ps).map((v_q) => (v_q.pron - v_q.real))); return ({mape: v_mape, mae: v_mae, sesgo: v_sesgo}); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_ps = f_pares_prueba(v_d, v_pts); let v_mape = (f_promedio((v_ps).map((v_q) => (__igual(v_q.real, 0) ? 0 : (Math.abs((v_q.real - v_q.pron)) / v_q.real)))) * 100); let v_mae = f_promedio_pz((v_ps).map((v_q) => Math.abs((v_q.real - v_q.pron)))); let v_sesgo = f_promedio_pz((v_ps).map((v_q) => (v_q.pron - v_q.real))); return ({mape: v_mape, mae: v_mae, sesgo: v_sesgo}); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_medidas_de(v_m) {
@@ -3431,17 +3566,17 @@ function f_usa(v_metodo, v_p) {
 }
 function f_valor_param(v_m, v_p) {
   let __r;
-  try { __r = (() => { const __t11 = v_p; if (__t11 === "N") {  return v_m.n; } if (__t11 === "Alfa") {  return v_m.alfa10; } if (__t11 === "Beta") {  return v_m.beta10; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t11 = v_p; if (__t11 === "N") {  return (v_m.n / C_UN_MES); } if (__t11 === "Alfa") {  return (v_m.alfa10 / C_UN_DECIMA); } if (__t11 === "Beta") {  return (v_m.beta10 / C_UN_DECIMA); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_minimo(v_p) {
   let __r;
-  try { __r = (() => { const __t12 = v_p; if (__t12 === "N") {  return C_N_MIN; } if ((__t12 === "Alfa" || __t12 === "Beta")) {  return C_D_MIN; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t12 = v_p; if (__t12 === "N") {  return (C_N_MIN / C_UN_MES); } if ((__t12 === "Alfa" || __t12 === "Beta")) {  return (C_D_MIN / C_UN_DECIMA); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_maximo(v_p) {
   let __r;
-  try { __r = (() => { const __t13 = v_p; if (__t13 === "N") {  return C_N_MAX; } if ((__t13 === "Alfa" || __t13 === "Beta")) {  return C_D_MAX; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t13 = v_p; if (__t13 === "N") {  return (C_N_MAX / C_UN_MES); } if ((__t13 === "Alfa" || __t13 === "Beta")) {  return (C_D_MAX / C_UN_DECIMA); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_nombre_param(v_p) {
@@ -3451,12 +3586,12 @@ function f_nombre_param(v_p) {
 }
 function f_texto_param(v_p, v_v) {
   let __r;
-  try { __r = (() => { const __t15 = v_p; if (__t15 === "N") {  return String(v_v); } if ((__t15 === "Alfa" || __t15 === "Beta")) {  return String((v_v / 10)); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t15 = v_p; if (__t15 === "N") {  return String(v_v); } if ((__t15 === "Alfa" || __t15 === "Beta")) {  return String(((v_v * C_UN_DECIMA) / C_DECIMAS_POR_UNO)); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_poner(v_m, v_p, v_v) {
   let __r;
-  try { __r = (() => { const __t16 = v_p; if (__t16 === "N") {  return ({...v_m, n: v_v, aviso: []}); } if (__t16 === "Alfa") {  return ({...v_m, alfa10: v_v, aviso: []}); } if (__t16 === "Beta") {  return ({...v_m, beta10: v_v, aviso: []}); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t16 = v_p; if (__t16 === "N") {  return ({...v_m, n: (v_v * C_UN_MES), aviso: []}); } if (__t16 === "Alfa") {  return ({...v_m, alfa10: (v_v * C_UN_DECIMA), aviso: []}); } if (__t16 === "Beta") {  return ({...v_m, beta10: (v_v * C_UN_DECIMA), aviso: []}); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_mover(v_m, v_p, v_paso) {
@@ -3476,7 +3611,7 @@ function f_nombre_metodo(v_metodo) {
 }
 function f_texto_metodo(v_m) {
   let __r;
-  try { __r = (() => { const __t19 = v_m.metodo; if (__t19 === "Movil") {  return __unir("Promedio móvil n ", String(v_m.n)); } if (__t19 === "Simple") {  return __unir("Suavizamiento simple α ", String((v_m.alfa10 / 10))); } if (__t19 === "Holt") {  return __unir(__unir(__unir("Holt α ", String((v_m.alfa10 / 10))), " β "), String((v_m.beta10 / 10))); } if (__t19 === "Estacional") {  return "Estacional ingenuo"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { const __t19 = v_m.metodo; if (__t19 === "Movil") {  return __unir("Promedio móvil n ", String(v_m.n)); } if (__t19 === "Simple") {  return __unir("Suavizamiento simple α ", String((v_m.alfa10 / C_DECIMAS_POR_UNO))); } if (__t19 === "Holt") {  return __unir(__unir(__unir("Holt α ", String((v_m.alfa10 / C_DECIMAS_POR_UNO))), " β "), String((v_m.beta10 / C_DECIMAS_POR_UNO))); } if (__t19 === "Estacional") {  return "Estacional ingenuo"; } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_un_decimal(v_x) {
@@ -3496,7 +3631,7 @@ function f_entero(v_x) {
 }
 function f_nombre_mes(v_t) {
   let __r;
-  try { __r = (() => { let v_anio = Math.floor(((v_t - 1) / 12)); let v_corto = (() => { const __t20 = ((v_t - 1) - (12 * v_anio)); if ((__t20 === 0)) {  return "ene"; } if ((__t20 === 1)) {  return "feb"; } if ((__t20 === 2)) {  return "mar"; } if ((__t20 === 3)) {  return "abr"; } if ((__t20 === 4)) {  return "may"; } if ((__t20 === 5)) {  return "jun"; } if ((__t20 === 6)) {  return "jul"; } if ((__t20 === 7)) {  return "ago"; } if ((__t20 === 8)) {  return "sep"; } if ((__t20 === 9)) {  return "oct"; } if ((__t20 === 10)) {  return "nov"; } if (true) { const v_otro = __t20; return "dic"; } throw new Error("segun sin caso"); })(); return __unir(__unir(v_corto, " "), String((2024 + v_anio))); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_anio = Math.floor(((v_t - C_UN_MES) / C_MESES_POR_ANIO)); let v_corto = (() => { const __t20 = (((v_t - C_UN_MES) - (C_MESES_POR_ANIO * v_anio)) / C_UN_MES); if ((__t20 === 0)) {  return "ene"; } if ((__t20 === 1)) {  return "feb"; } if ((__t20 === 2)) {  return "mar"; } if ((__t20 === 3)) {  return "abr"; } if ((__t20 === 4)) {  return "may"; } if ((__t20 === 5)) {  return "jun"; } if ((__t20 === 6)) {  return "jul"; } if ((__t20 === 7)) {  return "ago"; } if ((__t20 === 8)) {  return "sep"; } if ((__t20 === 9)) {  return "oct"; } if ((__t20 === 10)) {  return "nov"; } if (true) { const v_otro = __t20; return "dic"; } throw new Error("segun sin caso"); })(); return __unir(__unir(v_corto, " "), String((2024 + v_anio))); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_valores_dibujados(v_m) {
@@ -3569,7 +3704,7 @@ function f_fila_param(v_m, v_p, v_x, v_y0) {
 }
 function f_grafica(v_m) {
   let __r;
-  try { __r = (() => { let v_tp = f_tope(v_m); let v_d = f_demanda_de(v_m); let v_dem = f_puntos_demanda(v_d); let v_pts = f_pron_de(v_m); let v_marco = [({c: "Caja", a: [C_GRAF_X, C_PANEL_Y, C_GRAF_ANCHO, 430, 10, C_BLANCO]}), ({c: "Etiqueta", a: [(C_GRAF_X + 16), (C_PANEL_Y + 24), "DEMANDA MENSUAL (piezas)", 11, 700, C_GRIS]})]; let v_franjas = [({c: "Rect", a: [(f_px(C_PRUEBA_DESDE) - (f_paso_x() / 2)), C_GY0, (6 * f_paso_x()), (C_GY1 - C_GY0), C_FRANJA_PRUEBA]}), ({c: "Rect", a: [(f_px((C_MESES + 1)) - (f_paso_x() / 2)), C_GY0, (C_HORIZONTE * f_paso_x()), (C_GY1 - C_GY0), C_FRANJA_PRONOSTICO]}), ({c: "Letrero", a: [f_px(33.5), (C_GY0 + 14), "prueba", 10, C_GRIS]}), ({c: "Letrero", a: [f_px(39.5), (C_GY0 + 14), "pronóstico", 10, C_GRIS]})]; let v_guias = ((Array.from({length: 5}, (_, i) => i)).map((v_k) => f_guia(((v_tp * v_k) / 4), v_tp))).flat(); let v_eje_x = __unir([({c: "Linea", a: [C_GX0, C_GY1, C_GX1, C_GY1, 1, C_GRIS]})], (([1, 13, 25, 37]).map((v_t) => f_marca_enero(v_t))).flat()); let v_ajuste = (v_m.ajuste ? f_segmentos(f_ajuste_de(v_pts), v_tp, C_COLOR_AJUSTE, 2) : []); let v_futuro = f_segmentos(__unir((v_dem).filter((v_p) => __igual(v_p.mes, C_MESES)).map((v_p) => v_p), f_futuro_de(v_pts)), v_tp, C_COLOR_PRONOSTICO, 2); let v_real = __unir(f_segmentos(v_dem, v_tp, C_COLOR_DEMANDA, 2), (v_dem).map((v_p) => ({c: "Circulo", a: [f_px(v_p.mes), f_py(v_p.valor, v_tp), 3, C_COLOR_DEMANDA]}))); return __unir(__unir(__unir(__unir(__unir(__unir(__unir(v_marco, v_franjas), v_guias), v_eje_x), v_ajuste), v_real), v_futuro), f_leyenda()); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_tp = f_tope(v_m); let v_d = f_demanda_de(v_m); let v_dem = f_puntos_demanda(v_d); let v_pts = f_pron_de(v_m); let v_marco = [({c: "Caja", a: [C_GRAF_X, C_PANEL_Y, C_GRAF_ANCHO, 430, 10, C_BLANCO]}), ({c: "Etiqueta", a: [(C_GRAF_X + 16), (C_PANEL_Y + 24), "DEMANDA MENSUAL (piezas)", 11, 700, C_GRIS]})]; let v_franjas = [({c: "Rect", a: [(f_px(C_PRUEBA_DESDE) - ((f_paso_x() * C_UN_MES) / 2)), C_GY0, (((C_MESES - C_PRUEBA_DESDE) + C_UN_MES) * f_paso_x()), (C_GY1 - C_GY0), C_FRANJA_PRUEBA]}), ({c: "Rect", a: [(f_px((C_MESES + 1)) - ((f_paso_x() * C_UN_MES) / 2)), C_GY0, (C_HORIZONTE * f_paso_x()), (C_GY1 - C_GY0), C_FRANJA_PRONOSTICO]}), ({c: "Letrero", a: [f_px(33.5), (C_GY0 + 14), "prueba", 10, C_GRIS]}), ({c: "Letrero", a: [f_px(39.5), (C_GY0 + 14), "pronóstico", 10, C_GRIS]})]; let v_guias = ((Array.from({length: 5}, (_, i) => i)).map((v_k) => f_guia(((v_tp * v_k) / 4), v_tp))).flat(); let v_eje_x = __unir([({c: "Linea", a: [C_GX0, C_GY1, C_GX1, C_GY1, 1, C_GRIS]})], (([1, 13, 25, 37]).map((v_t) => f_marca_enero(v_t))).flat()); let v_ajuste = (v_m.ajuste ? f_segmentos(f_ajuste_de(v_pts), v_tp, C_COLOR_AJUSTE, 2) : []); let v_futuro = f_segmentos(__unir((v_dem).filter((v_p) => __igual(v_p.mes, C_MESES)).map((v_p) => v_p), f_futuro_de(v_pts)), v_tp, C_COLOR_PRONOSTICO, 2); let v_real = __unir(f_segmentos(v_dem, v_tp, C_COLOR_DEMANDA, 2), (v_dem).map((v_p) => ({c: "Circulo", a: [f_px(v_p.mes), f_py(v_p.valor, v_tp), 3, C_COLOR_DEMANDA]}))); return __unir(__unir(__unir(__unir(__unir(__unir(__unir(v_marco, v_franjas), v_guias), v_eje_x), v_ajuste), v_real), v_futuro), f_leyenda()); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_guia(v_v, v_tp) {
@@ -3594,6 +3729,11 @@ function f_leyenda() {
   try { __r = (() => { let v_y0 = (C_PANEL_Y + 20); return [({c: "Rect", a: [700, (v_y0 - 2), 18, 4, C_COLOR_DEMANDA]}), ({c: "Etiqueta", a: [724, (v_y0 + 4), "demanda real", 11, 400, C_GRIS]}), ({c: "Rect", a: [820, (v_y0 - 2), 18, 4, C_COLOR_AJUSTE]}), ({c: "Etiqueta", a: [844, (v_y0 + 4), "ajuste a un paso", 11, 400, C_GRIS]}), ({c: "Rect", a: [960, (v_y0 - 2), 18, 4, C_COLOR_PRONOSTICO]}), ({c: "Etiqueta", a: [984, (v_y0 + 4), "pronóstico 37 a 42", 11, 400, C_GRIS]})]; })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
+function f_real_del_mes(v_d, v_t) {
+  let __r;
+  try { __r = (v_d).flatMap((v_v, v_j) => (__igual((v_j + 1), v_t)) ? [v_v] : []); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  return __r;
+}
 function f_tabla(v_m) {
   let __r;
   try { __r = (() => { let v_x = (C_GRAF_X + 16); let v_marco = [({c: "Caja", a: [C_GRAF_X, C_TABLA_Y, C_GRAF_ANCHO, 208, 10, C_BLANCO]}), ({c: "Etiqueta", a: [v_x, (C_TABLA_Y + 24), "MESES DE PRUEBA Y DE PRONÓSTICO", 11, 700, C_GRIS]}), ({c: "Etiqueta", a: [v_x, (C_TABLA_Y + 60), "Mes", 12, 700, C_TINTA]}), ({c: "Etiqueta", a: [v_x, (C_TABLA_Y + 94), "Demanda real", 12, 400, C_GRIS]}), ({c: "Etiqueta", a: [v_x, (C_TABLA_Y + 128), "Pronóstico", 12, 400, C_GRIS]}), ({c: "Etiqueta", a: [v_x, (C_TABLA_Y + 162), "Error absoluto", 12, 400, C_GRIS]})]; return __unir(v_marco, ((Array.from({length: 12}, (_, i) => i)).map((v_k) => f_columna(v_m, (C_PRUEBA_DESDE + v_k), (C_TABLA_X0 + (v_k * C_TABLA_PASO))))).flat()); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
@@ -3601,7 +3741,7 @@ function f_tabla(v_m) {
 }
 function f_columna(v_m, v_t, v_x) {
   let __r;
-  try { __r = (() => { let v_d = f_demanda_de(v_m); let v_reales = (v_d).flatMap((v_v, v_j) => (__igual((v_j + 1), v_t)) ? [v_v] : []); let v_prons = (f_pron_de(v_m)).filter((v_p) => __igual(v_p.mes, v_t)).map((v_p) => v_p.valor); let v_fondo = [({c: "Rect", a: [((v_x - (C_TABLA_PASO / 2)) + 2), (C_TABLA_Y + 40), (C_TABLA_PASO - 4), 150, ((v_t > C_MESES) ? C_FRANJA_PRONOSTICO : C_FRANJA_PRUEBA)]})]; let v_mes = [({c: "Letrero", a: [v_x, (C_TABLA_Y + 60), f_nombre_mes(v_t), 11, C_TINTA]})]; let v_real = (v_reales).map((v_v) => ({c: "Letrero", a: [v_x, (C_TABLA_Y + 94), f_entero(v_v), 12, C_COLOR_DEMANDA]})); let v_pron = (v_prons).map((v_f) => ({c: "Letrero", a: [v_x, (C_TABLA_Y + 128), f_entero(v_f), 12, C_COLOR_PRONOSTICO]})); let v_err = ((v_reales).map((v_v) => (v_prons).map((v_f) => ({c: "Letrero", a: [v_x, (C_TABLA_Y + 162), f_un_decimal(Math.abs((v_v - v_f))), 12, C_TINTA]})))).flat(); return __unir(__unir(__unir(__unir(v_fondo, v_mes), v_real), v_pron), v_err); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_d = f_demanda_de(v_m); let v_reales = f_real_del_mes(v_d, v_t); let v_prons = (f_pron_de(v_m)).filter((v_p) => __igual(v_p.mes, v_t)).map((v_p) => v_p.valor); let v_fondo = [({c: "Rect", a: [((v_x - (C_TABLA_PASO / 2)) + 2), (C_TABLA_Y + 40), (C_TABLA_PASO - 4), 150, ((v_t > C_MESES) ? C_FRANJA_PRONOSTICO : C_FRANJA_PRUEBA)]})]; let v_mes = [({c: "Letrero", a: [v_x, (C_TABLA_Y + 60), f_nombre_mes(v_t), 11, C_TINTA]})]; let v_real = (v_reales).map((v_v) => ({c: "Letrero", a: [v_x, (C_TABLA_Y + 94), f_entero(v_v), 12, C_COLOR_DEMANDA]})); let v_pron = (v_prons).map((v_f) => ({c: "Letrero", a: [v_x, (C_TABLA_Y + 128), f_entero(v_f), 12, C_COLOR_PRONOSTICO]})); let v_err = ((v_reales).map((v_v) => (v_prons).map((v_f) => ({c: "Letrero", a: [v_x, (C_TABLA_Y + 162), f_un_decimal(Math.abs((v_v - v_f))), 12, C_TINTA]})))).flat(); return __unir(__unir(__unir(__unir(v_fondo, v_mes), v_real), v_pron), v_err); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_correr(v_m, v_pasos) {
@@ -3799,7 +3939,7 @@ function f_fila_esperada(v_m, v_d, v_t) {
   try { __r = (() => { let v_fs = f_r_pron(v_d, v_m.metodo, v_m.n, v_m.alfa10, v_m.beta10, v_t); let v_pron = (v_fs).map((v_f) => String(__redondear(v_f, 0))); return ((v_t <= 36) ? __unir(__unir([f_r_nombre_mes(v_t), String(f_r_D(v_d, v_t))], v_pron), (v_fs).map((v_f) => f_r_un_decimal(Math.abs((f_r_D(v_d, v_t) - v_f))))) : __unir([f_r_nombre_mes(v_t)], v_pron)); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { maximo: f_maximo, nombre_mes: f_nombre_mes, holt: f_holt, texto_param: f_texto_param, con_signo: f_con_signo, con_demanda: f_con_demanda, r_ses: f_r_ses, lineas: f_lineas, pares_prueba: f_pares_prueba, estacional: f_estacional, marca_enero: f_marca_enero, indicador: f_indicador, extender: f_extender, r_meses: f_r_meses, r_x: f_r_x, r_dibujados: f_r_dibujados, controles: f_controles, r_paso: f_r_paso, r_holt: f_r_holt, r_pron: f_r_pron, movil: f_movil, mejor: f_mejor, candidato: f_candidato, r_todos_metodos: f_r_todos_metodos, r_candidatos: f_r_candidatos, r_med: f_r_med, cerca: f_cerca, describe: f_describe, actualizar: f_actualizar, usa: f_usa, opcion: f_opcion, coincide: f_coincide, dibujar: f_dibujar, ventana: f_ventana, pron_de: f_pron_de, minimo: f_minimo, candidatos: f_candidatos, mundo_inicial: f_mundo_inicial, texto_metodo: f_texto_metodo, valores_mes: f_valores_mes, px: f_px, puntos_demanda: f_puntos_demanda, un_decimal: f_un_decimal, segmentos: f_segmentos, medidas_de: f_medidas_de, r_medidas: f_r_medidas, tope: f_tope, tabla: f_tabla, r_y: f_r_y, promedio: f_promedio, leyenda: f_leyenda, total_futuro: f_total_futuro, estados_holt: f_estados_holt, pronosticos: f_pronosticos, textos_columna: f_textos_columna, r_est: f_r_est, py: f_py, r_lt_lista: f_r_lt_lista, simple: f_simple, nombre_param: f_nombre_param, poner: f_poner, encabezado: f_encabezado, nombre_metodo: f_nombre_metodo, circulos: f_circulos, paso_holt: f_paso_holt, entero: f_entero, demanda_de: f_demanda_de, columna: f_columna, valor_param: f_valor_param, ajuste_de: f_ajuste_de, iguales: f_iguales, con_ref: f_con_ref, r_f_prueba: f_r_f_prueba, r_dem: f_r_dem, avisos: f_avisos, fila_esperada: f_fila_esperada, r_nombre_mes: f_r_nombre_mes, r_ses_lista: f_r_ses_lista, r_mov: f_r_mov, correr: f_correr, guia: f_guia, r_D: f_r_D, r_signo: f_r_signo, r_tope: f_r_tope, r_prueba: f_r_prueba, r_metodo_texto: f_r_metodo_texto, mover: f_mover, futuro_de: f_futuro_de, grafica: f_grafica, refacciones_base: f_refacciones_base, boton: f_boton, r_un_decimal: f_r_un_decimal, paso_x: f_paso_x, junto: f_junto, fila_param: f_fila_param, valores_dibujados: f_valores_dibujados, seg_de: f_seg_de, medidas: f_medidas, refaccion_de: f_refaccion_de, constantes: { D_MAX: C_D_MAX, BOTON: C_BOTON, FONDO: C_FONDO, FRANJA_PRONOSTICO: C_FRANJA_PRONOSTICO, D_MIN: C_D_MIN, PRUEBA_DESDE: C_PRUEBA_DESDE, N_MIN: C_N_MIN, PANEL_ANCHO: C_PANEL_ANCHO, MESES: C_MESES, COLOR_AJUSTE: C_COLOR_AJUSTE, PANEL_Y: C_PANEL_Y, ALTO: C_ALTO, COLOR_DEMANDA: C_COLOR_DEMANDA, GRAF_X: C_GRAF_X, OSCURO: C_OSCURO, TINTA: C_TINTA, GUIA: C_GUIA, TOTAL_MESES: C_TOTAL_MESES, ANCHO: C_ANCHO, TABLA_Y: C_TABLA_Y, ACENTO: C_ACENTO, PANEL_X: C_PANEL_X, GRIS: C_GRIS, GX0: C_GX0, GY1: C_GY1, TABLA_X0: C_TABLA_X0, N_MAX: C_N_MAX, FRANJA_PRUEBA: C_FRANJA_PRUEBA, BLANCO: C_BLANCO, ROJO_SUAVE: C_ROJO_SUAVE, TABLA_PASO: C_TABLA_PASO, GX1: C_GX1, COLOR_PRONOSTICO: C_COLOR_PRONOSTICO, HORIZONTE: C_HORIZONTE, GRAF_ANCHO: C_GRAF_ANCHO, GRIS_CLARO: C_GRIS_CLARO, GY0: C_GY0, ROJO: C_ROJO }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
+const Xyn = { r_prueba: f_r_prueba, maximo: f_maximo, poner: f_poner, tabla: f_tabla, usa: f_usa, candidato: f_candidato, minimo: f_minimo, circulos: f_circulos, holt: f_holt, con_ref: f_con_ref, ventana: f_ventana, un_decimal: f_un_decimal, valor_param: f_valor_param, r_dem: f_r_dem, con_demanda: f_con_demanda, r_x: f_r_x, extender: f_extender, pron_de: f_pron_de, columna: f_columna, py: f_py, estacional: f_estacional, entero: f_entero, nombre_param: f_nombre_param, avisos: f_avisos, r_f_prueba: f_r_f_prueba, iguales: f_iguales, con_signo: f_con_signo, mover: f_mover, nombre_metodo: f_nombre_metodo, r_holt: f_r_holt, junto: f_junto, r_meses: f_r_meses, paso_x: f_paso_x, texto_metodo: f_texto_metodo, r_ses_lista: f_r_ses_lista, opcion: f_opcion, r_mov: f_r_mov, lineas: f_lineas, r_todos_metodos: f_r_todos_metodos, texto_param: f_texto_param, r_med: f_r_med, r_ses: f_r_ses, indicador: f_indicador, refacciones_base: f_refacciones_base, r_candidatos: f_r_candidatos, r_nombre_mes: f_r_nombre_mes, actualizar: f_actualizar, r_metodo_texto: f_r_metodo_texto, pronosticos: f_pronosticos, nombre_mes: f_nombre_mes, refaccion_de: f_refaccion_de, textos_columna: f_textos_columna, r_paso: f_r_paso, segmentos: f_segmentos, cerca: f_cerca, r_medidas: f_r_medidas, candidatos: f_candidatos, pares_prueba: f_pares_prueba, mejor: f_mejor, puntos_demanda: f_puntos_demanda, controles: f_controles, ajuste_de: f_ajuste_de, correr: f_correr, encabezado: f_encabezado, r_lt_lista: f_r_lt_lista, demanda_de: f_demanda_de, fila_esperada: f_fila_esperada, leyenda: f_leyenda, promedio_pz: f_promedio_pz, r_signo: f_r_signo, medidas: f_medidas, dibujar: f_dibujar, seg_de: f_seg_de, r_dibujados: f_r_dibujados, r_D: f_r_D, paso_holt: f_paso_holt, r_est: f_r_est, boton: f_boton, estados_holt: f_estados_holt, mundo_inicial: f_mundo_inicial, promedio: f_promedio, valores_mes: f_valores_mes, valores_dibujados: f_valores_dibujados, futuro_de: f_futuro_de, movil: f_movil, tope: f_tope, real_del_mes: f_real_del_mes, r_y: f_r_y, total_futuro: f_total_futuro, coincide: f_coincide, medidas_de: f_medidas_de, simple: f_simple, marca_enero: f_marca_enero, describe: f_describe, r_tope: f_r_tope, px: f_px, grafica: f_grafica, r_un_decimal: f_r_un_decimal, r_pron: f_r_pron, guia: f_guia, fila_param: f_fila_param, constantes: { MESES: C_MESES, GY1: C_GY1, COLOR_DEMANDA: C_COLOR_DEMANDA, FRANJA_PRUEBA: C_FRANJA_PRUEBA, OSCURO: C_OSCURO, TABLA_PASO: C_TABLA_PASO, MESES_POR_ANIO: C_MESES_POR_ANIO, N_MIN: C_N_MIN, BOTON: C_BOTON, ALTO: C_ALTO, GX1: C_GX1, PANEL_ANCHO: C_PANEL_ANCHO, TOTAL_MESES: C_TOTAL_MESES, HORIZONTE: C_HORIZONTE, GRAF_X: C_GRAF_X, N_MAX: C_N_MAX, D_MAX: C_D_MAX, TABLA_X0: C_TABLA_X0, PANEL_X: C_PANEL_X, DECIMAS_POR_UNO: C_DECIMAS_POR_UNO, COLOR_AJUSTE: C_COLOR_AJUSTE, GY0: C_GY0, PANEL_Y: C_PANEL_Y, GRIS_CLARO: C_GRIS_CLARO, D_MIN: C_D_MIN, TINTA: C_TINTA, FRANJA_PRONOSTICO: C_FRANJA_PRONOSTICO, ANCHO: C_ANCHO, UN_MES: C_UN_MES, GRIS: C_GRIS, COLOR_PRONOSTICO: C_COLOR_PRONOSTICO, TABLA_Y: C_TABLA_Y, GUIA: C_GUIA, FONDO: C_FONDO, BLANCO: C_BLANCO, UN_DECIMA: C_UN_DECIMA, GRAF_ANCHO: C_GRAF_ANCHO, ROJO: C_ROJO, ACENTO: C_ACENTO, PRUEBA_DESDE: C_PRUEBA_DESDE, ROJO_SUAVE: C_ROJO_SUAVE, GX0: C_GX0 }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
 </script>
 <script>
 {

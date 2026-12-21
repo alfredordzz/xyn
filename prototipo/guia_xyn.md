@@ -1,4 +1,4 @@
-# Guía de Xyn · edición 9.45
+# Guía de Xyn · edición 9.46
 
 Xyn es un lenguaje experimental. Sus programas se revisan antes de correr: el verificador comprueba tipos, efectos, casos completos y contratos, y prueba las propiedades con miles de casos al azar. Esta guía describe todo lo que necesitas para escribir programas en Xyn.
 
@@ -328,6 +328,30 @@ Poner un dato nuevo con fecha nueva es decir que se acaba de contar, y regresar 
 - Cambiar la cantidad sin cambiar la fecha (descontar lo que se embarcó) no es contar.
 - El permiso es por evento: el compilador revisa cada rama del `segun` de `actualizar`, aunque la llamada esté escondida en otra función. Una rama que atrapa varios eventos necesita el permiso de todos. Dentro de una rama permitida, cualquier función con `cuenta` se puede usar.
 - Dentro de la herramienta nadie llama a `actualizar`: una función que la llama con otro evento le saltaría los permisos. Las propiedades y las funciones de prueba sí pueden, y no declaran `cuenta` ni `regresa`.
+
+## Datos que faltan (forma en prueba)
+
+Un dato puede no saberse: nadie capturó el stock de seguridad de una parte nueva. Un cero no sirve para decirlo, porque un cero también puede ser una decisión (no guardar seguridad). El campo se marca `o falta`, después del tipo, la unidad y el origen:
+
+    tipo Parte = { clave: Texto, a_mano: Flotante pz medido, seguridad: Flotante pz o falta }
+
+    Parte { clave: "ALA-01", a_mano: 60 pz, seguridad: Falta }
+
+- Donde no se sabe, se escribe `Falta`. Solo cabe como valor de un campo marcado `o falta`, al armar un registro o en un `con`: no entra a una cuenta, una lista ni una función.
+- El campo no se lee suelto. Se abre con `segun` y sus dos casos, y hay que decir qué hacer en los dos:
+
+      segun p.seguridad
+          Hay(s) -> max(0 pz, s - disponible)
+          Falta -> 0 pz
+
+  `Hay(s)` da el valor, con su unidad y su origen; `Falta` no da nada. Si una rama no usa el valor, `Hay(_)`.
+- Decidir qué hacer cuando falta es parte del programa, a la vista: planear con cero y decirlo en la pantalla, no planear esa parte, pedir el dato. Escribe una propiedad que lo compruebe.
+- Para solo preguntar, `p.seguridad es Falta` (o `es Hay`) da un `Bool`.
+- Copiar el campo tal cual a otro campo que puede faltar lo conserva: `Parte { ..., seguridad: p.seguridad }`. Fuera de eso, el dato no sale del campo sin abrirlo: para llevar la decisión a otras funciones, conviértela en un tipo propio con casos, como `| Util(Flotante) | SinHoras`, y que cada lugar decida con su `segun`.
+- Un `segun` con `Hay` y `Falta` sobre un campo sin la marca `o falta` no compila: `Falta` nunca se usaría.
+- `Falta` cabe en cualquier `con` sobre el campo: escribe una propiedad que diga qué eventos pueden cambiar el dato («ningún evento inventa, borra ni cambia el stock de seguridad, salvo Deshacer y Reiniciar»), y otra que revise la pantalla, no la función que arma el texto.
+- Por ahora un campo no puede vencer y faltar a la vez.
+- En las propiedades, un campo `o falta` sale a veces como `Falta`, así que el caso se prueba solo.
 
 ## Búsquedas (forma en prueba)
 

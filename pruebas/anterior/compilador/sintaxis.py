@@ -109,7 +109,10 @@ class P:
                 self.origenes_pend = []
                 self.relojes_pend = []
                 self.ctor_marcas_pend = []
+                self.faltas_pend = []
                 decl.append(self.tipo())
+                if self.faltas_pend:
+                    decl.append(('falta_campos', next(d for d in reversed(decl) if d[0] in ('registro', 'tipo'))[1], tuple(self.faltas_pend), decl[-1][-1]))
                 if self.relojes_pend:
                     decl.append(('reloj_campos', decl[-1][1], tuple(self.relojes_pend), decl[-1][-1]))
                 if self.ctor_marcas_pend:
@@ -245,6 +248,12 @@ class P:
             o = self.origen_opcional()
             if o is not None and hasattr(self, 'origenes_pend'):
                 self.origenes_pend.append((cn, o))
+            if self.es('kw', 'o') and self.ver(1)[0] == 'name' and self.ver(1)[1] == 'falta':
+                # «seguridad: Flotante pz o falta»: el dato puede no saberse; no es lo mismo que un cero
+                self.i += 2
+                if hasattr(self, 'faltas_pend'):
+                    self.faltas_pend.append(cn)
+                self.con_falta = True
             if self.ver()[0] == 'name' and self.ver()[1] == 'reloj':
                 # «hoy: Flotante reloj»: el día del modelo; «segun ... al m.hoy» puede abrir datos con él
                 self.i += 1
@@ -263,6 +272,9 @@ class P:
                     raise ErrorCompilacion(f'línea {n}: la vigencia se escribe «vale 30 dias desde fecha»')
                 self.i += 1
                 fecha = self.nombre_campo()
+                if cn in getattr(self, 'faltas_pend', ()):
+                    raise ErrorCompilacion(f'línea {n}: «{cn}» puede faltar y también vence: por ahora un dato hace una de las dos cosas; '
+                                           f'si se sabe, vence; si no se sabe, falta')
                 self.vigencias_pend.append((cn, dias, fecha, n))
             if self.es('op', ','):
                 self.i += 1
@@ -488,6 +500,31 @@ class P:
                 cuerpo = self.expr(); self.tomar('NL')
             casos.append((pat, cuerpo))
         self.tomar('DEDENT')
+        def hay_o_falta(p):
+            return (p[0] == 'ctor' and p[1] == 'Hay') or (p[0] in ('nombre', 'ctorx') and p[1] in ('Falta', 'Hay'))
+        if hoy is None and e[0] == 'campo' and any(p[0] == 'alt' and any(hay_o_falta(q) for q in p[1]) for p, _ in casos):
+            raise ErrorCompilacion(f'línea {n}: unir Hay y Falta en un mismo caso no decide nada: el dato puede faltar, y hay que decir qué hacer '
+                                   f'cuando está (Hay(q) -> ...) y cuando no (Falta -> ...), en dos casos')
+        if hoy is None and e[0] == 'campo' and any(hay_o_falta(p) for p, _ in casos):
+            # «segun x.seguridad / Hay(q) -> ... / Falta -> ...»: abre un dato que puede faltar
+            ramas = {}
+            for pat, cuerpo in casos:
+                if pat[0] == 'ctor' and pat[1] == 'Hay' and len(pat[2]) == 1 and pat[2][0][0] == 'nombre':
+                    ramas['Hay'] = (pat[2][0][1], cuerpo)
+                elif pat[0] == 'ctorx' and pat[1] == 'Hay':
+                    ramas['Hay'] = ('_', cuerpo)
+                elif pat[0] in ('nombre', 'ctorx') and pat[1] == 'Falta':
+                    ramas['Falta'] = cuerpo
+                else:
+                    raise ErrorCompilacion(f'línea {n}: un dato que puede faltar se abre con dos casos: Hay(q) y Falta')
+            if set(ramas) != {'Hay', 'Falta'}:
+                falta_caso = ({'Hay', 'Falta'} - set(ramas)).pop()
+                raise ErrorCompilacion(f'línea {n}: falta el caso {falta_caso}: un dato que puede faltar puede estar o no, y hay que decir qué hacer en los dos')
+            valor = ('campo', e[1], e[2], e[3], 'falta')
+            nombre_hay, cuerpo_hay = ramas['Hay']
+            resto = cuerpo_hay[1] if cuerpo_hay[0] == 'bloque' else (cuerpo_hay,)
+            hay = ('bloque', ((('asigna', nombre_hay, valor, n),) if nombre_hay != '_' else ()) + tuple(resto))
+            return ('si', ('es_falta', valor, n), ramas['Falta'], hay, n)
         if hoy is not None:
             if e[0] != 'campo':
                 raise ErrorCompilacion(f'línea {n}: «segun ... al» abre un campo con vigencia, como «segun m.demanda al HOY» o «segun e.a_mano al m.hoy»')
@@ -633,6 +670,10 @@ class P:
                 while self.es('op', '|'):
                     self.i += 1; alts.append(self.patron())
                 pat = ('alt', tuple(alts))
+            if e[0] == 'campo' and pat[0] in ('nombre', 'ctorx', 'ctor') and pat[1] in ('Hay', 'Falta'):
+                # «p.seguridad es Falta»: ¿falta el dato?, sin abrirlo
+                pregunta = ('es_falta', ('campo', e[1], e[2], e[3], 'falta'), n)
+                return pregunta if pat[1] == 'Falta' else ('no', pregunta, n)
             return ('es', e, pat, n)
         while self.ver()[0] == 'op' and self.ver()[1] in ('==', '!=', '<', '<=', '>', '>='):
             op, n = self.ver()[1], self.ver()[2]; self.i += 1
@@ -733,6 +774,10 @@ class P:
             self.i += 1
             b = self.expr()
             return ('si', cond, a, b, n)
+        if (tk[0] == 'name' and tk[1] == 'Falta' and getattr(self, 'con_falta', False)
+                and not (self.ver(1)[0] == 'op' and self.ver(1)[1] == '(')):
+            self.i += 1
+            return ('falta', tk[2])
         if tk[0] == 'num':
             self.i += 1
             u = self.unidad_opcional() if not getattr(self, 'sin_unidad_literal', False) else None

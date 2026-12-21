@@ -156,6 +156,10 @@ class JS:
             return self.segun(x, env)
         if k == 'vigencia_segun':
             return self.e(xyn.desarmar_vigencia(x, self.vig), env)
+        if k == 'falta':
+            return 'null'          # un dato que falta: en la página, null
+        if k == 'es_falta':
+            return f'({self.e(x[1], env)} === null)'
         if k == 'es':
             t = self.tmp()
             pat = caso_suelto(x[2], self.ctores)

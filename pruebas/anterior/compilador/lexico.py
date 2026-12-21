@@ -66,6 +66,20 @@ class Linea(int):
         return (Linea, (int(self), self.desde, self.hasta))
 
 
+class _Falta:
+    """El valor de un dato que falta: no es un cero ni un texto vacío. Solo cabe en un campo marcado «o falta»."""
+    def __repr__(self):
+        return 'Falta'
+    __str__ = __repr__
+    def __reduce__(self):
+        return (_falta, ())
+
+def _falta():
+    return FALTA
+
+FALTA = _Falta()
+
+
 class Pos(str):
     """El texto de un número escrito, que recuerda su renglón y sus columnas (con la unidad, si la lleva)."""
     def __new__(cls, v, linea, desde, hasta):

@@ -71,7 +71,7 @@ tipo Parte = {
     entrega: Flotante dias,
     lote_min: Flotante pz,
     multiplo: Flotante pz,
-    seguridad: Flotante pz,
+    seguridad: Flotante pz o falta,
 }
 
 # Lista de materiales: lo que lleva cada motor (piezas por motor) y lo que lleva cada subensamble
@@ -206,7 +206,7 @@ fn partes_iniciales() -> Lista[Parte]
         Parte { clave: "ROD-62", nombre: "Rodamiento 62", nivel: 1, comprada: verdadero, a_mano: 150 pz, contado: 1 fecha, entrega: 4 dias, lote_min: 200 pz, multiplo: 100 pz, seguridad: 30 pz },
         Parte { clave: "TOR-08", nombre: "Tornillería M8", nivel: 2, comprada: verdadero, a_mano: 900 pz, contado: -1, entrega: 3 dias, lote_min: 1000 pz, multiplo: 500 pz, seguridad: 200 pz },
         Parte { clave: "LAM-01", nombre: "Lámina de acero eléctrico", nivel: 2, comprada: verdadero, a_mano: 3000 pz, contado: -4, entrega: 4 dias, lote_min: 2000 pz, multiplo: 1000 pz, seguridad: 500 pz },
-        Parte { clave: "ALA-01", nombre: "Bobina de alambre de cobre", nivel: 2, comprada: verdadero, a_mano: 60 pz, contado: 1 fecha, entrega: 6 dias, lote_min: 50 pz, multiplo: 25 pz, seguridad: 20 pz },
+        Parte { clave: "ALA-01", nombre: "Bobina de alambre de cobre", nivel: 2, comprada: verdadero, a_mano: 60 pz, contado: 1 fecha, entrega: 6 dias, lote_min: 50 pz, multiplo: 25 pz, seguridad: Falta },
         Parte { clave: "FLE-01", nombre: "Flecha de rotor", nivel: 2, comprada: verdadero, a_mano: 35 pz, contado: 0, entrega: 5 dias, lote_min: 40 pz, multiplo: 20 pz, seguridad: 10 pz },
     ]
 
@@ -397,12 +397,28 @@ fn lote(p: Parte, neto: Flotante pz supuesto) -> Flotante pz supuesto
 =
     si neto <= 0 entonces 0 sino techo(max(neto, p.lote_min) / p.multiplo) * p.multiplo
 
+# El stock de seguridad puede no saberse: entonces se planea con cero, y la tabla lo dice.
+# Un cero escrito sería una decisión (no guardar seguridad); «Falta» es que nadie la ha definido.
+fn seguridad_de(p: Parte) -> Flotante pz
+    efectos: ninguno
+=
+    segun p.seguridad
+        Hay(s) -> s
+        Falta -> 0 pz
+
+fn texto_seguridad(p: Parte) -> Texto
+    efectos: ninguno
+=
+    segun p.seguridad
+        Hay(s) -> "stock de seguridad " ++ texto(s) ++ " pz"
+        Falta -> "stock de seguridad SIN DATO: se planea con 0 pz"
+
 # Un día del plan a partir del anterior. Neto = lo que falta para no bajar del stock de seguridad.
 fn paso(p: Parte, ant: Renglon, e: Entrada) -> Renglon
     efectos: ninguno
 =
     disponible = ant.proyectado + e.recepciones - e.bruto
-    neto = max(0, p.seguridad - disponible)
+    neto = max(0, seguridad_de(p) - disponible)
     orden = lote(p, neto)
     Renglon {
         dia: e.dia,
@@ -751,7 +767,7 @@ fn tabla_de(m: Mundo, p: Parte) -> Lista[Figura]
     filas = filas_de(m, p.clave)
     tipo_parte = si p.comprada entonces "comprada" sino "fabricada"
     info = p.nombre ++ " · " ++ tipo_parte ++ " · entrega " ++ texto(p.entrega / UN_DIA) ++ " días hábiles · lote mínimo " ++
-           texto(p.lote_min) ++ " pz · múltiplo " ++ texto(p.multiplo) ++ " pz · stock de seguridad " ++ texto(p.seguridad) ++ " pz"
+           texto(p.lote_min) ++ " pz · múltiplo " ++ texto(p.multiplo) ++ " pz · " ++ texto_seguridad(p)
     y0 = TABLA_Y
     (
         [
@@ -945,7 +961,7 @@ fn p_hijo_de_sub(clave: Texto) -> Bool
 propiedad "1. después de las órdenes planeadas el proyectado nunca baja del stock de seguridad"
     para todo r: Recorrido
         m = p_correr(mundo_inicial(), r)
-        todas([todas([f.proyectado >= p.seguridad para f en filas_de(m, p.clave)]) para p en m.partes])
+        todas([todas([f.proyectado >= seguridad_de(p) para f en filas_de(m, p.clave)]) para p en m.partes])
 
 propiedad "2. cada orden planeada respeta el lote mínimo y el múltiplo"
     para todo r: Recorrido
@@ -990,7 +1006,7 @@ propiedad "6. balance: proyectado = anterior + recepciones + orden - bruto, empe
 propiedad "7. el neto es lo que falta para el stock de seguridad, y la orden lo cubre o es cero"
     para todo r: Recorrido
         m = p_correr(mundo_inicial(), r)
-        todas([todas([casi_igual(f.neto, max(0, p.seguridad - (a + f.recepciones - f.bruto))) y
+        todas([todas([casi_igual(f.neto, max(0, seguridad_de(p) - (a + f.recepciones - f.bruto))) y
                       (si f.neto > 0 entonces f.orden >= f.neto sino f.orden == 0)
                       para f, a en filas_de(m, p.clave), p_previos(m, p)])
                para p en m.partes])
@@ -1208,3 +1224,46 @@ propiedad "33. con el pronóstico de M25 vencido (día 6), EST-25 solo pide los 
     m = p_correr(mundo_inicial(), [AvanzarDia, AvanzarDia, AvanzarDia, AvanzarDia, AvanzarDia])
     m.hoy == 6 y pronostico_vencido(m, "M25") y no pronostico_vencido(m, "M40") y
         [f.bruto para f en filas_de(m, "EST-25")] == [firme_de(m, "M25", d) * suma([l.por_motor para l en bom_motor() si l.parte == "EST-25"]) para d en horizonte(m)]
+
+propiedad "el stock de seguridad con el que se planea es el de los datos, escrito a mano, y cero solo donde falta"
+    m = mundo_inicial()
+    esperado = [10 pz, 5 pz, 10 pz, 8 pz, 4 pz, 30 pz, 200 pz, 500 pz, 0 pz, 10 pz]
+    [seguridad_de(p) para p en m.partes] == esperado
+
+propiedad "solo ALA-01 empieza sin dato de seguridad, y se planea con cero"
+    m = mundo_inicial()
+    todas([(p.clave == "ALA-01") == (p.seguridad es Falta) para p en m.partes]) y
+    todas([seguridad_de(p) == 0 pz para p en m.partes si p.seguridad es Falta])
+
+fn p_falta_seg(p: Parte) -> Bool
+    efectos: ninguno
+=
+    segun p.seguridad
+        Hay(_) -> falso
+        Falta -> verdadero
+
+fn p_seg_es(x: Flotante pz, b: Parte) -> Bool
+    efectos: ninguno
+=
+    segun b.seguridad
+        Hay(otra) -> x == otra
+        Falta -> falso
+
+fn p_misma_seg(a: Parte, b: Parte) -> Bool
+    efectos: ninguno
+=
+    segun a.seguridad
+        Hay(x) -> p_seg_es(x, b)
+        Falta -> p_falta_seg(b)
+
+propiedad "35. la tabla de la parte elegida dice SIN DATO justo cuando falta su stock de seguridad"
+    para todo r: Recorrido
+        m = p_correr(mundo_inicial(), r)
+        ts = textos_en(dibujar(m))
+        todas([alguna([incluye(t, "SIN DATO") para t en ts]) == p_falta_seg(p) para p en m.partes si p.clave == m.seleccion])
+
+propiedad "36. ningún evento inventa, borra ni cambia el stock de seguridad (salvo Deshacer y Reiniciar)"
+    para todo r: Recorrido, ev: Evento
+        m = p_correr(mundo_inicial(), r)
+        d = actualizar(m, ev)
+        ev es Deshacer | Reiniciar o todas([p_misma_seg(a, b) para a, b en m.partes, d.partes])

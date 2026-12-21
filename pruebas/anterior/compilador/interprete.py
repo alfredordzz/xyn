@@ -274,6 +274,10 @@ class Interprete:
             return self.casa(caso_suelto(e[2], self.ctores), self.ev(e[1], env), {})
         if k == 'vigencia_segun':
             return self.ev(desarmar_vigencia(e, self.vig), env)
+        if k == 'falta':
+            return FALTA
+        if k == 'es_falta':
+            return self.ev(e[1], env) is FALTA
         if k == 'segun':
             v = self.ev(e[1], env)
             for pat, cuerpo in e[2]:

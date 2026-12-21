@@ -32,6 +32,7 @@ constante BOTON_APAGADO: Texto = "#9aa5b1"
 constante BLANCO: Texto = "#ffffff"
 constante MARCA: Texto = "#b42318"
 constante RESALTE: Texto = "#dbe7f3"
+constante SIN_DATO: Texto = "#b9a7e0"
 
 constante X_TABLA: Flotante = 30
 constante X_DIAS: Flotante = 230
@@ -69,8 +70,14 @@ tipo Operacion = {
 # La tabla de estudios: lo que el analista mide cuando vuelve a medir.
 tipo Estudio = { producto: Texto, celda: Celda, minutos: Flotante min/pz }
 
-# Horas: las reporta el supervisor. Eficiencia: se estimó con el historial.
-tipo CeldaDato = { celda: Celda, horas: Flotante h reportado, eficiencia: Flotante supuesto }
+# Horas: las reporta el supervisor, y a veces su reporte no llega (Falta). Eficiencia: se estimó con el historial.
+# Reportar 0 horas (la celda no trabaja) no es lo mismo que no reportar.
+tipo CeldaDato = { celda: Celda, horas: Flotante h reportado o falta, eficiencia: Flotante supuesto }
+
+# Lo que se sabe de una casilla: su utilización, o que no se puede calcular porque faltan las horas.
+tipo Uso =
+    | Util(Flotante vencido)
+    | SinHoras
 
 # Órdenes firmes: están confirmadas en el sistema.
 tipo Orden = { producto: Texto, dia: Flotante fecha, piezas: Flotante pz medido }
@@ -180,7 +187,7 @@ fn celdas_datos() -> Lista[CeldaDato]
     [
         CeldaDato { celda: Torneado, horas: 16 h, eficiencia: 0.85 },
         CeldaDato { celda: Soldadura, horas: 24 h, eficiencia: 0.80 },
-        CeldaDato { celda: Pintura, horas: 12 h, eficiencia: 0.90 },
+        CeldaDato { celda: Pintura, horas: Falta, eficiencia: 0.90 },
         CeldaDato { celda: Ensamble, horas: 22 h, eficiencia: 0.88 },
     ]
 
@@ -252,12 +259,23 @@ fn eficiencia(c: Celda) -> Flotante supuesto
         [x, ...resto] -> x
         [] -> 1
 
-fn capacidad(c: Celda) -> Flotante h reportado
+# Las horas que reportó el supervisor: una lista con el reporte, o vacía si no llegó.
+fn horas_reportadas(cd: CeldaDato) -> Lista[Flotante h reportado]
     efectos: ninguno
 =
-    segun [cd.horas para cd en celdas_datos() si cd.celda == c]
-        [x, ...resto] -> x
-        [] -> 0
+    segun cd.horas
+        Hay(x) -> [x]
+        Falta -> []
+
+fn capacidad(c: Celda) -> Lista[Flotante h reportado]
+    efectos: ninguno
+=
+    aplanar([horas_reportadas(cd) para cd en celdas_datos() si cd.celda == c])
+
+fn tiene_horas(c: Celda) -> Bool
+    efectos: ninguno
+=
+    capacidad(c) != []
 
 fn firmes(p: Texto, d: Flotante fecha) -> Flotante pz medido
     efectos: ninguno
@@ -319,10 +337,26 @@ fn carga(m: Modelo, c: Celda, d: Flotante fecha) -> Flotante h vencido
 =
     suma([carga_producto(m, op, d) para op en m.operaciones si op.celda == c])
 
-fn utilizacion(m: Modelo, c: Celda, d: Flotante fecha) -> Flotante vencido
+# Sin horas reportadas no se inventa una capacidad: la casilla dice que falta el dato y no cuenta como
+# sobrecarga ni como celda libre. La carga se sigue mostrando, para que el planeador compare a mano.
+fn uso_con(q: Flotante h vencido, caps: Lista[Flotante h reportado]) -> Uso
     efectos: ninguno
 =
-    util_de(carga(m, c, d), capacidad(c))
+    segun caps
+        [cap, ..._] -> Util(util_de(q, cap))
+        [] -> SinHoras
+
+fn uso(m: Modelo, c: Celda, d: Flotante fecha) -> Uso
+    efectos: ninguno
+=
+    uso_con(carga(m, c, d), capacidad(c))
+
+fn sobrecargada(u: Uso) -> Bool
+    efectos: ninguno
+=
+    segun u
+        Util(x) -> x > 1
+        SinHoras -> falso
 
 # Una celda sin horas y con carga es la peor sobrecarga, no una celda libre.
 fn util_de(q: Flotante h vencido, cap: Flotante h reportado) -> Flotante vencido
@@ -343,7 +377,12 @@ fn color_de(u: Flotante) -> Texto
 fn sobrecargas(m: Modelo) -> Flotante
     efectos: ninguno
 =
-    largo([1 para c en celdas() para d en dias_horizonte() si d >= m.hoy y utilizacion(m, c, d) > 1])
+    largo([1 para c en celdas() para d en dias_horizonte() si d >= m.hoy y sobrecargada(uso(m, c, d))])
+
+fn celdas_sin_horas() -> Flotante
+    efectos: ninguno
+=
+    largo([c para c en celdas() si no tiene_horas(c)])
 
 # ---------------------------------------------------------------
 # Eventos
@@ -428,7 +467,28 @@ fn y_fila(i: Flotante) -> Flotante
 fn color_casilla(m: Modelo, c: Celda, d: Flotante fecha) -> Texto
     efectos: ninguno
 =
-    si d < m.hoy entonces GRIS sino color_de(utilizacion(m, c, d))
+    si d < m.hoy entonces GRIS sino color_uso(uso(m, c, d))
+
+fn color_uso(u: Uso) -> Texto
+    efectos: ninguno
+=
+    segun u
+        Util(x) -> color_de(x)
+        SinHoras -> SIN_DATO
+
+fn texto_uso(u: Uso) -> Texto
+    efectos: ninguno
+=
+    segun u
+        Util(x) -> texto_util(x)
+        SinHoras -> "sin horas"
+
+fn texto_capacidad(c: Celda) -> Texto
+    efectos: ninguno
+=
+    segun capacidad(c)
+        [x, ..._] -> texto(x) ++ " h/día"
+        [] -> "horas SIN DATO"
 
 fn boton(k: Flotante, rotulo: Texto, activo: Bool, ev: Evento) -> Lista[Figura]
     efectos: ninguno
@@ -445,14 +505,14 @@ fn figuras_casilla(m: Modelo, c: Celda, i: Flotante, d: Flotante fecha, k: Flota
 =
     x = x_dia(k)
     y = y_fila(i)
-    u = utilizacion(m, c, d)
+    u = uso(m, c, d)
     pasado = d < m.hoy
     elegida = m.hay_sel y m.sel_celda == c y m.sel_dia == d
     marco = si elegida entonces [Caja(x, y - 3, COL, FILA - 2, 8, TINTA)] sino []
     abajo = si pasado entonces "pasado" sino texto(redondear(carga(m, c, d), 1)) ++ " h"
     marco ++ [
         Caja(x + 3, y, COL - 6, FILA - 8, 6, color_casilla(m, c, d)),
-        Letrero(x + COL / 2, y + 23, texto_util(u), 17, TINTA),
+        Letrero(x + COL / 2, y + 23, texto_uso(u), 17, TINTA),
         Letrero(x + COL / 2, y + 43, abajo, 11, TINTA),
         Zona(x + 3, y, COL - 6, FILA - 8, Casilla(c, d)),
     ]
@@ -464,7 +524,7 @@ fn figuras_fila(m: Modelo, c: Celda, i: Flotante) -> Lista[Figura]
     marca = si re_estudiar(m, c) entonces [Etiqueta(X_TABLA + 8, y + 42, "RE-ESTUDIAR", 12, 700, MARCA)] sino []
     [
         Caja(X_TABLA, y, X_DIAS - X_TABLA - 8, FILA - 8, 6, PANEL),
-        Etiqueta(X_TABLA + 8, y + 22, nombre_celda(c) ++ " · " ++ texto(capacidad(c)) ++ " h/día", 15, 600, TINTA),
+        Etiqueta(X_TABLA + 8, y + 22, nombre_celda(c) ++ " · " ++ texto_capacidad(c), 15, 600, si tiene_horas(c) entonces TINTA sino MARCA),
     ] ++ marca ++ aplanar([figuras_casilla(m, c, i, d, k) para d, k en dias_horizonte()])
 
 # Una utilización apenas arriba de 1 redondeada a dos decimales se leería «1» en una casilla roja:
@@ -504,10 +564,13 @@ fn textos_detalle(m: Modelo) -> Lista[Texto]
         encabezado = ["Detalle: " ++ nombre_celda(c) ++ ", día " ++ texto(d)]
         marca = si re_estudiar(m, c) entonces ["RE-ESTUDIAR: hay un estudio de tiempos vencido en esta celda."] sino []
         cuerpo = aplanar([linea_producto(m, op, d) para op en ops])
+        linea_cap = segun capacidad(c)
+            [x, ..._] -> "Capacidad " ++ texto(x) ++ " h (reportada por el supervisor)"
+            [] -> "Capacidad SIN DATO: el supervisor no reportó las horas; no se calcula la utilización ni cuenta como sobrecarga"
         pie = [
             "Carga " ++ texto(redondear(carga(m, c, d), 2)) ++ " h (ya dividida entre la eficiencia " ++ texto(eficiencia(c)) ++ ", supuesta con el historial)",
-            "Capacidad " ++ texto(capacidad(c)) ++ " h (reportada por el supervisor)",
-            "Utilización " ++ texto_util(utilizacion(m, c, d)),
+            linea_cap,
+            "Utilización " ++ texto_uso(uso(m, c, d)),
         ]
         encabezado ++ marca ++ cuerpo ++ pie
     sino
@@ -551,6 +614,7 @@ fn dibujar(m: Modelo) -> Lista[Figura]
     [
         Etiqueta(1110, 108, "Sobrecargas: " ++ texto(sobrecargas(m)), 14, 700, si sobrecargas(m) > 0 entonces ROJO sino SUAVE),
         Etiqueta(1110, 126, "Estudios vencidos: " ++ texto(estudios_vencidos(m)), 13, 400, si estudios_vencidos(m) > 0 entonces MARCA sino SUAVE),
+        Etiqueta(1110, 144, "Celdas sin horas: " ++ texto(celdas_sin_horas()), 13, 400, si celdas_sin_horas() > 0 entonces MARCA sino SUAVE),
         Etiqueta(30, 165, "Utilización = carga / capacidad, por celda y día.", 13, 400, SUAVE),
         Caja(420, 152, 16, 16, 3, VERDE),
         Etiqueta(442, 165, "hasta 0.85", 12, 400, TINTA),
@@ -560,6 +624,8 @@ fn dibujar(m: Modelo) -> Lista[Figura]
         Etiqueta(642, 165, "más de 1 (sobrecarga)", 12, 400, TINTA),
         Caja(810, 152, 16, 16, 3, GRIS),
         Etiqueta(832, 165, "día pasado", 12, 400, TINTA),
+        Caja(925, 152, 16, 16, 3, SIN_DATO),
+        Etiqueta(947, 165, "sin horas del supervisor", 12, 400, TINTA),
         Etiqueta(X_TABLA + 8, Y_ENCAB + 18, "Celda · capacidad", 13, 600, SUAVE),
     ] ++
     encabezados ++ filas ++
@@ -627,10 +693,50 @@ fn o_ef(c: Celda) -> Flotante
 =
     suma([cd.eficiencia para cd en celdas_datos() si cd.celda == c])
 
+fn o_horas(cd: CeldaDato) -> Flotante h reportado
+    efectos: ninguno
+=
+    segun cd.horas
+        Hay(x) -> x
+        Falta -> 0 h
+
+fn o_reporto(cd: CeldaDato) -> Bool
+    efectos: ninguno
+=
+    segun cd.horas
+        Hay(_) -> verdadero
+        Falta -> falso
+
 fn o_cap(c: Celda) -> Flotante h
     efectos: ninguno
 =
-    suma([cd.horas para cd en celdas_datos() si cd.celda == c])
+    suma([o_horas(cd) para cd en celdas_datos() si cd.celda == c])
+
+# Una celda tiene horas si hay un renglón suyo y el supervisor lo reportó.
+fn o_tiene_horas(c: Celda) -> Bool
+    efectos: ninguno
+=
+    alguna([o_reporto(cd) para cd en celdas_datos() si cd.celda == c])
+
+# Lo que la casilla debe decir, escrito a mano: el texto y el color.
+fn o_util_casilla(m: Modelo, c: Celda, d: Flotante fecha) -> Flotante vencido
+    efectos: ninguno
+=
+    q = o_carga(m, c, d, verdadero)
+    cap = o_cap(c)
+    si cap > 0 h entonces q / cap sino si q > 0 h entonces 99 sino 0
+
+fn o_color_casilla(m: Modelo, c: Celda, d: Flotante fecha) -> Texto
+    efectos: ninguno
+=
+    si no o_tiene_horas(c) entonces "#b9a7e0" sino o_color(o_util_casilla(m, c, d))
+
+fn o_uso_ok(m: Modelo, c: Celda, d: Flotante fecha) -> Bool
+    efectos: ninguno
+=
+    segun uso(m, c, d)
+        Util(u) -> o_tiene_horas(c) y casi_igual(u, o_util_casilla(m, c, d)) y u >= 0
+        SinHoras -> no o_tiene_horas(c)
 
 # Carga calculada a mano: minutos entre 60 minutos por hora, y entre la eficiencia.
 fn o_carga(m: Modelo, c: Celda, d: Flotante fecha, con_pron: Bool) -> Flotante h vencido
@@ -706,11 +812,10 @@ propiedad "la carga de una celda solo cuenta los productos que pasan por ella"
     referencia = ((50 pz + 20 pz) * 6 min/pz + (80 pz + 30 pz) * 3.5 min/pz) / (60 min/h) / 0.85
     casi_igual(t, referencia)
 
-propiedad "la utilización es carga entre capacidad"
+propiedad "la utilización es carga entre capacidad donde hay horas, y no se calcula donde faltan"
     para todo r: Recorrido
         m = correr(mundo_inicial(), r)
-        todas([casi_igual(utilizacion(m, c, d), o_carga(m, c, d, verdadero) / o_cap(c))
-               para c en celdas() para d en dias_horizonte()])
+        todas([o_uso_ok(m, c, d) para c en celdas() para d en dias_horizonte()])
 
 propiedad "el color sigue las fronteras: verde hasta 0.85, amarillo hasta 1, rojo arriba"
     para todo u: Flotante entre 0 y 3
@@ -719,17 +824,12 @@ propiedad "el color sigue las fronteras: verde hasta 0.85, amarillo hasta 1, roj
 propiedad "las fronteras exactas del color"
     color_de(0.85) == VERDE y color_de(0.86) == AMARILLO y color_de(1) == AMARILLO y color_de(1.01) == ROJO y color_de(0) == VERDE
 
-propiedad "cada casilla de hoy en adelante se pinta con el color de su utilización"
+propiedad "cada casilla de hoy en adelante se pinta con el color de su utilización, o de sin dato si faltan las horas"
     para todo r: Recorrido
         m = correr(mundo_inicial(), r)
         figs = dibujar(m)
-        todas([alguna([f == Caja(x_dia(k) + 3, y_fila(i), COL - 6, FILA - 8, 6, o_color(utilizacion(m, c, d))) para f en figs])
+        todas([alguna([f == Caja(x_dia(k) + 3, y_fila(i), COL - 6, FILA - 8, 6, o_color_casilla(m, c, d)) para f en figs])
                para c, i en celdas() para d, k en dias_horizonte() si d >= m.hoy])
-
-propiedad "la utilización nunca es negativa"
-    para todo r: Recorrido
-        m = correr(mundo_inicial(), r)
-        todas([utilizacion(m, c, d) >= 0 para c en celdas() para d en dias_horizonte()])
 
 # --- Pronóstico y estudios vencidos
 
@@ -769,7 +869,11 @@ propiedad "el detalle dice de dónde viene cada número"
         d = PRIMER_DIA + k * UN_DIA
         m = actualizar(correr(mundo_inicial(), r), Casilla(c, d))
         figs = dibujar(m)
-        o_algun_texto_incluye(figs, "firme") y o_algun_texto_incluye(figs, "reportada por el supervisor") y
+        cap_dicha = si o_tiene_horas(c)
+            o_algun_texto_incluye(figs, "reportada por el supervisor")
+        sino
+            o_algun_texto_incluye(figs, "Capacidad SIN DATO: el supervisor no reportó las horas")
+        o_algun_texto_incluye(figs, "firme") y cap_dicha y
         o_algun_texto_incluye(figs, "supuesta") y o_algun_texto_incluye(figs, "estudio")
 
 propiedad "una celda con un estudio vencido se marca RE-ESTUDIAR"
@@ -895,8 +999,14 @@ propiedad "el indicador de sobrecargas cuenta las casillas de hoy en adelante ar
     para todo r: Recorrido
         m = correr(mundo_inicial(), r)
         n = largo([1 para c en celdas() para d en dias_horizonte()
-                   si d >= m.hoy y o_carga(m, c, d, verdadero) / o_cap(c) > 1])
+                   si d >= m.hoy y o_tiene_horas(c) y o_util_casilla(m, c, d) > 1])
         o_hay_texto(dibujar(m), "Sobrecargas: " ++ texto(n))
+
+propiedad "el indicador de celdas sin horas cuenta las celdas cuyo reporte no llegó"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        n = largo([c para c en celdas() si no o_tiene_horas(c)])
+        o_hay_texto(dibujar(m), "Celdas sin horas: " ++ texto(n))
 
 propiedad "el indicador de estudios vencidos cuenta los estudios vencidos"
     para todo r: Recorrido
@@ -913,7 +1023,7 @@ propiedad "todas las figuras caben en la pantalla de 1300 por 880"
 
 propiedad "los datos iniciales son razonables: nada en cero"
     todas([(op.estandar aunque vencido) > 0 para op en operaciones_iniciales()]) y
-    todas([cd.horas > 0 y cd.eficiencia > 0 y cd.eficiencia <= 1 para cd en celdas_datos()]) y
+    todas([(no o_reporto(cd) o o_horas(cd) > 0 h) y cd.eficiencia > 0 y cd.eficiencia <= 1 para cd en celdas_datos()]) y
     todas([largo([cd para cd en celdas_datos() si cd.celda == c]) == 1 para c en celdas()]) y
     todas([o.piezas > 0 para o en ordenes()]) y
     todas([e.minutos > 0 para e en tabla_estudios()])
@@ -952,8 +1062,8 @@ propiedad "con cuatro días sin recalcular, el pronóstico vencido no entra a la
 propiedad "cada casilla tiene una sola caja de color, y su número dice lo mismo que el color"
     para todo r: Recorrido
         m = correr(mundo_inicial(), r)
-        todas([largo([col para Caja(_, _, _, _, _, col) en figuras_casilla(m, c, i, d, k) si col == VERDE o col == AMARILLO o col == ROJO o col == GRIS]) == 1 y
-               o_hay_texto(figuras_casilla(m, c, i, d, k), texto_util(utilizacion(m, c, d)))
+        todas([largo([col para Caja(_, _, _, _, _, col) en figuras_casilla(m, c, i, d, k) si col == VERDE o col == AMARILLO o col == ROJO o col == GRIS o col == SIN_DATO]) == 1 y
+               o_hay_texto(figuras_casilla(m, c, i, d, k), texto_uso(uso(m, c, d)))
                para c, i en celdas() para d, k en dias_horizonte()])
 
 propiedad "el detalle dice la utilización como la casilla, el estudio vencido donde lo está y las piezas firmes"
@@ -962,7 +1072,7 @@ propiedad "el detalle dice la utilización como la casilla, el estudio vencido d
         m = actualizar(correr(mundo_inicial(), r), Casilla(c, d))
         ts = textos_detalle(m)
         ops = [op para op en m.operaciones si op.celda == c]
-        alguna([t == "Utilización " ++ texto_util(utilizacion(m, c, d)) para t en ts]) y
+        alguna([t == "Utilización " ++ texto_uso(uso(m, c, d)) para t en ts]) y
         largo([t para t en ts si incluye(t, "estudio VENCIDO")]) == largo([op para op en ops si no o_estudio_vigente(m, op)]) y
         alguna([incluye(t, "RE-ESTUDIAR") para t en ts]) == alguna([no o_estudio_vigente(m, op) para op en ops]) y
         todas([alguna([incluye(t, op.producto ++ ": firme " ++ texto(o_firmes(op.producto, d)) ++ " pz") para t en ts]) para op en ops])
@@ -978,3 +1088,32 @@ propiedad "una celda sin horas y con carga sale roja, y sin carga, libre"
 
 propiedad "el número de la casilla, escrito a mano para algunos valores"
     texto_util(0.5) == "0.5" y texto_util(0.853) == "0.85" y texto_util(1.004) == "1.004" y texto_util(1.2) == "1.2"
+
+# --- Horas que no reportó el supervisor (forma en prueba «o falta»)
+
+propiedad "no reportar horas no es reportar cero: sin reporte no se calcula; con 0 h y carga, sobrecarga"
+    para todo q: Flotante entre 0.1 y 50
+        uso_con(q * 1 h, []) == SinHoras y uso_con(q * 1 h, [0 h]) == Util(99) y
+        no sobrecargada(uso_con(q * 1 h, [])) y sobrecargada(uso_con(q * 1 h, [0 h]))
+
+propiedad "una celda sin horas sale de color sin dato, dice «sin horas» en cada casilla futura, no cuenta como sobrecarga y su carga sigue a la vista"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        figs = dibujar(m)
+        todas([alguna([f == Caja(x_dia(k) + 3, y_fila(i), COL - 6, FILA - 8, 6, "#b9a7e0") para f en figs]) y
+               o_hay_texto(figuras_casilla(m, c, i, d, k), "sin horas") y
+               o_hay_texto(figuras_casilla(m, c, i, d, k), texto(redondear(o_carga(m, c, d, verdadero), 1)) ++ " h") y
+               no sobrecargada(uso(m, c, d))
+               para c, i en celdas() para d, k en dias_horizonte() si d >= m.hoy y no o_tiene_horas(c)])
+
+propiedad "la fila de una celda sin horas lo dice en lugar de un número"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todas([o_algun_texto_incluye(figuras_fila(m, c, i), "horas SIN DATO") == no o_tiene_horas(c) para c, i en celdas()])
+
+propiedad "al inicio falta justo el reporte de Pintura, que tiene carga, y las demás celdas se calculan como antes"
+    m = mundo_inicial()
+    [c para c en celdas() si no o_tiene_horas(c)] == [Pintura] y carga(m, Pintura, 1) > 0 h y
+    uso(m, Pintura, 1) == SinHoras y
+    casi_igual(o_cap(Torneado), 16 h) y
+    todas([casi_igual(u, o_carga(m, Torneado, 1, verdadero) / 16 h) para Util(u) en [uso(m, Torneado, 1)]])

@@ -64,6 +64,8 @@ class Generador:
         self.flotante = any(d[0] == 'numeros' and d[1] == 'flotante' for d in decl)
         self.tipos = {d[1]: (d[2], d[4]) for d in decl if d[0] == 'tipo'}
         self.registros = {d[1]: tuple(d[2]) for d in decl if d[0] == 'registro'}
+        # un campo que puede faltar sale a veces como Falta: así las propiedades prueban también ese caso
+        self.faltas = {(d[1], c) for d in decl if d[0] == 'falta_campos' for c in d[2]}
         self.lits = literales_de(decl)
         self.textos = textos_de(decl)
         # Los textos del estado inicial de la herramienta (folios, claves, nombres) son los valores del dominio:
@@ -184,7 +186,7 @@ class Generador:
                 return Res(True, self.valor(t[1], prof - 1))
             return Res(False, self.valor(t[2], prof - 1) if len(t) > 2 else None)
         if n in self.registros:
-            return {cn: self.valor(ct, prof - 1) for cn, ct in self.registros[n]}
+            return {cn: (FALTA if (n, cn) in self.faltas and r.random() < 0.25 else self.valor(ct, prof - 1)) for cn, ct in self.registros[n]}
         if n in self.tipos:
             ctors, args = self.tipos[n]
             opciones = list(zip(ctors, args))
@@ -230,6 +232,8 @@ class Generador:
         if n in self.registros:
             out = []
             for cn, ct in self.registros[n]:
+                if v[cn] is FALTA:
+                    continue
                 out += [{**v, cn: y} for y in self.mas_simples(v[cn], ct)]
             return out
         if n in self.tipos and isinstance(v, Ctor):

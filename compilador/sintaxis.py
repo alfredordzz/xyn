@@ -63,12 +63,24 @@ class P:
                 # «unidad semanas = 5 dias»: una unidad que se convierte en otra con un factor fijo
                 n = self.ver()[2]; self.i += 1
                 nueva = self.tomar('name')[1]; self.tomar('op', '=')
+                if nueva == 'fecha' or (self.ver(1)[0] == 'name' and self.ver(1)[1] == 'fecha'):
+                    raise ErrorCompilacion(f'línea {n}: una fecha no se convierte: es un día del calendario, no una cantidad. '
+                                           f'Lo que se convierte son los días entre dos fechas')
+                if nueva in getattr(self, 'unidades', set()):
+                    raise ErrorCompilacion(f'línea {n}: «{nueva}» ya está declarada: cada unidad se declara una sola vez y con una sola conversión, '
+                                           f'para que un mismo número no pueda valer dos cosas')
+                if self.es('op', '-'):
+                    raise ErrorCompilacion(f'línea {n}: el factor de «unidad {nueva}» es negativo: una conversión dice cuántas de una unidad caben en otra, y es mayor que cero')
                 factor = self.tomar('num')[1]
+                if float(factor) == 0:
+                    raise ErrorCompilacion(f'línea {n}: el factor de «unidad {nueva}» es cero: una conversión dice cuántas de una unidad caben en otra, y es mayor que cero')
                 base_u = self.tomar('name')[1]
                 if base_u not in getattr(self, 'unidades', set()):
                     raise ErrorCompilacion(f'línea {n}: «{nueva} = {factor} {base_u}» convierte a «{base_u}», que no se ha declarado: declara primero «unidad {base_u}»')
                 self.tomar('NL')
                 self.unidades = set(self.unidades) | {nueva}
+                if nueva == 'dias':
+                    self.unidades.add('fecha')     # como en «unidad dias»: con días también hay fechas
                 self.conversiones = dict(getattr(self, 'conversiones', {}))
                 f = float(factor)
                 # también hacia lo que «base_u» ya sabía convertir: h = 60 min y min = 60 s dan h = 3600 s
@@ -673,24 +685,27 @@ class P:
                     and self.ver(1)[1] in ('medido', 'reportado', 'supuesto', 'regreso')):
                 # «l.reportada como medido»: cambia el origen de un número a la vista (al recibir y contar)
                 self.i += 2; e = ('como', e, self.t[self.i - 1][1], n)
+            elif (self.es('name', 'como') and self.ver(1)[0] == 'name' and getattr(self, 'unidades', ())
+                    and self.ver(1)[1] not in getattr(self, 'unidades', ())):
+                raise ErrorCompilacion(f'línea {n}: «como {self.ver(1)[1]}»: «{self.ver(1)[1]}» no es una unidad declarada '
+                                       f'(las unidades son {", ".join(sorted(self.unidades))}), ni un origen (medido, reportado, supuesto, regreso)')
             elif (self.es('name', 'como') and self.ver(1)[0] == 'name'
                     and self.ver(1)[1] in getattr(self, 'unidades', ())):
                 # «plazo como dias»: convierte con el factor declarado; se escribe como una multiplicación
                 destino = self.ver(1)[1]; self.i += 2
                 convs = getattr(self, 'conversiones', {})
                 origenes_u = sorted(o for (o, d) in convs if d == destino)
+                desde_escrito = None
                 if self.es('name', 'desde') and self.ver(1)[0] == 'name':
-                    origenes_u = [self.ver(1)[1]]; self.i += 2
+                    desde_escrito = self.ver(1)[1]; origenes_u = [desde_escrito]; self.i += 2
+                    if (desde_escrito, destino) not in convs:
+                        raise ErrorCompilacion(f'línea {n}: «como {destino} desde {desde_escrito}»: no hay conversión declarada de {desde_escrito} a {destino}')
                 if not origenes_u:
-                    raise ErrorCompilacion(f'línea {n}: «como {destino}» convierte con un factor declarado, y nada se convierte a {destino}: '
-                                           f'declara la conversión desde la unidad del número, por ejemplo «unidad h = 60 min» antes de «como min»')
-                if len(origenes_u) == 1:
-                    # se escribe como una multiplicación por el factor, con su unidad: semanas por dias/semanas da dias
-                    desde = origenes_u[0]
-                    e = ('bin', '*', e, ('num', repr(convs[(desde, destino)]), u_norm([destino], [desde])), n)
-                else:
-                    # varias unidades se convierten a esta: el factor sale de la unidad del número, al revisar unidades
-                    e = ('convierte', e, destino, n)
+                    raise ErrorCompilacion(f'línea {n}: «como {destino}»: ninguna conversión llega a {destino}. Si el número ya está en {destino}, '
+                                           f'quita el «como»; si es un número escrito, escríbelo con su unidad, como «20 {destino}»')
+                # el factor sale de la unidad del número, al revisar unidades; si el número no trae unidad,
+                # de la única conversión que llega aquí o de la que dice «desde»
+                e = ('convierte', e, destino, n, desde_escrito or (origenes_u[0] if len(origenes_u) == 1 else None))
             elif self.es('op', '['):
                 raise ErrorCompilacion(f'línea {n}: Xyn no tiene índices de lista (xs[i]); usa ultimos(xs, n), largo, suma o un recorrido [... para x en xs]')
             else:

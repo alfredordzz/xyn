@@ -23,6 +23,13 @@ TRAMPAS = {
     'edicion938/H01_minutos_por_60.xyn': 'XU01',
     'edicion938/H03_convertir_sin_conversion.xyn': 'XU03',
     'edicion938/H04_literal_con_otra_unidad.xyn': 'XU01',
+    'edicion940/I01_conversion_contradictoria.xyn': 'XU03',
+    'edicion940/I02_factor_cero.xyn': 'XU03',
+    'edicion940/I03_convertir_fecha.xyn': 'XU03',
+    'edicion940/I04_fecha_a_dia_de_semana.xyn': 'XF01',
+    'edicion940/I05_entrega_sin_unidad.xyn': 'XU04',
+    'edicion940/I06_caso_dias_sobre_fecha.xyn': 'XF01',
+    'edicion940/I07_entre_en_minutos.xyn': 'XU01',
 }
 
 
@@ -76,7 +83,7 @@ class LineaDeComandos(unittest.TestCase):
 
     def test_herramienta_sale_con_0(self):
         r = self.correr('revisar', os.path.join(RAIZ, 'herramientas', 'gemelo_rines.xyn'))
-        self.assertEqual(r.returncode, 0, r.stdout); self.assertIn('52 de 52', r.stdout)
+        self.assertEqual(r.returncode, 0, r.stdout); self.assertIn('53 de 53', r.stdout)
 
 
 class Paralelo(unittest.TestCase):

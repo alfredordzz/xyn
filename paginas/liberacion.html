@@ -295,18 +295,18 @@ fn mundo_inicial() -> Mundo
 =
     productos = [
         Producto { clave: "MT-40", nombre: "Motor de tracción 40 kW", lista: [
-            Uso { parte: "ES-11", por_pieza: 1 },
-            Uso { parte: "RD-07", por_pieza: 2 },
-            Uso { parte: "TR-90", por_pieza: 8 },
+            Uso { parte: "ES-11", por_pieza: 1 pz/ud },
+            Uso { parte: "RD-07", por_pieza: 2 pz/ud },
+            Uso { parte: "TR-90", por_pieza: 8 pz/ud },
         ] },
         Producto { clave: "MT-25", nombre: "Motor de tracción 25 kW", lista: [
-            Uso { parte: "ES-08", por_pieza: 1 },
-            Uso { parte: "RD-07", por_pieza: 2 },
-            Uso { parte: "TR-90", por_pieza: 6 },
+            Uso { parte: "ES-08", por_pieza: 1 pz/ud },
+            Uso { parte: "RD-07", por_pieza: 2 pz/ud },
+            Uso { parte: "TR-90", por_pieza: 6 pz/ud },
         ] },
         Producto { clave: "CB-12", nombre: "Caja de bornes", lista: [
-            Uso { parte: "TR-90", por_pieza: 4 },
-            Uso { parte: "TP-03", por_pieza: 1 },
+            Uso { parte: "TR-90", por_pieza: 4 pz/ud },
+            Uso { parte: "TP-03", por_pieza: 1 pz/ud },
         ] },
     ]
     # folio, producto, cantidad, día, prioridad
@@ -327,18 +327,18 @@ fn mundo_inicial() -> Mundo
     #   RD-07, contado el lunes pasado (-6): vence el viernes (día 5).
     #   ES-08 (jueves pasado, -3), TR-90 (sábado pasado, -1) y TP-03 (este lunes, 1): vigentes toda la semana.
     componentes = [
-        Componente { parte: "ES-11", descripcion: "Estator 40 kW", a_mano: 18, contado: -8 },
-        Componente { parte: "ES-08", descripcion: "Estator 25 kW", a_mano: 20, contado: -3 },
-        Componente { parte: "RD-07", descripcion: "Rodamiento 6207", a_mano: 70, contado: -6 },
-        Componente { parte: "TR-90", descripcion: "Tornillo M8 x 90", a_mano: 400, contado: -1 },
-        Componente { parte: "TP-03", descripcion: "Tapa de bornes", a_mano: 40, contado: 1 },
+        Componente { parte: "ES-11", descripcion: "Estator 40 kW", a_mano: 18 pz, contado: -8 },
+        Componente { parte: "ES-08", descripcion: "Estator 25 kW", a_mano: 20 pz, contado: -3 },
+        Componente { parte: "RD-07", descripcion: "Rodamiento 6207", a_mano: 70 pz, contado: -6 },
+        Componente { parte: "TR-90", descripcion: "Tornillo M8 x 90", a_mano: 400 pz, contado: -1 },
+        Componente { parte: "TP-03", descripcion: "Tapa de bornes", a_mano: 40 pz, contado: 1 fecha },
     ]
     llegadas = [
-        Llegada { parte: "RD-07", cantidad: 40, dia: 2 },
-        Llegada { parte: "ES-08", cantidad: 15, dia: 3 },
-        Llegada { parte: "TR-90", cantidad: 300, dia: 3 },
-        Llegada { parte: "TP-03", cantidad: 30, dia: 4 },
-        Llegada { parte: "ES-11", cantidad: 10, dia: 4 },
+        Llegada { parte: "RD-07", cantidad: 40 pz, dia: 2 fecha },
+        Llegada { parte: "ES-08", cantidad: 15 pz, dia: 3 fecha },
+        Llegada { parte: "TR-90", cantidad: 300 pz, dia: 3 fecha },
+        Llegada { parte: "TP-03", cantidad: 30 pz, dia: 4 fecha },
+        Llegada { parte: "ES-11", cantidad: 10 pz, dia: 4 fecha },
     ]
     Mundo {
         productos: productos,
@@ -1543,7 +1543,7 @@ propiedad "las órdenes retenidas o liberadas no apartan componentes"
     para todo r: Recorrido, folio: Texto, liberada: Bool
         m = correr(mundo_inicial(), r)
         segun ordenes_de(m, folio)
-            [x] -> estado(m con { ordenes: m.ordenes ++ [x con { folio: "FUERA", dia: 1, prioridad: -1000, cantidad: 1000000, retenida: liberada == falso, liberada: liberada }] }, x) == estado(m, x)
+            [x] -> estado(m con { ordenes: m.ordenes ++ [x con { folio: "FUERA", dia: 1, prioridad: -1000, cantidad: 1000000 ud, retenida: liberada == falso, liberada: liberada }] }, x) == estado(m, x)
             otro -> verdadero
 
 propiedad "una llegada posterior al día de la orden no cuenta para ella"
@@ -1815,7 +1815,7 @@ propiedad "recibir una llegada la deja medida y contada ese día: sirve para lib
     para todo r: Recorrido, q: Flotante entre 0 y 500
         m0 = correr(mundo_inicial(), r)
         dia = acotar(m0.hoy + 1, 1, ULTIMO_DIA)
-        prueba = Producto { clave: "ZZ", nombre: "prueba", lista: [Uso { parte: "ZZ-99", por_pieza: 1 }] }
+        prueba = Producto { clave: "ZZ", nombre: "prueba", lista: [Uso { parte: "ZZ-99", por_pieza: 1 pz/ud }] }
         m = m0 con {
             productos: m0.productos ++ [prueba],
             ordenes: m0.ordenes ++ [orden("ZZ-1", "ZZ", q, dia, -1000)],
@@ -2100,7 +2100,7 @@ propiedad "el recuadro de recuento no enseña en ningún texto el conteo anterio
 fn con_cifra(m: Mundo, parte: Texto) -> Mundo
     efectos: ninguno
 =
-    m con { componentes: [si c.parte == parte entonces c con { a_mano: 4321 } sino c para c en m.componentes] }
+    m con { componentes: [si c.parte == parte entonces c con { a_mano: 4321 pz } sino c para c en m.componentes] }
 
 propiedad "una orden de hoy o de antes que su tarjeta da por LISTA se puede liberar, y una que pide recontar no"
     para todo r: Recorrido
@@ -2305,18 +2305,18 @@ fn mundo_inicial() -> Mundo
 =
     productos = [
         Producto { clave: "MT-40", nombre: "Motor de tracción 40 kW", lista: [
-            Uso { parte: "ES-11", por_pieza: 1 },
-            Uso { parte: "RD-07", por_pieza: 2 },
-            Uso { parte: "TR-90", por_pieza: 8 },
+            Uso { parte: "ES-11", por_pieza: 1 pz/ud },
+            Uso { parte: "RD-07", por_pieza: 2 pz/ud },
+            Uso { parte: "TR-90", por_pieza: 8 pz/ud },
         ] },
         Producto { clave: "MT-25", nombre: "Motor de tracción 25 kW", lista: [
-            Uso { parte: "ES-08", por_pieza: 1 },
-            Uso { parte: "RD-07", por_pieza: 2 },
-            Uso { parte: "TR-90", por_pieza: 6 },
+            Uso { parte: "ES-08", por_pieza: 1 pz/ud },
+            Uso { parte: "RD-07", por_pieza: 2 pz/ud },
+            Uso { parte: "TR-90", por_pieza: 6 pz/ud },
         ] },
         Producto { clave: "CB-12", nombre: "Caja de bornes", lista: [
-            Uso { parte: "TR-90", por_pieza: 4 },
-            Uso { parte: "TP-03", por_pieza: 1 },
+            Uso { parte: "TR-90", por_pieza: 4 pz/ud },
+            Uso { parte: "TP-03", por_pieza: 1 pz/ud },
         ] },
     ]
     # folio, producto, cantidad, día, prioridad
@@ -2337,18 +2337,18 @@ fn mundo_inicial() -> Mundo
     #   RD-07, contado el lunes pasado (-6): vence el viernes (día 5).
     #   ES-08 (jueves pasado, -3), TR-90 (sábado pasado, -1) y TP-03 (este lunes, 1): vigentes toda la semana.
     componentes = [
-        Componente { parte: "ES-11", descripcion: "Estator 40 kW", a_mano: 18, contado: -8 },
-        Componente { parte: "ES-08", descripcion: "Estator 25 kW", a_mano: 20, contado: -3 },
-        Componente { parte: "RD-07", descripcion: "Rodamiento 6207", a_mano: 70, contado: -6 },
-        Componente { parte: "TR-90", descripcion: "Tornillo M8 x 90", a_mano: 400, contado: -1 },
-        Componente { parte: "TP-03", descripcion: "Tapa de bornes", a_mano: 40, contado: 1 },
+        Componente { parte: "ES-11", descripcion: "Estator 40 kW", a_mano: 18 pz, contado: -8 },
+        Componente { parte: "ES-08", descripcion: "Estator 25 kW", a_mano: 20 pz, contado: -3 },
+        Componente { parte: "RD-07", descripcion: "Rodamiento 6207", a_mano: 70 pz, contado: -6 },
+        Componente { parte: "TR-90", descripcion: "Tornillo M8 x 90", a_mano: 400 pz, contado: -1 },
+        Componente { parte: "TP-03", descripcion: "Tapa de bornes", a_mano: 40 pz, contado: 1 fecha },
     ]
     llegadas = [
-        Llegada { parte: "RD-07", cantidad: 40, dia: 2 },
-        Llegada { parte: "ES-08", cantidad: 15, dia: 3 },
-        Llegada { parte: "TR-90", cantidad: 300, dia: 3 },
-        Llegada { parte: "TP-03", cantidad: 30, dia: 4 },
-        Llegada { parte: "ES-11", cantidad: 10, dia: 4 },
+        Llegada { parte: "RD-07", cantidad: 40 pz, dia: 2 fecha },
+        Llegada { parte: "ES-08", cantidad: 15 pz, dia: 3 fecha },
+        Llegada { parte: "TR-90", cantidad: 300 pz, dia: 3 fecha },
+        Llegada { parte: "TP-03", cantidad: 30 pz, dia: 4 fecha },
+        Llegada { parte: "ES-11", cantidad: 10 pz, dia: 4 fecha },
     ]
     Mundo {
         productos: productos,
@@ -3553,7 +3553,7 @@ eigenschaft "las órdenes retenidas o liberadas no apartan componentes"
     für alle r: Recorrido, folio: Text, liberada: Wahrheit
         m = correr(mundo_inicial(), r)
         gemäß ordenes_de(m, folio)
-            [x] -> estado(m mit { ordenes: m.ordenes ++ [x mit { folio: "FUERA", dia: 1, prioridad: -1000, cantidad: 1000000, retenida: liberada == falsch, liberada: liberada }] }, x) == estado(m, x)
+            [x] -> estado(m mit { ordenes: m.ordenes ++ [x mit { folio: "FUERA", dia: 1, prioridad: -1000, cantidad: 1000000 ud, retenida: liberada == falsch, liberada: liberada }] }, x) == estado(m, x)
             otro -> wahr
 
 eigenschaft "una llegada posterior al día de la orden no cuenta para ella"
@@ -3825,7 +3825,7 @@ eigenschaft "recibir una llegada la deja medida y contada ese día: sirve para l
     für alle r: Recorrido, q: Gleitkomma zwischen 0 und 500
         m0 = correr(mundo_inicial(), r)
         dia = begrenze(m0.hoy + 1, 1, ULTIMO_DIA)
-        prueba = Producto { clave: "ZZ", nombre: "prueba", lista: [Uso { parte: "ZZ-99", por_pieza: 1 }] }
+        prueba = Producto { clave: "ZZ", nombre: "prueba", lista: [Uso { parte: "ZZ-99", por_pieza: 1 pz/ud }] }
         m = m0 mit {
             productos: m0.productos ++ [prueba],
             ordenes: m0.ordenes ++ [orden("ZZ-1", "ZZ", q, dia, -1000)],
@@ -4110,7 +4110,7 @@ eigenschaft "el recuadro de recuento no enseña en ningún texto el conteo anter
 fn con_cifra(m: Mundo, parte: Text) -> Mundo
     effekte: keine
 =
-    m mit { componentes: [wenn c.parte == parte dann c mit { a_mano: 4321 } sonst c für c in m.componentes] }
+    m mit { componentes: [wenn c.parte == parte dann c mit { a_mano: 4321 pz } sonst c für c in m.componentes] }
 
 eigenschaft "una orden de hoy o de antes que su tarjeta da por LISTA se puede liberar, y una que pide recontar no"
     für alle r: Recorrido
@@ -4774,7 +4774,7 @@ function f_con_cifra(v_m, v_parte) {
   try { __r = ({...v_m, componentes: (v_m.componentes).map((v_c) => (__igual(v_c.parte, v_parte) ? ({...v_c, a_mano: 4321}) : v_c))}); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { falta_para_liberar: f_falta_para_liberar, sin_cambio: f_sin_cambio, boton: f_boton, recuadro: f_recuadro, r_cubre_todo: f_r_cubre_todo, r_compite: f_r_compite, mover: f_mover, r_zonas_en_punto: f_r_zonas_en_punto, texto_error: f_texto_error, siguen_listas: f_siguen_listas, r_rechaza: f_r_rechaza, r_necesita_vencido: f_r_necesita_vencido, estado: f_estado, usable: f_usable, r_bom: f_r_bom, r_delta: f_r_delta, r_menor: f_r_menor, intercambiar: f_intercambiar, renglon: f_renglon, chequeo_liberar: f_chequeo_liberar, posicion: f_posicion, color_estado: f_color_estado, partes_nuevas: f_partes_nuevas, chequeo_mover: f_chequeo_mover, lineas_partes: f_lineas_partes, r_disponible: f_r_disponible, nombre_dia: f_nombre_dia, con_cifra: f_con_cifra, bitacora: f_bitacora, r_primer_faltante: f_r_primer_faltante, rechazar: f_rechazar, avanzar_dia: f_avanzar_dia, lista_de: f_lista_de, fila_componente: f_fila_componente, etiqueta_tarjeta: f_etiqueta_tarjeta, r_estado: f_r_estado, orden: f_orden, por_recontar: f_por_recontar, vecino_abajo: f_vecino_abajo, r_renglones_nuevos: f_r_renglones_nuevos, ajustar: f_ajustar, r_completas: f_r_completas, conteo_vencido: f_conteo_vencido, editar: f_editar, encabezado: f_encabezado, listas_de: f_listas_de, pedido_antes: f_pedido_antes, r_a_mano: f_r_a_mano, es_faltan: f_es_faltan, vecino_arriba: f_vecino_arriba, cambiar_dia: f_cambiar_dia, r_armables: f_r_armables, otras: f_otras, foto: f_foto, necesita: f_necesita, antes_que: f_antes_que, actualizar: f_actualizar, r_columna_a_mano: f_r_columna_a_mano, liberacion: f_liberacion, compite: f_compite, r_recibido: f_r_recibido, si_faltante: f_si_faltante, r_apartado: f_r_apartado, recibir: f_recibir, r_conteo_vencido: f_r_conteo_vencido, detalle: f_detalle, consumir: f_consumir, editar_orden: f_editar_orden, r_va_antes: f_r_va_antes, registrar: f_registrar, habra: f_habra, dibujar: f_dibujar, chequeo_prioridad: f_chequeo_prioridad, fila: f_fila, abrir_recuento: f_abrir_recuento, r_vecino: f_r_vecino, correr: f_correr, encauzar: f_encauzar, partes_que_faltan: f_partes_que_faltan, ordenes_de: f_ordenes_de, mundos: f_mundos, tiene_lista: f_tiene_lista, deshacer: f_deshacer, a_mano: f_a_mano, vence_manana: f_vence_manana, r_calendario: f_r_calendario, recontado: f_recontado, mundo_inicial: f_mundo_inicial, avisos: f_avisos, guardar_conteo: f_guardar_conteo, fecha_conteo: f_fecha_conteo, componentes_tabla: f_componentes_tabla, ficha: f_ficha, razon: f_razon, tarjeta: f_tarjeta, columna: f_columna, r_necesita: f_r_necesita, falta: f_falta, liberar: f_liberar, para_liberar: f_para_liberar, fondo_estado: f_fondo_estado, indicador: f_indicador, r_clics: f_r_clics, r_por_pieza: f_r_por_pieza, r_formada: f_r_formada, chequeo_cantidad: f_chequeo_cantidad, pendiente: f_pendiente, reemplazo: f_reemplazo, partes_de: f_partes_de, recontar_antes: f_recontar_antes, delta_paso: f_delta_paso, corto: f_corto, color_tarjeta: f_color_tarjeta, ultima_prioridad: f_ultima_prioridad, con_resultado: f_con_resultado, chequeo_retener: f_chequeo_retener, r_falta: f_r_falta, alguna_accion_cambia: f_alguna_accion_cambia, armables: f_armables, constantes: { LINEA: C_LINEA, ACENTO: C_ACENTO, AMBAR_SUAVE: C_AMBAR_SUAVE, ROJO_SUAVE: C_ROJO_SUAVE, TINTA: C_TINTA, BITACORA_X: C_BITACORA_X, PRIMER_DIA: C_PRIMER_DIA, FONDO: C_FONDO, BOTON_RECONTAR_X: C_BOTON_RECONTAR_X, TARJETA_PASO: C_TARJETA_PASO, TABLA_VIGENCIA_X: C_TABLA_VIGENCIA_X, TABLA_LLEGA_X: C_TABLA_LLEGA_X, GRIS: C_GRIS, ULTIMO_DIA: C_ULTIMO_DIA, VIGENCIA_CONTEO: C_VIGENCIA_CONTEO, VERDE: C_VERDE, TABLA_CONTADO_X: C_TABLA_CONTADO_X, BLANCO: C_BLANCO, AZUL: C_AZUL, PASO_CANTIDAD: C_PASO_CANTIDAD, TABLERO_Y: C_TABLERO_Y, ANCHO: C_ANCHO, PANEL_X: C_PANEL_X, ALTO: C_ALTO, COL_X: C_COL_X, OSCURO: C_OSCURO, COL_ANCHO: C_COL_ANCHO, ROJO: C_ROJO, COL_PASO: C_COL_PASO, UN_DIA: C_UN_DIA, PANEL_ANCHO: C_PANEL_ANCHO, TARJETA_ALTO: C_TARJETA_ALTO, AMBAR: C_AMBAR, AZUL_SUAVE: C_AZUL_SUAVE, BOTON_RECONTAR_ANCHO: C_BOTON_RECONTAR_ANCHO, VERDE_SUAVE: C_VERDE_SUAVE }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
+const Xyn = { usable: f_usable, corto: f_corto, posicion: f_posicion, fila: f_fila, recontado: f_recontado, compite: f_compite, recontar_antes: f_recontar_antes, ordenes_de: f_ordenes_de, estado: f_estado, partes_de: f_partes_de, chequeo_retener: f_chequeo_retener, r_recibido: f_r_recibido, liberacion: f_liberacion, r_delta: f_r_delta, r_zonas_en_punto: f_r_zonas_en_punto, columna: f_columna, renglon: f_renglon, guardar_conteo: f_guardar_conteo, r_renglones_nuevos: f_r_renglones_nuevos, registrar: f_registrar, etiqueta_tarjeta: f_etiqueta_tarjeta, tarjeta: f_tarjeta, texto_error: f_texto_error, fondo_estado: f_fondo_estado, tiene_lista: f_tiene_lista, r_por_pieza: f_r_por_pieza, detalle: f_detalle, con_resultado: f_con_resultado, r_menor: f_r_menor, r_bom: f_r_bom, nombre_dia: f_nombre_dia, chequeo_mover: f_chequeo_mover, orden: f_orden, conteo_vencido: f_conteo_vencido, intercambiar: f_intercambiar, r_compite: f_r_compite, r_armables: f_r_armables, lineas_partes: f_lineas_partes, a_mano: f_a_mano, r_vecino: f_r_vecino, r_primer_faltante: f_r_primer_faltante, indicador: f_indicador, recibir: f_recibir, alguna_accion_cambia: f_alguna_accion_cambia, ultima_prioridad: f_ultima_prioridad, habra: f_habra, ajustar: f_ajustar, falta: f_falta, editar_orden: f_editar_orden, r_necesita_vencido: f_r_necesita_vencido, boton: f_boton, rechazar: f_rechazar, con_cifra: f_con_cifra, mover: f_mover, siguen_listas: f_siguen_listas, antes_que: f_antes_que, vecino_abajo: f_vecino_abajo, abrir_recuento: f_abrir_recuento, para_liberar: f_para_liberar, foto: f_foto, encabezado: f_encabezado, necesita: f_necesita, vecino_arriba: f_vecino_arriba, falta_para_liberar: f_falta_para_liberar, consumir: f_consumir, mundos: f_mundos, r_necesita: f_r_necesita, cambiar_dia: f_cambiar_dia, deshacer: f_deshacer, partes_nuevas: f_partes_nuevas, avisos: f_avisos, fila_componente: f_fila_componente, lista_de: f_lista_de, listas_de: f_listas_de, editar: f_editar, razon: f_razon, r_a_mano: f_r_a_mano, pendiente: f_pendiente, mundo_inicial: f_mundo_inicial, es_faltan: f_es_faltan, chequeo_liberar: f_chequeo_liberar, liberar: f_liberar, actualizar: f_actualizar, bitacora: f_bitacora, r_apartado: f_r_apartado, encauzar: f_encauzar, ficha: f_ficha, r_va_antes: f_r_va_antes, r_clics: f_r_clics, r_formada: f_r_formada, r_falta: f_r_falta, reemplazo: f_reemplazo, r_completas: f_r_completas, si_faltante: f_si_faltante, componentes_tabla: f_componentes_tabla, r_columna_a_mano: f_r_columna_a_mano, r_rechaza: f_r_rechaza, r_disponible: f_r_disponible, partes_que_faltan: f_partes_que_faltan, color_tarjeta: f_color_tarjeta, color_estado: f_color_estado, chequeo_prioridad: f_chequeo_prioridad, r_conteo_vencido: f_r_conteo_vencido, r_calendario: f_r_calendario, avanzar_dia: f_avanzar_dia, delta_paso: f_delta_paso, otras: f_otras, por_recontar: f_por_recontar, sin_cambio: f_sin_cambio, r_cubre_todo: f_r_cubre_todo, r_estado: f_r_estado, fecha_conteo: f_fecha_conteo, recuadro: f_recuadro, dibujar: f_dibujar, pedido_antes: f_pedido_antes, vence_manana: f_vence_manana, correr: f_correr, chequeo_cantidad: f_chequeo_cantidad, armables: f_armables, constantes: { PRIMER_DIA: C_PRIMER_DIA, VERDE: C_VERDE, GRIS: C_GRIS, AZUL: C_AZUL, UN_DIA: C_UN_DIA, AMBAR: C_AMBAR, COL_PASO: C_COL_PASO, OSCURO: C_OSCURO, ANCHO: C_ANCHO, TABLA_LLEGA_X: C_TABLA_LLEGA_X, ROJO: C_ROJO, AMBAR_SUAVE: C_AMBAR_SUAVE, TABLA_VIGENCIA_X: C_TABLA_VIGENCIA_X, BOTON_RECONTAR_ANCHO: C_BOTON_RECONTAR_ANCHO, TABLA_CONTADO_X: C_TABLA_CONTADO_X, ALTO: C_ALTO, ACENTO: C_ACENTO, PASO_CANTIDAD: C_PASO_CANTIDAD, TARJETA_ALTO: C_TARJETA_ALTO, PANEL_ANCHO: C_PANEL_ANCHO, BITACORA_X: C_BITACORA_X, FONDO: C_FONDO, TABLERO_Y: C_TABLERO_Y, TINTA: C_TINTA, BLANCO: C_BLANCO, COL_X: C_COL_X, PANEL_X: C_PANEL_X, LINEA: C_LINEA, VIGENCIA_CONTEO: C_VIGENCIA_CONTEO, BOTON_RECONTAR_X: C_BOTON_RECONTAR_X, TARJETA_PASO: C_TARJETA_PASO, VERDE_SUAVE: C_VERDE_SUAVE, COL_ANCHO: C_COL_ANCHO, ROJO_SUAVE: C_ROJO_SUAVE, ULTIMO_DIA: C_ULTIMO_DIA, AZUL_SUAVE: C_AZUL_SUAVE }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
 <script id="fuenteHo" type="text/plain">// Anfitrión genérico para módulos de Xyn con interfaz. No sabe nada de embarques:
 // pinta las figuras que devuelve dibujar, entrega como evento el valor que lleva la Zona donde se hizo clic
 // y guarda el modelo en el navegador para que los cambios sobrevivan a una recarga.
@@ -5477,7 +5477,7 @@ function f_con_cifra(v_m, v_parte) {
   try { __r = ({...v_m, componentes: (v_m.componentes).map((v_c) => (__igual(v_c.parte, v_parte) ? ({...v_c, a_mano: 4321}) : v_c))}); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { falta_para_liberar: f_falta_para_liberar, sin_cambio: f_sin_cambio, boton: f_boton, recuadro: f_recuadro, r_cubre_todo: f_r_cubre_todo, r_compite: f_r_compite, mover: f_mover, r_zonas_en_punto: f_r_zonas_en_punto, texto_error: f_texto_error, siguen_listas: f_siguen_listas, r_rechaza: f_r_rechaza, r_necesita_vencido: f_r_necesita_vencido, estado: f_estado, usable: f_usable, r_bom: f_r_bom, r_delta: f_r_delta, r_menor: f_r_menor, intercambiar: f_intercambiar, renglon: f_renglon, chequeo_liberar: f_chequeo_liberar, posicion: f_posicion, color_estado: f_color_estado, partes_nuevas: f_partes_nuevas, chequeo_mover: f_chequeo_mover, lineas_partes: f_lineas_partes, r_disponible: f_r_disponible, nombre_dia: f_nombre_dia, con_cifra: f_con_cifra, bitacora: f_bitacora, r_primer_faltante: f_r_primer_faltante, rechazar: f_rechazar, avanzar_dia: f_avanzar_dia, lista_de: f_lista_de, fila_componente: f_fila_componente, etiqueta_tarjeta: f_etiqueta_tarjeta, r_estado: f_r_estado, orden: f_orden, por_recontar: f_por_recontar, vecino_abajo: f_vecino_abajo, r_renglones_nuevos: f_r_renglones_nuevos, ajustar: f_ajustar, r_completas: f_r_completas, conteo_vencido: f_conteo_vencido, editar: f_editar, encabezado: f_encabezado, listas_de: f_listas_de, pedido_antes: f_pedido_antes, r_a_mano: f_r_a_mano, es_faltan: f_es_faltan, vecino_arriba: f_vecino_arriba, cambiar_dia: f_cambiar_dia, r_armables: f_r_armables, otras: f_otras, foto: f_foto, necesita: f_necesita, antes_que: f_antes_que, actualizar: f_actualizar, r_columna_a_mano: f_r_columna_a_mano, liberacion: f_liberacion, compite: f_compite, r_recibido: f_r_recibido, si_faltante: f_si_faltante, r_apartado: f_r_apartado, recibir: f_recibir, r_conteo_vencido: f_r_conteo_vencido, detalle: f_detalle, consumir: f_consumir, editar_orden: f_editar_orden, r_va_antes: f_r_va_antes, registrar: f_registrar, habra: f_habra, dibujar: f_dibujar, chequeo_prioridad: f_chequeo_prioridad, fila: f_fila, abrir_recuento: f_abrir_recuento, r_vecino: f_r_vecino, correr: f_correr, encauzar: f_encauzar, partes_que_faltan: f_partes_que_faltan, ordenes_de: f_ordenes_de, mundos: f_mundos, tiene_lista: f_tiene_lista, deshacer: f_deshacer, a_mano: f_a_mano, vence_manana: f_vence_manana, r_calendario: f_r_calendario, recontado: f_recontado, mundo_inicial: f_mundo_inicial, avisos: f_avisos, guardar_conteo: f_guardar_conteo, fecha_conteo: f_fecha_conteo, componentes_tabla: f_componentes_tabla, ficha: f_ficha, razon: f_razon, tarjeta: f_tarjeta, columna: f_columna, r_necesita: f_r_necesita, falta: f_falta, liberar: f_liberar, para_liberar: f_para_liberar, fondo_estado: f_fondo_estado, indicador: f_indicador, r_clics: f_r_clics, r_por_pieza: f_r_por_pieza, r_formada: f_r_formada, chequeo_cantidad: f_chequeo_cantidad, pendiente: f_pendiente, reemplazo: f_reemplazo, partes_de: f_partes_de, recontar_antes: f_recontar_antes, delta_paso: f_delta_paso, corto: f_corto, color_tarjeta: f_color_tarjeta, ultima_prioridad: f_ultima_prioridad, con_resultado: f_con_resultado, chequeo_retener: f_chequeo_retener, r_falta: f_r_falta, alguna_accion_cambia: f_alguna_accion_cambia, armables: f_armables, constantes: { LINEA: C_LINEA, ACENTO: C_ACENTO, AMBAR_SUAVE: C_AMBAR_SUAVE, ROJO_SUAVE: C_ROJO_SUAVE, TINTA: C_TINTA, BITACORA_X: C_BITACORA_X, PRIMER_DIA: C_PRIMER_DIA, FONDO: C_FONDO, BOTON_RECONTAR_X: C_BOTON_RECONTAR_X, TARJETA_PASO: C_TARJETA_PASO, TABLA_VIGENCIA_X: C_TABLA_VIGENCIA_X, TABLA_LLEGA_X: C_TABLA_LLEGA_X, GRIS: C_GRIS, ULTIMO_DIA: C_ULTIMO_DIA, VIGENCIA_CONTEO: C_VIGENCIA_CONTEO, VERDE: C_VERDE, TABLA_CONTADO_X: C_TABLA_CONTADO_X, BLANCO: C_BLANCO, AZUL: C_AZUL, PASO_CANTIDAD: C_PASO_CANTIDAD, TABLERO_Y: C_TABLERO_Y, ANCHO: C_ANCHO, PANEL_X: C_PANEL_X, ALTO: C_ALTO, COL_X: C_COL_X, OSCURO: C_OSCURO, COL_ANCHO: C_COL_ANCHO, ROJO: C_ROJO, COL_PASO: C_COL_PASO, UN_DIA: C_UN_DIA, PANEL_ANCHO: C_PANEL_ANCHO, TARJETA_ALTO: C_TARJETA_ALTO, AMBAR: C_AMBAR, AZUL_SUAVE: C_AZUL_SUAVE, BOTON_RECONTAR_ANCHO: C_BOTON_RECONTAR_ANCHO, VERDE_SUAVE: C_VERDE_SUAVE }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
+const Xyn = { usable: f_usable, corto: f_corto, posicion: f_posicion, fila: f_fila, recontado: f_recontado, compite: f_compite, recontar_antes: f_recontar_antes, ordenes_de: f_ordenes_de, estado: f_estado, partes_de: f_partes_de, chequeo_retener: f_chequeo_retener, r_recibido: f_r_recibido, liberacion: f_liberacion, r_delta: f_r_delta, r_zonas_en_punto: f_r_zonas_en_punto, columna: f_columna, renglon: f_renglon, guardar_conteo: f_guardar_conteo, r_renglones_nuevos: f_r_renglones_nuevos, registrar: f_registrar, etiqueta_tarjeta: f_etiqueta_tarjeta, tarjeta: f_tarjeta, texto_error: f_texto_error, fondo_estado: f_fondo_estado, tiene_lista: f_tiene_lista, r_por_pieza: f_r_por_pieza, detalle: f_detalle, con_resultado: f_con_resultado, r_menor: f_r_menor, r_bom: f_r_bom, nombre_dia: f_nombre_dia, chequeo_mover: f_chequeo_mover, orden: f_orden, conteo_vencido: f_conteo_vencido, intercambiar: f_intercambiar, r_compite: f_r_compite, r_armables: f_r_armables, lineas_partes: f_lineas_partes, a_mano: f_a_mano, r_vecino: f_r_vecino, r_primer_faltante: f_r_primer_faltante, indicador: f_indicador, recibir: f_recibir, alguna_accion_cambia: f_alguna_accion_cambia, ultima_prioridad: f_ultima_prioridad, habra: f_habra, ajustar: f_ajustar, falta: f_falta, editar_orden: f_editar_orden, r_necesita_vencido: f_r_necesita_vencido, boton: f_boton, rechazar: f_rechazar, con_cifra: f_con_cifra, mover: f_mover, siguen_listas: f_siguen_listas, antes_que: f_antes_que, vecino_abajo: f_vecino_abajo, abrir_recuento: f_abrir_recuento, para_liberar: f_para_liberar, foto: f_foto, encabezado: f_encabezado, necesita: f_necesita, vecino_arriba: f_vecino_arriba, falta_para_liberar: f_falta_para_liberar, consumir: f_consumir, mundos: f_mundos, r_necesita: f_r_necesita, cambiar_dia: f_cambiar_dia, deshacer: f_deshacer, partes_nuevas: f_partes_nuevas, avisos: f_avisos, fila_componente: f_fila_componente, lista_de: f_lista_de, listas_de: f_listas_de, editar: f_editar, razon: f_razon, r_a_mano: f_r_a_mano, pendiente: f_pendiente, mundo_inicial: f_mundo_inicial, es_faltan: f_es_faltan, chequeo_liberar: f_chequeo_liberar, liberar: f_liberar, actualizar: f_actualizar, bitacora: f_bitacora, r_apartado: f_r_apartado, encauzar: f_encauzar, ficha: f_ficha, r_va_antes: f_r_va_antes, r_clics: f_r_clics, r_formada: f_r_formada, r_falta: f_r_falta, reemplazo: f_reemplazo, r_completas: f_r_completas, si_faltante: f_si_faltante, componentes_tabla: f_componentes_tabla, r_columna_a_mano: f_r_columna_a_mano, r_rechaza: f_r_rechaza, r_disponible: f_r_disponible, partes_que_faltan: f_partes_que_faltan, color_tarjeta: f_color_tarjeta, color_estado: f_color_estado, chequeo_prioridad: f_chequeo_prioridad, r_conteo_vencido: f_r_conteo_vencido, r_calendario: f_r_calendario, avanzar_dia: f_avanzar_dia, delta_paso: f_delta_paso, otras: f_otras, por_recontar: f_por_recontar, sin_cambio: f_sin_cambio, r_cubre_todo: f_r_cubre_todo, r_estado: f_r_estado, fecha_conteo: f_fecha_conteo, recuadro: f_recuadro, dibujar: f_dibujar, pedido_antes: f_pedido_antes, vence_manana: f_vence_manana, correr: f_correr, chequeo_cantidad: f_chequeo_cantidad, armables: f_armables, constantes: { PRIMER_DIA: C_PRIMER_DIA, VERDE: C_VERDE, GRIS: C_GRIS, AZUL: C_AZUL, UN_DIA: C_UN_DIA, AMBAR: C_AMBAR, COL_PASO: C_COL_PASO, OSCURO: C_OSCURO, ANCHO: C_ANCHO, TABLA_LLEGA_X: C_TABLA_LLEGA_X, ROJO: C_ROJO, AMBAR_SUAVE: C_AMBAR_SUAVE, TABLA_VIGENCIA_X: C_TABLA_VIGENCIA_X, BOTON_RECONTAR_ANCHO: C_BOTON_RECONTAR_ANCHO, TABLA_CONTADO_X: C_TABLA_CONTADO_X, ALTO: C_ALTO, ACENTO: C_ACENTO, PASO_CANTIDAD: C_PASO_CANTIDAD, TARJETA_ALTO: C_TARJETA_ALTO, PANEL_ANCHO: C_PANEL_ANCHO, BITACORA_X: C_BITACORA_X, FONDO: C_FONDO, TABLERO_Y: C_TABLERO_Y, TINTA: C_TINTA, BLANCO: C_BLANCO, COL_X: C_COL_X, PANEL_X: C_PANEL_X, LINEA: C_LINEA, VIGENCIA_CONTEO: C_VIGENCIA_CONTEO, BOTON_RECONTAR_X: C_BOTON_RECONTAR_X, TARJETA_PASO: C_TARJETA_PASO, VERDE_SUAVE: C_VERDE_SUAVE, COL_ANCHO: C_COL_ANCHO, ROJO_SUAVE: C_ROJO_SUAVE, ULTIMO_DIA: C_ULTIMO_DIA, AZUL_SUAVE: C_AZUL_SUAVE }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
 </script>
 <script>
 {

@@ -171,10 +171,10 @@ fn mundo_inicial() -> Mundo
     ]
     maquinas = linea_a ++ linea_b
     fallas = [
-        Falla { hora: 2, clave: "B-OP10", motivo: CambioHerramienta },
-        Falla { hora: 3, clave: "B-OP30", motivo: FallaMecanica },
-        Falla { hora: 5, clave: "A-OP40", motivo: ProblemaCalidad },
-        Falla { hora: 6, clave: "A-OP10", motivo: FaltaMaterial },
+        Falla { hora: 2 h, clave: "B-OP10", motivo: CambioHerramienta },
+        Falla { hora: 3 h, clave: "B-OP30", motivo: FallaMecanica },
+        Falla { hora: 5 h, clave: "A-OP40", motivo: ProblemaCalidad },
+        Falla { hora: 6 h, clave: "A-OP10", motivo: FaltaMaterial },
     ]
     Mundo { maquinas: maquinas, fallas: fallas, hora: 0, seleccion: "A-OP10", bitacora: [], aviso: [], siguiente: 1 }
 
@@ -884,6 +884,11 @@ fn mandos() -> Lista[Mando]
 
 # ---- avanzar el tiempo
 
+# Las conversiones se prueban contra lo que dice cualquier reloj, escrito a mano: si un factor está mal
+# declarado, la referencia de las otras propiedades usa el mismo factor y no lo ve.
+propiedad "una hora son 3600 segundos y un minuto 60, escritos a mano"
+    (1 h como s) == 3600 s y (1 min como s) == 60 s y (1 h como min) == 60 min
+
 propiedad "avanzar una hora produce piso(3600 / ciclo real) por máquina corriendo, con su scrap, doble si está vencida"
     para todo r: Recorrido
         m = correr(mundo_inicial(), r)
@@ -928,7 +933,7 @@ propiedad "ninguna acción cambia los datos fijos de una máquina: ciclos, scrap
 propiedad "con un ciclo real cualquiera, una hora produce piso(3600 / ciclo real) y el scrap por su tasa"
     para todo r: Recorrido, ciclo: Flotante entre 60 y 150, cada: Flotante entre 2 y 60, h: Flotante entre 0 y 500
         m0 = correr(mundo_inicial(), r)
-        m = m0 con { maquinas: [maq con { ciclo_real: ciclo, ciclo_ideal: ciclo, scrap_cada: cada, husillo: h, limite: 250 } para maq en m0.maquinas] }
+        m = m0 con { maquinas: [maq con { ciclo_real: ciclo, ciclo_ideal: ciclo, scrap_cada: cada, husillo: h, limite: 250 h } para maq en m0.maquinas] }
         d = actualizar(m, AvanzarHora)
         m.hora >= 8 o d.maquinas == [r_hora(m, maq) para maq en m.maquinas]
 

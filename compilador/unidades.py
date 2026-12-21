@@ -42,6 +42,8 @@ def analizar_unidades(decl, reg_de, solo_pruebas=frozenset(), resueltas=None):
     """Revisa que no se sumen, comparen ni guarden números de unidades distintas (piezas con días, por ejemplo).
     Un número sin unidad declarada no se revisa: las unidades se pueden ir poniendo de a poco."""
     errores = []
+    literales = []   # «entrega: 1» sin unidad: se reportan al final, después de los errores de fondo
+    actual = [None]  # la función que se revisa: el código solo de pruebas no tiene que escribir unidades en sus datos
     resueltas = {} if resueltas is None else resueltas
     ucampos = {(d[1], cn): u for d in decl if d[0] == 'unidad_campos' for cn, u in d[2]}
     uctor = {(c, i): u for d in decl if d[0] == 'unidad_ctor' for c, i, u in d[2]}
@@ -113,6 +115,22 @@ def analizar_unidades(decl, reg_de, solo_pruebas=frozenset(), resueltas=None):
                 ligar_pat(env, q, u)
     resumen = {}
     memo_u, pila_u = {}, []
+    NUMERICOS = (('Flotante',), ('Decimal',), ('Entero',))
+    def u_param(nombre, pn, t):
+        # en una función que declara alguna unidad, un parámetro numérico sin unidad es un número puro:
+        # no recibe fechas ni piezas sin decirlo
+        du = ufn.get(nombre, ({}, None))
+        if pn in du[0]:
+            return du[0][pn]
+        if (du[0] or du[1] is not None) and unidades_decl and t in NUMERICOS and nombre not in solo_pruebas:
+            return ()
+        return None
+    def sugerir(u, esperado):
+        # si hay una conversión declarada entre las dos unidades, el mensaje la dice
+        if (isinstance(u, tuple) and isinstance(esperado, tuple) and len(u) == 1 == len(esperado)
+                and u[0][1] == 1 == esperado[0][1] and (u[0][0], esperado[0][0]) in convs):
+            return f': escribe «... como {esperado[0][0]}»'
+        return ''
     def uni(e, env):
         if not isinstance(e, tuple) or not e:
             return None
@@ -124,14 +142,28 @@ def analizar_unidades(decl, reg_de, solo_pruebas=frozenset(), resueltas=None):
         if k == 'num':
             return e[2] if len(e) > 2 else 'LIT'
         if k == 'convierte':
-            u = uni(e[1], env); destino = e[2]
+            u = uni(e[1], env); destino = e[2]; desde = e[4] if len(e) > 4 else None
+            if u == FECHA:
+                err(e[3], f'«como {destino}» sobre una fecha: una fecha es un día del calendario y no se convierte; '
+                          f'convierte los días entre dos fechas')
+                return ((destino, 1),)
             if conocida(u) and len(u) == 1 and u[0][1] == 1 and (u[0][0], destino) in convs:
+                if desde and u[0][0] != desde:
+                    err(e[3], f'«como {destino} desde {desde}» recibe un número en {u[0][0]}: quita el «desde», porque el número ya dice su unidad')
                 resueltas[id(e)] = (convs[(u[0][0], destino)], u[0][0])
                 return ((destino, 1),)
-            if conocida(u):
-                err(e[3], f'«como {destino}» no sabe convertir {u_texto(u)} a {destino}: declara la conversión, o revisa la unidad del número')
-            else:
+            if not conocida(u) or u == ():
+                if desde:
+                    # un número sin unidad: se lee en la unidad que dice «desde» (o la única que llega aquí) y queda en destino
+                    resueltas[id(e)] = (convs[(desde, destino)], desde)
+                    return ((destino, 1),)
                 err(e[3], f'«como {destino}» no sabe de qué unidad convierte: el número no tiene unidad conocida; escribe «como {destino} desde ...»')
+                return ((destino, 1),)
+            if u == ((destino, 1),):
+                err(e[3], f'«como {destino}» sobre un número que ya está en {destino}: quita el «como»')
+            else:
+                llegan = sorted(o for (o, d) in convs if d == destino)
+                err(e[3], f'«como {destino}» recibe un número en {u_texto(u)}, y a {destino} solo se convierte desde {", ".join(llegan)}')
             return ((destino, 1),)
         if k in ('str', 'bool'):
             return None
@@ -229,8 +261,14 @@ def analizar_unidades(decl, reg_de, solo_pruebas=frozenset(), resueltas=None):
             for cn, ce in e[2]:
                 u = uni(ce, env)
                 esperado = ucampos.get((reg, cn))
+                if (conocida(esperado) and esperado != () and isinstance(ce, tuple) and ce[:1] == ('num',)
+                        and len(ce) == 2 and float(ce[1]) != 0 and esperado != FECHA and reg not in ('Figura',)
+                        and actual[0] not in solo_pruebas):
+                    # «entrega: 1»: un número escrito para un campo con unidad lleva su unidad, para que se vea si son días o semanas
+                    literales.append((linea(e), f'«{cn}: {ce[1]}» se mide {en_u(esperado)}: escribe la unidad junto al número, «{cn}: {ce[1]} {u_texto(esperado)}»'
+                                  + (f', o conviértelo si está en otra' if any(d == u_texto(esperado) for (o, d) in convs) else '')))
                 if conocida(esperado) and conocida(u) and esperado != u:
-                    err(linea(e), f'«{cn}» se mide {en_u(esperado)} y recibe {u_texto(u)}')
+                    err(linea(e), f'«{cn}» se mide {en_u(esperado)} y recibe {u_texto(u)}{sugerir(u, esperado)}')
             return None
         if k == 'llamada':
             nombre, args = e[1], e[2]
@@ -245,10 +283,14 @@ def analizar_unidades(decl, reg_de, solo_pruebas=frozenset(), resueltas=None):
             if nombre in fns:
                 params = fns[nombre][2]
                 decl_u = ufn.get(nombre, ({}, None))
-                for (pn, _), u in zip(params, us):
-                    esperado = decl_u[0].get(pn)
+                for (pn, pt), u in zip(params, us):
+                    esperado = u_param(nombre, pn, pt)
                     if conocida(esperado) and conocida(u) and esperado != u:
-                        err(e[-1], f'«{nombre}» espera «{pn}» {en_u(esperado)} y recibe {u_texto(u)}')
+                        if esperado == ():
+                            err(e[-1], f'«{nombre}» espera «{pn}» sin unidad y recibe {u_texto(u)}: si «{pn}» es '
+                                       f'{"una fecha" if u == FECHA else "una cantidad"}, márcalo «Flotante {u_texto(u)}» en la función')
+                        else:
+                            err(e[-1], f'«{nombre}» espera «{pn}» {en_u(esperado)} y recibe {u_texto(u)}{sugerir(u, esperado)}')
                 if decl_u[1] is not None:
                     return decl_u[1]
                 if not decl_u[0] and nombre not in solo_pruebas and any(conocida(u) for u in us) and len(pila_u) < 12 and nombre not in pila_u:
@@ -308,6 +350,9 @@ def analizar_unidades(decl, reg_de, solo_pruebas=frozenset(), resueltas=None):
         if k == 'segun':
             us = uni(e[1], env); u = None
             for caso in e[2]:
+                if isinstance(caso[0], tuple) and caso[0][:1] == ('lit',):
+                    # «1 dias -> ...» sobre una fecha: el caso escrito se compara con lo que se revisa
+                    juntar(us, uni(caso[0][1], env), e[-1], 'el caso compara')
                 env2 = dict(env); ligar_pat(env2, caso[0], us)
                 for x in caso[1:]:
                     if isinstance(x, tuple):
@@ -325,23 +370,33 @@ def analizar_unidades(decl, reg_de, solo_pruebas=frozenset(), resueltas=None):
     base_pruebas = {k: v for k, v in base.items() if k in uconst}
     def env_de(f):
         env = dict(base_pruebas if f[1] in solo_pruebas else base)
-        env.update({pn: ufn.get(f[1], ({}, None))[0].get(pn) for pn, _ in f[2]})
+        env.update({pn: u_param(f[1], pn, pt) for pn, pt in f[2]})
         return env
     # resúmenes de las funciones sin unidad declarada en su resultado
     guardado = list(errores)
     for _ in range(3):
         for n, f in fns.items():
+            actual[0] = n
             resumen[n] = uni(f[7], env_de(f))
     errores[:] = guardado; vistos_err.clear(); memo_u.clear()
     for n, f in fns.items():
+        actual[0] = n
         u = uni(f[7], env_de(f))
         esperado = ufn.get(n, ({}, None))[1]
         if conocida(esperado) and conocida(u) and esperado != u:
             err(f[-1], f'«{n}» promete un resultado {en_u(esperado)} y da {u_texto(u)}')
+    actual[0] = None
     # el cuerpo de las propiedades también se revisa: un error de unidades en una prueba la debilita sin avisar
     for d in decl:
         if d[0] in ('propiedad', 'busqueda'):
-            uni(d[3], dict(base_pruebas))
+            env_p = dict(base_pruebas)
+            for vn, tv in d[2]:
+                if isinstance(tv, tuple) and tv[:1] == ('Rango',):
+                    # «h: Flotante entre 0 h y 10 h»: la variable se mide en la unidad de sus límites
+                    ul = juntar(uni(tv[2], env_p), uni(tv[3], env_p), d[-1], 'los límites de «entre» juntan')
+                    if conocida(ul):
+                        env_p[vn] = ul
+            uni(d[3], env_p)
     # «vale N dias desde fecha»: N se mide en días y la fecha también, si hay unidad «dias»
     if any(d[0] == 'unidades' and 'dias' in d[1] for d in decl):
         dias = (('dias', 1),)
@@ -359,4 +414,6 @@ def analizar_unidades(decl, reg_de, solo_pruebas=frozenset(), resueltas=None):
             u = uni(d[3], base)
             if conocida(u) and u != uconst[d[1]]:
                 err(d[-1], f'la constante «{d[1]}» se mide {en_u(uconst[d[1]])} y vale {u_texto(u)}')
+    for n, msg in literales:
+        err(n, msg)
     return errores

@@ -145,9 +145,9 @@ fn mundo_inicial() -> Mundo
         refacciones: [fx, bd, sl],
         sel: "FX-10",
         metodo: Movil,
-        n: 3,
-        alfa10: 3,
-        beta10: 1,
+        n: 3 meses,
+        alfa10: 3 decimas,
+        beta10: 1 decimas,
         ajuste: verdadero,
         aviso: [],
     }
@@ -234,7 +234,7 @@ fn estados_holt(d: Lista[Flotante pz] medido, alfa10: Flotante decimas, beta10: 
 =
     segun d
         [d1, d2, ...resto] ->
-            [e = EstadoHolt { mes: 1, nivel: d1, tend: (d2 - d1) / UN_MES }, paso_holt(e, x, alfa10, beta10) para x en [d2] ++ resto]
+            [e = EstadoHolt { mes: 1 meses, nivel: d1, tend: (d2 - d1) / UN_MES }, paso_holt(e, x, alfa10, beta10) para x en [d2] ++ resto]
         otro -> []
 
 # A un paso: F(t+1) = L(t) + T(t). Con toda la historia: L(36) + h·T(36).
@@ -1176,7 +1176,7 @@ propiedad "a mano: el mejor método es simple α 0.1 en FX-10, Holt α 0.1 β 0.
     fx = actualizar(mundo_inicial(), PedirMejor)
     bd = actualizar(mundo_inicial() con { sel: "BD-22" }, PedirMejor)
     sl = actualizar(mundo_inicial() con { sel: "SL-05" }, PedirMejor)
-    plano = actualizar(con_demanda(mundo_inicial() con { metodo: Holt, n: 7 }, [100 para j en rango(36)]), PedirMejor)
+    plano = actualizar(con_demanda(mundo_inicial() con { metodo: Holt, n: 7 meses }, [100 para j en rango(36)]), PedirMejor)
     plano.metodo == Movil y plano.n == 2 y fx.metodo == Simple y fx.alfa10 == 1 y bd.metodo == Holt y bd.alfa10 == 1 y bd.beta10 == 2 y sl.metodo == Estacional y junto(textos_en(encabezado(fx)), "3.7%", "MAPE (jul a dic 2026)") y junto(textos_en(encabezado(bd)), "12.2%", "MAPE (jul a dic 2026)") y texto_metodo(bd) == "Holt α 0.1 β 0.2"
 
 propiedad "a mano: la tabla inicial dice jul 2026, 520, 551, 30.7 en el mes 31 y ene 2027, 507 en el 37"

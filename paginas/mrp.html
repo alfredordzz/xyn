@@ -254,16 +254,16 @@ fn bom_motor() -> Lista[LineaMotor]
     efectos: ninguno
 =
     [
-        LineaMotor { motor: "M25", parte: "EST-25", por_motor: 1 },
-        LineaMotor { motor: "M25", parte: "ROT-01", por_motor: 1 },
-        LineaMotor { motor: "M25", parte: "CAR-25", por_motor: 1 },
-        LineaMotor { motor: "M25", parte: "ROD-62", por_motor: 2 },
-        LineaMotor { motor: "M25", parte: "TOR-08", por_motor: 12 },
-        LineaMotor { motor: "M40", parte: "EST-40", por_motor: 1 },
-        LineaMotor { motor: "M40", parte: "ROT-01", por_motor: 1 },
-        LineaMotor { motor: "M40", parte: "CAR-40", por_motor: 1 },
-        LineaMotor { motor: "M40", parte: "ROD-62", por_motor: 2 },
-        LineaMotor { motor: "M40", parte: "TOR-08", por_motor: 16 },
+        LineaMotor { motor: "M25", parte: "EST-25", por_motor: 1 pz/motores },
+        LineaMotor { motor: "M25", parte: "ROT-01", por_motor: 1 pz/motores },
+        LineaMotor { motor: "M25", parte: "CAR-25", por_motor: 1 pz/motores },
+        LineaMotor { motor: "M25", parte: "ROD-62", por_motor: 2 pz/motores },
+        LineaMotor { motor: "M25", parte: "TOR-08", por_motor: 12 pz/motores },
+        LineaMotor { motor: "M40", parte: "EST-40", por_motor: 1 pz/motores },
+        LineaMotor { motor: "M40", parte: "ROT-01", por_motor: 1 pz/motores },
+        LineaMotor { motor: "M40", parte: "CAR-40", por_motor: 1 pz/motores },
+        LineaMotor { motor: "M40", parte: "ROD-62", por_motor: 2 pz/motores },
+        LineaMotor { motor: "M40", parte: "TOR-08", por_motor: 16 pz/motores },
     ]
 
 fn bom_sub() -> Lista[LineaSub]
@@ -287,16 +287,16 @@ fn partes_iniciales() -> Lista[Parte]
     efectos: ninguno
 =
     [
-        Parte { clave: "EST-25", nombre: "Estator 25 kW", nivel: 1, comprada: falso, a_mano: 30, contado: 0, entrega: 2, lote_min: 20, multiplo: 10, seguridad: 10 },
-        Parte { clave: "EST-40", nombre: "Estator 40 kW", nivel: 1, comprada: falso, a_mano: 12, contado: 1, entrega: 2, lote_min: 10, multiplo: 5, seguridad: 5 },
-        Parte { clave: "ROT-01", nombre: "Rotor (los dos motores)", nivel: 1, comprada: falso, a_mano: 40, contado: -2, entrega: 2, lote_min: 30, multiplo: 10, seguridad: 10 },
-        Parte { clave: "CAR-25", nombre: "Carcasa 25 kW", nivel: 1, comprada: verdadero, a_mano: 25, contado: -5, entrega: 5, lote_min: 40, multiplo: 20, seguridad: 8 },
-        Parte { clave: "CAR-40", nombre: "Carcasa 40 kW", nivel: 1, comprada: verdadero, a_mano: 20, contado: 0, entrega: 5, lote_min: 20, multiplo: 10, seguridad: 4 },
-        Parte { clave: "ROD-62", nombre: "Rodamiento 62", nivel: 1, comprada: verdadero, a_mano: 150, contado: 1, entrega: 4, lote_min: 200, multiplo: 100, seguridad: 30 },
-        Parte { clave: "TOR-08", nombre: "Tornillería M8", nivel: 2, comprada: verdadero, a_mano: 900, contado: -1, entrega: 3, lote_min: 1000, multiplo: 500, seguridad: 200 },
-        Parte { clave: "LAM-01", nombre: "Lámina de acero eléctrico", nivel: 2, comprada: verdadero, a_mano: 3000, contado: -4, entrega: 4, lote_min: 2000, multiplo: 1000, seguridad: 500 },
-        Parte { clave: "ALA-01", nombre: "Bobina de alambre de cobre", nivel: 2, comprada: verdadero, a_mano: 60, contado: 1, entrega: 6, lote_min: 50, multiplo: 25, seguridad: 20 },
-        Parte { clave: "FLE-01", nombre: "Flecha de rotor", nivel: 2, comprada: verdadero, a_mano: 35, contado: 0, entrega: 5, lote_min: 40, multiplo: 20, seguridad: 10 },
+        Parte { clave: "EST-25", nombre: "Estator 25 kW", nivel: 1, comprada: falso, a_mano: 30 pz, contado: 0, entrega: 2 dias, lote_min: 20 pz, multiplo: 10 pz, seguridad: 10 pz },
+        Parte { clave: "EST-40", nombre: "Estator 40 kW", nivel: 1, comprada: falso, a_mano: 12 pz, contado: 1 fecha, entrega: 2 dias, lote_min: 10 pz, multiplo: 5 pz, seguridad: 5 pz },
+        Parte { clave: "ROT-01", nombre: "Rotor (los dos motores)", nivel: 1, comprada: falso, a_mano: 40 pz, contado: -2, entrega: 2 dias, lote_min: 30 pz, multiplo: 10 pz, seguridad: 10 pz },
+        Parte { clave: "CAR-25", nombre: "Carcasa 25 kW", nivel: 1, comprada: verdadero, a_mano: 25 pz, contado: -5, entrega: 5 dias, lote_min: 40 pz, multiplo: 20 pz, seguridad: 8 pz },
+        Parte { clave: "CAR-40", nombre: "Carcasa 40 kW", nivel: 1, comprada: verdadero, a_mano: 20 pz, contado: 0, entrega: 5 dias, lote_min: 20 pz, multiplo: 10 pz, seguridad: 4 pz },
+        Parte { clave: "ROD-62", nombre: "Rodamiento 62", nivel: 1, comprada: verdadero, a_mano: 150 pz, contado: 1 fecha, entrega: 4 dias, lote_min: 200 pz, multiplo: 100 pz, seguridad: 30 pz },
+        Parte { clave: "TOR-08", nombre: "Tornillería M8", nivel: 2, comprada: verdadero, a_mano: 900 pz, contado: -1, entrega: 3 dias, lote_min: 1000 pz, multiplo: 500 pz, seguridad: 200 pz },
+        Parte { clave: "LAM-01", nombre: "Lámina de acero eléctrico", nivel: 2, comprada: verdadero, a_mano: 3000 pz, contado: -4, entrega: 4 dias, lote_min: 2000 pz, multiplo: 1000 pz, seguridad: 500 pz },
+        Parte { clave: "ALA-01", nombre: "Bobina de alambre de cobre", nivel: 2, comprada: verdadero, a_mano: 60 pz, contado: 1 fecha, entrega: 6 dias, lote_min: 50 pz, multiplo: 25 pz, seguridad: 20 pz },
+        Parte { clave: "FLE-01", nombre: "Flecha de rotor", nivel: 2, comprada: verdadero, a_mano: 35 pz, contado: 0, entrega: 5 dias, lote_min: 40 pz, multiplo: 20 pz, seguridad: 10 pz },
     ]
 
 # FLE-01 llegó el día -1, antes de su conteo (día 0): ya está contada y no se suma otra vez.
@@ -304,12 +304,12 @@ fn transito_inicial() -> Lista[Llegada]
     efectos: ninguno
 =
     [
-        Llegada { parte: "TOR-08", cantidad: 1000, dia: 1 },
-        Llegada { parte: "ROD-62", cantidad: 200, dia: 2 },
-        Llegada { parte: "CAR-25", cantidad: 40, dia: 3 },
-        Llegada { parte: "ALA-01", cantidad: 50, dia: 4 },
-        Llegada { parte: "LAM-01", cantidad: 2000, dia: 5 },
-        Llegada { parte: "FLE-01", cantidad: 20, dia: -1 },
+        Llegada { parte: "TOR-08", cantidad: 1000 pz, dia: 1 fecha },
+        Llegada { parte: "ROD-62", cantidad: 200 pz, dia: 2 fecha },
+        Llegada { parte: "CAR-25", cantidad: 40 pz, dia: 3 fecha },
+        Llegada { parte: "ALA-01", cantidad: 50 pz, dia: 4 fecha },
+        Llegada { parte: "LAM-01", cantidad: 2000 pz, dia: 5 fecha },
+        Llegada { parte: "FLE-01", cantidad: 20 pz, dia: -1 },
     ]
 
 # Pronóstico por día de la semana (0 = lunes ... 4 = viernes).
@@ -1465,16 +1465,16 @@ fn bom_motor() -> Liste[LineaMotor]
     effekte: keine
 =
     [
-        LineaMotor { motor: "M25", parte: "EST-25", por_motor: 1 },
-        LineaMotor { motor: "M25", parte: "ROT-01", por_motor: 1 },
-        LineaMotor { motor: "M25", parte: "CAR-25", por_motor: 1 },
-        LineaMotor { motor: "M25", parte: "ROD-62", por_motor: 2 },
-        LineaMotor { motor: "M25", parte: "TOR-08", por_motor: 12 },
-        LineaMotor { motor: "M40", parte: "EST-40", por_motor: 1 },
-        LineaMotor { motor: "M40", parte: "ROT-01", por_motor: 1 },
-        LineaMotor { motor: "M40", parte: "CAR-40", por_motor: 1 },
-        LineaMotor { motor: "M40", parte: "ROD-62", por_motor: 2 },
-        LineaMotor { motor: "M40", parte: "TOR-08", por_motor: 16 },
+        LineaMotor { motor: "M25", parte: "EST-25", por_motor: 1 pz/motores },
+        LineaMotor { motor: "M25", parte: "ROT-01", por_motor: 1 pz/motores },
+        LineaMotor { motor: "M25", parte: "CAR-25", por_motor: 1 pz/motores },
+        LineaMotor { motor: "M25", parte: "ROD-62", por_motor: 2 pz/motores },
+        LineaMotor { motor: "M25", parte: "TOR-08", por_motor: 12 pz/motores },
+        LineaMotor { motor: "M40", parte: "EST-40", por_motor: 1 pz/motores },
+        LineaMotor { motor: "M40", parte: "ROT-01", por_motor: 1 pz/motores },
+        LineaMotor { motor: "M40", parte: "CAR-40", por_motor: 1 pz/motores },
+        LineaMotor { motor: "M40", parte: "ROD-62", por_motor: 2 pz/motores },
+        LineaMotor { motor: "M40", parte: "TOR-08", por_motor: 16 pz/motores },
     ]
 
 fn bom_sub() -> Liste[LineaSub]
@@ -1498,16 +1498,16 @@ fn partes_iniciales() -> Liste[Parte]
     effekte: keine
 =
     [
-        Parte { clave: "EST-25", nombre: "Estator 25 kW", nivel: 1, comprada: falsch, a_mano: 30, contado: 0, entrega: 2, lote_min: 20, multiplo: 10, seguridad: 10 },
-        Parte { clave: "EST-40", nombre: "Estator 40 kW", nivel: 1, comprada: falsch, a_mano: 12, contado: 1, entrega: 2, lote_min: 10, multiplo: 5, seguridad: 5 },
-        Parte { clave: "ROT-01", nombre: "Rotor (los dos motores)", nivel: 1, comprada: falsch, a_mano: 40, contado: -2, entrega: 2, lote_min: 30, multiplo: 10, seguridad: 10 },
-        Parte { clave: "CAR-25", nombre: "Carcasa 25 kW", nivel: 1, comprada: wahr, a_mano: 25, contado: -5, entrega: 5, lote_min: 40, multiplo: 20, seguridad: 8 },
-        Parte { clave: "CAR-40", nombre: "Carcasa 40 kW", nivel: 1, comprada: wahr, a_mano: 20, contado: 0, entrega: 5, lote_min: 20, multiplo: 10, seguridad: 4 },
-        Parte { clave: "ROD-62", nombre: "Rodamiento 62", nivel: 1, comprada: wahr, a_mano: 150, contado: 1, entrega: 4, lote_min: 200, multiplo: 100, seguridad: 30 },
-        Parte { clave: "TOR-08", nombre: "Tornillería M8", nivel: 2, comprada: wahr, a_mano: 900, contado: -1, entrega: 3, lote_min: 1000, multiplo: 500, seguridad: 200 },
-        Parte { clave: "LAM-01", nombre: "Lámina de acero eléctrico", nivel: 2, comprada: wahr, a_mano: 3000, contado: -4, entrega: 4, lote_min: 2000, multiplo: 1000, seguridad: 500 },
-        Parte { clave: "ALA-01", nombre: "Bobina de alambre de cobre", nivel: 2, comprada: wahr, a_mano: 60, contado: 1, entrega: 6, lote_min: 50, multiplo: 25, seguridad: 20 },
-        Parte { clave: "FLE-01", nombre: "Flecha de rotor", nivel: 2, comprada: wahr, a_mano: 35, contado: 0, entrega: 5, lote_min: 40, multiplo: 20, seguridad: 10 },
+        Parte { clave: "EST-25", nombre: "Estator 25 kW", nivel: 1, comprada: falsch, a_mano: 30 pz, contado: 0, entrega: 2 tage, lote_min: 20 pz, multiplo: 10 pz, seguridad: 10 pz },
+        Parte { clave: "EST-40", nombre: "Estator 40 kW", nivel: 1, comprada: falsch, a_mano: 12 pz, contado: 1 fecha, entrega: 2 tage, lote_min: 10 pz, multiplo: 5 pz, seguridad: 5 pz },
+        Parte { clave: "ROT-01", nombre: "Rotor (los dos motores)", nivel: 1, comprada: falsch, a_mano: 40 pz, contado: -2, entrega: 2 tage, lote_min: 30 pz, multiplo: 10 pz, seguridad: 10 pz },
+        Parte { clave: "CAR-25", nombre: "Carcasa 25 kW", nivel: 1, comprada: wahr, a_mano: 25 pz, contado: -5, entrega: 5 tage, lote_min: 40 pz, multiplo: 20 pz, seguridad: 8 pz },
+        Parte { clave: "CAR-40", nombre: "Carcasa 40 kW", nivel: 1, comprada: wahr, a_mano: 20 pz, contado: 0, entrega: 5 tage, lote_min: 20 pz, multiplo: 10 pz, seguridad: 4 pz },
+        Parte { clave: "ROD-62", nombre: "Rodamiento 62", nivel: 1, comprada: wahr, a_mano: 150 pz, contado: 1 fecha, entrega: 4 tage, lote_min: 200 pz, multiplo: 100 pz, seguridad: 30 pz },
+        Parte { clave: "TOR-08", nombre: "Tornillería M8", nivel: 2, comprada: wahr, a_mano: 900 pz, contado: -1, entrega: 3 tage, lote_min: 1000 pz, multiplo: 500 pz, seguridad: 200 pz },
+        Parte { clave: "LAM-01", nombre: "Lámina de acero eléctrico", nivel: 2, comprada: wahr, a_mano: 3000 pz, contado: -4, entrega: 4 tage, lote_min: 2000 pz, multiplo: 1000 pz, seguridad: 500 pz },
+        Parte { clave: "ALA-01", nombre: "Bobina de alambre de cobre", nivel: 2, comprada: wahr, a_mano: 60 pz, contado: 1 fecha, entrega: 6 tage, lote_min: 50 pz, multiplo: 25 pz, seguridad: 20 pz },
+        Parte { clave: "FLE-01", nombre: "Flecha de rotor", nivel: 2, comprada: wahr, a_mano: 35 pz, contado: 0, entrega: 5 tage, lote_min: 40 pz, multiplo: 20 pz, seguridad: 10 pz },
     ]
 
 # FLE-01 llegó el día -1, antes de su conteo (día 0): ya está contada y no se suma otra vez.
@@ -1515,12 +1515,12 @@ fn transito_inicial() -> Liste[Llegada]
     effekte: keine
 =
     [
-        Llegada { parte: "TOR-08", cantidad: 1000, dia: 1 },
-        Llegada { parte: "ROD-62", cantidad: 200, dia: 2 },
-        Llegada { parte: "CAR-25", cantidad: 40, dia: 3 },
-        Llegada { parte: "ALA-01", cantidad: 50, dia: 4 },
-        Llegada { parte: "LAM-01", cantidad: 2000, dia: 5 },
-        Llegada { parte: "FLE-01", cantidad: 20, dia: -1 },
+        Llegada { parte: "TOR-08", cantidad: 1000 pz, dia: 1 fecha },
+        Llegada { parte: "ROD-62", cantidad: 200 pz, dia: 2 fecha },
+        Llegada { parte: "CAR-25", cantidad: 40 pz, dia: 3 fecha },
+        Llegada { parte: "ALA-01", cantidad: 50 pz, dia: 4 fecha },
+        Llegada { parte: "LAM-01", cantidad: 2000 pz, dia: 5 fecha },
+        Llegada { parte: "FLE-01", cantidad: 20 pz, dia: -1 },
     ]
 
 # Pronóstico por día de la semana (0 = lunes ... 4 = viernes).
@@ -2974,7 +2974,7 @@ function f_p_liberar_conserva(v_m, v_p, v_f) {
   try { __r = (() => { let v_d = f_actualizar(v_m, ({c: "Liberar", a: [v_p.clave, v_f.dia]})); let v_antes = f_filas_de(v_m, v_p.clave); let v_despues = f_filas_de(v_d, v_p.clave); return (__igual((v_d.liberadas).length, (v_m.liberadas).length) || (__igual((v_despues).map((v_x) => v_x.proyectado), (v_antes).map((v_x) => v_x.proyectado)) && ((v_despues).filter((v_x) => __igual(v_x.dia, v_f.dia)).map((v_x) => __igual(v_x.orden, 0))).every((b) => b))); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { lista_excepciones: f_lista_excepciones, p_explosion: f_p_explosion, texto_excepcion: f_texto_excepcion, p_necesita: f_p_necesita, deshacer: f_deshacer, recuadro: f_recuadro, actualizar: f_actualizar, p_tarde: f_p_tarde, conteo_vigente: f_conteo_vigente, pronostico_m25: f_pronostico_m25, boton: f_boton, pronostico_vencido: f_pronostico_vencido, p_demanda_dia: f_p_demanda_dia, total_expeditar: f_total_expeditar, fila_motor: f_fila_motor, dibujo_recuadro: f_dibujo_recuadro, por_recontar: f_por_recontar, col_x: f_col_x, avisos: f_avisos, p_vencido: f_p_vencido, total_planeadas: f_total_planeadas, dias_plan: f_dias_plan, bom_motor: f_bom_motor, demanda: f_demanda, partes_iniciales: f_partes_iniciales, filas_de: f_filas_de, p_previos: f_p_previos, conteo_vencido: f_conteo_vencido, p_libera_padre: f_p_libera_padre, p_hijo_de_sub: f_p_hijo_de_sub, celda_firme: f_celda_firme, p_recepciones: f_p_recepciones, plan_de: f_plan_de, paso: f_paso, cae_en: f_cae_en, firme_inicial: f_firme_inicial, transito_inicial: f_transito_inicial, recepciones_dia: f_recepciones_dia, bom_sub: f_bom_sub, lote: f_lote, horizonte: f_horizonte, liberado_en: f_liberado_en, nombre_dia: f_nombre_dia, tabla: f_tabla, demanda_dia: f_demanda_dia, componentes: f_componentes, dibujar: f_dibujar, avanzar_dia: f_avanzar_dia, dia_semana_de: f_dia_semana_de, firme_de: f_firme_de, sumar_recuento: f_sumar_recuento, tabla_de: f_tabla_de, p_liberar_ok: f_p_liberar_ok, motores: f_motores, motores_vencidos: f_motores_vencidos, recepciones_texto: f_recepciones_texto, fila_numeros: f_fila_numeros, mundo_inicial: f_mundo_inicial, usa: f_usa, p_es_multiplo: f_p_es_multiplo, p_liberar_conserva: f_p_liberar_conserva, total_recontar: f_total_recontar, foto: f_foto, celda_orden: f_celda_orden, lista_partes: f_lista_partes, recontada: f_recontada, bruto_dia: f_bruto_dia, ficha_parte: f_ficha_parte, cambiar_firme: f_cambiar_firme, p_inicial: f_p_inicial, guardar_recuento: f_guardar_recuento, p_correr: f_p_correr, excepciones: f_excepciones, liberar: f_liberar, demandas_iniciales: f_demandas_iniciales, encabezado: f_encabezado, pronostico_m40: f_pronostico_m40, abrir_recuento: f_abrir_recuento, p_bruto_nivel1: f_p_bruto_nivel1, demanda_de: f_demanda_de, color_linea: f_color_linea, liberacion_en: f_liberacion_en, plan: f_plan, constantes: { CALCULO_M40: C_CALCULO_M40, EXCEPCIONES_Y: C_EXCEPCIONES_Y, ROJO_SUAVE: C_ROJO_SUAVE, TABLA_X: C_TABLA_X, ROJO: C_ROJO, FILA_PASO: C_FILA_PASO, LISTA_X: C_LISTA_X, FONDO: C_FONDO, LISTA_PASO: C_LISTA_PASO, AZUL_SUAVE: C_AZUL_SUAVE, UN_DIA: C_UN_DIA, PASO_FIRME: C_PASO_FIRME, ALTO: C_ALTO, TABLA_Y: C_TABLA_Y, GRIS: C_GRIS, ANCHO: C_ANCHO, CALCULO_M25: C_CALCULO_M25, LINEA: C_LINEA, LISTA_Y: C_LISTA_Y, AMBAR_SUAVE: C_AMBAR_SUAVE, COL_PASO: C_COL_PASO, ACENTO: C_ACENTO, DIAS_PLAN: C_DIAS_PLAN, AMBAR: C_AMBAR, VERDE_SUAVE: C_VERDE_SUAVE, BLANCO: C_BLANCO, TINTA: C_TINTA, PRIMER_DIA: C_PRIMER_DIA, DEMANDA_Y: C_DEMANDA_Y, VERDE: C_VERDE, VIGENCIA_PRONOSTICO: C_VIGENCIA_PRONOSTICO, RECUADRO_X: C_RECUADRO_X, OSCURO: C_OSCURO, COL0: C_COL0, BOTON: C_BOTON, VIGENCIA_CONTEO: C_VIGENCIA_CONTEO, ULTIMO_DIA: C_ULTIMO_DIA }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
+const Xyn = { recontada: f_recontada, total_recontar: f_total_recontar, p_demanda_dia: f_p_demanda_dia, p_vencido: f_p_vencido, cae_en: f_cae_en, paso: f_paso, transito_inicial: f_transito_inicial, componentes: f_componentes, bruto_dia: f_bruto_dia, nombre_dia: f_nombre_dia, lote: f_lote, cambiar_firme: f_cambiar_firme, p_hijo_de_sub: f_p_hijo_de_sub, dia_semana_de: f_dia_semana_de, p_explosion: f_p_explosion, avanzar_dia: f_avanzar_dia, motores: f_motores, demanda_dia: f_demanda_dia, usa: f_usa, ficha_parte: f_ficha_parte, avisos: f_avisos, partes_iniciales: f_partes_iniciales, p_previos: f_p_previos, recepciones_texto: f_recepciones_texto, pronostico_vencido: f_pronostico_vencido, total_expeditar: f_total_expeditar, firme_de: f_firme_de, sumar_recuento: f_sumar_recuento, motores_vencidos: f_motores_vencidos, fila_numeros: f_fila_numeros, texto_excepcion: f_texto_excepcion, fila_motor: f_fila_motor, filas_de: f_filas_de, p_recepciones: f_p_recepciones, boton: f_boton, lista_partes: f_lista_partes, p_tarde: f_p_tarde, pronostico_m25: f_pronostico_m25, lista_excepciones: f_lista_excepciones, guardar_recuento: f_guardar_recuento, plan: f_plan, bom_motor: f_bom_motor, pronostico_m40: f_pronostico_m40, por_recontar: f_por_recontar, celda_firme: f_celda_firme, col_x: f_col_x, firme_inicial: f_firme_inicial, excepciones: f_excepciones, foto: f_foto, p_inicial: f_p_inicial, horizonte: f_horizonte, deshacer: f_deshacer, p_liberar_conserva: f_p_liberar_conserva, plan_de: f_plan_de, total_planeadas: f_total_planeadas, p_correr: f_p_correr, conteo_vencido: f_conteo_vencido, liberado_en: f_liberado_en, demanda_de: f_demanda_de, tabla_de: f_tabla_de, conteo_vigente: f_conteo_vigente, encabezado: f_encabezado, actualizar: f_actualizar, p_necesita: f_p_necesita, tabla: f_tabla, color_linea: f_color_linea, p_bruto_nivel1: f_p_bruto_nivel1, dibujar: f_dibujar, liberacion_en: f_liberacion_en, p_libera_padre: f_p_libera_padre, dibujo_recuadro: f_dibujo_recuadro, p_liberar_ok: f_p_liberar_ok, demandas_iniciales: f_demandas_iniciales, dias_plan: f_dias_plan, p_es_multiplo: f_p_es_multiplo, demanda: f_demanda, abrir_recuento: f_abrir_recuento, recepciones_dia: f_recepciones_dia, bom_sub: f_bom_sub, celda_orden: f_celda_orden, liberar: f_liberar, mundo_inicial: f_mundo_inicial, recuadro: f_recuadro, constantes: { LISTA_PASO: C_LISTA_PASO, AMBAR_SUAVE: C_AMBAR_SUAVE, LINEA: C_LINEA, ROJO: C_ROJO, GRIS: C_GRIS, OSCURO: C_OSCURO, TABLA_X: C_TABLA_X, VERDE: C_VERDE, COL0: C_COL0, RECUADRO_X: C_RECUADRO_X, PASO_FIRME: C_PASO_FIRME, FILA_PASO: C_FILA_PASO, PRIMER_DIA: C_PRIMER_DIA, CALCULO_M25: C_CALCULO_M25, ROJO_SUAVE: C_ROJO_SUAVE, ANCHO: C_ANCHO, DIAS_PLAN: C_DIAS_PLAN, VIGENCIA_CONTEO: C_VIGENCIA_CONTEO, VIGENCIA_PRONOSTICO: C_VIGENCIA_PRONOSTICO, BOTON: C_BOTON, ALTO: C_ALTO, UN_DIA: C_UN_DIA, ACENTO: C_ACENTO, FONDO: C_FONDO, LISTA_Y: C_LISTA_Y, AZUL_SUAVE: C_AZUL_SUAVE, VERDE_SUAVE: C_VERDE_SUAVE, TABLA_Y: C_TABLA_Y, EXCEPCIONES_Y: C_EXCEPCIONES_Y, DEMANDA_Y: C_DEMANDA_Y, LISTA_X: C_LISTA_X, TINTA: C_TINTA, COL_PASO: C_COL_PASO, AMBAR: C_AMBAR, ULTIMO_DIA: C_ULTIMO_DIA, CALCULO_M40: C_CALCULO_M40, BLANCO: C_BLANCO }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
 <script id="fuenteHo" type="text/plain">// Anfitrión genérico para módulos de Xyn con interfaz. No sabe nada de embarques:
 // pinta las figuras que devuelve dibujar, entrega como evento el valor que lleva la Zona donde se hizo clic
 // y guarda el modelo en el navegador para que los cambios sobrevivan a una recarga.
@@ -3489,7 +3489,7 @@ function f_p_liberar_conserva(v_m, v_p, v_f) {
   try { __r = (() => { let v_d = f_actualizar(v_m, ({c: "Liberar", a: [v_p.clave, v_f.dia]})); let v_antes = f_filas_de(v_m, v_p.clave); let v_despues = f_filas_de(v_d, v_p.clave); return (__igual((v_d.liberadas).length, (v_m.liberadas).length) || (__igual((v_despues).map((v_x) => v_x.proyectado), (v_antes).map((v_x) => v_x.proyectado)) && ((v_despues).filter((v_x) => __igual(v_x.dia, v_f.dia)).map((v_x) => __igual(v_x.orden, 0))).every((b) => b))); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { lista_excepciones: f_lista_excepciones, p_explosion: f_p_explosion, texto_excepcion: f_texto_excepcion, p_necesita: f_p_necesita, deshacer: f_deshacer, recuadro: f_recuadro, actualizar: f_actualizar, p_tarde: f_p_tarde, conteo_vigente: f_conteo_vigente, pronostico_m25: f_pronostico_m25, boton: f_boton, pronostico_vencido: f_pronostico_vencido, p_demanda_dia: f_p_demanda_dia, total_expeditar: f_total_expeditar, fila_motor: f_fila_motor, dibujo_recuadro: f_dibujo_recuadro, por_recontar: f_por_recontar, col_x: f_col_x, avisos: f_avisos, p_vencido: f_p_vencido, total_planeadas: f_total_planeadas, dias_plan: f_dias_plan, bom_motor: f_bom_motor, demanda: f_demanda, partes_iniciales: f_partes_iniciales, filas_de: f_filas_de, p_previos: f_p_previos, conteo_vencido: f_conteo_vencido, p_libera_padre: f_p_libera_padre, p_hijo_de_sub: f_p_hijo_de_sub, celda_firme: f_celda_firme, p_recepciones: f_p_recepciones, plan_de: f_plan_de, paso: f_paso, cae_en: f_cae_en, firme_inicial: f_firme_inicial, transito_inicial: f_transito_inicial, recepciones_dia: f_recepciones_dia, bom_sub: f_bom_sub, lote: f_lote, horizonte: f_horizonte, liberado_en: f_liberado_en, nombre_dia: f_nombre_dia, tabla: f_tabla, demanda_dia: f_demanda_dia, componentes: f_componentes, dibujar: f_dibujar, avanzar_dia: f_avanzar_dia, dia_semana_de: f_dia_semana_de, firme_de: f_firme_de, sumar_recuento: f_sumar_recuento, tabla_de: f_tabla_de, p_liberar_ok: f_p_liberar_ok, motores: f_motores, motores_vencidos: f_motores_vencidos, recepciones_texto: f_recepciones_texto, fila_numeros: f_fila_numeros, mundo_inicial: f_mundo_inicial, usa: f_usa, p_es_multiplo: f_p_es_multiplo, p_liberar_conserva: f_p_liberar_conserva, total_recontar: f_total_recontar, foto: f_foto, celda_orden: f_celda_orden, lista_partes: f_lista_partes, recontada: f_recontada, bruto_dia: f_bruto_dia, ficha_parte: f_ficha_parte, cambiar_firme: f_cambiar_firme, p_inicial: f_p_inicial, guardar_recuento: f_guardar_recuento, p_correr: f_p_correr, excepciones: f_excepciones, liberar: f_liberar, demandas_iniciales: f_demandas_iniciales, encabezado: f_encabezado, pronostico_m40: f_pronostico_m40, abrir_recuento: f_abrir_recuento, p_bruto_nivel1: f_p_bruto_nivel1, demanda_de: f_demanda_de, color_linea: f_color_linea, liberacion_en: f_liberacion_en, plan: f_plan, constantes: { CALCULO_M40: C_CALCULO_M40, EXCEPCIONES_Y: C_EXCEPCIONES_Y, ROJO_SUAVE: C_ROJO_SUAVE, TABLA_X: C_TABLA_X, ROJO: C_ROJO, FILA_PASO: C_FILA_PASO, LISTA_X: C_LISTA_X, FONDO: C_FONDO, LISTA_PASO: C_LISTA_PASO, AZUL_SUAVE: C_AZUL_SUAVE, UN_DIA: C_UN_DIA, PASO_FIRME: C_PASO_FIRME, ALTO: C_ALTO, TABLA_Y: C_TABLA_Y, GRIS: C_GRIS, ANCHO: C_ANCHO, CALCULO_M25: C_CALCULO_M25, LINEA: C_LINEA, LISTA_Y: C_LISTA_Y, AMBAR_SUAVE: C_AMBAR_SUAVE, COL_PASO: C_COL_PASO, ACENTO: C_ACENTO, DIAS_PLAN: C_DIAS_PLAN, AMBAR: C_AMBAR, VERDE_SUAVE: C_VERDE_SUAVE, BLANCO: C_BLANCO, TINTA: C_TINTA, PRIMER_DIA: C_PRIMER_DIA, DEMANDA_Y: C_DEMANDA_Y, VERDE: C_VERDE, VIGENCIA_PRONOSTICO: C_VIGENCIA_PRONOSTICO, RECUADRO_X: C_RECUADRO_X, OSCURO: C_OSCURO, COL0: C_COL0, BOTON: C_BOTON, VIGENCIA_CONTEO: C_VIGENCIA_CONTEO, ULTIMO_DIA: C_ULTIMO_DIA }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
+const Xyn = { recontada: f_recontada, total_recontar: f_total_recontar, p_demanda_dia: f_p_demanda_dia, p_vencido: f_p_vencido, cae_en: f_cae_en, paso: f_paso, transito_inicial: f_transito_inicial, componentes: f_componentes, bruto_dia: f_bruto_dia, nombre_dia: f_nombre_dia, lote: f_lote, cambiar_firme: f_cambiar_firme, p_hijo_de_sub: f_p_hijo_de_sub, dia_semana_de: f_dia_semana_de, p_explosion: f_p_explosion, avanzar_dia: f_avanzar_dia, motores: f_motores, demanda_dia: f_demanda_dia, usa: f_usa, ficha_parte: f_ficha_parte, avisos: f_avisos, partes_iniciales: f_partes_iniciales, p_previos: f_p_previos, recepciones_texto: f_recepciones_texto, pronostico_vencido: f_pronostico_vencido, total_expeditar: f_total_expeditar, firme_de: f_firme_de, sumar_recuento: f_sumar_recuento, motores_vencidos: f_motores_vencidos, fila_numeros: f_fila_numeros, texto_excepcion: f_texto_excepcion, fila_motor: f_fila_motor, filas_de: f_filas_de, p_recepciones: f_p_recepciones, boton: f_boton, lista_partes: f_lista_partes, p_tarde: f_p_tarde, pronostico_m25: f_pronostico_m25, lista_excepciones: f_lista_excepciones, guardar_recuento: f_guardar_recuento, plan: f_plan, bom_motor: f_bom_motor, pronostico_m40: f_pronostico_m40, por_recontar: f_por_recontar, celda_firme: f_celda_firme, col_x: f_col_x, firme_inicial: f_firme_inicial, excepciones: f_excepciones, foto: f_foto, p_inicial: f_p_inicial, horizonte: f_horizonte, deshacer: f_deshacer, p_liberar_conserva: f_p_liberar_conserva, plan_de: f_plan_de, total_planeadas: f_total_planeadas, p_correr: f_p_correr, conteo_vencido: f_conteo_vencido, liberado_en: f_liberado_en, demanda_de: f_demanda_de, tabla_de: f_tabla_de, conteo_vigente: f_conteo_vigente, encabezado: f_encabezado, actualizar: f_actualizar, p_necesita: f_p_necesita, tabla: f_tabla, color_linea: f_color_linea, p_bruto_nivel1: f_p_bruto_nivel1, dibujar: f_dibujar, liberacion_en: f_liberacion_en, p_libera_padre: f_p_libera_padre, dibujo_recuadro: f_dibujo_recuadro, p_liberar_ok: f_p_liberar_ok, demandas_iniciales: f_demandas_iniciales, dias_plan: f_dias_plan, p_es_multiplo: f_p_es_multiplo, demanda: f_demanda, abrir_recuento: f_abrir_recuento, recepciones_dia: f_recepciones_dia, bom_sub: f_bom_sub, celda_orden: f_celda_orden, liberar: f_liberar, mundo_inicial: f_mundo_inicial, recuadro: f_recuadro, constantes: { LISTA_PASO: C_LISTA_PASO, AMBAR_SUAVE: C_AMBAR_SUAVE, LINEA: C_LINEA, ROJO: C_ROJO, GRIS: C_GRIS, OSCURO: C_OSCURO, TABLA_X: C_TABLA_X, VERDE: C_VERDE, COL0: C_COL0, RECUADRO_X: C_RECUADRO_X, PASO_FIRME: C_PASO_FIRME, FILA_PASO: C_FILA_PASO, PRIMER_DIA: C_PRIMER_DIA, CALCULO_M25: C_CALCULO_M25, ROJO_SUAVE: C_ROJO_SUAVE, ANCHO: C_ANCHO, DIAS_PLAN: C_DIAS_PLAN, VIGENCIA_CONTEO: C_VIGENCIA_CONTEO, VIGENCIA_PRONOSTICO: C_VIGENCIA_PRONOSTICO, BOTON: C_BOTON, ALTO: C_ALTO, UN_DIA: C_UN_DIA, ACENTO: C_ACENTO, FONDO: C_FONDO, LISTA_Y: C_LISTA_Y, AZUL_SUAVE: C_AZUL_SUAVE, VERDE_SUAVE: C_VERDE_SUAVE, TABLA_Y: C_TABLA_Y, EXCEPCIONES_Y: C_EXCEPCIONES_Y, DEMANDA_Y: C_DEMANDA_Y, LISTA_X: C_LISTA_X, TINTA: C_TINTA, COL_PASO: C_COL_PASO, AMBAR: C_AMBAR, ULTIMO_DIA: C_ULTIMO_DIA, CALCULO_M40: C_CALCULO_M40, BLANCO: C_BLANCO }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
 </script>
 <script>
 {

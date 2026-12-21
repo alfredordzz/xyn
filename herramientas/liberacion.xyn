@@ -192,18 +192,18 @@ fn mundo_inicial() -> Mundo
 =
     productos = [
         Producto { clave: "MT-40", nombre: "Motor de tracción 40 kW", lista: [
-            Uso { parte: "ES-11", por_pieza: 1 },
-            Uso { parte: "RD-07", por_pieza: 2 },
-            Uso { parte: "TR-90", por_pieza: 8 },
+            Uso { parte: "ES-11", por_pieza: 1 pz/ud },
+            Uso { parte: "RD-07", por_pieza: 2 pz/ud },
+            Uso { parte: "TR-90", por_pieza: 8 pz/ud },
         ] },
         Producto { clave: "MT-25", nombre: "Motor de tracción 25 kW", lista: [
-            Uso { parte: "ES-08", por_pieza: 1 },
-            Uso { parte: "RD-07", por_pieza: 2 },
-            Uso { parte: "TR-90", por_pieza: 6 },
+            Uso { parte: "ES-08", por_pieza: 1 pz/ud },
+            Uso { parte: "RD-07", por_pieza: 2 pz/ud },
+            Uso { parte: "TR-90", por_pieza: 6 pz/ud },
         ] },
         Producto { clave: "CB-12", nombre: "Caja de bornes", lista: [
-            Uso { parte: "TR-90", por_pieza: 4 },
-            Uso { parte: "TP-03", por_pieza: 1 },
+            Uso { parte: "TR-90", por_pieza: 4 pz/ud },
+            Uso { parte: "TP-03", por_pieza: 1 pz/ud },
         ] },
     ]
     # folio, producto, cantidad, día, prioridad
@@ -224,18 +224,18 @@ fn mundo_inicial() -> Mundo
     #   RD-07, contado el lunes pasado (-6): vence el viernes (día 5).
     #   ES-08 (jueves pasado, -3), TR-90 (sábado pasado, -1) y TP-03 (este lunes, 1): vigentes toda la semana.
     componentes = [
-        Componente { parte: "ES-11", descripcion: "Estator 40 kW", a_mano: 18, contado: -8 },
-        Componente { parte: "ES-08", descripcion: "Estator 25 kW", a_mano: 20, contado: -3 },
-        Componente { parte: "RD-07", descripcion: "Rodamiento 6207", a_mano: 70, contado: -6 },
-        Componente { parte: "TR-90", descripcion: "Tornillo M8 x 90", a_mano: 400, contado: -1 },
-        Componente { parte: "TP-03", descripcion: "Tapa de bornes", a_mano: 40, contado: 1 },
+        Componente { parte: "ES-11", descripcion: "Estator 40 kW", a_mano: 18 pz, contado: -8 },
+        Componente { parte: "ES-08", descripcion: "Estator 25 kW", a_mano: 20 pz, contado: -3 },
+        Componente { parte: "RD-07", descripcion: "Rodamiento 6207", a_mano: 70 pz, contado: -6 },
+        Componente { parte: "TR-90", descripcion: "Tornillo M8 x 90", a_mano: 400 pz, contado: -1 },
+        Componente { parte: "TP-03", descripcion: "Tapa de bornes", a_mano: 40 pz, contado: 1 fecha },
     ]
     llegadas = [
-        Llegada { parte: "RD-07", cantidad: 40, dia: 2 },
-        Llegada { parte: "ES-08", cantidad: 15, dia: 3 },
-        Llegada { parte: "TR-90", cantidad: 300, dia: 3 },
-        Llegada { parte: "TP-03", cantidad: 30, dia: 4 },
-        Llegada { parte: "ES-11", cantidad: 10, dia: 4 },
+        Llegada { parte: "RD-07", cantidad: 40 pz, dia: 2 fecha },
+        Llegada { parte: "ES-08", cantidad: 15 pz, dia: 3 fecha },
+        Llegada { parte: "TR-90", cantidad: 300 pz, dia: 3 fecha },
+        Llegada { parte: "TP-03", cantidad: 30 pz, dia: 4 fecha },
+        Llegada { parte: "ES-11", cantidad: 10 pz, dia: 4 fecha },
     ]
     Mundo {
         productos: productos,
@@ -1440,7 +1440,7 @@ propiedad "las órdenes retenidas o liberadas no apartan componentes"
     para todo r: Recorrido, folio: Texto, liberada: Bool
         m = correr(mundo_inicial(), r)
         segun ordenes_de(m, folio)
-            [x] -> estado(m con { ordenes: m.ordenes ++ [x con { folio: "FUERA", dia: 1, prioridad: -1000, cantidad: 1000000, retenida: liberada == falso, liberada: liberada }] }, x) == estado(m, x)
+            [x] -> estado(m con { ordenes: m.ordenes ++ [x con { folio: "FUERA", dia: 1, prioridad: -1000, cantidad: 1000000 ud, retenida: liberada == falso, liberada: liberada }] }, x) == estado(m, x)
             otro -> verdadero
 
 propiedad "una llegada posterior al día de la orden no cuenta para ella"
@@ -1712,7 +1712,7 @@ propiedad "recibir una llegada la deja medida y contada ese día: sirve para lib
     para todo r: Recorrido, q: Flotante entre 0 y 500
         m0 = correr(mundo_inicial(), r)
         dia = acotar(m0.hoy + 1, 1, ULTIMO_DIA)
-        prueba = Producto { clave: "ZZ", nombre: "prueba", lista: [Uso { parte: "ZZ-99", por_pieza: 1 }] }
+        prueba = Producto { clave: "ZZ", nombre: "prueba", lista: [Uso { parte: "ZZ-99", por_pieza: 1 pz/ud }] }
         m = m0 con {
             productos: m0.productos ++ [prueba],
             ordenes: m0.ordenes ++ [orden("ZZ-1", "ZZ", q, dia, -1000)],
@@ -1997,7 +1997,7 @@ propiedad "el recuadro de recuento no enseña en ningún texto el conteo anterio
 fn con_cifra(m: Mundo, parte: Texto) -> Mundo
     efectos: ninguno
 =
-    m con { componentes: [si c.parte == parte entonces c con { a_mano: 4321 } sino c para c en m.componentes] }
+    m con { componentes: [si c.parte == parte entonces c con { a_mano: 4321 pz } sino c para c en m.componentes] }
 
 propiedad "una orden de hoy o de antes que su tarjeta da por LISTA se puede liberar, y una que pide recontar no"
     para todo r: Recorrido

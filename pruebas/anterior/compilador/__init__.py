@@ -1,6 +1,6 @@
 """El compilador de Xyn, por etapas.
 
-    lexico        palabras clave (español y alemán), errores y tokens
+    lexico        palabras clave (español, alemán e inglés), errores y tokens
     sintaxis      del texto al árbol
     tipos         tipos, efectos, casos completos y contratos
     unidades      unidades de medida, conversiones, fechas y duraciones

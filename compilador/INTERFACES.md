@@ -6,11 +6,11 @@ Cada etapa es un archivo de `compilador/`. Se cargan en este orden, y cada una i
 
 ## lexico
 
-Etapa 1, léxico: palabras clave en español y alemán, errores y tokens.
+Etapa 1, léxico: palabras clave en español, alemán e inglés, errores y tokens.
 
 - **Recibe:** nada de otras etapas.
-- **Entrega a otras etapas:** `CONTEXTUALES`, `ContratoRoto`, `EMPIEZA_OPERANDO`, `ErrorCompilacion`, `FALTA`, `LOCALES`, `Linea`, `Pos`, `XynError`, `leer_registro`, `tokenizar`
-- **Al paquete:** nada más.
+- **Entrega a otras etapas:** `CABECERA`, `CONTEXTUALES`, `ContratoRoto`, `EMPIEZA_OPERANDO`, `ErrorCompilacion`, `FALTA`, `LOCALES`, `Linea`, `NOMBRE_IDIOMA`, `Pos`, `XynError`, `leer_cabecera`, `leer_registro`, `tokenizar`
+- **Al paquete:** `CANON`, `idioma_de`
 
 ## diagnosticos
 
@@ -80,7 +80,7 @@ Propiedades: casos al azar, recorridos y encogimiento.
 
 Herramientas: el preludio con las figuras y las pruebas escritas aparte.
 
-- **Recibe:** de `lexico`: `ErrorCompilacion`, `tokenizar`; de `sintaxis`: `P`
+- **Recibe:** de `lexico`: `ErrorCompilacion`, `LOCALES`, `leer_cabecera`, `tokenizar`; de `sintaxis`: `P`
 - **Entrega a otras etapas:** `PRELUDIO`
 - **Al paquete:** `leer_pruebas`, `unir_pruebas`
 
@@ -88,6 +88,6 @@ Herramientas: el preludio con las figuras y las pruebas escritas aparte.
 
 El compilador completo: une las etapas; también traduce entre idiomas.
 
-- **Recibe:** de `lexico`: `ErrorCompilacion`, `LOCALES`, `Linea`, `leer_registro`, `tokenizar`; de `unidades`: `u_norm`; de `sintaxis`: `P`; de `tipos`: `Verificador`, `leer_numeros`; de `interprete`: `Interprete`; de `herramientas`: `PRELUDIO`
+- **Recibe:** de `lexico`: `CABECERA`, `CONTEXTUALES`, `ErrorCompilacion`, `LOCALES`, `Linea`, `NOMBRE_IDIOMA`, `leer_registro`, `tokenizar`; de `unidades`: `u_norm`; de `sintaxis`: `P`; de `tipos`: `Verificador`, `leer_numeros`; de `interprete`: `Interprete`; de `herramientas`: `PRELUDIO`
 - **Entrega a otras etapas:** nada.
 - **Al paquete:** `compilar`, `traducir`, `ultimos_avisos`

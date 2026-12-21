@@ -1,10 +1,10 @@
-"""Etapa 1, léxico: palabras clave en español y alemán, errores y tokens."""
+"""Etapa 1, léxico: palabras clave en español, alemán e inglés, errores y tokens."""
 import re, math, random, sys
 from math import floor as _piso
 from decimal import Decimal, getcontext
 
 # su interfaz: lo que entrega a otras etapas y al paquete (ver INTERFACES.md)
-__all__ = ['CONTEXTUALES', 'ContratoRoto', 'EMPIEZA_OPERANDO', 'ErrorCompilacion', 'FALTA', 'LOCALES', 'Linea', 'Pos', 'XynError', 'leer_registro', 'tokenizar']
+__all__ = ['CABECERA', 'CANON', 'CONTEXTUALES', 'ContratoRoto', 'EMPIEZA_OPERANDO', 'ErrorCompilacion', 'FALTA', 'LOCALES', 'Linea', 'NOMBRE_IDIOMA', 'Pos', 'XynError', 'idioma_de', 'leer_cabecera', 'leer_registro', 'tokenizar']
 
 # ---------------------------------------------------------------- palabras clave
 CANON = ['tipo', 'fn', 'efectos', 'requiere', 'asegura', 'segun', 'si', 'sino',
@@ -18,7 +18,8 @@ CANON = ['tipo', 'fn', 'efectos', 'requiere', 'asegura', 'segun', 'si', 'sino',
          'textos_en', 'zonas_en', 'todas', 'alguna', 'entre', 'primeros', 'incluye', 'empieza_con', 'termina_con', 'por', 'menor_de', 'mayor_de', 'entonces', 'es',
          'mayusculas', 'palabras', 'juntar', 'cuando', 'buscar', 'casi_igual',
          'vale', 'dias', 'desde', 'al', 'aunque', 'vencido', 'Vigente', 'Vencido',
-         'medido', 'reportado', 'supuesto', 'como', 'reloj', 'regreso']
+         'medido', 'reportado', 'supuesto', 'como', 'reloj', 'regreso',
+         'unidad', 'fecha', 'falta', 'Falta', 'Hay', 'cuenta', 'recalcula', 'regresa']
 ES = {w: w for w in CANON}
 DE = {'tipo': 'typ', 'fn': 'fn', 'efectos': 'effekte', 'requiere': 'erfordert',
       'asegura': 'sichert', 'segun': 'gemäß', 'si': 'wenn', 'sino': 'sonst',
@@ -41,8 +42,63 @@ DE = {'tipo': 'typ', 'fn': 'fn', 'efectos': 'effekte', 'requiere': 'erfordert',
       'por': 'nach', 'menor_de': 'kleinstes_von', 'mayor_de': 'größtes_von', 'entonces': 'dann', 'es': 'ist',
       'mayusculas': 'großbuchstaben', 'palabras': 'wörter', 'juntar': 'verbinde', 'cuando': 'falls', 'buscar': 'suche', 'casi_igual': 'fast_gleich',
       'vale': 'gilt', 'dias': 'tage', 'desde': 'ab', 'al': 'am', 'aunque': 'obwohl', 'vencido': 'abgelaufen', 'Vigente': 'Gueltig', 'Vencido': 'Abgelaufen',
-      'medido': 'gemessen', 'reportado': 'gemeldet', 'supuesto': 'angenommen', 'como': 'als', 'reloj': 'uhr', 'regreso': 'rückkehr'}
-LOCALES = {'es': ES, 'de': DE}
+      'medido': 'gemessen', 'reportado': 'gemeldet', 'supuesto': 'angenommen', 'como': 'als', 'reloj': 'uhr', 'regreso': 'rückkehr',
+      'unidad': 'einheit', 'fecha': 'datum', 'falta': 'fehlt', 'Falta': 'Fehlt', 'Hay': 'Vorhanden',
+      'cuenta': 'zählt', 'recalcula': 'schätzt_neu', 'regresa': 'geht_zurück'}
+EN = {'tipo': 'type', 'fn': 'fn', 'efectos': 'effects', 'requiere': 'requires', 'asegura': 'ensures',
+      'segun': 'match', 'si': 'if', 'sino': 'else', 'propiedad': 'property', 'para': 'for', 'todo': 'all',
+      'y': 'and', 'o': 'or', 'no': 'not', 'verdadero': 'true', 'falso': 'false', 'ninguno': 'none',
+      'ok': 'ok', 'error': 'error', 'resultado': 'result', 'Decimal': 'Decimal', 'Texto': 'Text', 'Bool': 'Bool',
+      'Nada': 'Nothing', 'Resultado': 'Result', 'mostrar': 'show', 'texto': 'text', 'raiz': 'sqrt', 'abs': 'abs',
+      'escribe': 'writes', 'constante': 'constant', 'con': 'with', 'min': 'min', 'max': 'max', 'acotar': 'clamp',
+      'Flotante': 'Float', 'flotante': 'float', 'decimal': 'decimal', 'anfitrion': 'host', 'en': 'in',
+      'Lista': 'List', 'largo': 'length', 'ultimos': 'last', 'rango': 'range', 'Figura': 'Figure', 'Rect': 'Rect',
+      'Circulo': 'Circle', 'Letrero': 'Sign', 'Linea': 'Line', 'inicio': 'start', 'actualizar': 'update',
+      'dibujar': 'draw', 'modelo': 'model', 'evento': 'event', 'suma': 'sum', 'techo': 'ceil', 'piso': 'floor',
+      'redondear': 'round', 'aplanar': 'flatten', 'Etiqueta': 'Label', 'Caja': 'Box', 'Zona': 'Zone',
+      'textos_en': 'texts_in', 'zonas_en': 'zones_in', 'todas': 'every', 'alguna': 'any', 'entre': 'between',
+      'primeros': 'first', 'incluye': 'contains', 'empieza_con': 'starts_with', 'termina_con': 'ends_with',
+      'por': 'by', 'menor_de': 'smallest_of', 'mayor_de': 'largest_of', 'entonces': 'then', 'es': 'is',
+      'mayusculas': 'uppercase', 'palabras': 'words', 'juntar': 'join', 'cuando': 'when', 'buscar': 'search',
+      'casi_igual': 'almost_equal', 'vale': 'valid', 'dias': 'days', 'desde': 'since', 'al': 'at', 'aunque': 'though',
+      'vencido': 'expired', 'Vigente': 'Current', 'Vencido': 'Expired', 'medido': 'measured', 'reportado': 'reported',
+      'supuesto': 'assumed', 'como': 'as', 'reloj': 'clock', 'regreso': 'rewind',
+      'unidad': 'unit', 'fecha': 'date', 'falta': 'missing', 'Falta': 'Missing', 'Hay': 'Known',
+      'cuenta': 'counts', 'recalcula': 'recalculates', 'regresa': 'rewinds'}
+LOCALES = {'es': ES, 'de': DE, 'en': EN}
+NOMBRE_IDIOMA = {'es': 'español', 'de': 'alemán', 'en': 'inglés'}
+
+# Las líneas de la cabecera («# numeros: flotante») también se escriben en cada idioma: clave -> palabra,
+# y para las que llevan un valor fijo, valor -> palabra. Las pruebas nombran funciones del programa.
+CABECERA = {
+    'es': {'registro': 'registro', 'numeros': 'numeros', 'pruebas': 'pruebas',
+           'produccion': 'produccion', 'exploracion': 'exploracion', 'flotante': 'flotante', 'decimal': 'decimal'},
+    'de': {'registro': 'register', 'numeros': 'zahlen', 'pruebas': 'prüfungen',
+           'produccion': 'produktion', 'exploracion': 'erkundung', 'flotante': 'gleitkomma', 'decimal': 'dezimal'},
+    'en': {'registro': 'register', 'numeros': 'numbers', 'pruebas': 'tests',
+           'produccion': 'production', 'exploracion': 'exploration', 'flotante': 'float', 'decimal': 'decimal'},
+}
+
+
+def idioma_de(ruta):
+    """El idioma de un archivo, por su nombre: planeador_en.xyn está en inglés; sin sufijo, en español."""
+    m = re.search(r'_(\w\w)\.xyn$', ruta)
+    return m.group(1) if m and m.group(1) in LOCALES else 'es'
+
+
+def leer_cabecera(fuente, clave):
+    """Lo que dice una línea de la cabecera, en cualquiera de los idiomas: (texto, idioma en que está), o None.
+    El valor sale como está escrito."""
+    for l in fuente.split('\n')[:30]:
+        for loc, t in CABECERA.items():
+            m = re.match(rf'\s*#\s*{t[clave]}\s*:\s*(.*?)\s*$', l)
+            if m:
+                return m.group(1), loc
+    return None
+
+
+def _valor_cabecera(palabra):
+    return next((c for t in CABECERA.values() for c, w in t.items() if w == palabra), palabra)
 KEYWORDS = {'tipo', 'fn', 'efectos', 'requiere', 'asegura', 'segun', 'si', 'sino',
             'propiedad', 'para', 'todo', 'y', 'o', 'no', 'verdadero', 'falso',
             'ninguno', 'ok', 'error', 'constante', 'con', 'anfitrion', 'en'}
@@ -106,11 +162,8 @@ TOKEN_RE = re.compile(r'''
 
 
 def leer_registro(fuente):
-    m = re.match(r'\s*#\s*(registro|register)\s*:\s*(\w+)', fuente)
-    if not m:
-        return 'exploracion'
-    r = m.group(2)
-    return {'produktion': 'produccion', 'erkundung': 'exploracion'}.get(r, r)
+    r = leer_cabecera(fuente, 'registro')
+    return _valor_cabecera(r[0].split()[0]) if r and r[0] else 'exploracion'
 
 
 OPS_QUE_SIGUEN = {'++', '+', '-', '*', '/', '==', '!=', '<', '>', '<=', '>='}
@@ -149,8 +202,15 @@ def tokenizar(fuente, locale='es'):
                     raise ErrorCompilacion(f'línea {n}: «{v}» no cierra nada abierto' if not abiertos else f'línea {n}: «{v}» cierra el «{abiertos[-1][0]}» de la línea {abiertos[-1][1]}, que necesita «{")]}"["([{".index(abiertos[-1][0])]}»')
                 abiertos.pop()
             if k == 'name':
+                if locale != 'es' and v not in inv and v in ES and v not in CONTEXTUALES:
+                    # sin esto, «todo» en un programa en inglés se leería en silencio como «all»
+                    e = ErrorCompilacion(f'línea {n}: «{v}» es una palabra de Xyn en español, y este programa está en {NOMBRE_IDIOMA[locale]}: '
+                                         f'si es la palabra del lenguaje, escribe «{LOCALES[locale][v]}»; si es un nombre tuyo, usa otro')
+                    e.columnas = [(ind + m.start(), ind + m.end())]
+                    raise e
+                ajena = locale != 'es' and v not in inv
                 v = inv.get(v, v)          # a la forma canónica
-                k = 'kw' if v in KEYWORDS else 'name'
+                k = 'kw' if v in KEYWORDS and not ajena else 'name'   # «y», «o», «si» y «no» son nombres en otro idioma
             toks.append((k, v, Linea(n, ind + m.start(), ind + m.end()), (ind + m.start(), ind + m.end())))
         ultimo = toks[-1] if toks else None
         colgada = ultimo is not None and ultimo[0] == 'op' and (ultimo[1] in OPS_QUE_SIGUEN or ultimo[1] == ',') and ultimo[2] == n

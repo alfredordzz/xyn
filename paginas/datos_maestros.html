@@ -91,11 +91,12 @@ footer{padding:36px 0 48px;color:var(--soft);font-size:14px}
   <div class="tabs" role="tablist">
     <button role="tab" id="tEs" aria-pressed="true">Xyn en español</button>
     <button role="tab" id="tDe" aria-pressed="false">Xyn auf Deutsch</button>
+    <button role="tab" id="tEn" aria-pressed="false">Xyn in English</button>
     <button role="tab" id="tJs" aria-pressed="false">JavaScript generado</button>
     <button role="tab" id="tHo" aria-pressed="false">El anfitrión</button>
   </div>
   <div style="position:relative"><button class="copiar" id="bCopiar">Copiar</button><pre class="codigo" id="codigo"></pre></div>
-  <p class="nota">La versión en alemán la produjo el traductor que trabaja sobre el árbol: solo cambia las palabras clave, y su árbol es idéntico al de la versión en español.</p>
+  <p class="nota">Las versiones en alemán y en inglés las produjo el traductor que trabaja sobre el árbol: solo cambian las palabras del lenguaje, y su árbol es idéntico al de la versión en español. Los nombres y los comentarios se quedan como los escribió el autor.</p>
 </section>
 <footer>Xyn es un lenguaje experimental. Esta página es una demostración con datos inventados; no contiene información de ninguna empresa.</footer>
 </main>
@@ -1436,11 +1437,11 @@ propiedad "al inicio se ven 19 hallazgos, 14 por página: son 2 páginas"
     paginas(mundo_inicial()) == 2
 </script>
 <script id="fuenteDe" type="text/plain"># register: produktion
-# numeros: flotante
+# zahlen: gleitkomma
 # Revisión de datos maestros de materiales y proveedores, escrita en Xyn.
 # Todos los datos son inventados: claves, descripciones, proveedores y precios.
 # Siete reglas sobre dos tablas; los hallazgos se agrupan por dueño y se pueden marcar como revisados.
-# pruebas: materiales_base, proveedores_base, normalizar, hallazgos_de, indice_de
+# prüfungen: materiales_base, proveedores_base, normalizar, hallazgos_de, indice_de
 # Funciones para comparar con otra implementación: hallazgos() e indice(), sin parámetros (usan los datos de la especificación).
 #
 # CAMBIOS con la guía 9.36 (detalle en notas.md):
@@ -1455,7 +1456,7 @@ propiedad "al inicio se ven 19 hallazgos, 14 por página: son 2 páginas"
 # (PZA, KG, M, LT o la que traiga el registro); el precio es pesos por esa unidad, por eso pesos/ud.
 # pct: el índice de calidad, en porcentaje.
 # No hay fechas: ningún dato de esta herramienta dice cuándo pasó algo (ver notas.md).
-unidad pesos, tage, ud, pct
+einheit pesos, tage, ud, pct
 
 # Reglas de negocio con su unidad. La especificación dice que un precio o un tiempo de entrega de 0
 # quiere decir que el dato falta; esas dos marcas viven aquí, cada una medida en lo que mide su campo.
@@ -1497,7 +1498,7 @@ konstante VERDE: Text = "#2e8b57"
 typ Material = {
     clave: Text,
     descripcion: Text,
-    unidad: Text,
+    einheit: Text,
     proveedor: Text,
     parte: Text,
     precio: Gleitkomma pesos/ud gemeldet,
@@ -1513,7 +1514,7 @@ typ Hallazgo = { regla: Gleitkomma, clave: Text, campo: Text, otro: Text, severi
 
 # Un campo de la regla 1: su nombre, si falta y la severidad que da. «falta» se decide con el precio y el
 # tiempo de entrega, que son reportados, así que la afirmación también lo es.
-typ Revision = { campo: Text, falta: Wahrheit gemeldet, severidad: Text }
+typ Revision = { campo: Text, fehlt: Wahrheit gemeldet, severidad: Text }
 
 typ Conteo = { alta: Gleitkomma, media: Gleitkomma, baja: Gleitkomma }
 
@@ -1564,13 +1565,13 @@ fn proveedores_base() -> Liste[Proveedor]
         Proveedor { codigo: "PRV-08", nombre: "Empaques  Linares", estado: "Activo" },
     ]
 
-fn mat(clave: Text, descripcion: Text, unidad: Text, proveedor: Text, parte: Text, precio: Gleitkomma pesos/ud gemeldet, entrega: Gleitkomma tage gemeldet, dueno: Text, estado: Text) -> Material
+fn mat(clave: Text, descripcion: Text, einheit: Text, proveedor: Text, parte: Text, precio: Gleitkomma pesos/ud gemeldet, entrega: Gleitkomma tage gemeldet, dueno: Text, estado: Text) -> Material
     effekte: keine
 =
     Material {
         clave: clave,
         descripcion: descripcion,
-        unidad: unidad,
+        einheit: einheit,
         proveedor: proveedor,
         parte: parte,
         precio: precio,
@@ -1658,19 +1659,19 @@ fn revisiones(mt: Material) -> Liste[Revision]
     effekte: keine
 =
     [
-        Revision { campo: "descripción", falta: mt.descripcion == "", severidad: "Media" },
-        Revision { campo: "unidad", falta: mt.unidad == "", severidad: "Media" },
-        Revision { campo: "proveedor", falta: mt.proveedor == "", severidad: "Alta" },
-        Revision { campo: "parte del proveedor", falta: mt.parte == "", severidad: "Media" },
-        Revision { campo: "dueño", falta: mt.dueno == "", severidad: "Media" },
-        Revision { campo: "precio", falta: mt.precio == PRECIO_FALTA, severidad: "Alta" },
-        Revision { campo: "tiempo de entrega", falta: mt.entrega == ENTREGA_FALTA, severidad: "Media" },
+        Revision { campo: "descripción", fehlt: mt.descripcion == "", severidad: "Media" },
+        Revision { campo: "unidad", fehlt: mt.einheit == "", severidad: "Media" },
+        Revision { campo: "proveedor", fehlt: mt.proveedor == "", severidad: "Alta" },
+        Revision { campo: "parte del proveedor", fehlt: mt.parte == "", severidad: "Media" },
+        Revision { campo: "dueño", fehlt: mt.dueno == "", severidad: "Media" },
+        Revision { campo: "precio", fehlt: mt.precio == PRECIO_FALTA, severidad: "Alta" },
+        Revision { campo: "tiempo de entrega", fehlt: mt.entrega == ENTREGA_FALTA, severidad: "Media" },
     ]
 
 fn regla1(ms: Liste[Material]) -> Liste[Hallazgo]
     effekte: keine
 =
-    abflachen([[hallazgo(1, mt.clave, r.campo, "", r.severidad, dueno_de(mt)) für r in revisiones(mt) wenn r.falta]
+    abflachen([[hallazgo(1, mt.clave, r.campo, "", r.severidad, dueno_de(mt)) für r in revisiones(mt) wenn r.fehlt]
              für mt in ms])
 
 fn existe(ps: Liste[Proveedor], codigo: Text) -> Wahrheit
@@ -1722,7 +1723,7 @@ fn regla5(ms: Liste[Material]) -> Liste[Hallazgo]
 =
     [hallazgo(5, mt.clave, "unidad", "", "Baja", dueno_de(mt))
      für mt in ms
-     wenn mt.unidad != "" und nicht unidad_valida(mt.unidad)]
+     wenn mt.einheit != "" und nicht unidad_valida(mt.einheit)]
 
 fn bloqueado(ps: Liste[Proveedor], codigo: Text) -> Wahrheit
     effekte: keine
@@ -1979,7 +1980,7 @@ fn citado(t: Text) -> Text
 fn texto_precio(mt: Material) -> Text
     effekte: keine
 =
-    u = wenn mt.unidad == "" dann "ud" sonst mt.unidad
+    u = wenn mt.einheit == "" dann "ud" sonst mt.einheit
     wenn mt.precio == PRECIO_FALTA dann "0 (falta)" sonst text(mt.precio) ++ " pesos/" ++ u
 
 fn texto_entrega(mt: Material) -> Text
@@ -1993,7 +1994,7 @@ fn ficha_material(mt: Material) -> Liste[Text]
     [
         "Material " ++ mt.clave,
         "Descripción: " ++ citado(mt.descripcion),
-        "Unidad: " ++ citado(mt.unidad),
+        "Unidad: " ++ citado(mt.einheit),
         "Proveedor: " ++ citado(mt.proveedor),
         "Parte del proveedor: " ++ citado(mt.parte),
         "Precio: " ++ texto_precio(mt),
@@ -2218,7 +2219,7 @@ fn r_vacios(mt: Material) -> Liste[Hallazgo]
 =
     d = r_dueno(mt)
     r_si(mt.descripcion == "", r_h(1, mt.clave, "descripción", "", "Media", d)) ++
-    r_si(mt.unidad == "", r_h(1, mt.clave, "unidad", "", "Media", d)) ++
+    r_si(mt.einheit == "", r_h(1, mt.clave, "unidad", "", "Media", d)) ++
     r_si(mt.proveedor == "", r_h(1, mt.clave, "proveedor", "", "Alta", d)) ++
     r_si(mt.parte == "", r_h(1, mt.clave, "parte del proveedor", "", "Media", d)) ++
     r_si(mt.dueno == "", r_h(1, mt.clave, "dueño", "", "Media", d)) ++
@@ -2274,7 +2275,7 @@ fn r_otras(mt: Material, ps: Liste[Proveedor]) -> Liste[Hallazgo]
     codigos = r_codigos(ps)
     bloqueados = [p.codigo für p in ps wenn p.estado == "Bloqueado"]
     r_si(mt.proveedor != "" und nicht r_esta(mt.proveedor, codigos), r_h(2, mt.clave, "proveedor", "", "Alta", d)) ++
-    r_si(nicht (mt.unidad == "" oder mt.unidad == "PZA" oder mt.unidad == "KG" oder mt.unidad == "M" oder mt.unidad == "LT"),
+    r_si(nicht (mt.einheit == "" oder mt.einheit == "PZA" oder mt.einheit == "KG" oder mt.einheit == "M" oder mt.einheit == "LT"),
          r_h(5, mt.clave, "unidad", "", "Baja", d)) ++
     r_si(mt.estado == "Activo" und r_esta(mt.proveedor, bloqueados), r_h(6, mt.clave, "proveedor", "", "Media", d))
 
@@ -2737,7 +2738,7 @@ eigenschaft "regla 1: los campos Media de un material salen en el orden de la es
         mt = mat("MAT-9000", (wenn a dann "" sonst "Tuerca"), (wenn b dann "" sonst "PZA"), "PRV-01",
                  (wenn c dann "" sonst "AN-1"), 5, (wenn e dann 0 sonst 7), (wenn d dann "" sonst "Compras"), "Activo")
         nombres = ["descripción", "unidad", "parte del proveedor", "dueño", "tiempo de entrega"]
-        [h.campo für h in hallazgos_de([mt], proveedores_base()) wenn h.regla == 1] == [x für x, falta in nombres, [a, b, c, d, e] wenn falta]
+        [h.campo für h in hallazgos_de([mt], proveedores_base()) wenn h.regla == 1] == [x für x, fehlt in nombres, [a, b, c, d, e] wenn fehlt]
 
 # ================================================================ unidades y origen (guía 9.36)
 
@@ -2759,7 +2760,7 @@ eigenschaft "a mano: la ficha escribe el precio en pesos por la unidad del mater
 eigenschaft "el precio de cualquier material sale con su unidad, y un 0 sale como dato que falta"
     für alle mt: Material
         ts = ficha_material(mt)
-        unidad_txt = wenn mt.unidad == "" dann "ud" sonst mt.unidad
+        unidad_txt = wenn mt.einheit == "" dann "ud" sonst mt.einheit
         esperado = wenn mt.precio == 0 dann "Precio: 0 (falta)" sonst "Precio: " ++ text(mt.precio) ++ " pesos/" ++ unidad_txt
         falta_r1 = irgendeine([h.campo == "precio" für h in hallazgos_de([mt], [])])
         irgendeine([t == esperado für t in ts]) und falta_r1 == (mt.precio == 0)
@@ -2768,6 +2769,1341 @@ eigenschaft "la lista del inicio dibuja 14 renglones, cada uno con su caja de se
     länge([col für Kasten(_, _, w, _, _, col) in lista(mundo_inicial()) wenn w == 64]) == 14
 
 eigenschaft "al inicio se ven 19 hallazgos, 14 por página: son 2 páginas"
+    paginas(mundo_inicial()) == 2
+</script>
+<script id="fuenteEn" type="text/plain"># register: production
+# numbers: float
+# Revisión de datos maestros de materiales y proveedores, escrita en Xyn.
+# Todos los datos son inventados: claves, descripciones, proveedores y precios.
+# Siete reglas sobre dos tablas; los hallazgos se agrupan por dueño y se pueden marcar como revisados.
+# tests: materiales_base, proveedores_base, normalizar, hallazgos_de, indice_de
+# Funciones para comparar con otra implementación: hallazgos() e indice(), sin parámetros (usan los datos de la especificación).
+#
+# CAMBIOS con la guía 9.36 (detalle en notas.md):
+# - Unidades: precio en pesos/ud, entrega en dias, índice en pct; constantes PRECIO_FALTA y ENTREGA_FALTA.
+# - Origen: precio y entrega son reportados (los da el proveedor); de ahí salen Revision.falta,
+#   Mundo.pagina y el índice, marcados reportado.
+# - Sin vigencia, sin fechas, sin reloj ni cuenta/regresa: la herramienta no guarda cuándo se dio un dato.
+# - Error real arreglado: la ficha decía «38.5 pesos» en vez de pesos por la unidad del material.
+
+# ---- unidades (guía 9.36, «Unidades de medida»)
+# pesos: dinero. dias: duración (el tiempo de entrega). ud: la unidad de medida propia de cada material
+# (PZA, KG, M, LT o la que traiga el registro); el precio es pesos por esa unidad, por eso pesos/ud.
+# pct: el índice de calidad, en porcentaje.
+# No hay fechas: ningún dato de esta herramienta dice cuándo pasó algo (ver notas.md).
+unit pesos, days, ud, pct
+
+# Reglas de negocio con su unidad. La especificación dice que un precio o un tiempo de entrega de 0
+# quiere decir que el dato falta; esas dos marcas viven aquí, cada una medida en lo que mide su campo.
+constant PRECIO_FALTA: Float pesos/ud = 0
+constant ENTREGA_FALTA: Float days = 0
+constant CIEN_PCT: Float pct = 100
+
+constant ANCHO: Float = 1240
+constant ALTO: Float = 800
+constant POR_PAGINA: Float = 14
+
+constant PANEL_Y: Float = 130
+constant FILTROS_X: Float = 20
+constant FILTROS_ANCHO: Float = 260
+constant LISTA_X: Float = 296
+constant LISTA_ANCHO: Float = 580
+constant RENGLON_Y: Float = 196
+constant RENGLON_ALTO: Float = 30
+constant DETALLE_X: Float = 892
+constant DETALLE_ANCHO: Float = 328
+
+constant FONDO: Text = "#eef0f2"
+constant TINTA: Text = "#1d232b"
+constant GRIS: Text = "#66707c"
+constant GRIS_CLARO: Text = "#b8c0c9"
+constant BLANCO: Text = "#ffffff"
+constant OSCURO: Text = "#1f2a36"
+constant ACENTO: Text = "#e0a526"
+constant BOTON: Text = "#e4e8ec"
+constant ELEGIDO: Text = "#fdf3dc"
+constant ROJO_SUAVE: Text = "#f9e1de"
+constant COLOR_ALTA: Text = "#c0392b"
+constant COLOR_MEDIA: Text = "#d68910"
+constant COLOR_BAJA: Text = "#2f6fb3"
+constant VERDE: Text = "#2e8b57"
+
+# precio y entrega los da el proveedor (o quien da de alta el material copiándolos de su cotización):
+# nadie en planta los midió, por eso son «reportado» (guía 9.36, «De dónde viene un número»).
+type Material = {
+    clave: Text,
+    descripcion: Text,
+    unit: Text,
+    proveedor: Text,
+    parte: Text,
+    precio: Float pesos/ud reported,
+    entrega: Float days reported,
+    dueno: Text,
+    estado: Text,
+}
+
+type Proveedor = { codigo: Text, nombre: Text, estado: Text }
+
+# Lo que se entrega para comparar: regla, clave (material o proveedor), campo, otro, severidad y dueño.
+type Hallazgo = { regla: Float, clave: Text, campo: Text, otro: Text, severidad: Text, dueno: Text }
+
+# Un campo de la regla 1: su nombre, si falta y la severidad que da. «falta» se decide con el precio y el
+# tiempo de entrega, que son reportados, así que la afirmación también lo es.
+type Revision = { campo: Text, missing: Bool reported, severidad: Text }
+
+type Conteo = { alta: Float, media: Float, baja: Float }
+
+type Evento =
+    | FiltrarDueno(Text)
+    | FiltrarSeveridad(Text)
+    | Elegir(Hallazgo)
+    | CambiarRevisado
+    | CambiarVerRevisados
+    | PaginaAnterior
+    | PaginaSiguiente
+    | CerrarAviso
+
+type Mundo = {
+    materiales: List[Material],
+    proveedores: List[Proveedor],
+    filtro_dueno: Text,
+    filtro_sev: Text,
+    elegido: List[Hallazgo],
+    revisados: List[Hallazgo],
+    ver_revisados: Bool,
+    # Reportado: el número de páginas sale de cuántos hallazgos hay, y la regla 1 los cuenta con el precio
+    # y el tiempo de entrega reportados; acotar la página a ese número le pasa el origen (ver notas.md).
+    pagina: Float reported,
+    aviso: List[Text],
+}
+
+host
+    model: Mundo
+    event: Evento
+    start: mundo_inicial
+    update: update
+    draw: draw
+
+# ---- datos de la especificación, todos inventados
+
+fn proveedores_base() -> List[Proveedor]
+    effects: none
+=
+    [
+        Proveedor { codigo: "PRV-01", nombre: "Aceros del Norte", estado: "Activo" },
+        Proveedor { codigo: "PRV-02", nombre: "Tornillería Industrial Garza", estado: "Activo" },
+        Proveedor { codigo: "PRV-03", nombre: "Hules y Sellos del Bajío", estado: "Activo" },
+        Proveedor { codigo: "PRV-04", nombre: "Filtros Cumbres", estado: "Bloqueado" },
+        Proveedor { codigo: "PRV-05", nombre: "aceros del norte", estado: "Activo" },
+        Proveedor { codigo: "PRV-06", nombre: "Rodamientos Sierra Madre", estado: "Activo" },
+        Proveedor { codigo: "PRV-07", nombre: "Pinturas Anáhuac", estado: "Activo" },
+        Proveedor { codigo: "PRV-08", nombre: "Empaques  Linares", estado: "Activo" },
+    ]
+
+fn mat(clave: Text, descripcion: Text, unit: Text, proveedor: Text, parte: Text, precio: Float pesos/ud reported, entrega: Float days reported, dueno: Text, estado: Text) -> Material
+    effects: none
+=
+    Material {
+        clave: clave,
+        descripcion: descripcion,
+        unit: unit,
+        proveedor: proveedor,
+        parte: parte,
+        precio: precio,
+        entrega: entrega,
+        dueno: dueno,
+        estado: estado,
+    }
+
+fn materiales_base() -> List[Material]
+    effects: none
+=
+    [
+        mat("MAT-1001", "Placa de acero A36 1/2 pulg", "KG", "PRV-01", "AN-4410", 38.5 pesos/ud, 21 days, "Compras", "Activo"),
+        mat("MAT-1002", "Tornillo hexagonal M12 x 40", "PZA", "PRV-02", "TG-1240", 4.2 pesos/ud, 7 days, "Almacén", "Activo"),
+        mat("MAT-1003", "Tornillo hexagonal M12 x 40", "PZA", "PRV-02", "TG-1240", 4.2 pesos/ud, 7 days, "Almacén", "Activo"),
+        mat("MAT-1004", "Sello de flecha 45 mm", "PZA", "PRV-03", "HS-045", 61.0 pesos/ud, 14 days, "Planeación", "Activo"),
+        mat("MAT-1005", "Filtro de aceite FX-10", "PZA", "PRV-04", "FC-10", 185.0 pesos/ud, 10 days, "Planeación", "Activo"),
+        mat("MAT-1006", "Rodamiento 6205 2RS", "PZA", "PRV-06", "RS-6205", 92.0 pesos/ud, 0, "Planeación", "Activo"),
+        mat("MAT-1007", "Pintura epóxica gris", "LT", "PRV-07", "PA-220", 0, 12 days, "Calidad", "Activo"),
+        mat("MAT-1008", "Rodamiento 6205 2RS", "PZA", "PRV-06", "RS-6205B", 95.0 pesos/ud, 9 days, "Compras", "Activo"),
+        mat("MAT-1009", "Empaque de cartón 40 x 30", "PZA", "PRV-08", "EL-4030", 12.5 pesos/ud, 5 days, "Almacén", "Activo"),
+        mat("MAT-1010", "placa de acero a36 1/2 pulg", "KG", "PRV-05", "AN-4410", 39.0 pesos/ud, 21 days, "Compras", "Activo"),
+        mat("MAT-1011", "", "PZA", "PRV-02", "TG-0816", 1.1 pesos/ud, 7 days, "Almacén", "Activo"),
+        mat("MAT-1012", "Arandela plana 1/2 pulg", "pza", "PRV-02", "TG-0050", 0.6 pesos/ud, 7 days, "Almacén", "Activo"),
+        mat("MAT-1013", "Cinta de empaque transparente", "ROLLO", "PRV-08", "EL-0101", 28.0 pesos/ud, 5 days, "Almacén", "Activo"),
+        mat("MAT-1014", "Solera de acero 2 x 1/4 pulg", "M", "PRV-09", "SN-2025", 55.0 pesos/ud, 15 days, "Compras", "Activo"),
+        mat("MAT-1015", "Grasa de litio EP2", "KG", "", "", 74.0 pesos/ud, 0, "Calidad", "Activo"),
+        mat("MAT-1016", "Sello de flecha 45  mm", "PZA", "PRV-03", "HS-045B", 63.0 pesos/ud, 14 days, "Planeación", "Activo"),
+        mat("MAT-1017", "Filtro de aire FA-30", "PZA", "PRV-04", "FC-30", 240.0 pesos/ud, 10 days, "Planeación", "Bloqueado"),
+        mat("MAT-1018", "Tuerca hexagonal M12", "PZA", "PRV-02", "TG-1200", 1.8 pesos/ud, 7 days, "Almacén", "Activo"),
+        mat("MAT-1019", "Pintura epóxica gris ", "LT", "PRV-07", "PA-220", 410.0 pesos/ud, 12 days, "Calidad", "Activo"),
+        mat("MAT-1020", "Barra redonda 1045 de 2 pulg", "M", "PRV-01", "AN-1045", 0, 0, "Compras", "Activo"),
+        mat("MAT-1021", "Banda de transmisión BD-22", "PZA", "PRV-06", "RS-0022", 310.0 pesos/ud, 20 days, "Planeación", "Activo"),
+        mat("MAT-1022", "Etiqueta de identificación", "PZA", "PRV-08", "EL-0900", 0.9 pesos/ud, 5 days, "", "Activo"),
+        mat("MAT-1023", "Thinner estándar", "LT", "PRV-07", "PA-001", 35.0 pesos/ud, 12 days, "Calidad", "Activo"),
+        mat("MAT-1024", "Tornillo allen M8 x 20", "PZA", "PRV-02", "TG-0820", 2.4 pesos/ud, 7 days, "Almacén", "Activo"),
+    ]
+
+fn mundo_inicial() -> Mundo
+    effects: none
+=
+    Mundo {
+        materiales: materiales_base(),
+        proveedores: proveedores_base(),
+        filtro_dueno: "Todos",
+        filtro_sev: "Todas",
+        elegido: [],
+        revisados: [],
+        ver_revisados: true,
+        pagina: 1,
+        aviso: [],
+    }
+
+fn duenos() -> List[Text]
+    effects: none
+=
+    ["Compras", "Planeación", "Almacén", "Calidad", "Sin dueño"]
+
+fn severidades() -> List[Text]
+    effects: none
+=
+    ["Alta", "Media", "Baja"]
+
+# ---- normalizar textos
+# Como dice la especificación: mayúsculas (con acento si lo tienen), sin espacios en las orillas y un solo
+# espacio donde había varios. Funciona con cualquier texto (guía 9.18: mayusculas, palabras y juntar).
+fn normalizar(t: Text) -> Text
+    effects: none
+=
+    join(words(uppercase(t)), " ")
+
+# ---- las siete reglas
+
+fn dueno_de(mt: Material) -> Text
+    effects: none
+=
+    if mt.dueno == "" then "Sin dueño" else mt.dueno
+
+fn hallazgo(regla: Float, clave: Text, campo: Text, otro: Text, severidad: Text, dueno: Text) -> Hallazgo
+    effects: none
+=
+    Hallazgo { regla: regla, clave: clave, campo: campo, otro: otro, severidad: severidad, dueno: dueno }
+
+fn revisiones(mt: Material) -> List[Revision]
+    effects: none
+=
+    [
+        Revision { campo: "descripción", missing: mt.descripcion == "", severidad: "Media" },
+        Revision { campo: "unidad", missing: mt.unit == "", severidad: "Media" },
+        Revision { campo: "proveedor", missing: mt.proveedor == "", severidad: "Alta" },
+        Revision { campo: "parte del proveedor", missing: mt.parte == "", severidad: "Media" },
+        Revision { campo: "dueño", missing: mt.dueno == "", severidad: "Media" },
+        Revision { campo: "precio", missing: mt.precio == PRECIO_FALTA, severidad: "Alta" },
+        Revision { campo: "tiempo de entrega", missing: mt.entrega == ENTREGA_FALTA, severidad: "Media" },
+    ]
+
+fn regla1(ms: List[Material]) -> List[Hallazgo]
+    effects: none
+=
+    flatten([[hallazgo(1, mt.clave, r.campo, "", r.severidad, dueno_de(mt)) for r in revisiones(mt) if r.missing]
+             for mt in ms])
+
+fn existe(ps: List[Proveedor], codigo: Text) -> Bool
+    effects: none
+=
+    any([p.codigo == codigo for p in ps])
+
+fn regla2(ms: List[Material], ps: List[Proveedor]) -> List[Hallazgo]
+    effects: none
+=
+    [hallazgo(2, mt.clave, "proveedor", "", "Alta", dueno_de(mt))
+     for mt in ms
+     if mt.proveedor != "" and not existe(ps, mt.proveedor)]
+
+fn duplicado_seguro(a: Material, b: Material) -> Bool
+    effects: none
+=
+    a.proveedor != "" and a.parte != "" and a.proveedor == b.proveedor and a.parte == b.parte
+
+fn regla3(ms: List[Material]) -> List[Hallazgo]
+    effects: none
+=
+    [hallazgo(3, a.clave, "", b.clave, "Alta", dueno_de(a))
+     for a in ms
+     for b in ms
+     if a.clave < b.clave and duplicado_seguro(a, b)]
+
+fn posible_duplicado(a: Material, b: Material) -> Bool
+    effects: none
+=
+    na = normalizar(a.descripcion)
+    na != "" and na == normalizar(b.descripcion) and not duplicado_seguro(a, b)
+
+fn regla4(ms: List[Material]) -> List[Hallazgo]
+    effects: none
+=
+    [hallazgo(4, a.clave, "", b.clave, "Media", dueno_de(a))
+     for a in ms
+     for b in ms
+     if a.clave < b.clave and posible_duplicado(a, b)]
+
+fn unidad_valida(u: Text) -> Bool
+    effects: none
+=
+    u is "PZA" | "KG" | "M" | "LT"
+
+fn regla5(ms: List[Material]) -> List[Hallazgo]
+    effects: none
+=
+    [hallazgo(5, mt.clave, "unidad", "", "Baja", dueno_de(mt))
+     for mt in ms
+     if mt.unit != "" and not unidad_valida(mt.unit)]
+
+fn bloqueado(ps: List[Proveedor], codigo: Text) -> Bool
+    effects: none
+=
+    any([p.codigo == codigo and p.estado == "Bloqueado" for p in ps])
+
+fn regla6(ms: List[Material], ps: List[Proveedor]) -> List[Hallazgo]
+    effects: none
+=
+    [hallazgo(6, mt.clave, "proveedor", "", "Media", dueno_de(mt))
+     for mt in ms
+     if mt.estado == "Activo" and bloqueado(ps, mt.proveedor)]
+
+fn regla7(ps: List[Proveedor]) -> List[Hallazgo]
+    effects: none
+=
+    [hallazgo(7, a.codigo, "", b.codigo, "Media", "Compras")
+     for a in ps
+     for b in ps
+     if a.codigo < b.codigo and normalizar(a.nombre) == normalizar(b.nombre)]
+
+fn rango_severidad(s: Text) -> Float
+    effects: none
+=
+    match s
+        "Alta" -> 0
+        "Media" -> 1
+        "Baja" -> 2
+        _ -> 3
+
+# Orden de los campos de la regla 1, como en la especificación.
+fn rango_campo(c: Text) -> Float
+    effects: none
+=
+    match c
+        "descripción" -> 0
+        "unidad" -> 1
+        "proveedor" -> 2
+        "parte del proveedor" -> 3
+        "dueño" -> 4
+        "precio" -> 5
+        "tiempo de entrega" -> 6
+        _ -> 7
+
+fn hallazgos_de(ms: List[Material], ps: List[Proveedor]) -> List[Hallazgo]
+    effects: none
+=
+    todos = regla1(ms) ++ regla2(ms, ps) ++ regla3(ms) ++ regla4(ms) ++ regla5(ms) ++ regla6(ms, ps) ++ regla7(ps)
+    [h for h in todos by rango_severidad(h.severidad), h.clave, h.regla, rango_campo(h.campo), h.otro]
+
+# Para comparar con la otra implementación: la lista completa, ya ordenada, con los datos de la especificación.
+fn hallazgos() -> List[Hallazgo]
+    effects: none
+=
+    hallazgos_de(materiales_base(), proveedores_base())
+
+# ---- índice de calidad
+
+# Un material tiene hallazgo si alguno de las reglas 1 a 6 lo nombra; los de pareja cuentan para los dos.
+fn con_hallazgo(hs: List[Hallazgo], clave: Text) -> Bool
+    effects: none
+=
+    any([h.regla != 7 and (h.clave == clave or ((h.regla == 3 or h.regla == 4) and h.otro == clave)) for h in hs])
+
+# Sin materiales el índice es 0 (la especificación no dice; ver notas.md).
+# En porcentaje (pct) y reportado: es el número con el que el equipo decide cuánto falta limpiar, y la
+# regla 1 lo calcula con el precio y el tiempo de entrega que dio el proveedor.
+fn indice_de(ms: List[Material], ps: List[Proveedor]) -> Float pct reported
+    effects: none
+    ensures: result >= 0 and result <= 100
+=
+    hs = hallazgos_de(ms, ps)
+    limpios = length([mt for mt in ms if not con_hallazgo(hs, mt.clave)])
+    if length(ms) == 0 then 0 else limpios / length(ms) * CIEN_PCT
+
+fn indice() -> Float pct reported
+    effects: none
+=
+    indice_de(materiales_base(), proveedores_base())
+
+# ---- lo que se ve, según los filtros
+
+fn hallazgos_m(m: Mundo) -> List[Hallazgo]
+    effects: none
+=
+    hallazgos_de(m.materiales, m.proveedores)
+
+fn revisado(m: Mundo, h: Hallazgo) -> Bool
+    effects: none
+=
+    any([x == h for x in m.revisados])
+
+fn pasa(m: Mundo, h: Hallazgo) -> Bool
+    effects: none
+=
+    por_dueno = m.filtro_dueno == "Todos" or h.dueno == m.filtro_dueno
+    por_sev = m.filtro_sev == "Todas" or h.severidad == m.filtro_sev
+    por_dueno and por_sev and (m.ver_revisados or not revisado(m, h))
+
+fn visibles(m: Mundo) -> List[Hallazgo]
+    effects: none
+=
+    [h for h in hallazgos_m(m) if pasa(m, h)]
+
+fn paginas(m: Mundo) -> Float
+    effects: none
+    ensures: result >= 1
+=
+    max(1, ceil(length(visibles(m)) / POR_PAGINA))
+
+fn renglones(m: Mundo) -> List[Hallazgo]
+    effects: none
+=
+    [h for h, k in visibles(m) if k >= (m.pagina - 1) * POR_PAGINA and k < m.pagina * POR_PAGINA]
+
+fn pendientes(m: Mundo) -> List[Hallazgo]
+    effects: none
+=
+    [h for h in hallazgos_m(m) if not revisado(m, h)]
+
+fn contar(hs: List[Hallazgo]) -> Conteo
+    effects: none
+=
+    Conteo {
+        alta: length([h for h in hs if h.severidad == "Alta"]),
+        media: length([h for h in hs if h.severidad == "Media"]),
+        baja: length([h for h in hs if h.severidad == "Baja"]),
+    }
+
+# ---- eventos
+
+fn avisar(m: Mundo, t: Text) -> Mundo
+    effects: none
+=
+    m with { aviso: [t] }
+
+# Después de un cambio la página queda entre 1 y el número de páginas.
+fn ajustar(m: Mundo) -> Mundo
+    effects: none
+=
+    m with { pagina: clamp(m.pagina, 1, paginas(m)) }
+
+fn filtrar_dueno(m: Mundo, d: Text) -> Mundo
+    effects: none
+=
+    if d != "Todos" and not any([d == x for x in duenos()])
+        avisar(m, "No hay un filtro de dueño «" ++ d ++ "»")
+    else if d == m.filtro_dueno
+        avisar(m, "El filtro de dueño ya es " ++ d ++ ": no cambia nada")
+    else
+        ajustar(m with { filtro_dueno: d, pagina: 1, aviso: [] })
+
+fn filtrar_sev(m: Mundo, s: Text) -> Mundo
+    effects: none
+=
+    if s != "Todas" and not any([s == x for x in severidades()])
+        avisar(m, "No hay un filtro de severidad «" ++ s ++ "»")
+    else if s == m.filtro_sev
+        avisar(m, "El filtro de severidad ya es " ++ s ++ ": no cambia nada")
+    else
+        ajustar(m with { filtro_sev: s, pagina: 1, aviso: [] })
+
+fn elegir(m: Mundo, h: Hallazgo) -> Mundo
+    effects: none
+=
+    if not any([x == h for x in hallazgos_m(m)])
+        avisar(m, "Ese hallazgo no está en la revisión")
+    else if m.elegido == [h]
+        avisar(m, "Ese hallazgo ya está elegido")
+    else
+        m with { elegido: [h], aviso: [] }
+
+fn cambiar_revisado(m: Mundo) -> Mundo
+    effects: none
+=
+    match m.elegido
+        [h] ->
+            nuevos = if revisado(m, h) then [x for x in m.revisados if x != h] else m.revisados ++ [h]
+            ajustar(m with { revisados: nuevos, aviso: [] })
+        otro -> avisar(m, "Elige primero un hallazgo de la lista")
+
+fn update(m: Mundo, e: Evento) -> Mundo
+    effects: none
+=
+    match e
+        FiltrarDueno(d) -> filtrar_dueno(m, d)
+        FiltrarSeveridad(s) -> filtrar_sev(m, s)
+        Elegir(h) -> elegir(m, h)
+        CambiarRevisado -> cambiar_revisado(m)
+        CambiarVerRevisados -> ajustar(m with { ver_revisados: not m.ver_revisados, aviso: [] })
+        PaginaAnterior ->
+            if m.pagina <= 1
+                avisar(m, "Ya estás en la primera página: el botón no hace nada")
+            else
+                m with { pagina: m.pagina - 1, aviso: [] }
+        PaginaSiguiente ->
+            if m.pagina >= paginas(m)
+                avisar(m, "Ya estás en la última página: el botón no hace nada")
+            else
+                m with { pagina: m.pagina + 1, aviso: [] }
+        CerrarAviso -> m with { aviso: [] }
+
+# ---- textos
+
+# Un número con exactamente un decimal: 25 da "25.0".
+fn un_decimal(x: Float) -> Text
+    effects: none
+=
+    r = round(x, 1)
+    if r == floor(r) then text(r) ++ ".0" else text(r)
+
+fn color_sev(s: Text) -> Text
+    effects: none
+=
+    match s
+        "Alta" -> COLOR_ALTA
+        "Media" -> COLOR_MEDIA
+        _ -> COLOR_BAJA
+
+fn nombre_regla(r: Float) -> Text
+    effects: none
+=
+    match r
+        1 -> "1 · campo vacío"
+        2 -> "2 · proveedor no existe"
+        3 -> "3 · duplicado seguro"
+        4 -> "4 · posible duplicado"
+        5 -> "5 · unidad no válida"
+        6 -> "6 · proveedor bloqueado"
+        7 -> "7 · proveedor repetido"
+        otra -> text(otra)
+
+fn detalle(h: Hallazgo) -> Text
+    effects: none
+=
+    if h.otro != "" then "con " ++ h.otro else h.campo
+
+fn texto_conteo(c: Conteo) -> Text
+    effects: none
+=
+    "A " ++ text(c.alta) ++ " · M " ++ text(c.media) ++ " · B " ++ text(c.baja)
+
+# Los textos van entre «» para que se vean sus espacios.
+fn citado(t: Text) -> Text
+    effects: none
+=
+    "«" ++ t ++ "»"
+
+# CAMBIO (guía 9.36): antes una sola función numero_o_falta(x, unidad: Texto) escribía los dos números
+# con la unidad que le pasaran, y el precio salía como «38.5 pesos». El precio es pesos por la unidad del
+# material: «38.5 pesos» por un kilo de placa no se lee igual que por una pieza. Con la unidad en el
+# campo, el compilador rechaza «pesos» junto al precio; ahora sale «38.5 pesos/KG». Una función por
+# campo, para que la unidad escrita quede junto al número y el compilador la revise.
+fn texto_precio(mt: Material) -> Text
+    effects: none
+=
+    u = if mt.unit == "" then "ud" else mt.unit
+    if mt.precio == PRECIO_FALTA then "0 (falta)" else text(mt.precio) ++ " pesos/" ++ u
+
+fn texto_entrega(mt: Material) -> Text
+    effects: none
+=
+    if mt.entrega == ENTREGA_FALTA then "0 (falta)" else text(mt.entrega) ++ " días"
+
+fn ficha_material(mt: Material) -> List[Text]
+    effects: none
+=
+    [
+        "Material " ++ mt.clave,
+        "Descripción: " ++ citado(mt.descripcion),
+        "Unidad: " ++ citado(mt.unit),
+        "Proveedor: " ++ citado(mt.proveedor),
+        "Parte del proveedor: " ++ citado(mt.parte),
+        "Precio: " ++ texto_precio(mt),
+        "Tiempo de entrega: " ++ texto_entrega(mt),
+        "Dueño: " ++ citado(mt.dueno),
+        "Estado: " ++ mt.estado,
+    ]
+
+fn ficha_proveedor(p: Proveedor) -> List[Text]
+    effects: none
+=
+    ["Proveedor " ++ p.codigo, "Nombre: " ++ citado(p.nombre), "Estado: " ++ p.estado]
+
+# La ficha de una clave: un proveedor en la regla 7, un material en las demás.
+fn ficha(m: Mundo, regla: Float, clave: Text) -> List[Text]
+    effects: none
+=
+    if regla == 7
+        flatten([ficha_proveedor(p) for p in m.proveedores if p.codigo == clave])
+    else
+        flatten([ficha_material(mt) for mt in m.materiales if mt.clave == clave])
+
+# ---- lo que se dibuja
+
+fn draw(m: Mundo) -> List[Figure]
+    effects: none
+=
+    [Rect(0, 0, ANCHO, ALTO, FONDO)] ++
+    encabezado(m) ++
+    avisos(m) ++
+    filtros(m) ++
+    lista(m) ++
+    panel(m)
+
+fn indicador(x: Float, valor: Text, nombre: Text, color: Text) -> List[Figure]
+    effects: none
+=
+    [Label(x, 44, valor, 22, 700, BLANCO),
+     Rect(x, 52, 26, 3, color),
+     Label(x, 70, nombre, 11, 400, GRIS_CLARO)]
+
+fn encabezado(m: Mundo) -> List[Figure]
+    effects: none
+=
+    c = contar(pendientes(m))
+    franja = [
+        Rect(0, 0, ANCHO, 84, OSCURO),
+        Rect(0, 84, ANCHO, 4, ACENTO),
+        Label(24, 30, "DATOS MAESTROS · datos inventados", 12, 700, ACENTO),
+        Label(24, 60, text(length(m.materiales)) ++ " materiales · " ++ text(length(m.proveedores)) ++ " proveedores", 14, 400, BLANCO),
+    ]
+    franja ++
+    indicador(480, un_decimal(indice_de(m.materiales, m.proveedores)) ++ "%", "índice de calidad", VERDE) ++
+    indicador(640, text(length(hallazgos_m(m))), "hallazgos", ACENTO) ++
+    indicador(760, text(c.alta), "pendientes Alta", COLOR_ALTA) ++
+    indicador(900, text(c.media), "pendientes Media", COLOR_MEDIA) ++
+    indicador(1050, text(c.baja), "pendientes Baja", COLOR_BAJA)
+
+fn avisos(m: Mundo) -> List[Figure]
+    effects: none
+=
+    flatten([[Box(20, 94, 1200, 28, 6, ROJO_SUAVE),
+              Label(34, 113, t, 12, 600, COLOR_ALTA),
+              Label(1160, 113, "cerrar ×", 11, 600, COLOR_ALTA),
+              Zone(20, 94, 1200, 28, CerrarAviso)]
+             for t in m.aviso])
+
+fn boton(x: Float, y0: Float, w: Float, h: Float, rotulo: Text, ev: Evento, fondo: Text, color: Text) -> List[Figure]
+    effects: none
+=
+    [Box(x, y0, w, h, 6, fondo),
+     Sign(x + w / 2, y0 + h / 2 + 4, rotulo, 12, color),
+     Zone(x, y0, w, h, ev)]
+
+fn opcion(x: Float, y0: Float, w: Float, rotulo: Text, ev: Evento, elegida: Bool) -> List[Figure]
+    effects: none
+=
+    if elegida then boton(x, y0, w, 26, rotulo, ev, OSCURO, BLANCO) else boton(x, y0, w, 26, rotulo, ev, BOTON, TINTA)
+
+fn filtros(m: Mundo) -> List[Figure]
+    effects: none
+=
+    x = FILTROS_X + 14
+    w = FILTROS_ANCHO - 28
+    marco = [Box(FILTROS_X, PANEL_Y, FILTROS_ANCHO, 650, 10, BLANCO),
+             Label(x, PANEL_Y + 22, "DUEÑO", 11, 700, GRIS)]
+    por_dueno = flatten([opcion(x, PANEL_Y + 30 + k * 30, w, d, FiltrarDueno(d), d == m.filtro_dueno)
+                         for d, k in ["Todos"] ++ duenos()])
+    por_sev = [Label(x, PANEL_Y + 228, "SEVERIDAD", 11, 700, GRIS)] ++
+              flatten([opcion(x, PANEL_Y + 236 + k * 30, w, s, FiltrarSeveridad(s), s == m.filtro_sev)
+                       for s, k in ["Todas"] ++ severidades()])
+    ver = boton(x, PANEL_Y + 368, w, 28,
+                (if m.ver_revisados then "Ocultar revisados" else "Mostrar revisados"),
+                CambiarVerRevisados, BOTON, TINTA)
+    marco ++ por_dueno ++ por_sev ++ ver ++ resumen(m, x, PANEL_Y + 430)
+
+# Pendientes de cada dueño, sin filtros: el total y cuántos de cada severidad.
+fn resumen(m: Mundo, x: Float, y0: Float) -> List[Figure]
+    effects: none
+=
+    ps = pendientes(m)
+    filas = flatten([fila_resumen(d, [h for h in ps if h.dueno == d], x, y0 + 26 + k * 40) for d, k in duenos()])
+    [Label(x, y0, "PENDIENTES POR DUEÑO", 11, 700, GRIS)] ++ filas
+
+fn fila_resumen(d: Text, hs: List[Hallazgo], x: Float, y0: Float) -> List[Figure]
+    effects: none
+=
+    [Label(x, y0, d, 13, 700, TINTA),
+     Label(x + 150, y0, text(length(hs)), 13, 700, TINTA),
+     Label(x, y0 + 17, texto_conteo(contar(hs)), 11, 400, GRIS)]
+
+fn texto_filtros(m: Mundo) -> Text
+    effects: none
+=
+    "HALLAZGOS · dueño " ++ m.filtro_dueno ++ " · severidad " ++ m.filtro_sev ++
+    (if m.ver_revisados then "" else " · sin revisados")
+
+fn lista(m: Mundo) -> List[Figure]
+    effects: none
+=
+    x = LISTA_X + 14
+    vis = visibles(m)
+    marco = [Box(LISTA_X, PANEL_Y, LISTA_ANCHO, 650, 10, BLANCO),
+             Label(x, PANEL_Y + 22, texto_filtros(m), 11, 700, GRIS),
+             Label(x, PANEL_Y + 50, "Severidad", 11, 700, GRIS),
+             Label(x + 84, PANEL_Y + 50, "Clave", 11, 700, GRIS),
+             Label(x + 180, PANEL_Y + 50, "Regla", 11, 700, GRIS),
+             Label(x + 360, PANEL_Y + 50, "Campo u otro registro", 11, 700, GRIS)]
+    vacia = if vis == [] then [Label(x, RENGLON_Y + 20, "Ningún hallazgo pasa los filtros", 12, 400, GRIS)] else []
+    filas = flatten([renglon(m, h, RENGLON_Y + k * RENGLON_ALTO) for h, k in renglones(m)])
+    pie = boton(x, 650, 120, 30, "◀ anterior", PaginaAnterior, BOTON, TINTA) ++
+          [Sign(LISTA_X + LISTA_ANCHO / 2, 670, "página " ++ text(m.pagina) ++ " de " ++ text(paginas(m)), 12, TINTA)] ++
+          boton(LISTA_X + LISTA_ANCHO - 134, 650, 120, 30, "siguiente ▶", PaginaSiguiente, BOTON, TINTA)
+    marco ++ vacia ++ filas ++ pie
+
+fn renglon(m: Mundo, h: Hallazgo, y0: Float) -> List[Figure]
+    effects: none
+=
+    x = LISTA_X + 14
+    fondo = if m.elegido == [h] then [Rect(LISTA_X + 6, y0, LISTA_ANCHO - 12, RENGLON_ALTO - 2, ELEGIDO)] else []
+    marca = if revisado(m, h) then [Label(x + 500, y0 + 19, "✓ revisado", 11, 600, VERDE)] else []
+    fondo ++
+    [Box(x, y0 + 5, 64, 18, 4, color_sev(h.severidad)),
+     Sign(x + 32, y0 + 18, h.severidad, 11, BLANCO),
+     Label(x + 84, y0 + 19, h.clave, 12, 600, TINTA),
+     Label(x + 180, y0 + 19, nombre_regla(h.regla), 12, 400, TINTA),
+     Label(x + 360, y0 + 19, detalle(h), 12, 400, TINTA)] ++
+    marca ++
+    [Zone(LISTA_X + 6, y0, LISTA_ANCHO - 12, RENGLON_ALTO - 2, Elegir(h))]
+
+fn panel(m: Mundo) -> List[Figure]
+    effects: none
+=
+    x = DETALLE_X + 14
+    marco = [Box(DETALLE_X, PANEL_Y, DETALLE_ANCHO, 650, 10, BLANCO),
+             Label(x, PANEL_Y + 22, "HALLAZGO ELEGIDO", 11, 700, GRIS)]
+    cuerpo = match m.elegido
+        [h] -> panel_hallazgo(m, h, x)
+        otro -> [Label(x, PANEL_Y + 50, "Elige un hallazgo de la lista", 12, 400, GRIS)]
+    marco ++ cuerpo
+
+fn panel_hallazgo(m: Mundo, h: Hallazgo, x: Float) -> List[Figure]
+    effects: none
+=
+    es_revisado = revisado(m, h)
+    cabeza = [Box(x, PANEL_Y + 36, 64, 18, 4, color_sev(h.severidad)),
+              Sign(x + 32, PANEL_Y + 49, h.severidad, 11, BLANCO),
+              Label(x + 76, PANEL_Y + 50, "Regla " ++ nombre_regla(h.regla), 12, 700, TINTA),
+              Label(x, PANEL_Y + 74, "Dueño: " ++ h.dueno, 12, 400, TINTA),
+              Label(x, PANEL_Y + 92,
+                       (if es_revisado then "Estado: revisado" else "Estado: pendiente"),
+                       12, 700, (if es_revisado then VERDE else COLOR_ALTA))]
+    propio = ficha(m, h.regla, h.clave)
+    otro_reg = if h.otro == "" then [] else ficha(m, h.regla, h.otro)
+    textos = propio ++ (if otro_reg == [] then [] else [""] ++ otro_reg)
+    lineas = [Label(x, PANEL_Y + 124 + k * 20, t, 12, (if k == 0 or t == "" then 700 else 400), TINTA)
+              for t, k in textos if t != ""]
+    accion = boton(x, PANEL_Y + 590, DETALLE_ANCHO - 28, 32,
+                   (if es_revisado then "Quitar la marca de revisado" else "Marcar como revisado"),
+                   CambiarRevisado, ACENTO, TINTA)
+    cabeza ++ lineas ++ accion
+
+# ================================================================ propiedades
+# Las funciones r_* son un cálculo propio, escrito aparte a partir de la especificación: revisan material
+# por material con decisiones sueltas en vez de recorrer tablas de revisión, y cuentan con sumas.
+#
+# CAMBIOS con la guía 9.18:
+# - r_pares (regla 4) y r_repetidos (regla 7) ya no usan normalizar de la herramienta (antes los dos lados
+#   usaban la misma tabla). Comparan las listas de palabras en mayúsculas (r_palabras), así que un error en
+#   normalizar ya no se repite en el cálculo propio. r_normalizado arma el texto normalizado con un
+#   recorrido que acumula, para comparar normalizar texto contra texto.
+# - r_menor (que buscaba la posición de cada clave en la lista ordenada con `por`) se quitó: el cálculo
+#   propio compara claves con `<` y `<=`. r_en_orden y r_ordenada ya no reciben la lista de claves.
+# - Propiedades: dos cambiadas (dependían de la tabla) y cuatro nuevas, cada una explicada donde está.
+
+fn correr(m: Mundo, pasos: List[Evento]) -> Mundo
+    effects: none
+=
+    match pasos
+        [] -> m
+        [paso, ...resto] -> correr(update(m, paso), resto)
+
+fn r_h(regla: Float, clave: Text, campo: Text, otro: Text, sev: Text, dueno: Text) -> Hallazgo
+    effects: none
+=
+    Hallazgo { regla: regla, clave: clave, campo: campo, otro: otro, severidad: sev, dueno: dueno }
+
+fn r_dueno(mt: Material) -> Text
+    effects: none
+=
+    match mt.dueno
+        "" -> "Sin dueño"
+        d -> d
+
+fn r_si(c: Bool, h: Hallazgo) -> List[Hallazgo]
+    effects: none
+=
+    if c then [h] else []
+
+fn r_vacios(mt: Material) -> List[Hallazgo]
+    effects: none
+=
+    d = r_dueno(mt)
+    r_si(mt.descripcion == "", r_h(1, mt.clave, "descripción", "", "Media", d)) ++
+    r_si(mt.unit == "", r_h(1, mt.clave, "unidad", "", "Media", d)) ++
+    r_si(mt.proveedor == "", r_h(1, mt.clave, "proveedor", "", "Alta", d)) ++
+    r_si(mt.parte == "", r_h(1, mt.clave, "parte del proveedor", "", "Media", d)) ++
+    r_si(mt.dueno == "", r_h(1, mt.clave, "dueño", "", "Media", d)) ++
+    r_si(mt.precio == 0, r_h(1, mt.clave, "precio", "", "Alta", d)) ++
+    r_si(mt.entrega == 0, r_h(1, mt.clave, "tiempo de entrega", "", "Media", d))
+
+fn r_codigos(ps: List[Proveedor]) -> List[Text]
+    effects: none
+=
+    [p.codigo for p in ps]
+
+fn r_esta(t: Text, ts: List[Text]) -> Bool
+    effects: none
+=
+    length([x for x in ts if x == t]) > 0
+
+# Normalización propia, escrita de otra forma que normalizar: cada palabra a mayúsculas por separado, y
+# las palabras se comparan como lista, sin volver a juntarlas en un texto. Dos textos con las mismas
+# palabras (sin contar mayúsculas) tienen la misma forma normalizada, sin importar los espacios.
+fn r_palabras(t: Text) -> List[Text]
+    effects: none
+=
+    [uppercase(p) for p in words(t)]
+
+# El texto normalizado, armado palabra por palabra con un recorrido que acumula (sin juntar).
+fn r_normalizado(t: Text) -> Text
+    effects: none
+=
+    pasos = [acc = "", (if acc == "" then p else acc ++ " " ++ p) for p in r_palabras(t)]
+    match last(pasos, 1)
+        [u] -> u
+        otro -> ""
+
+fn r_seguro(a: Material, b: Material) -> Bool
+    effects: none
+=
+    (not (a.proveedor == "" or a.parte == "" or b.proveedor == "" or b.parte == "") and
+     a.proveedor == b.proveedor and a.parte == b.parte)
+
+fn r_pares(ms: List[Material]) -> List[Hallazgo]
+    effects: none
+=
+    flatten([(if r_seguro(a, b)
+                then [r_h(3, a.clave, "", b.clave, "Alta", r_dueno(a))]
+                else r_si(r_palabras(a.descripcion) != [] and r_palabras(a.descripcion) == r_palabras(b.descripcion),
+                          r_h(4, a.clave, "", b.clave, "Media", r_dueno(a))))
+             for a in ms for b in ms if a.clave < b.clave])
+
+fn r_otras(mt: Material, ps: List[Proveedor]) -> List[Hallazgo]
+    effects: none
+=
+    d = r_dueno(mt)
+    codigos = r_codigos(ps)
+    bloqueados = [p.codigo for p in ps if p.estado == "Bloqueado"]
+    r_si(mt.proveedor != "" and not r_esta(mt.proveedor, codigos), r_h(2, mt.clave, "proveedor", "", "Alta", d)) ++
+    r_si(not (mt.unit == "" or mt.unit == "PZA" or mt.unit == "KG" or mt.unit == "M" or mt.unit == "LT"),
+         r_h(5, mt.clave, "unidad", "", "Baja", d)) ++
+    r_si(mt.estado == "Activo" and r_esta(mt.proveedor, bloqueados), r_h(6, mt.clave, "proveedor", "", "Media", d))
+
+fn r_repetidos(ps: List[Proveedor]) -> List[Hallazgo]
+    effects: none
+=
+    [r_h(7, a.codigo, "", b.codigo, "Media", "Compras")
+     for a in ps for b in ps
+     if a.codigo < b.codigo and r_palabras(a.nombre) == r_palabras(b.nombre)]
+
+# El mismo conjunto, sin ordenar.
+fn r_todos(ms: List[Material], ps: List[Proveedor]) -> List[Hallazgo]
+    effects: none
+=
+    flatten([r_vacios(mt) ++ r_otras(mt, ps) for mt in ms]) ++ r_pares(ms) ++ r_repetidos(ps)
+
+fn r_veces(h: Hallazgo, hs: List[Hallazgo]) -> Float
+    effects: none
+=
+    length([x for x in hs if x == h])
+
+# Las dos listas tienen los mismos elementos, con las mismas repeticiones.
+fn r_mismos(xs: List[Hallazgo], ys: List[Hallazgo]) -> Bool
+    effects: none
+=
+    length(xs) == length(ys) and every([r_veces(x, xs) == r_veces(x, ys) for x in xs])
+
+fn r_de_regla(hs: List[Hallazgo], r: Float) -> List[Hallazgo]
+    effects: none
+=
+    [h for h in hs if h.regla == r]
+
+fn r_sev(s: Text) -> Float
+    effects: none
+=
+    if s == "Alta" then 1 else if s == "Media" then 2 else 3
+
+fn r_campo(c: Text) -> Float
+    effects: none
+=
+    smallest_of([k for x, k in ["descripción", "unidad", "proveedor", "parte del proveedor", "dueño", "precio", "tiempo de entrega"] if x == c], 9)
+
+# a puede ir antes que b (o junto): por severidad, clave, regla, campo y otro registro.
+fn r_en_orden(a: Hallazgo, b: Hallazgo) -> Bool
+    effects: none
+=
+    sa = r_sev(a.severidad)
+    sb = r_sev(b.severidad)
+    ca = r_campo(a.campo)
+    cb = r_campo(b.campo)
+    if sa != sb
+        sa < sb
+    else if a.clave != b.clave
+        a.clave < b.clave
+    else if a.regla != b.regla
+        a.regla < b.regla
+    else if ca != cb
+        ca < cb
+    else
+        a.otro <= b.otro
+
+fn r_ordenada(hs: List[Hallazgo]) -> Bool
+    effects: none
+=
+    every([r_en_orden(a, b) for a, b in hs, last(hs, length(hs) - 1)])
+
+fn r_tocado(mt: Material, hs: List[Hallazgo]) -> Bool
+    effects: none
+=
+    length([h for h in hs if h.regla <= 6 and (h.clave == mt.clave or (h.regla >= 3 and h.regla <= 4 and h.otro == mt.clave))]) > 0
+
+fn r_indice(ms: List[Material], ps: List[Proveedor]) -> Float
+    effects: none
+=
+    hs = r_todos(ms, ps)
+    malos = sum([(if r_tocado(mt, hs) then 1 else 0) for mt in ms])
+    if ms == [] then 0 else (length(ms) - malos) * 100 / length(ms)
+
+fn cerca(a: Float, b: Float) -> Bool
+    effects: none
+=
+    abs(a - b) <= 0.000001 * max(1, abs(b))
+
+# Un decimal, con la parte entera y la décima.
+fn r_un_decimal(x: Float) -> Text
+    effects: none
+=
+    r = round(x, 1)
+    text(floor(r)) ++ "." ++ text(round((r - floor(r)) * 10, 0))
+
+# Dos textos seguidos en la pantalla: un valor y su nombre.
+fn junto(ts: List[Text], a: Text, b: Text) -> Bool
+    effects: none
+=
+    any([t == a and last(first(ts, k + 2), 1) == [b] for t, k in ts])
+
+fn r_pendientes(m: Mundo) -> List[Hallazgo]
+    effects: none
+=
+    hs = r_todos(m.materiales, m.proveedores)
+    [h for h in hs if r_veces(h, m.revisados) == 0]
+
+fn r_cuantos(hs: List[Hallazgo], sev: Text) -> Float
+    effects: none
+=
+    sum([(if h.severidad == sev then 1 else 0) for h in hs])
+
+fn r_pasa(m: Mundo, h: Hallazgo) -> Bool
+    effects: none
+=
+    ((m.filtro_dueno == "Todos" or m.filtro_dueno == h.dueno) and
+     (m.filtro_sev == "Todas" or m.filtro_sev == h.severidad) and
+     (m.ver_revisados or r_veces(h, m.revisados) == 0))
+
+# Las zonas de renglón que se dibujan, en orden.
+fn elegibles(m: Mundo) -> List[Hallazgo]
+    effects: none
+=
+    [h for Elegir(h) in zones_in(draw(m))]
+
+fn r_mundo(ms: List[Material], ps: List[Proveedor]) -> Mundo
+    effects: none
+=
+    mundo_inicial() with { materiales: ms, proveedores: ps }
+
+# ================================================================ estado inicial y números a mano
+
+property "estado inicial: todos los dueños y severidades, página 1, nada elegido ni revisado, revisados visibles"
+    m = mundo_inicial()
+    (m.filtro_dueno == "Todos" and m.filtro_sev == "Todas" and m.pagina == 1 and m.elegido == [] and
+     m.revisados == [] and m.ver_revisados and m.aviso == [] and length(m.materiales) == 24 and length(m.proveedores) == 8)
+
+property "a mano: los 19 hallazgos de la especificación, en el orden de la lista"
+    hallazgos() == [
+        r_h(3, "MAT-1002", "", "MAT-1003", "Alta", "Almacén"),
+        r_h(1, "MAT-1007", "precio", "", "Alta", "Calidad"),
+        r_h(3, "MAT-1007", "", "MAT-1019", "Alta", "Calidad"),
+        r_h(2, "MAT-1014", "proveedor", "", "Alta", "Compras"),
+        r_h(1, "MAT-1015", "proveedor", "", "Alta", "Calidad"),
+        r_h(1, "MAT-1020", "precio", "", "Alta", "Compras"),
+        r_h(4, "MAT-1001", "", "MAT-1010", "Media", "Compras"),
+        r_h(4, "MAT-1004", "", "MAT-1016", "Media", "Planeación"),
+        r_h(6, "MAT-1005", "proveedor", "", "Media", "Planeación"),
+        r_h(1, "MAT-1006", "tiempo de entrega", "", "Media", "Planeación"),
+        r_h(4, "MAT-1006", "", "MAT-1008", "Media", "Planeación"),
+        r_h(1, "MAT-1011", "descripción", "", "Media", "Almacén"),
+        r_h(1, "MAT-1015", "parte del proveedor", "", "Media", "Calidad"),
+        r_h(1, "MAT-1015", "tiempo de entrega", "", "Media", "Calidad"),
+        r_h(1, "MAT-1020", "tiempo de entrega", "", "Media", "Compras"),
+        r_h(1, "MAT-1022", "dueño", "", "Media", "Sin dueño"),
+        r_h(7, "PRV-01", "", "PRV-05", "Media", "Compras"),
+        r_h(5, "MAT-1012", "unidad", "", "Baja", "Almacén"),
+        r_h(5, "MAT-1013", "unidad", "", "Baja", "Almacén"),
+    ]
+
+property "a mano: 6 de 24 materiales sin hallazgo (1009, 1017, 1018, 1021, 1023, 1024): índice 25.0"
+    hs = hallazgos()
+    limpios = [mt.clave for mt in materiales_base() if not con_hallazgo(hs, mt.clave)]
+    indice() == 25 and limpios == ["MAT-1009", "MAT-1017", "MAT-1018", "MAT-1021", "MAT-1023", "MAT-1024"]
+
+property "a mano: el encabezado inicial dice 25.0%, 19 hallazgos y pendientes Alta 6, Media 11, Baja 2"
+    ts = texts_in(encabezado(mundo_inicial()))
+    (junto(ts, "25.0%", "índice de calidad") and junto(ts, "19", "hallazgos") and junto(ts, "6", "pendientes Alta") and
+     junto(ts, "11", "pendientes Media") and junto(ts, "2", "pendientes Baja"))
+
+property "a mano: pendientes por dueño: Compras 5, Planeación 4, Almacén 4, Calidad 5, Sin dueño 1"
+    ts = texts_in(filtros(mundo_inicial()))
+    (junto(ts, "Compras", "5") and junto(ts, "Planeación", "4") and junto(ts, "Almacén", "4") and
+     junto(ts, "Calidad", "5") and junto(ts, "Sin dueño", "1") and
+     any([t == "A 2 · M 3 · B 0" for t in ts]) and any([t == "A 0 · M 4 · B 0" for t in ts]) and
+     any([t == "A 1 · M 1 · B 2" for t in ts]) and any([t == "A 3 · M 2 · B 0" for t in ts]) and
+     any([t == "A 0 · M 1 · B 0" for t in ts]))
+
+property "a mano: la primera página tiene 14 renglones, la segunda 5, y dice «página 1 de 2»"
+    m = mundo_inicial()
+    m2 = update(m, PaginaSiguiente)
+    (length(elegibles(m)) == 14 and length(elegibles(m2)) == 5 and m2.pagina == 2 and
+     any([t == "página 1 de 2" for t in texts_in(draw(m))]) and
+     any([t == "página 2 de 2" for t in texts_in(draw(m2))]))
+
+# CAMBIO (guía 9.18): esta propiedad antes probaba la tabla escrita a mano. Ahora compara contra los
+# textos normalizados escritos a mano, no solo entre sí: así también falla si normalizar deja todo igual.
+# Se agregan las letras con acento (Ó, Í, Á) y un texto que no estaba en la tabla.
+property "a mano: la normalización une las parejas de la especificación y pasa los acentos a mayúscula"
+    (normalizar("Placa de acero A36 1/2 pulg") == "PLACA DE ACERO A36 1/2 PULG" and
+     normalizar("placa de acero a36 1/2 pulg") == "PLACA DE ACERO A36 1/2 PULG" and
+     normalizar("Sello de flecha 45 mm") == "SELLO DE FLECHA 45 MM" and
+     normalizar("Sello de flecha 45  mm") == "SELLO DE FLECHA 45 MM" and
+     normalizar("Pintura epóxica gris") == "PINTURA EPÓXICA GRIS" and
+     normalizar("Pintura epóxica gris ") == "PINTURA EPÓXICA GRIS" and
+     normalizar("Aceros del Norte") == normalizar("aceros del norte") and
+     normalizar("Tornillería Industrial Garza") == "TORNILLERÍA INDUSTRIAL GARZA" and
+     normalizar("Empaques  Linares") == "EMPAQUES LINARES" and
+     normalizar("  tuerca   de  PRUEBA ") == "TUERCA DE PRUEBA" and
+     normalizar("   ") == "" and
+     normalizar("Filtro de aire FA-30") != normalizar("Filtro de aceite FX-10"))
+
+# CAMBIO (guía 9.18): antes decía «o el texto no cambia», porque la tabla dejaba igual cualquier texto que
+# no conocía. Ahora la afirmación vale para todo texto, sin esa salida, y además pide que no quede ninguna
+# letra que mayusculas cambiaría.
+property "normalizar dos veces da lo mismo que una, y lo normalizado no tiene minúsculas ni espacios en las orillas ni dobles"
+    for all t: Text
+        n = normalizar(t)
+        (normalizar(n) == n and uppercase(n) == n and
+         not starts_with(n, " ") and not ends_with(n, " ") and not contains(n, "  "))
+
+# NUEVA: normalizar contra el cálculo propio r_normalizado, que arma el texto palabra por palabra sin
+# juntar. Los textos al azar incluyen variantes de los de la herramienta («mat-1001», « MAT-1001 ») y los
+# de la especificación con espacios dobles, así que una normalización que no pase a mayúsculas, que no
+# recorte las orillas, que no junte los espacios dobles o que quite todos los espacios falla aquí.
+property "normalizar da lo mismo que el cálculo propio, con cualquier texto"
+    for all t: Text
+        normalizar(t) == r_normalizado(t)
+
+# NUEVA: la regla 4 con textos que no están en la especificación. La segunda descripción es la primera en
+# mayúsculas, con espacios en las orillas y dobles entre palabras; se arma aquí con mayusculas, palabras y
+# juntar, no con normalizar. Las partes son distintas, así que no es duplicado seguro. Si la descripción
+# no tiene palabras, la normalizada es vacía y no hay hallazgo. Los materiales van en orden inverso para
+# revisar también que el hallazgo queda en la clave menor.
+property "regla 4: una descripción con otras mayúsculas y espacios de más es posible duplicado"
+    for all t: Text, orillas: Bool
+        v = " " ++ join(words(uppercase(t)), "  ") ++ (if orillas then "   " else "")
+        a = mat("MAT-0001", t, "PZA", "PRV-01", "AN-1", 5, 7, "Compras", "Activo")
+        b = mat("MAT-0002", v, "PZA", "PRV-01", "AN-2", 5, 7, "Calidad", "Activo")
+        esperado = if words(t) == [] then [] else [r_h(4, "MAT-0001", "", "MAT-0002", "Media", "Compras")]
+        r_de_regla(hallazgos_de([b, a], proveedores_base()), 4) == esperado
+
+# NUEVA: lo mismo para la regla 7. Dos nombres sin palabras también son iguales normalizados (los dos
+# quedan vacíos), así que aquí siempre hay un hallazgo.
+property "regla 7: un nombre con otras mayúsculas y espacios de más es proveedor repetido"
+    for all t: Text
+        p1 = Proveedor { codigo: "PRV-90", nombre: t, estado: "Activo" }
+        p2 = Proveedor { codigo: "PRV-91", nombre: "  " ++ join(words(uppercase(t)), "   ") ++ " ", estado: "Activo" }
+        r_de_regla(hallazgos_de([], [p2, p1]), 7) == [r_h(7, "PRV-90", "", "PRV-91", "Media", "Compras")]
+
+# NUEVA: la regla 4 con los materiales de la especificación, cambiando al azar la forma de escribir sus
+# descripciones (mayúsculas y espacios). Las variantes no cambian ningún hallazgo de la regla 4, porque
+# las descripciones normalizadas son las mismas.
+property "regla 4: escribir las descripciones de la especificación de otra forma no cambia sus posibles duplicados"
+    for all xs: List[Bool]
+        ms = materiales_base()
+        cambiados = [(if any([x and k == j for x, j in xs])
+                        then mt with { descripcion: "  " ++ join(words(uppercase(mt.descripcion)), "  ") ++ " " }
+                        else mt)
+                     for mt, k in ms]
+        r_de_regla(hallazgos_de(cambiados, proveedores_base()), 4) == r_de_regla(hallazgos(), 4)
+
+property "a mano: elegir el duplicado seguro MAT-1007 muestra los dos materiales completos y su estado"
+    h = r_h(3, "MAT-1007", "", "MAT-1019", "Alta", "Calidad")
+    ts = texts_in(panel(update(mundo_inicial(), Elegir(h))))
+    (any([t == "Material MAT-1007" for t in ts]) and any([t == "Material MAT-1019" for t in ts]) and
+     any([t == "Descripción: «Pintura epóxica gris »" for t in ts]) and
+     any([t == "Precio: 0 (falta)" for t in ts]) and any([t == "Estado: pendiente" for t in ts]))
+
+property "a mano: elegir el proveedor repetido muestra los dos proveedores"
+    h = r_h(7, "PRV-01", "", "PRV-05", "Media", "Compras")
+    ts = texts_in(panel(update(mundo_inicial(), Elegir(h))))
+    (any([t == "Proveedor PRV-01" for t in ts]) and any([t == "Nombre: «aceros del norte»" for t in ts]) and
+     any([t == "Dueño: Compras" for t in ts]))
+
+# ================================================================ las reglas contra el cálculo propio
+
+property "regla 1: un hallazgo por campo vacío, Alta en proveedor y precio, Media en los demás"
+    for all ms: List[Material], ps: List[Proveedor]
+        hs = hallazgos_de(ms, ps)
+        r_mismos(r_de_regla(hs, 1), flatten([r_vacios(mt) for mt in ms]))
+
+property "regla 2: proveedor no vacío que no está en la tabla, Alta"
+    for all ms: List[Material], ps: List[Proveedor]
+        r_mismos(r_de_regla(hallazgos_de(ms, ps), 2), r_de_regla(r_todos(ms, ps), 2))
+
+property "regla 3: misma pareja proveedor y parte, en la clave menor con la otra clave, Alta"
+    for all ms: List[Material], ps: List[Proveedor]
+        r_mismos(r_de_regla(hallazgos_de(ms, ps), 3), r_de_regla(r_todos(ms, ps), 3))
+
+property "regla 4: misma descripción normalizada no vacía, sin ser duplicado seguro, Media"
+    for all ms: List[Material], ps: List[Proveedor]
+        r_mismos(r_de_regla(hallazgos_de(ms, ps), 4), r_de_regla(r_todos(ms, ps), 4))
+
+property "reglas 3 y 4 con materiales de la especificación repetidos al azar"
+    for all xs: List[Float]
+        ms = [mt for mt, k in materiales_base() if any([floor(abs(x)) == k for x in xs])] ++ first(materiales_base(), 3)
+        hs = hallazgos_de(ms, [])
+        r_mismos(r_de_regla(hs, 3) ++ r_de_regla(hs, 4), r_de_regla(r_todos(ms, []), 3) ++ r_de_regla(r_todos(ms, []), 4))
+
+property "regla 5: unidad no vacía distinta de PZA, KG, M y LT, Baja"
+    for all ms: List[Material], ps: List[Proveedor]
+        r_mismos(r_de_regla(hallazgos_de(ms, ps), 5), r_de_regla(r_todos(ms, ps), 5))
+
+property "regla 6: material Activo con proveedor que existe y está Bloqueado, Media"
+    for all ms: List[Material], ps: List[Proveedor]
+        r_mismos(r_de_regla(hallazgos_de(ms, ps), 6), r_de_regla(r_todos(ms, ps), 6))
+
+property "regla 7: proveedores con el mismo nombre normalizado, en el código menor, dueño Compras"
+    for all ms: List[Material], ps: List[Proveedor]
+        r_mismos(r_de_regla(hallazgos_de(ms, ps), 7), r_de_regla(r_todos(ms, ps), 7))
+
+property "no hay más hallazgos que los de las siete reglas, y ninguno repetido"
+    for all ms: List[Material], ps: List[Proveedor]
+        hs = hallazgos_de(ms, ps)
+        r_mismos(hs, r_todos(ms, ps)) and every([h.severidad == "Alta" or h.severidad == "Media" or h.severidad == "Baja" for h in hs])
+
+property "la lista va por severidad, clave, regla, orden de los campos y otro registro"
+    for all ms: List[Material], ps: List[Proveedor]
+        r_ordenada(hallazgos_de(ms, ps))
+
+property "el índice es la parte de los materiales sin hallazgo de las reglas 1 a 6; las parejas cuentan para los dos"
+    for all ms: List[Material], ps: List[Proveedor]
+        cerca(indice_de(ms, ps), r_indice(ms, ps))
+
+property "el dueño de un hallazgo de material es el del material, o «Sin dueño»; el de un proveedor es Compras"
+    for all ms: List[Material], ps: List[Proveedor]
+        hs = hallazgos_de(ms, ps)
+        every([(h.regla == 7 and h.dueno == "Compras") or
+               (h.regla != 7 and any([mt.clave == h.clave and h.dueno == r_dueno(mt) for mt in ms]))
+               for h in hs])
+
+# ================================================================ la interfaz
+
+property "las marcas de revisado no cambian el índice ni el total de hallazgos"
+    for all r: Recorrido
+        m = correr(mundo_inicial(), r)
+        ts = texts_in(encabezado(m))
+        indice_de(m.materiales, m.proveedores) == 25 and junto(ts, "25.0%", "índice de calidad") and junto(ts, "19", "hallazgos")
+
+property "el encabezado muestra el índice con un decimal y los pendientes de cada severidad"
+    for all r: Recorrido
+        m = correr(mundo_inicial(), r)
+        ps = r_pendientes(m)
+        ts = texts_in(encabezado(m))
+        (junto(ts, r_un_decimal(r_indice(m.materiales, m.proveedores)) ++ "%", "índice de calidad") and
+         junto(ts, text(length(r_todos(m.materiales, m.proveedores))), "hallazgos") and
+         junto(ts, text(r_cuantos(ps, "Alta")), "pendientes Alta") and
+         junto(ts, text(r_cuantos(ps, "Media")), "pendientes Media") and
+         junto(ts, text(r_cuantos(ps, "Baja")), "pendientes Baja"))
+
+property "el resumen muestra, para cada dueño, sus pendientes y cuántos de cada severidad"
+    for all r: Recorrido
+        m = correr(mundo_inicial(), r)
+        ps = r_pendientes(m)
+        ts = texts_in(filtros(m))
+        every([junto(ts, d, text(length(suyos))) and
+               junto(ts, text(length(suyos)), "A " ++ text(r_cuantos(suyos, "Alta")) ++ " · M " ++ text(r_cuantos(suyos, "Media")) ++ " · B " ++ text(r_cuantos(suyos, "Baja")))
+               for d, suyos in duenos(), [[h for h in ps if h.dueno == d] for d in duenos()]])
+
+property "la página muestra a lo más 14 renglones, todos pasan los filtros, en el orden de la lista"
+    for all r: Recorrido
+        m = correr(mundo_inicial(), r)
+        hs = elegibles(m)
+        todos = [h for h in r_todos(m.materiales, m.proveedores) if r_pasa(m, h)]
+        since = (m.pagina - 1) * 14
+        esperado = length(todos) - since
+        (length(hs) <= 14 and every([r_pasa(m, h) for h in hs]) and r_ordenada(hs) and
+         length(hs) == min(14, max(0, esperado)))
+
+property "recorrer todas las páginas muestra cada hallazgo que pasa los filtros una sola vez"
+    for all r: Recorrido
+        m = correr(mundo_inicial(), r)
+        n = paginas(m)
+        vistos = flatten([elegibles(m with { pagina: p + 1 }) for p in range(n)])
+        todos = [h for h in r_todos(m.materiales, m.proveedores) if r_pasa(m, h)]
+        r_mismos(vistos, todos) and r_ordenada(vistos)
+
+property "la página siempre está entre 1 y el número de páginas, y el pie dice «página x de y»"
+    for all r: Recorrido
+        m = correr(mundo_inicial(), r)
+        n = ceil(length([h for h in r_todos(m.materiales, m.proveedores) if r_pasa(m, h)]) / 14)
+        y_total = max(n, 1)
+        (m.pagina >= 1 and m.pagina <= y_total and m.pagina == floor(m.pagina) and
+         any([t == "página " ++ text(m.pagina) ++ " de " ++ text(y_total) for t in texts_in(lista(m))]))
+
+property "ocultar los revisados quita de la lista todos los marcados; mostrarlos los regresa"
+    for all r: Recorrido
+        m = correr(mundo_inicial(), r)
+        oculto = update(m with { ver_revisados: true }, CambiarVerRevisados)
+        vistos = flatten([elegibles(oculto with { pagina: p + 1 }) for p in range(paginas(oculto))])
+        not oculto.ver_revisados and every([r_veces(h, m.revisados) == 0 for h in vistos])
+
+property "marcar dos veces el mismo hallazgo lo deja como estaba; marcar solo cambia las marcas"
+    for all r: Recorrido
+        m = correr(mundo_inicial(), r)
+        una = update(m, CambiarRevisado)
+        dos = update(una, CambiarRevisado)
+        match m.elegido
+            [h] ->
+                cambio = r_veces(h, una.revisados) != r_veces(h, m.revisados)
+                (cambio and r_mismos(dos.revisados, m.revisados) and
+                 una with { revisados: m.revisados, pagina: m.pagina } == m with { aviso: [] })
+            otro -> una == m with { aviso: una.aviso } and length(una.aviso) == 1
+
+property "el panel del hallazgo elegido dice si está pendiente o revisado y muestra su registro y el del otro"
+    for all r: Recorrido
+        m = correr(mundo_inicial(), r)
+        ts = texts_in(panel(m))
+        match m.elegido
+            [h] ->
+                estado = if r_veces(h, m.revisados) > 0 then "Estado: revisado" else "Estado: pendiente"
+                tipo_reg = if h.regla == 7 then "Proveedor " else "Material "
+                (any([t == estado for t in ts]) and any([t == tipo_reg ++ h.clave for t in ts]) and
+                 (h.otro == "" or any([t == tipo_reg ++ h.otro for t in ts])))
+            otro -> any([t == "Elige un hallazgo de la lista" for t in ts])
+
+property "siempre se puede filtrar por cada dueño y cada severidad, mostrar u ocultar los revisados y cambiar de página; marcar, solo con un hallazgo elegido"
+    for all r: Recorrido
+        m = correr(mundo_inicial(), r)
+        zs = zones_in(draw(m))
+        eventos = [FiltrarDueno(d) for d in ["Todos"] ++ duenos()] ++
+                  [FiltrarSeveridad(s) for s in ["Todas"] ++ severidades()] ++
+                  [CambiarVerRevisados, PaginaAnterior, PaginaSiguiente]
+        marcar = length([z for z in zs if z == CambiarRevisado])
+        every([length([z for z in zs if z == ev]) == 1 for ev in eventos]) and marcar == (if m.elegido == [] then 0 else 1)
+
+property "cada renglón dibuja su severidad con su color"
+    for all r: Recorrido
+        m = correr(mundo_inicial(), r)
+        cajas = [col for Box(_, _, w, _, _, col) in lista(m) if w == 64]
+        cajas == [(if h.severidad == "Alta" then "#c0392b" else if h.severidad == "Media" then "#d68910" else "#2f6fb3") for h in elegibles(m)]
+
+property "una acción que no cambia nada deja un aviso que se ve y se puede cerrar"
+    for all r: Recorrido, e: Evento
+        m = correr(mundo_inicial(), r) with { aviso: [] }
+        d = update(m, e)
+        cerrar = update(d, CerrarAviso) == d with { aviso: [] }
+        sin_cambio = d with { aviso: [] } == m
+        cerrar and (e == CerrarAviso or not sin_cambio or
+                  (length(d.aviso) == 1 and every([any([t == a for t in texts_in(draw(d))]) for a in d.aviso])))
+
+property "un aviso solo sale cuando la acción no cambia nada más"
+    for all r: Recorrido, e: Evento
+        m = correr(mundo_inicial(), r)
+        d = update(m, e)
+        d.aviso == [] or d == m with { aviso: d.aviso }
+
+property "página siguiente en la última y anterior en la primera no cambian nada y avisan"
+    for all r: Recorrido
+        m = correr(mundo_inicial(), r)
+        ultima = m with { pagina: paginas(m), aviso: [] }
+        primera = m with { pagina: 1, aviso: [] }
+        sig = update(ultima, PaginaSiguiente)
+        ant = update(primera, PaginaAnterior)
+        sig == ultima with { aviso: sig.aviso } and length(sig.aviso) == 1 and ant == primera with { aviso: ant.aviso } and length(ant.aviso) == 1
+
+property "filtrar cambia el filtro, vuelve a la página 1 y no toca marcas ni el elegido"
+    for all r: Recorrido, d: Text, s: Text
+        m = correr(mundo_inicial(), r)
+        md = update(m, FiltrarDueno(d))
+        msv = update(m, FiltrarSeveridad(s))
+        valido_d = d == "Todos" or any([d == x for x in duenos()])
+        valido_s = s == "Todas" or any([s == x for x in severidades()])
+        bien_d = (valido_d and d != m.filtro_dueno and md == m with { filtro_dueno: d, pagina: 1, aviso: [] }) or md == m with { aviso: md.aviso }
+        bien_s = (valido_s and s != m.filtro_sev and msv == m with { filtro_sev: s, pagina: 1, aviso: [] }) or msv == m with { aviso: msv.aviso }
+        bien_d and bien_s
+
+property "a mano: un material con todo vacío da los siete campos, Alta primero y luego en el orden de la especificación"
+    mt = mat("MAT-9000", "", "", "", "", 0, 0, "", "Activo")
+    [h.campo for h in hallazgos_de([mt], [])] == ["proveedor", "precio", "descripción", "unidad", "parte del proveedor", "dueño", "tiempo de entrega"]
+
+property "regla 1: los campos Media de un material salen en el orden de la especificación, no en orden alfabético"
+    for all a: Bool, b: Bool, c: Bool, d: Bool, e: Bool
+        mt = mat("MAT-9000", (if a then "" else "Tuerca"), (if b then "" else "PZA"), "PRV-01",
+                 (if c then "" else "AN-1"), 5, (if e then 0 else 7), (if d then "" else "Compras"), "Activo")
+        nombres = ["descripción", "unidad", "parte del proveedor", "dueño", "tiempo de entrega"]
+        [h.campo for h in hallazgos_de([mt], proveedores_base()) if h.regla == 1] == [x for x, missing in nombres, [a, b, c, d, e] if missing]
+
+# ================================================================ unidades y origen (guía 9.36)
+
+# NUEVA: el precio es pesos por la unidad de cada material, no pesos sueltos. Antes la ficha decía
+# «38.5 pesos» para un kilo de placa y «4.2 pesos» para una pieza de tornillo, sin decir de qué.
+property "a mano: la ficha escribe el precio en pesos por la unidad del material y la entrega en días"
+    ms = materiales_base()
+    ts = flatten([ficha_material(mt) for mt in ms])
+    (any([t == "Precio: 38.5 pesos/KG" for t in ts]) and
+     any([t == "Precio: 4.2 pesos/PZA" for t in ts]) and
+     any([t == "Precio: 55 pesos/M" for t in ts]) and
+     any([t == "Precio: 0.6 pesos/pza" for t in ts]) and
+     any([t == "Tiempo de entrega: 21 días" for t in ts]) and
+     any([t == "Tiempo de entrega: 0 (falta)" for t in ts]) and
+     not any([t == "Precio: 38.5 pesos" for t in ts]))
+
+# NUEVA: con cualquier material, el precio sale junto a su unidad (o «ud» si la unidad está vacía) y un
+# precio de 0 sale como dato que falta, igual que en la regla 1.
+property "el precio de cualquier material sale con su unidad, y un 0 sale como dato que falta"
+    for all mt: Material
+        ts = ficha_material(mt)
+        unidad_txt = if mt.unit == "" then "ud" else mt.unit
+        esperado = if mt.precio == 0 then "Precio: 0 (falta)" else "Precio: " ++ text(mt.precio) ++ " pesos/" ++ unidad_txt
+        falta_r1 = any([h.campo == "precio" for h in hallazgos_de([mt], [])])
+        any([t == esperado for t in ts]) and falta_r1 == (mt.precio == 0)
+
+property "la lista del inicio dibuja 14 renglones, cada uno con su caja de severidad"
+    length([col for Box(_, _, w, _, _, col) in lista(mundo_inicial()) if w == 64]) == 14
+
+property "al inicio se ven 19 hallazgos, 14 por página: son 2 páginas"
     paginas(mundo_inicial()) == 2
 </script>
 <script id="fuenteJs" type="text/plain">"use strict";
@@ -3313,7 +4649,7 @@ function f_r_mundo(v_ms, v_ps) {
   try { __r = ({...f_mundo_inicial(), materiales: v_ms, proveedores: v_ps}); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { revisiones: f_revisiones, citado: f_citado, color_sev: f_color_sev, existe: f_existe, renglon: f_renglon, cerca: f_cerca, rango_severidad: f_rango_severidad, filtros: f_filtros, r_otras: f_r_otras, regla6: f_regla6, opcion: f_opcion, r_h: f_r_h, r_mismos: f_r_mismos, r_pares: f_r_pares, r_indice: f_r_indice, lista: f_lista, regla3: f_regla3, materiales_base: f_materiales_base, avisos: f_avisos, cambiar_revisado: f_cambiar_revisado, duenos: f_duenos, visibles: f_visibles, ficha_proveedor: f_ficha_proveedor, proveedores_base: f_proveedores_base, r_pendientes: f_r_pendientes, texto_precio: f_texto_precio, unidad_valida: f_unidad_valida, r_campo: f_r_campo, panel: f_panel, dueno_de: f_dueno_de, texto_filtros: f_texto_filtros, renglones: f_renglones, ajustar: f_ajustar, r_repetidos: f_r_repetidos, duplicado_seguro: f_duplicado_seguro, rango_campo: f_rango_campo, hallazgos: f_hallazgos, r_de_regla: f_r_de_regla, mundo_inicial: f_mundo_inicial, r_dueno: f_r_dueno, r_ordenada: f_r_ordenada, regla1: f_regla1, r_todos: f_r_todos, r_esta: f_r_esta, posible_duplicado: f_posible_duplicado, normalizar: f_normalizar, indice_de: f_indice_de, contar: f_contar, r_pasa: f_r_pasa, pendientes: f_pendientes, r_codigos: f_r_codigos, r_veces: f_r_veces, actualizar: f_actualizar, detalle: f_detalle, con_hallazgo: f_con_hallazgo, correr: f_correr, severidades: f_severidades, r_normalizado: f_r_normalizado, un_decimal: f_un_decimal, regla5: f_regla5, filtrar_sev: f_filtrar_sev, indicador: f_indicador, pasa: f_pasa, regla4: f_regla4, resumen: f_resumen, r_sev: f_r_sev, r_mundo: f_r_mundo, hallazgo: f_hallazgo, elegibles: f_elegibles, hallazgos_m: f_hallazgos_m, revisado: f_revisado, r_palabras: f_r_palabras, regla7: f_regla7, texto_entrega: f_texto_entrega, r_si: f_r_si, ficha: f_ficha, ficha_material: f_ficha_material, filtrar_dueno: f_filtrar_dueno, fila_resumen: f_fila_resumen, avisar: f_avisar, r_vacios: f_r_vacios, indice: f_indice, r_un_decimal: f_r_un_decimal, regla2: f_regla2, r_tocado: f_r_tocado, paginas: f_paginas, elegir: f_elegir, r_cuantos: f_r_cuantos, junto: f_junto, panel_hallazgo: f_panel_hallazgo, nombre_regla: f_nombre_regla, bloqueado: f_bloqueado, r_en_orden: f_r_en_orden, encabezado: f_encabezado, mat: f_mat, hallazgos_de: f_hallazgos_de, texto_conteo: f_texto_conteo, dibujar: f_dibujar, r_seguro: f_r_seguro, boton: f_boton, constantes: { TINTA: C_TINTA, ROJO_SUAVE: C_ROJO_SUAVE, ACENTO: C_ACENTO, ELEGIDO: C_ELEGIDO, COLOR_ALTA: C_COLOR_ALTA, FILTROS_X: C_FILTROS_X, RENGLON_ALTO: C_RENGLON_ALTO, ENTREGA_FALTA: C_ENTREGA_FALTA, CIEN_PCT: C_CIEN_PCT, DETALLE_ANCHO: C_DETALLE_ANCHO, ALTO: C_ALTO, GRIS: C_GRIS, OSCURO: C_OSCURO, FILTROS_ANCHO: C_FILTROS_ANCHO, RENGLON_Y: C_RENGLON_Y, BLANCO: C_BLANCO, LISTA_X: C_LISTA_X, VERDE: C_VERDE, COLOR_BAJA: C_COLOR_BAJA, POR_PAGINA: C_POR_PAGINA, LISTA_ANCHO: C_LISTA_ANCHO, COLOR_MEDIA: C_COLOR_MEDIA, ANCHO: C_ANCHO, PANEL_Y: C_PANEL_Y, DETALLE_X: C_DETALLE_X, PRECIO_FALTA: C_PRECIO_FALTA, FONDO: C_FONDO, BOTON: C_BOTON, GRIS_CLARO: C_GRIS_CLARO }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
+const Xyn = { severidades: f_severidades, regla5: f_regla5, un_decimal: f_un_decimal, texto_conteo: f_texto_conteo, boton: f_boton, r_dueno: f_r_dueno, cerca: f_cerca, con_hallazgo: f_con_hallazgo, r_ordenada: f_r_ordenada, ajustar: f_ajustar, r_otras: f_r_otras, regla7: f_regla7, r_indice: f_r_indice, mundo_inicial: f_mundo_inicial, ficha: f_ficha, duenos: f_duenos, texto_precio: f_texto_precio, nombre_regla: f_nombre_regla, paginas: f_paginas, dibujar: f_dibujar, r_normalizado: f_r_normalizado, hallazgos_de: f_hallazgos_de, contar: f_contar, mat: f_mat, r_esta: f_r_esta, avisos: f_avisos, r_si: f_r_si, normalizar: f_normalizar, regla3: f_regla3, indice_de: f_indice_de, revisado: f_revisado, r_veces: f_r_veces, correr: f_correr, detalle: f_detalle, proveedores_base: f_proveedores_base, r_sev: f_r_sev, r_en_orden: f_r_en_orden, r_palabras: f_r_palabras, visibles: f_visibles, dueno_de: f_dueno_de, r_codigos: f_r_codigos, unidad_valida: f_unidad_valida, filtrar_sev: f_filtrar_sev, r_campo: f_r_campo, citado: f_citado, resumen: f_resumen, indice: f_indice, bloqueado: f_bloqueado, r_tocado: f_r_tocado, r_cuantos: f_r_cuantos, r_repetidos: f_r_repetidos, renglones: f_renglones, filtros: f_filtros, junto: f_junto, r_mismos: f_r_mismos, color_sev: f_color_sev, fila_resumen: f_fila_resumen, elegibles: f_elegibles, regla2: f_regla2, filtrar_dueno: f_filtrar_dueno, texto_entrega: f_texto_entrega, r_vacios: f_r_vacios, revisiones: f_revisiones, hallazgos_m: f_hallazgos_m, actualizar: f_actualizar, materiales_base: f_materiales_base, panel_hallazgo: f_panel_hallazgo, opcion: f_opcion, r_de_regla: f_r_de_regla, regla6: f_regla6, r_todos: f_r_todos, rango_campo: f_rango_campo, regla1: f_regla1, panel: f_panel, avisar: f_avisar, lista: f_lista, r_seguro: f_r_seguro, r_mundo: f_r_mundo, hallazgo: f_hallazgo, r_h: f_r_h, pasa: f_pasa, indicador: f_indicador, hallazgos: f_hallazgos, encabezado: f_encabezado, pendientes: f_pendientes, r_un_decimal: f_r_un_decimal, cambiar_revisado: f_cambiar_revisado, regla4: f_regla4, ficha_proveedor: f_ficha_proveedor, r_pares: f_r_pares, existe: f_existe, rango_severidad: f_rango_severidad, r_pendientes: f_r_pendientes, ficha_material: f_ficha_material, r_pasa: f_r_pasa, posible_duplicado: f_posible_duplicado, elegir: f_elegir, renglon: f_renglon, texto_filtros: f_texto_filtros, duplicado_seguro: f_duplicado_seguro, constantes: { PANEL_Y: C_PANEL_Y, COLOR_MEDIA: C_COLOR_MEDIA, RENGLON_ALTO: C_RENGLON_ALTO, LISTA_ANCHO: C_LISTA_ANCHO, LISTA_X: C_LISTA_X, ENTREGA_FALTA: C_ENTREGA_FALTA, TINTA: C_TINTA, DETALLE_ANCHO: C_DETALLE_ANCHO, PRECIO_FALTA: C_PRECIO_FALTA, COLOR_ALTA: C_COLOR_ALTA, FILTROS_ANCHO: C_FILTROS_ANCHO, BLANCO: C_BLANCO, OSCURO: C_OSCURO, FILTROS_X: C_FILTROS_X, ANCHO: C_ANCHO, CIEN_PCT: C_CIEN_PCT, RENGLON_Y: C_RENGLON_Y, VERDE: C_VERDE, ACENTO: C_ACENTO, POR_PAGINA: C_POR_PAGINA, BOTON: C_BOTON, COLOR_BAJA: C_COLOR_BAJA, GRIS_CLARO: C_GRIS_CLARO, DETALLE_X: C_DETALLE_X, ROJO_SUAVE: C_ROJO_SUAVE, GRIS: C_GRIS, FONDO: C_FONDO, ALTO: C_ALTO, ELEGIDO: C_ELEGIDO }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
 <script id="fuenteHo" type="text/plain">// Anfitrión genérico para módulos de Xyn con interfaz. No sabe nada de embarques:
 // pinta las figuras que devuelve dibujar, entrega como evento el valor que lleva la Zona donde se hizo clic
 // y guarda el modelo en el navegador para que los cambios sobrevivan a una recarga.
@@ -3906,7 +5242,7 @@ function f_r_mundo(v_ms, v_ps) {
   try { __r = ({...f_mundo_inicial(), materiales: v_ms, proveedores: v_ps}); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { revisiones: f_revisiones, citado: f_citado, color_sev: f_color_sev, existe: f_existe, renglon: f_renglon, cerca: f_cerca, rango_severidad: f_rango_severidad, filtros: f_filtros, r_otras: f_r_otras, regla6: f_regla6, opcion: f_opcion, r_h: f_r_h, r_mismos: f_r_mismos, r_pares: f_r_pares, r_indice: f_r_indice, lista: f_lista, regla3: f_regla3, materiales_base: f_materiales_base, avisos: f_avisos, cambiar_revisado: f_cambiar_revisado, duenos: f_duenos, visibles: f_visibles, ficha_proveedor: f_ficha_proveedor, proveedores_base: f_proveedores_base, r_pendientes: f_r_pendientes, texto_precio: f_texto_precio, unidad_valida: f_unidad_valida, r_campo: f_r_campo, panel: f_panel, dueno_de: f_dueno_de, texto_filtros: f_texto_filtros, renglones: f_renglones, ajustar: f_ajustar, r_repetidos: f_r_repetidos, duplicado_seguro: f_duplicado_seguro, rango_campo: f_rango_campo, hallazgos: f_hallazgos, r_de_regla: f_r_de_regla, mundo_inicial: f_mundo_inicial, r_dueno: f_r_dueno, r_ordenada: f_r_ordenada, regla1: f_regla1, r_todos: f_r_todos, r_esta: f_r_esta, posible_duplicado: f_posible_duplicado, normalizar: f_normalizar, indice_de: f_indice_de, contar: f_contar, r_pasa: f_r_pasa, pendientes: f_pendientes, r_codigos: f_r_codigos, r_veces: f_r_veces, actualizar: f_actualizar, detalle: f_detalle, con_hallazgo: f_con_hallazgo, correr: f_correr, severidades: f_severidades, r_normalizado: f_r_normalizado, un_decimal: f_un_decimal, regla5: f_regla5, filtrar_sev: f_filtrar_sev, indicador: f_indicador, pasa: f_pasa, regla4: f_regla4, resumen: f_resumen, r_sev: f_r_sev, r_mundo: f_r_mundo, hallazgo: f_hallazgo, elegibles: f_elegibles, hallazgos_m: f_hallazgos_m, revisado: f_revisado, r_palabras: f_r_palabras, regla7: f_regla7, texto_entrega: f_texto_entrega, r_si: f_r_si, ficha: f_ficha, ficha_material: f_ficha_material, filtrar_dueno: f_filtrar_dueno, fila_resumen: f_fila_resumen, avisar: f_avisar, r_vacios: f_r_vacios, indice: f_indice, r_un_decimal: f_r_un_decimal, regla2: f_regla2, r_tocado: f_r_tocado, paginas: f_paginas, elegir: f_elegir, r_cuantos: f_r_cuantos, junto: f_junto, panel_hallazgo: f_panel_hallazgo, nombre_regla: f_nombre_regla, bloqueado: f_bloqueado, r_en_orden: f_r_en_orden, encabezado: f_encabezado, mat: f_mat, hallazgos_de: f_hallazgos_de, texto_conteo: f_texto_conteo, dibujar: f_dibujar, r_seguro: f_r_seguro, boton: f_boton, constantes: { TINTA: C_TINTA, ROJO_SUAVE: C_ROJO_SUAVE, ACENTO: C_ACENTO, ELEGIDO: C_ELEGIDO, COLOR_ALTA: C_COLOR_ALTA, FILTROS_X: C_FILTROS_X, RENGLON_ALTO: C_RENGLON_ALTO, ENTREGA_FALTA: C_ENTREGA_FALTA, CIEN_PCT: C_CIEN_PCT, DETALLE_ANCHO: C_DETALLE_ANCHO, ALTO: C_ALTO, GRIS: C_GRIS, OSCURO: C_OSCURO, FILTROS_ANCHO: C_FILTROS_ANCHO, RENGLON_Y: C_RENGLON_Y, BLANCO: C_BLANCO, LISTA_X: C_LISTA_X, VERDE: C_VERDE, COLOR_BAJA: C_COLOR_BAJA, POR_PAGINA: C_POR_PAGINA, LISTA_ANCHO: C_LISTA_ANCHO, COLOR_MEDIA: C_COLOR_MEDIA, ANCHO: C_ANCHO, PANEL_Y: C_PANEL_Y, DETALLE_X: C_DETALLE_X, PRECIO_FALTA: C_PRECIO_FALTA, FONDO: C_FONDO, BOTON: C_BOTON, GRIS_CLARO: C_GRIS_CLARO }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
+const Xyn = { severidades: f_severidades, regla5: f_regla5, un_decimal: f_un_decimal, texto_conteo: f_texto_conteo, boton: f_boton, r_dueno: f_r_dueno, cerca: f_cerca, con_hallazgo: f_con_hallazgo, r_ordenada: f_r_ordenada, ajustar: f_ajustar, r_otras: f_r_otras, regla7: f_regla7, r_indice: f_r_indice, mundo_inicial: f_mundo_inicial, ficha: f_ficha, duenos: f_duenos, texto_precio: f_texto_precio, nombre_regla: f_nombre_regla, paginas: f_paginas, dibujar: f_dibujar, r_normalizado: f_r_normalizado, hallazgos_de: f_hallazgos_de, contar: f_contar, mat: f_mat, r_esta: f_r_esta, avisos: f_avisos, r_si: f_r_si, normalizar: f_normalizar, regla3: f_regla3, indice_de: f_indice_de, revisado: f_revisado, r_veces: f_r_veces, correr: f_correr, detalle: f_detalle, proveedores_base: f_proveedores_base, r_sev: f_r_sev, r_en_orden: f_r_en_orden, r_palabras: f_r_palabras, visibles: f_visibles, dueno_de: f_dueno_de, r_codigos: f_r_codigos, unidad_valida: f_unidad_valida, filtrar_sev: f_filtrar_sev, r_campo: f_r_campo, citado: f_citado, resumen: f_resumen, indice: f_indice, bloqueado: f_bloqueado, r_tocado: f_r_tocado, r_cuantos: f_r_cuantos, r_repetidos: f_r_repetidos, renglones: f_renglones, filtros: f_filtros, junto: f_junto, r_mismos: f_r_mismos, color_sev: f_color_sev, fila_resumen: f_fila_resumen, elegibles: f_elegibles, regla2: f_regla2, filtrar_dueno: f_filtrar_dueno, texto_entrega: f_texto_entrega, r_vacios: f_r_vacios, revisiones: f_revisiones, hallazgos_m: f_hallazgos_m, actualizar: f_actualizar, materiales_base: f_materiales_base, panel_hallazgo: f_panel_hallazgo, opcion: f_opcion, r_de_regla: f_r_de_regla, regla6: f_regla6, r_todos: f_r_todos, rango_campo: f_rango_campo, regla1: f_regla1, panel: f_panel, avisar: f_avisar, lista: f_lista, r_seguro: f_r_seguro, r_mundo: f_r_mundo, hallazgo: f_hallazgo, r_h: f_r_h, pasa: f_pasa, indicador: f_indicador, hallazgos: f_hallazgos, encabezado: f_encabezado, pendientes: f_pendientes, r_un_decimal: f_r_un_decimal, cambiar_revisado: f_cambiar_revisado, regla4: f_regla4, ficha_proveedor: f_ficha_proveedor, r_pares: f_r_pares, existe: f_existe, rango_severidad: f_rango_severidad, r_pendientes: f_r_pendientes, ficha_material: f_ficha_material, r_pasa: f_r_pasa, posible_duplicado: f_posible_duplicado, elegir: f_elegir, renglon: f_renglon, texto_filtros: f_texto_filtros, duplicado_seguro: f_duplicado_seguro, constantes: { PANEL_Y: C_PANEL_Y, COLOR_MEDIA: C_COLOR_MEDIA, RENGLON_ALTO: C_RENGLON_ALTO, LISTA_ANCHO: C_LISTA_ANCHO, LISTA_X: C_LISTA_X, ENTREGA_FALTA: C_ENTREGA_FALTA, TINTA: C_TINTA, DETALLE_ANCHO: C_DETALLE_ANCHO, PRECIO_FALTA: C_PRECIO_FALTA, COLOR_ALTA: C_COLOR_ALTA, FILTROS_ANCHO: C_FILTROS_ANCHO, BLANCO: C_BLANCO, OSCURO: C_OSCURO, FILTROS_X: C_FILTROS_X, ANCHO: C_ANCHO, CIEN_PCT: C_CIEN_PCT, RENGLON_Y: C_RENGLON_Y, VERDE: C_VERDE, ACENTO: C_ACENTO, POR_PAGINA: C_POR_PAGINA, BOTON: C_BOTON, COLOR_BAJA: C_COLOR_BAJA, GRIS_CLARO: C_GRIS_CLARO, DETALLE_X: C_DETALLE_X, ROJO_SUAVE: C_ROJO_SUAVE, GRIS: C_GRIS, FONDO: C_FONDO, ALTO: C_ALTO, ELEGIDO: C_ELEGIDO }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
 </script>
 <script>
 {
@@ -3958,7 +5294,7 @@ const dpi = () => { const r = Math.min(devicePixelRatio || 1, 2); cv.width = Mat
 new ResizeObserver(dpi).observe(cv); dpi();
 if (document.fonts) document.fonts.ready.then(pintar);
 
-const vistas = { tEs: 'fuenteEs', tDe: 'fuenteDe', tJs: 'fuenteJs', tHo: 'fuenteHo' }, pre = document.getElementById('codigo');
+const vistas = { tEs: 'fuenteEs', tDe: 'fuenteDe', tEn: 'fuenteEn', tJs: 'fuenteJs', tHo: 'fuenteHo' }, pre = document.getElementById('codigo');
 function verCodigo(id) {
   for (const t in vistas) document.getElementById(t).setAttribute('aria-pressed', t === id);
   pre.textContent = document.getElementById(vistas[id]).textContent.trim();

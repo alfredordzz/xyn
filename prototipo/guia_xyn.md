@@ -1,4 +1,4 @@
-# Guía de Xyn · forma estable · edición 9.56
+# Guía de Xyn · forma estable · edición 9.57
 
 Xyn es un lenguaje experimental. Sus programas se revisan antes de correr: el verificador comprueba tipos, efectos, casos completos y contratos, unidades, el origen de cada dato y su vigencia, y prueba las propiedades con miles de casos al azar. Esta guía describe la **forma estable** del lenguaje: todo lo que necesitas para escribir una herramienta, y nada que pueda cambiar sin aviso.
 
@@ -436,6 +436,22 @@ Estas palabras no pueden ser nombres de variables ni de parámetros: `tipo fn ef
 Cuatro palabras clave son contextuales: `y`, `o`, `si` y `no`. Funcionan como palabras clave donde el lenguaje las espera, y como nombres en cualquier otro lugar. Por ejemplo, `[o.folio para o en ordenes si o.atraso > 0 o o.urgente]` es válido: la primera `o` de cada par es una orden y la que está entre dos condiciones es la disyunción.
 
 Las palabras reservadas van en minúsculas: `Tipo` es otro nombre. Algunas palabras son reservadas solo donde se usan (`es`, `al`, `por`, `vale`, `desde`) y pueden ser nombres en otra parte; para que se lea claro, evítalas como nombres. Un recorrido puede no usar su nombre: `[AvanzarDia para k en rango(n)]`.
+
+## Xyn en otros idiomas
+
+Xyn se escribe en español, alemán o inglés. Cambian las palabras del lenguaje; el programa es el mismo árbol, con el mismo significado. El idioma sale del nombre del archivo: `mrp_en.xyn` está en inglés, `mrp_de.xyn` en alemán, y sin sufijo, en español.
+
+    fn a_pedir(ub: Ubicacion, p: Float cont assumed) -> Float cont assumed
+        effects: none
+        ensures: result >= 1 cont
+    =
+        max(1 cont, floor(ub.maximo - max(0 cont, p)))
+
+- `xync palabras` da la lista completa de palabras en los tres idiomas, y `xync traducir mrp.xyn --a en` escribe el programa en otro. Los nombres, los textos y los comentarios se quedan como están.
+- Un programa usa las palabras de un solo idioma. En uno en inglés, `todo` no se lee como `all`: el error dice qué escribir.
+- Un nombre tuyo no puede ser una palabra del idioma al que traduces: `date` es un nombre cualquiera en español, y en inglés es la palabra para `fecha`. El traductor no lo cambia por su cuenta: dice cuáles son y en qué línea, para que elijas otro.
+- `y`, `o`, `si` y `no` son nombres comunes fuera del español (`y` es una coordenada), y ahí lo siguen siendo.
+- La cabecera también se traduce: `# numeros: flotante` es `# numbers: float`.
 
 ## Expresiones en varias líneas
 

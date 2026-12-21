@@ -78,11 +78,12 @@ footer{padding:36px 0 48px;color:var(--soft);font-size:14px}
   <div class="tabs" role="tablist">
     <button role="tab" id="tEs" aria-pressed="true">Xyn en español</button>
     <button role="tab" id="tDe" aria-pressed="false">Xyn auf Deutsch</button>
+    <button role="tab" id="tEn" aria-pressed="false">Xyn in English</button>
     <button role="tab" id="tJs" aria-pressed="false">JavaScript generado</button>
     <button role="tab" id="tHo" aria-pressed="false">El anfitrión</button>
   </div>
   <div style="position:relative"><button class="copiar" id="bCopiar">Copiar</button><pre class="codigo" id="codigo"></pre></div>
-  <p class="nota">La versión en alemán la produjo el traductor que trabaja sobre el árbol: solo cambia las palabras clave, y su árbol es idéntico al de la versión en español.</p>
+  <p class="nota">Las versiones en alemán y en inglés las produjo el traductor que trabaja sobre el árbol: solo cambian las palabras del lenguaje, y su árbol es idéntico al de la versión en español. Los nombres y los comentarios se quedan como los escribió el autor.</p>
 </section>
 <footer>Xyn es un lenguaje experimental. Esta página es una demostración con datos inventados; no contiene información de ninguna empresa.</footer>
 </main>
@@ -1366,7 +1367,7 @@ propiedad "el nombre de cada día, a mano: el día 1 es Lun S1, el 7 es Mar S2 (
     [nombre_dia(1), nombre_dia(7), nombre_dia(15), nombre_dia(16)] == ["Lun S1", "Mar S2", "Vie S3", "día 16"]
 </script>
 <script id="fuenteDe" type="text/plain"># register: produktion
-# numeros: flotante
+# zahlen: gleitkomma
 # MRP (planeación de requerimientos de materiales) de una planta de ejemplo que arma motores eléctricos.
 # Todos los datos son inventados: partes, cantidades, tiempos de entrega, demanda y existencias.
 # El módulo guarda toda la lógica: la lista de materiales de dos niveles, la explosión nivel por nivel,
@@ -1377,12 +1378,12 @@ propiedad "el nombre de cada día, a mano: el día 1 es Lun S1, el 7 es Mar S2 (
 # semana 3). Los conteos de antes del plan usan 0, -1, -2... para los días hábiles anteriores.
 # El horizonte del plan va de hoy al día 15: lo que debió pasar antes de hoy se junta en hoy.
 
-unidad pz, motores, tage
+einheit pz, motores, tage
 
 konstante ANCHO: Gleitkomma = 1300
 konstante ALTO: Gleitkomma = 880
-konstante PRIMER_DIA: Gleitkomma fecha = 1
-konstante ULTIMO_DIA: Gleitkomma fecha = 15
+konstante PRIMER_DIA: Gleitkomma datum = 1
+konstante ULTIMO_DIA: Gleitkomma datum = 15
 konstante UN_DIA: Gleitkomma tage = 1
 konstante DIAS_PLAN: Gleitkomma = 15
 # Un conteo de almacén vale 7 días; después hay que recontar antes de liberar con él.
@@ -1390,8 +1391,8 @@ konstante VIGENCIA_CONTEO: Gleitkomma tage = 7
 # El pronóstico de motores vale 14 días desde el día en que se calculó.
 konstante VIGENCIA_PRONOSTICO: Gleitkomma tage = 14
 # Días en que se calculó el pronóstico de cada motor (días hábiles antes del plan).
-konstante CALCULO_M25: Gleitkomma fecha = -9
-konstante CALCULO_M40: Gleitkomma fecha = -5
+konstante CALCULO_M25: Gleitkomma datum = -9
+konstante CALCULO_M40: Gleitkomma datum = -5
 konstante PASO_FIRME: Gleitkomma motores = 1
 
 # Pantalla
@@ -1434,11 +1435,11 @@ typ Parte = {
     nivel: Gleitkomma,
     comprada: Wahrheit,
     a_mano: Gleitkomma pz gemessen gilt VIGENCIA_CONTEO tage ab contado,
-    contado: Gleitkomma fecha,
+    contado: Gleitkomma datum,
     entrega: Gleitkomma tage,
     lote_min: Gleitkomma pz,
     multiplo: Gleitkomma pz,
-    seguridad: Gleitkomma pz oder falta,
+    seguridad: Gleitkomma pz oder fehlt,
 }
 
 # Lista de materiales: lo que lleva cada motor (piezas por motor) y lo que lleva cada subensamble
@@ -1447,61 +1448,61 @@ typ LineaMotor = { motor: Text, parte: Text, por_motor: Gleitkomma pz/motores }
 typ LineaSub = { padre: Text, hijo: Text, por_padre: Gleitkomma }
 
 # Material en tránsito: lo reporta el proveedor, así que nunca es medido.
-typ Llegada = { parte: Text, cantidad: Gleitkomma pz gemeldet, dia: Gleitkomma fecha }
+typ Llegada = { parte: Text, cantidad: Gleitkomma pz gemeldet, dia: Gleitkomma datum }
 
 # Una orden planeada que la persona liberó: queda como recepción programada. Su cantidad salió del plan,
 # que usa el pronóstico: es supuesta.
-typ Liberada = { parte: Text, cantidad: Gleitkomma pz angenommen, recepcion: Gleitkomma fecha, liberada: Gleitkomma fecha }
+typ Liberada = { parte: Text, cantidad: Gleitkomma pz angenommen, recepcion: Gleitkomma datum, liberada: Gleitkomma datum }
 
 # Demanda de un motor en un día: pronóstico (supuesto, vence) más pedidos en firme.
 typ Demanda = {
     motor: Text,
-    dia: Gleitkomma fecha,
+    dia: Gleitkomma datum,
     pronostico: Gleitkomma motores angenommen gilt VIGENCIA_PRONOSTICO tage ab calculado,
-    calculado: Gleitkomma fecha,
+    calculado: Gleitkomma datum,
     firme: Gleitkomma motores,
 }
 
 # Un renglón de la tabla MRP de una parte: un día.
 typ Renglon = {
-    dia: Gleitkomma fecha,
+    dia: Gleitkomma datum,
     bruto: Gleitkomma pz angenommen,
     recepciones: Gleitkomma pz angenommen,
     proyectado: Gleitkomma pz angenommen,
     neto: Gleitkomma pz angenommen,
     orden: Gleitkomma pz angenommen,
-    liberacion: Gleitkomma fecha,
+    liberacion: Gleitkomma datum,
 }
 
-typ Entrada = { dia: Gleitkomma fecha, bruto: Gleitkomma pz angenommen, recepciones: Gleitkomma pz angenommen }
+typ Entrada = { dia: Gleitkomma datum, bruto: Gleitkomma pz angenommen, recepciones: Gleitkomma pz angenommen }
 
 typ Plan = { parte: Text, renglones: Liste[Renglon] }
 
 typ Excepcion =
-    | Expeditar(Text, Gleitkomma fecha, Gleitkomma pz angenommen)
+    | Expeditar(Text, Gleitkomma datum, Gleitkomma pz angenommen)
     | Recontar(Text)
     | PronosticoVencido(Text, Text)
 
 # El recuadro de un recuento abierto: la parte y la cantidad que se va formando (empieza en 0).
 typ Recuadro = { parte: Text, cantidad: Gleitkomma pz }
 
-typ Foto = { hoy: Gleitkomma fecha uhr, partes: Liste[Parte], liberadas: Liste[Liberada], demandas: Liste[Demanda] }
+typ Foto = { hoy: Gleitkomma datum uhr, partes: Liste[Parte], liberadas: Liste[Liberada], demandas: Liste[Demanda] }
 
 typ Evento =
     | Seleccionar(Text)
     | AvanzarDia
     | Deshacer
     | Reiniciar
-    | Liberar(Text, Gleitkomma fecha)
+    | Liberar(Text, Gleitkomma datum)
     | AbrirRecuento(Text)
     | SumarRecuento(Gleitkomma pz)
     | GuardarRecuento
     | CancelarRecuento
-    | CambiarFirme(Text, Gleitkomma fecha, Gleitkomma motores)
+    | CambiarFirme(Text, Gleitkomma datum, Gleitkomma motores)
     | CerrarAviso
 
 typ Mundo = {
-    hoy: Gleitkomma fecha uhr,
+    hoy: Gleitkomma datum uhr,
     partes: Liste[Parte],
     transito: Liste[Llegada],
     liberadas: Liste[Liberada],
@@ -1518,8 +1519,8 @@ gastgeber
     start: mundo_inicial
     aktualisieren: aktualisieren
     zeichnen: zeichnen
-    cuenta: GuardarRecuento
-    regresa: Deshacer, Reiniciar
+    zählt: GuardarRecuento
+    geht_zurück: Deshacer, Reiniciar
 
 # ---- datos de ejemplo, todos inventados
 
@@ -1566,14 +1567,14 @@ fn partes_iniciales() -> Liste[Parte]
 =
     [
         Parte { clave: "EST-25", nombre: "Estator 25 kW", nivel: 1, comprada: falsch, a_mano: 30 pz, contado: 0, entrega: 2 tage, lote_min: 20 pz, multiplo: 10 pz, seguridad: 10 pz },
-        Parte { clave: "EST-40", nombre: "Estator 40 kW", nivel: 1, comprada: falsch, a_mano: 12 pz, contado: 1 fecha, entrega: 2 tage, lote_min: 10 pz, multiplo: 5 pz, seguridad: 5 pz },
+        Parte { clave: "EST-40", nombre: "Estator 40 kW", nivel: 1, comprada: falsch, a_mano: 12 pz, contado: 1 datum, entrega: 2 tage, lote_min: 10 pz, multiplo: 5 pz, seguridad: 5 pz },
         Parte { clave: "ROT-01", nombre: "Rotor (los dos motores)", nivel: 1, comprada: falsch, a_mano: 40 pz, contado: -2, entrega: 2 tage, lote_min: 30 pz, multiplo: 10 pz, seguridad: 10 pz },
         Parte { clave: "CAR-25", nombre: "Carcasa 25 kW", nivel: 1, comprada: wahr, a_mano: 25 pz, contado: -5, entrega: 5 tage, lote_min: 40 pz, multiplo: 20 pz, seguridad: 8 pz },
         Parte { clave: "CAR-40", nombre: "Carcasa 40 kW", nivel: 1, comprada: wahr, a_mano: 20 pz, contado: 0, entrega: 5 tage, lote_min: 20 pz, multiplo: 10 pz, seguridad: 4 pz },
-        Parte { clave: "ROD-62", nombre: "Rodamiento 62", nivel: 1, comprada: wahr, a_mano: 150 pz, contado: 1 fecha, entrega: 4 tage, lote_min: 200 pz, multiplo: 100 pz, seguridad: 30 pz },
+        Parte { clave: "ROD-62", nombre: "Rodamiento 62", nivel: 1, comprada: wahr, a_mano: 150 pz, contado: 1 datum, entrega: 4 tage, lote_min: 200 pz, multiplo: 100 pz, seguridad: 30 pz },
         Parte { clave: "TOR-08", nombre: "Tornillería M8", nivel: 2, comprada: wahr, a_mano: 900 pz, contado: -1, entrega: 3 tage, lote_min: 1000 pz, multiplo: 500 pz, seguridad: 200 pz },
         Parte { clave: "LAM-01", nombre: "Lámina de acero eléctrico", nivel: 2, comprada: wahr, a_mano: 3000 pz, contado: -4, entrega: 4 tage, lote_min: 2000 pz, multiplo: 1000 pz, seguridad: 500 pz },
-        Parte { clave: "ALA-01", nombre: "Bobina de alambre de cobre", nivel: 2, comprada: wahr, a_mano: 60 pz, contado: 1 fecha, entrega: 6 tage, lote_min: 50 pz, multiplo: 25 pz, seguridad: Falta },
+        Parte { clave: "ALA-01", nombre: "Bobina de alambre de cobre", nivel: 2, comprada: wahr, a_mano: 60 pz, contado: 1 datum, entrega: 6 tage, lote_min: 50 pz, multiplo: 25 pz, seguridad: Fehlt },
         Parte { clave: "FLE-01", nombre: "Flecha de rotor", nivel: 2, comprada: wahr, a_mano: 35 pz, contado: 0, entrega: 5 tage, lote_min: 40 pz, multiplo: 20 pz, seguridad: 10 pz },
     ]
 
@@ -1582,11 +1583,11 @@ fn transito_inicial() -> Liste[Llegada]
     effekte: keine
 =
     [
-        Llegada { parte: "TOR-08", cantidad: 1000 pz, dia: 1 fecha },
-        Llegada { parte: "ROD-62", cantidad: 200 pz, dia: 2 fecha },
-        Llegada { parte: "CAR-25", cantidad: 40 pz, dia: 3 fecha },
-        Llegada { parte: "ALA-01", cantidad: 50 pz, dia: 4 fecha },
-        Llegada { parte: "LAM-01", cantidad: 2000 pz, dia: 5 fecha },
+        Llegada { parte: "TOR-08", cantidad: 1000 pz, dia: 1 datum },
+        Llegada { parte: "ROD-62", cantidad: 200 pz, dia: 2 datum },
+        Llegada { parte: "CAR-25", cantidad: 40 pz, dia: 3 datum },
+        Llegada { parte: "ALA-01", cantidad: 50 pz, dia: 4 datum },
+        Llegada { parte: "LAM-01", cantidad: 2000 pz, dia: 5 datum },
         Llegada { parte: "FLE-01", cantidad: 20 pz, dia: -1 },
     ]
 
@@ -1681,7 +1682,7 @@ fn demanda_de(m: Mundo, x: Demanda) -> Gleitkomma motores angenommen
         Abgelaufen(_, _) -> 0
     x.firme + pron
 
-fn demanda_dia(m: Mundo, motor: Text, d: Gleitkomma fecha) -> Gleitkomma motores angenommen
+fn demanda_dia(m: Mundo, motor: Text, d: Gleitkomma datum) -> Gleitkomma motores angenommen
     effekte: keine
 =
     summe([demanda_de(m, x) für x in m.demandas wenn x.motor == motor und x.dia == d])
@@ -1706,19 +1707,19 @@ fn usa(clave: Text, motor: Text) -> Wahrheit
 
 # ---- el calendario del plan
 
-fn dias_plan() -> Liste[Gleitkomma fecha]
+fn dias_plan() -> Liste[Gleitkomma datum]
     effekte: keine
 =
     [PRIMER_DIA + k * UN_DIA für k in bereich(DIAS_PLAN)]
 
 # El horizonte va de hoy al último día del plan.
-fn horizonte(m: Mundo) -> Liste[Gleitkomma fecha]
+fn horizonte(m: Mundo) -> Liste[Gleitkomma datum]
     effekte: keine
 =
     [d für d in dias_plan() wenn d >= m.hoy]
 
 # Lo que tiene fecha f cae en el día d del horizonte: el mismo día, o hoy si ya debió pasar.
-fn cae_en(m: Mundo, f: Gleitkomma fecha, d: Gleitkomma fecha) -> Wahrheit
+fn cae_en(m: Mundo, f: Gleitkomma datum, d: Gleitkomma datum) -> Wahrheit
     effekte: keine
 =
     f == d oder (d == m.hoy und f < m.hoy)
@@ -1728,7 +1729,7 @@ fn cae_en(m: Mundo, f: Gleitkomma fecha, d: Gleitkomma fecha) -> Wahrheit
 # Recepciones programadas de una parte en un día: tránsito que reporta el proveedor más órdenes liberadas.
 # Lo que llegó antes del día del conteo ya está dentro del conteo y no se suma otra vez; lo del mismo día
 # o después sigue pendiente (una orden liberada hoy nunca se pierde así).
-fn recepciones_dia(m: Mundo, p: Parte, d: Gleitkomma fecha) -> Gleitkomma pz angenommen
+fn recepciones_dia(m: Mundo, p: Parte, d: Gleitkomma datum) -> Gleitkomma pz angenommen
     effekte: keine
 =
     llegan = summe([x.cantidad für x in m.transito wenn x.parte == p.clave und x.dia >= p.contado und cae_en(m, x.dia, d)])
@@ -1737,7 +1738,7 @@ fn recepciones_dia(m: Mundo, p: Parte, d: Gleitkomma fecha) -> Gleitkomma pz ang
 
 # Lo que el padre libera en el día d, en piezas del padre: sus órdenes planeadas por fecha de liberación
 # y las órdenes que ya se liberaron (las liberadas antes del día del conteo del hijo ya salieron del almacén).
-fn liberado_en(m: Mundo, pl: Plan, hijo: Parte, d: Gleitkomma fecha) -> Gleitkomma pz angenommen
+fn liberado_en(m: Mundo, pl: Plan, hijo: Parte, d: Gleitkomma datum) -> Gleitkomma pz angenommen
     effekte: keine
 =
     planeadas = summe([r.orden für r in pl.renglones wenn cae_en(m, r.liberacion, d)])
@@ -1746,7 +1747,7 @@ fn liberado_en(m: Mundo, pl: Plan, hijo: Parte, d: Gleitkomma fecha) -> Gleitkom
 
 # Requerimiento bruto: la demanda de motores por las piezas por motor, más lo que liberan los padres
 # (del nivel de arriba) por las piezas por padre.
-fn bruto_dia(m: Mundo, p: Parte, d: Gleitkomma fecha, padres: Liste[Plan]) -> Gleitkomma pz angenommen
+fn bruto_dia(m: Mundo, p: Parte, d: Gleitkomma datum, padres: Liste[Plan]) -> Gleitkomma pz angenommen
     effekte: keine
 =
     directo = summe([demanda_dia(m, l.motor, d) * l.por_motor für l in bom_motor() wenn l.parte == p.clave])
@@ -1770,15 +1771,15 @@ fn seguridad_de(p: Parte) -> Gleitkomma pz
     effekte: keine
 =
     gemäß p.seguridad
-        Hay(s) -> s
-        Falta -> 0 pz
+        Vorhanden(s) -> s
+        Fehlt -> 0 pz
 
 fn texto_seguridad(p: Parte) -> Text
     effekte: keine
 =
     gemäß p.seguridad
-        Hay(s) -> "stock de seguridad " ++ text(s) ++ " pz"
-        Falta -> "stock de seguridad SIN DATO: se planea con 0 pz"
+        Vorhanden(s) -> "stock de seguridad " ++ text(s) ++ " pz"
+        Fehlt -> "stock de seguridad SIN DATO: se planea con 0 pz"
 
 # Un día del plan a partir del anterior. Neto = lo que falta para no bajar del stock de seguridad.
 fn paso(p: Parte, ant: Renglon, e: Entrada) -> Renglon
@@ -1860,7 +1861,7 @@ fn foto(m: Mundo) -> Foto
 =
     Foto { hoy: m.hoy, partes: m.partes, liberadas: m.liberadas, demandas: m.demandas }
 
-fn liberar(m: Mundo, clave: Text, d: Gleitkomma fecha) -> Mundo
+fn liberar(m: Mundo, clave: Text, d: Gleitkomma datum) -> Mundo
     effekte: keine
 =
     filas = [r für r in filas_de(m, clave) wenn r.dia == d und r.orden > 0]
@@ -1880,7 +1881,7 @@ fn liberar(m: Mundo, clave: Text, d: Gleitkomma fecha) -> Mundo
 
 # ---- demanda en firme
 
-fn cambiar_firme(m: Mundo, motor: Text, d: Gleitkomma fecha, delta: Gleitkomma motores) -> Mundo
+fn cambiar_firme(m: Mundo, motor: Text, d: Gleitkomma datum, delta: Gleitkomma motores) -> Mundo
     effekte: keine
 =
     hay = [x für x in m.demandas wenn x.motor == motor und x.dia == d]
@@ -1907,7 +1908,7 @@ fn avanzar_dia(m: Mundo) -> Mundo
         m mit { hoy: m.hoy + 1, fotos: [foto(m)] ++ m.fotos, aviso: [] }
 
 fn deshacer(m: Mundo) -> Mundo
-    effekte: regresa
+    effekte: geht_zurück
 =
     gemäß m.fotos
         [] -> m mit { aviso: ["No hay cambios que deshacer"] }
@@ -1938,7 +1939,7 @@ fn sumar_recuento(m: Mundo, delta: Gleitkomma pz) -> Mundo
 # La parte después del recuento: la cantidad formada es el conteo nuevo, medido hoy. Es el único lugar
 # donde se renueva la fecha de un conteo.
 fn recontada(m: Mundo, p: Parte, r: Recuadro) -> Parte
-    effekte: cuenta
+    effekte: zählt
 =
     wenn p.clave == r.parte
         p mit { a_mano: r.cantidad als gemessen, contado: m.hoy }
@@ -1946,7 +1947,7 @@ fn recontada(m: Mundo, p: Parte, r: Recuadro) -> Parte
         p
 
 fn guardar_recuento(m: Mundo) -> Mundo
-    effekte: cuenta
+    effekte: zählt
 =
     gemäß m.recuadro
         [] -> m
@@ -1958,7 +1959,7 @@ fn guardar_recuento(m: Mundo) -> Mundo
         }
 
 fn aktualisieren(m: Mundo, e: Evento) -> Mundo
-    effekte: cuenta, regresa
+    effekte: zählt, geht_zurück
 =
     gemäß e
         Seleccionar(c) -> m mit { seleccion: c, aviso: [] }
@@ -1975,7 +1976,7 @@ fn aktualisieren(m: Mundo, e: Evento) -> Mundo
 
 # ---- textos
 
-fn nombre_dia(d: Gleitkomma fecha) -> Text
+fn nombre_dia(d: Gleitkomma datum) -> Text
     effekte: keine
 =
     k = (d - PRIMER_DIA) / UN_DIA
@@ -2154,7 +2155,7 @@ fn tabla_de(m: Mundo, p: Parte) -> Liste[Figur]
         ++ recepciones_texto(m, p, y0 + 40 + 8 * FILA_PASO)
     )
 
-fn liberacion_en(m: Mundo, filas: Liste[Renglon], d: Gleitkomma fecha) -> Gleitkomma pz angenommen
+fn liberacion_en(m: Mundo, filas: Liste[Renglon], d: Gleitkomma datum) -> Gleitkomma pz angenommen
     effekte: keine
 =
     summe([r.orden für r in filas wenn cae_en(m, r.liberacion, d)])
@@ -2220,12 +2221,12 @@ fn fila_motor(m: Mundo, mo: Text, y: Gleitkomma) -> Liste[Figur]
         ++ abflachen([celda_firme(m, mo, d, col_x(k), y + 26) für d, k in tage])
     )
 
-fn firme_de(m: Mundo, mo: Text, d: Gleitkomma fecha) -> Gleitkomma motores
+fn firme_de(m: Mundo, mo: Text, d: Gleitkomma datum) -> Gleitkomma motores
     effekte: keine
 =
     summe([x.firme für x in m.demandas wenn x.motor == mo und x.dia == d])
 
-fn celda_firme(m: Mundo, mo: Text, d: Gleitkomma fecha, x: Gleitkomma, y: Gleitkomma) -> Liste[Figur]
+fn celda_firme(m: Mundo, mo: Text, d: Gleitkomma datum, x: Gleitkomma, y: Gleitkomma) -> Liste[Figur]
     effekte: keine
 =
     [
@@ -2282,7 +2283,7 @@ fn p_inicial(m: Mundo, p: Parte) -> Gleitkomma pz abgelaufen nach a_mano
 =
     wenn p_vencido(m, p) dann 0 sonst p.a_mano obwohl abgelaufen
 
-fn p_demanda_dia(m: Mundo, mo: Text, d: Gleitkomma fecha) -> Gleitkomma motores abgelaufen nach pronostico
+fn p_demanda_dia(m: Mundo, mo: Text, d: Gleitkomma datum) -> Gleitkomma motores abgelaufen nach pronostico
     effekte: keine
 =
     summe([x.firme + (wenn m.hoy - x.calculado > VIGENCIA_PRONOSTICO dann 0 sonst x.pronostico obwohl abgelaufen)
@@ -2313,7 +2314,7 @@ fn p_explosion(m: Mundo, p: Parte) -> Wahrheit
     de_padres = summe([l.por_padre * p_libera_padre(m, l.padre, p) für l in bom_sub() wenn l.hijo == p.clave])
     fast_gleich(total, directo + de_padres)
 
-fn p_recepciones(m: Mundo, p: Parte, d: Gleitkomma fecha) -> Gleitkomma pz angenommen
+fn p_recepciones(m: Mundo, p: Parte, d: Gleitkomma datum) -> Gleitkomma pz angenommen
     effekte: keine
 =
     hoy_es = d == m.hoy
@@ -2599,29 +2600,29 @@ eigenschaft "el stock de seguridad con el que se planea es el de los datos, escr
 
 eigenschaft "solo ALA-01 empieza sin dato de seguridad, y se planea con cero"
     m = mundo_inicial()
-    jede([(p.clave == "ALA-01") == (p.seguridad ist Falta) für p in m.partes]) und
-    jede([seguridad_de(p) == 0 pz für p in m.partes wenn p.seguridad ist Falta])
+    jede([(p.clave == "ALA-01") == (p.seguridad ist Fehlt) für p in m.partes]) und
+    jede([seguridad_de(p) == 0 pz für p in m.partes wenn p.seguridad ist Fehlt])
 
 fn p_falta_seg(p: Parte) -> Wahrheit
     effekte: keine
 =
     gemäß p.seguridad
-        Hay(_) -> falsch
-        Falta -> wahr
+        Vorhanden(_) -> falsch
+        Fehlt -> wahr
 
 fn p_seg_es(x: Gleitkomma pz, b: Parte) -> Wahrheit
     effekte: keine
 =
     gemäß b.seguridad
-        Hay(otra) -> x == otra
-        Falta -> falsch
+        Vorhanden(otra) -> x == otra
+        Fehlt -> falsch
 
 fn p_misma_seg(a: Parte, b: Parte) -> Wahrheit
     effekte: keine
 =
     gemäß a.seguridad
-        Hay(x) -> p_seg_es(x, b)
-        Falta -> p_falta_seg(b)
+        Vorhanden(x) -> p_seg_es(x, b)
+        Fehlt -> p_falta_seg(b)
 
 eigenschaft "35. la tabla de la parte elegida dice SIN DATO justo cuando falta su stock de seguridad"
     für alle r: Recorrido
@@ -2641,6 +2642,1284 @@ eigenschaft "el horizonte son los días que quedan del plan, escritos a mano: de
         horizonte(m3) == [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
 
 eigenschaft "el nombre de cada día, a mano: el día 1 es Lun S1, el 7 es Mar S2 (semanas de 5 días hábiles), el 15 es Vie S3 y el 16 ya cae fuera del plan"
+    [nombre_dia(1), nombre_dia(7), nombre_dia(15), nombre_dia(16)] == ["Lun S1", "Mar S2", "Vie S3", "día 16"]
+</script>
+<script id="fuenteEn" type="text/plain"># register: production
+# numbers: float
+# MRP (planeación de requerimientos de materiales) de una planta de ejemplo que arma motores eléctricos.
+# Todos los datos son inventados: partes, cantidades, tiempos de entrega, demanda y existencias.
+# El módulo guarda toda la lógica: la lista de materiales de dos niveles, la explosión nivel por nivel,
+# el inventario proyectado, las órdenes planeadas, los mensajes de excepción, la liberación de órdenes,
+# los recuentos y lo que se dibuja. El anfitrión solo entrega clics y pinta las figuras.
+#
+# Calendario: las fechas son días hábiles del plan (1 = lunes de la semana 1, 15 = viernes de la
+# semana 3). Los conteos de antes del plan usan 0, -1, -2... para los días hábiles anteriores.
+# El horizonte del plan va de hoy al día 15: lo que debió pasar antes de hoy se junta en hoy.
+
+unit pz, motores, days
+
+constant ANCHO: Float = 1300
+constant ALTO: Float = 880
+constant PRIMER_DIA: Float date = 1
+constant ULTIMO_DIA: Float date = 15
+constant UN_DIA: Float days = 1
+constant DIAS_PLAN: Float = 15
+# Un conteo de almacén vale 7 días; después hay que recontar antes de liberar con él.
+constant VIGENCIA_CONTEO: Float days = 7
+# El pronóstico de motores vale 14 días desde el día en que se calculó.
+constant VIGENCIA_PRONOSTICO: Float days = 14
+# Días en que se calculó el pronóstico de cada motor (días hábiles antes del plan).
+constant CALCULO_M25: Float date = -9
+constant CALCULO_M40: Float date = -5
+constant PASO_FIRME: Float motores = 1
+
+# Pantalla
+constant LISTA_X: Float = 16
+constant LISTA_Y: Float = 118
+constant LISTA_PASO: Float = 52
+constant TABLA_X: Float = 290
+constant COL0: Float = 398
+constant COL_PASO: Float = 58
+constant TABLA_Y: Float = 118
+constant FILA_PASO: Float = 26
+constant DEMANDA_Y: Float = 436
+constant EXCEPCIONES_Y: Float = 612
+constant RECUADRO_X: Float = 700
+
+constant FONDO: Text = "#f2f0eb"
+constant TINTA: Text = "#1f2328"
+constant GRIS: Text = "#6b6f76"
+constant LINEA: Text = "#d9d5cc"
+constant BLANCO: Text = "#ffffff"
+constant OSCURO: Text = "#23272e"
+constant ACENTO: Text = "#3c8dbc"
+constant VERDE: Text = "#2f7d4f"
+constant VERDE_SUAVE: Text = "#e3f1e8"
+constant ROJO: Text = "#b23a2e"
+constant ROJO_SUAVE: Text = "#f8e3e0"
+constant AMBAR: Text = "#a86a00"
+constant AMBAR_SUAVE: Text = "#fbeed0"
+constant AZUL_SUAVE: Text = "#e2ecf5"
+constant BOTON: Text = "#ebe7df"
+
+# ---- tipos
+
+# Una parte del MRP. `a_mano` es un conteo: medido, y vale VIGENCIA_CONTEO días desde `contado`.
+# `nivel` es el nivel más bajo en que aparece la parte en la lista de materiales (código de nivel bajo):
+# 1 si solo va directo en un motor, 2 si va en un subensamble (aunque también vaya directo en un motor).
+type Parte = {
+    clave: Text,
+    nombre: Text,
+    nivel: Float,
+    comprada: Bool,
+    a_mano: Float pz measured valid VIGENCIA_CONTEO days since contado,
+    contado: Float date,
+    entrega: Float days,
+    lote_min: Float pz,
+    multiplo: Float pz,
+    seguridad: Float pz or missing,
+}
+
+# Lista de materiales: lo que lleva cada motor (piezas por motor) y lo que lleva cada subensamble
+# (piezas por pieza, sin unidad).
+type LineaMotor = { motor: Text, parte: Text, por_motor: Float pz/motores }
+type LineaSub = { padre: Text, hijo: Text, por_padre: Float }
+
+# Material en tránsito: lo reporta el proveedor, así que nunca es medido.
+type Llegada = { parte: Text, cantidad: Float pz reported, dia: Float date }
+
+# Una orden planeada que la persona liberó: queda como recepción programada. Su cantidad salió del plan,
+# que usa el pronóstico: es supuesta.
+type Liberada = { parte: Text, cantidad: Float pz assumed, recepcion: Float date, liberada: Float date }
+
+# Demanda de un motor en un día: pronóstico (supuesto, vence) más pedidos en firme.
+type Demanda = {
+    motor: Text,
+    dia: Float date,
+    pronostico: Float motores assumed valid VIGENCIA_PRONOSTICO days since calculado,
+    calculado: Float date,
+    firme: Float motores,
+}
+
+# Un renglón de la tabla MRP de una parte: un día.
+type Renglon = {
+    dia: Float date,
+    bruto: Float pz assumed,
+    recepciones: Float pz assumed,
+    proyectado: Float pz assumed,
+    neto: Float pz assumed,
+    orden: Float pz assumed,
+    liberacion: Float date,
+}
+
+type Entrada = { dia: Float date, bruto: Float pz assumed, recepciones: Float pz assumed }
+
+type Plan = { parte: Text, renglones: List[Renglon] }
+
+type Excepcion =
+    | Expeditar(Text, Float date, Float pz assumed)
+    | Recontar(Text)
+    | PronosticoVencido(Text, Text)
+
+# El recuadro de un recuento abierto: la parte y la cantidad que se va formando (empieza en 0).
+type Recuadro = { parte: Text, cantidad: Float pz }
+
+type Foto = { hoy: Float date clock, partes: List[Parte], liberadas: List[Liberada], demandas: List[Demanda] }
+
+type Evento =
+    | Seleccionar(Text)
+    | AvanzarDia
+    | Deshacer
+    | Reiniciar
+    | Liberar(Text, Float date)
+    | AbrirRecuento(Text)
+    | SumarRecuento(Float pz)
+    | GuardarRecuento
+    | CancelarRecuento
+    | CambiarFirme(Text, Float date, Float motores)
+    | CerrarAviso
+
+type Mundo = {
+    hoy: Float date clock,
+    partes: List[Parte],
+    transito: List[Llegada],
+    liberadas: List[Liberada],
+    demandas: List[Demanda],
+    seleccion: Text,
+    fotos: List[Foto],
+    aviso: List[Text] assumed,
+    recuadro: List[Recuadro],
+}
+
+host
+    model: Mundo
+    event: Evento
+    start: mundo_inicial
+    update: update
+    draw: draw
+    counts: GuardarRecuento
+    rewinds: Deshacer, Reiniciar
+
+# ---- datos de ejemplo, todos inventados
+
+fn motores() -> List[Text]
+    effects: none
+=
+    ["M25", "M40"]
+
+fn bom_motor() -> List[LineaMotor]
+    effects: none
+=
+    [
+        LineaMotor { motor: "M25", parte: "EST-25", por_motor: 1 pz/motores },
+        LineaMotor { motor: "M25", parte: "ROT-01", por_motor: 1 pz/motores },
+        LineaMotor { motor: "M25", parte: "CAR-25", por_motor: 1 pz/motores },
+        LineaMotor { motor: "M25", parte: "ROD-62", por_motor: 2 pz/motores },
+        LineaMotor { motor: "M25", parte: "TOR-08", por_motor: 12 pz/motores },
+        LineaMotor { motor: "M40", parte: "EST-40", por_motor: 1 pz/motores },
+        LineaMotor { motor: "M40", parte: "ROT-01", por_motor: 1 pz/motores },
+        LineaMotor { motor: "M40", parte: "CAR-40", por_motor: 1 pz/motores },
+        LineaMotor { motor: "M40", parte: "ROD-62", por_motor: 2 pz/motores },
+        LineaMotor { motor: "M40", parte: "TOR-08", por_motor: 16 pz/motores },
+    ]
+
+fn bom_sub() -> List[LineaSub]
+    effects: none
+=
+    [
+        LineaSub { padre: "EST-25", hijo: "LAM-01", por_padre: 40 },
+        LineaSub { padre: "EST-25", hijo: "ALA-01", por_padre: 3 },
+        LineaSub { padre: "EST-25", hijo: "TOR-08", por_padre: 4 },
+        LineaSub { padre: "EST-40", hijo: "LAM-01", por_padre: 60 },
+        LineaSub { padre: "EST-40", hijo: "ALA-01", por_padre: 5 },
+        LineaSub { padre: "EST-40", hijo: "TOR-08", por_padre: 4 },
+        LineaSub { padre: "ROT-01", hijo: "LAM-01", por_padre: 30 },
+        LineaSub { padre: "ROT-01", hijo: "FLE-01", por_padre: 1 },
+        LineaSub { padre: "ROT-01", hijo: "TOR-08", por_padre: 2 },
+    ]
+
+# Días de conteo escalonados: CAR-25 (contado el día -5) vence el día 3, LAM-01 (día -4) el día 4,
+# ROT-01 (día -2) el día 6; los demás vencen entre los días 7 y 9 si nadie los recuenta.
+fn partes_iniciales() -> List[Parte]
+    effects: none
+=
+    [
+        Parte { clave: "EST-25", nombre: "Estator 25 kW", nivel: 1, comprada: false, a_mano: 30 pz, contado: 0, entrega: 2 days, lote_min: 20 pz, multiplo: 10 pz, seguridad: 10 pz },
+        Parte { clave: "EST-40", nombre: "Estator 40 kW", nivel: 1, comprada: false, a_mano: 12 pz, contado: 1 date, entrega: 2 days, lote_min: 10 pz, multiplo: 5 pz, seguridad: 5 pz },
+        Parte { clave: "ROT-01", nombre: "Rotor (los dos motores)", nivel: 1, comprada: false, a_mano: 40 pz, contado: -2, entrega: 2 days, lote_min: 30 pz, multiplo: 10 pz, seguridad: 10 pz },
+        Parte { clave: "CAR-25", nombre: "Carcasa 25 kW", nivel: 1, comprada: true, a_mano: 25 pz, contado: -5, entrega: 5 days, lote_min: 40 pz, multiplo: 20 pz, seguridad: 8 pz },
+        Parte { clave: "CAR-40", nombre: "Carcasa 40 kW", nivel: 1, comprada: true, a_mano: 20 pz, contado: 0, entrega: 5 days, lote_min: 20 pz, multiplo: 10 pz, seguridad: 4 pz },
+        Parte { clave: "ROD-62", nombre: "Rodamiento 62", nivel: 1, comprada: true, a_mano: 150 pz, contado: 1 date, entrega: 4 days, lote_min: 200 pz, multiplo: 100 pz, seguridad: 30 pz },
+        Parte { clave: "TOR-08", nombre: "Tornillería M8", nivel: 2, comprada: true, a_mano: 900 pz, contado: -1, entrega: 3 days, lote_min: 1000 pz, multiplo: 500 pz, seguridad: 200 pz },
+        Parte { clave: "LAM-01", nombre: "Lámina de acero eléctrico", nivel: 2, comprada: true, a_mano: 3000 pz, contado: -4, entrega: 4 days, lote_min: 2000 pz, multiplo: 1000 pz, seguridad: 500 pz },
+        Parte { clave: "ALA-01", nombre: "Bobina de alambre de cobre", nivel: 2, comprada: true, a_mano: 60 pz, contado: 1 date, entrega: 6 days, lote_min: 50 pz, multiplo: 25 pz, seguridad: Missing },
+        Parte { clave: "FLE-01", nombre: "Flecha de rotor", nivel: 2, comprada: true, a_mano: 35 pz, contado: 0, entrega: 5 days, lote_min: 40 pz, multiplo: 20 pz, seguridad: 10 pz },
+    ]
+
+# FLE-01 llegó el día -1, antes de su conteo (día 0): ya está contada y no se suma otra vez.
+fn transito_inicial() -> List[Llegada]
+    effects: none
+=
+    [
+        Llegada { parte: "TOR-08", cantidad: 1000 pz, dia: 1 date },
+        Llegada { parte: "ROD-62", cantidad: 200 pz, dia: 2 date },
+        Llegada { parte: "CAR-25", cantidad: 40 pz, dia: 3 date },
+        Llegada { parte: "ALA-01", cantidad: 50 pz, dia: 4 date },
+        Llegada { parte: "LAM-01", cantidad: 2000 pz, dia: 5 date },
+        Llegada { parte: "FLE-01", cantidad: 20 pz, dia: -1 },
+    ]
+
+# Pronóstico por día de la semana (0 = lunes ... 4 = viernes).
+fn pronostico_m25(k: Float) -> Float motores assumed
+    effects: none
+=
+    match k
+        0 -> 5 motores
+        1 -> 4 motores
+        2 -> 4 motores
+        3 -> 5 motores
+        _ -> 3 motores
+
+fn pronostico_m40(k: Float) -> Float motores assumed
+    effects: none
+=
+    match k
+        0 -> 2 motores
+        1 -> 3 motores
+        2 -> 2 motores
+        3 -> 2 motores
+        _ -> 3 motores
+
+fn firme_inicial(motor: Text, k: Float) -> Float motores
+    effects: none
+=
+    if motor == "M25" and k == 2
+        2 motores
+    else if motor == "M40" and k == 6
+        3 motores
+    else if motor == "M25" and k == 10
+        4 motores
+    else if motor == "M40" and k == 11
+        2 motores
+    else
+        0 motores
+
+fn dia_semana_de(k: Float) -> Float
+    effects: none
+=
+    k - floor(k / 5) * 5
+
+# El pronóstico de M25 se calculó el día -9 (vence el día 6); el de M40 el día -5 (vence el día 10).
+fn demandas_iniciales() -> List[Demanda]
+    effects: none
+=
+    m25 = [Demanda { motor: "M25", dia: PRIMER_DIA + k * UN_DIA, pronostico: pronostico_m25(dia_semana_de(k)),
+                     calculado: CALCULO_M25, firme: firme_inicial("M25", k) } for k in range(DIAS_PLAN)]
+    m40 = [Demanda { motor: "M40", dia: PRIMER_DIA + k * UN_DIA, pronostico: pronostico_m40(dia_semana_de(k)),
+                     calculado: CALCULO_M40, firme: firme_inicial("M40", k) } for k in range(DIAS_PLAN)]
+    m25 ++ m40
+
+fn mundo_inicial() -> Mundo
+    effects: none
+=
+    Mundo {
+        hoy: 1,
+        partes: partes_iniciales(),
+        transito: transito_inicial(),
+        liberadas: [],
+        demandas: demandas_iniciales(),
+        seleccion: "EST-25",
+        fotos: [],
+        aviso: [],
+        recuadro: [],
+    }
+
+# ---- conteos y pronóstico
+
+# Lo que se puede usar de un conteo: solo si sigue vigente. Un conteo vencido no cuenta como material
+# en el plan (y la parte pide recontar).
+fn conteo_vigente(m: Mundo, p: Parte) -> Float pz measured
+    effects: none
+=
+    match p.a_mano at m.hoy
+        Current(q) -> q
+        Expired(_, _) -> 0
+
+fn conteo_vencido(m: Mundo, p: Parte) -> Bool
+    effects: none
+=
+    p.a_mano at m.hoy is Expired
+
+# La demanda de un motor en un día: pedidos en firme más el pronóstico, si sigue vigente.
+# Con el pronóstico vencido solo cuentan los pedidos en firme (y se avisa).
+fn demanda_de(m: Mundo, x: Demanda) -> Float motores assumed
+    effects: none
+=
+    pron = match x.pronostico at m.hoy
+        Current(q) -> q
+        Expired(_, _) -> 0
+    x.firme + pron
+
+fn demanda_dia(m: Mundo, motor: Text, d: Float date) -> Float motores assumed
+    effects: none
+=
+    sum([demanda_de(m, x) for x in m.demandas if x.motor == motor and x.dia == d])
+
+fn pronostico_vencido(m: Mundo, motor: Text) -> Bool
+    effects: none
+=
+    any([x.pronostico at m.hoy is Expired for x in m.demandas if x.motor == motor])
+
+fn motores_vencidos(m: Mundo) -> List[Text]
+    effects: none
+=
+    [mo for mo in motores() if pronostico_vencido(m, mo)]
+
+# Si una parte va en un motor, directo o dentro de un subensamble de ese motor.
+fn usa(clave: Text, motor: Text) -> Bool
+    effects: none
+=
+    directo = any([l.parte == clave for l in bom_motor() if l.motor == motor])
+    dentro = any([s.hijo == clave and l.parte == s.padre for l in bom_motor() for s in bom_sub() if l.motor == motor])
+    directo or dentro
+
+# ---- el calendario del plan
+
+fn dias_plan() -> List[Float date]
+    effects: none
+=
+    [PRIMER_DIA + k * UN_DIA for k in range(DIAS_PLAN)]
+
+# El horizonte va de hoy al último día del plan.
+fn horizonte(m: Mundo) -> List[Float date]
+    effects: none
+=
+    [d for d in dias_plan() if d >= m.hoy]
+
+# Lo que tiene fecha f cae en el día d del horizonte: el mismo día, o hoy si ya debió pasar.
+fn cae_en(m: Mundo, f: Float date, d: Float date) -> Bool
+    effects: none
+=
+    f == d or (d == m.hoy and f < m.hoy)
+
+# ---- la explosión
+
+# Recepciones programadas de una parte en un día: tránsito que reporta el proveedor más órdenes liberadas.
+# Lo que llegó antes del día del conteo ya está dentro del conteo y no se suma otra vez; lo del mismo día
+# o después sigue pendiente (una orden liberada hoy nunca se pierde así).
+fn recepciones_dia(m: Mundo, p: Parte, d: Float date) -> Float pz assumed
+    effects: none
+=
+    llegan = sum([x.cantidad for x in m.transito if x.parte == p.clave and x.dia >= p.contado and cae_en(m, x.dia, d)])
+    propias = sum([x.cantidad for x in m.liberadas if x.parte == p.clave and x.recepcion >= p.contado and cae_en(m, x.recepcion, d)])
+    llegan + propias
+
+# Lo que el padre libera en el día d, en piezas del padre: sus órdenes planeadas por fecha de liberación
+# y las órdenes que ya se liberaron (las liberadas antes del día del conteo del hijo ya salieron del almacén).
+fn liberado_en(m: Mundo, pl: Plan, hijo: Parte, d: Float date) -> Float pz assumed
+    effects: none
+=
+    planeadas = sum([r.orden for r in pl.renglones if cae_en(m, r.liberacion, d)])
+    hechas = sum([x.cantidad for x in m.liberadas if x.parte == pl.parte and x.liberada >= hijo.contado and cae_en(m, x.liberada, d)])
+    planeadas + hechas
+
+# Requerimiento bruto: la demanda de motores por las piezas por motor, más lo que liberan los padres
+# (del nivel de arriba) por las piezas por padre.
+fn bruto_dia(m: Mundo, p: Parte, d: Float date, padres: List[Plan]) -> Float pz assumed
+    effects: none
+=
+    directo = sum([demanda_dia(m, l.motor, d) * l.por_motor for l in bom_motor() if l.parte == p.clave])
+    de_padres = sum([liberado_en(m, pl, p, d) * l.por_padre
+                      for l in bom_sub()
+                      for pl in padres
+                      if l.hijo == p.clave and pl.parte == l.padre])
+    directo + de_padres
+
+# La orden que cubre un neto: al menos el lote mínimo, en múltiplos del lote de compra o fabricación.
+fn lote(p: Parte, neto: Float pz assumed) -> Float pz assumed
+    effects: none
+    requires: p.multiplo > 0
+    ensures: result >= neto
+=
+    if neto <= 0 then 0 else ceil(max(neto, p.lote_min) / p.multiplo) * p.multiplo
+
+# El stock de seguridad puede no saberse: entonces se planea con cero, y la tabla lo dice.
+# Un cero escrito sería una decisión (no guardar seguridad); «Falta» es que nadie la ha definido.
+fn seguridad_de(p: Parte) -> Float pz
+    effects: none
+=
+    match p.seguridad
+        Known(s) -> s
+        Missing -> 0 pz
+
+fn texto_seguridad(p: Parte) -> Text
+    effects: none
+=
+    match p.seguridad
+        Known(s) -> "stock de seguridad " ++ text(s) ++ " pz"
+        Missing -> "stock de seguridad SIN DATO: se planea con 0 pz"
+
+# Un día del plan a partir del anterior. Neto = lo que falta para no bajar del stock de seguridad.
+fn paso(p: Parte, ant: Renglon, e: Entrada) -> Renglon
+    effects: none
+=
+    disponible = ant.proyectado + e.recepciones - e.bruto
+    neto = max(0, seguridad_de(p) - disponible)
+    orden = lote(p, neto)
+    Renglon {
+        dia: e.dia,
+        bruto: e.bruto,
+        recepciones: e.recepciones,
+        proyectado: disponible + orden,
+        neto: neto,
+        orden: orden,
+        liberacion: e.dia - p.entrega,
+    }
+
+fn plan_de(m: Mundo, p: Parte, padres: List[Plan]) -> Plan
+    effects: none
+=
+    entradas = [Entrada { dia: d, bruto: bruto_dia(m, p, d, padres), recepciones: recepciones_dia(m, p, d) }
+                for d in horizonte(m)]
+    start = Renglon { dia: PRIMER_DIA, bruto: 0, recepciones: 0, proyectado: conteo_vigente(m, p), neto: 0, orden: 0, liberacion: PRIMER_DIA }
+    filas = [r = start, paso(p, r, e) for e in entradas]
+    Plan { parte: p.clave, renglones: last(filas, length(entradas)) }
+
+# La explosión baja nivel por nivel: primero las partes del nivel 1 (solo dependen de los motores),
+# después las del nivel 2 con las órdenes de las del nivel 1.
+fn plan(m: Mundo) -> List[Plan]
+    effects: none
+=
+    n1 = [plan_de(m, p, []) for p in m.partes if p.nivel == 1]
+    n2 = [plan_de(m, p, n1) for p in m.partes if p.nivel == 2]
+    n1 ++ n2
+
+fn filas_de(m: Mundo, clave: Text) -> List[Renglon]
+    effects: none
+=
+    flatten([pl.renglones for pl in plan(m) if pl.parte == clave])
+
+# ---- excepciones
+
+fn excepciones(m: Mundo) -> List[Excepcion]
+    effects: none
+=
+    planes = plan(m)
+    expeditar = flatten([[Expeditar(pl.parte, r.dia, r.orden) for r in pl.renglones if r.orden > 0 and r.liberacion < m.hoy]
+                         for pl in planes])
+    recontar = [Recontar(p.clave) for p in m.partes if conteo_vencido(m, p)]
+    vencidos = [PronosticoVencido(p.clave, mo) for p in m.partes for mo in motores_vencidos(m) if usa(p.clave, mo)]
+    expeditar ++ recontar ++ vencidos
+
+fn texto_excepcion(e: Excepcion) -> Text
+    effects: none
+=
+    match e
+        Expeditar(c, d, q) -> "EXPEDITAR " ++ c ++ ": la orden de " ++ text(q) ++ " pz para el " ++ nombre_dia(d) ++ " ya debió liberarse"
+        Recontar(c) -> "RECONTAR " ++ c ++ ": el conteo venció; recontar antes de liberar"
+        PronosticoVencido(c, mo) -> "PRONÓSTICO VENCIDO de " ++ mo ++ " (lo usa " ++ c ++ "): el plan toma solo los pedidos en firme"
+
+# ---- liberar una orden planeada
+
+fn componentes(clave: Text) -> List[Text]
+    effects: none
+=
+    [l.hijo for l in bom_sub() if l.padre == clave]
+
+# Lo que la orden necesita en su nivel: la parte misma y sus componentes directos. Devuelve los que
+# tienen el conteo vencido.
+fn por_recontar(m: Mundo, clave: Text) -> List[Text]
+    effects: none
+=
+    necesita = [clave] ++ componentes(clave)
+    [p.clave for p in m.partes if conteo_vencido(m, p) and any([c == p.clave for c in necesita])]
+
+fn foto(m: Mundo) -> Foto
+    effects: none
+=
+    Foto { hoy: m.hoy, partes: m.partes, liberadas: m.liberadas, demandas: m.demandas }
+
+fn liberar(m: Mundo, clave: Text, d: Float date) -> Mundo
+    effects: none
+=
+    filas = [r for r in filas_de(m, clave) if r.dia == d and r.orden > 0]
+    recontar = por_recontar(m, clave)
+    match filas
+        [] -> m with { aviso: [clave ++ ": no hay orden planeada que recibir el " ++ nombre_dia(d)] }
+        [r, ..._] ->
+            if recontar != []
+                m with { aviso: ["Recontar " ++ join(recontar, ", ") ++ " antes de liberar la orden de " ++ clave] }
+            else
+                nueva = Liberada { parte: clave, cantidad: r.orden, recepcion: r.dia, liberada: m.hoy }
+                m with {
+                    liberadas: m.liberadas ++ [nueva],
+                    fotos: [foto(m)] ++ m.fotos,
+                    aviso: ["Liberada: " ++ clave ++ ", " ++ text(r.orden) ++ " pz para el " ++ nombre_dia(r.dia)],
+                }
+
+# ---- demanda en firme
+
+fn cambiar_firme(m: Mundo, motor: Text, d: Float date, delta: Float motores) -> Mundo
+    effects: none
+=
+    hay = [x for x in m.demandas if x.motor == motor and x.dia == d]
+    match hay
+        [] -> m
+        [x, ..._] ->
+            if x.firme + delta < 0
+                m with { aviso: ["No hay pedidos en firme de " ++ motor ++ " que quitar el " ++ nombre_dia(d)] }
+            else
+                m with {
+                    demandas: [(if y.motor == motor and y.dia == d then y with { firme: y.firme + delta } else y) for y in m.demandas],
+                    fotos: [foto(m)] ++ m.fotos,
+                    aviso: [],
+                }
+
+# ---- el día, deshacer
+
+fn avanzar_dia(m: Mundo) -> Mundo
+    effects: none
+=
+    if m.hoy >= ULTIMO_DIA
+        m with { aviso: ["El plan termina el " ++ nombre_dia(ULTIMO_DIA) ++ "; no hay día siguiente"] }
+    else
+        m with { hoy: m.hoy + 1, fotos: [foto(m)] ++ m.fotos, aviso: [] }
+
+fn deshacer(m: Mundo) -> Mundo
+    effects: rewinds
+=
+    match m.fotos
+        [] -> m with { aviso: ["No hay cambios que deshacer"] }
+        [f, ...anteriores] -> m with {
+            hoy: f.hoy as rewind,
+            partes: f.partes,
+            liberadas: f.liberadas,
+            demandas: f.demandas,
+            fotos: anteriores,
+            aviso: [],
+            recuadro: [],
+        }
+
+# ---- recontar
+
+fn abrir_recuento(m: Mundo, clave: Text) -> Mundo
+    effects: none
+=
+    match [p for p in m.partes if p.clave == clave]
+        [] -> m
+        _ -> m with { recuadro: [Recuadro { parte: clave, cantidad: 0 }], aviso: [] }
+
+fn sumar_recuento(m: Mundo, delta: Float pz) -> Mundo
+    effects: none
+=
+    m with { recuadro: [r with { cantidad: max(0, r.cantidad + delta) } for r in m.recuadro] }
+
+# La parte después del recuento: la cantidad formada es el conteo nuevo, medido hoy. Es el único lugar
+# donde se renueva la fecha de un conteo.
+fn recontada(m: Mundo, p: Parte, r: Recuadro) -> Parte
+    effects: counts
+=
+    if p.clave == r.parte
+        p with { a_mano: r.cantidad as measured, contado: m.hoy }
+    else
+        p
+
+fn guardar_recuento(m: Mundo) -> Mundo
+    effects: counts
+=
+    match m.recuadro
+        [] -> m
+        [r, ..._] -> m with {
+            partes: [recontada(m, p, r) for p in m.partes],
+            fotos: [foto(m)] ++ m.fotos,
+            aviso: ["Conteo guardado: " ++ r.parte ++ ", " ++ text(r.cantidad) ++ " pz el " ++ nombre_dia(m.hoy)],
+            recuadro: [],
+        }
+
+fn update(m: Mundo, e: Evento) -> Mundo
+    effects: counts, rewinds
+=
+    match e
+        Seleccionar(c) -> m with { seleccion: c, aviso: [] }
+        AvanzarDia -> avanzar_dia(m)
+        Deshacer -> deshacer(m)
+        Reiniciar -> mundo_inicial()
+        Liberar(c, d) -> liberar(m, c, d)
+        AbrirRecuento(c) -> abrir_recuento(m, c)
+        SumarRecuento(q) -> sumar_recuento(m, q)
+        GuardarRecuento -> guardar_recuento(m)
+        CancelarRecuento -> m with { recuadro: [] }
+        CambiarFirme(mo, d, q) -> cambiar_firme(m, mo, d, q)
+        CerrarAviso -> m with { aviso: [] }
+
+# ---- textos
+
+fn nombre_dia(d: Float date) -> Text
+    effects: none
+=
+    k = (d - PRIMER_DIA) / UN_DIA
+    if k >= DIAS_PLAN or floor(k) != k
+        "día " ++ text(k + 1)
+    else
+        semana = floor(k / 5)
+        nombre = match k - semana * 5
+            0 -> "Lun"
+            1 -> "Mar"
+            2 -> "Mié"
+            3 -> "Jue"
+            _ -> "Vie"
+        nombre ++ " S" ++ text(semana + 1)
+
+fn total_planeadas(m: Mundo) -> Float
+    effects: none
+=
+    length(flatten([[r for r in pl.renglones if r.orden > 0] for pl in plan(m)]))
+
+fn total_expeditar(m: Mundo) -> Float
+    effects: none
+=
+    length([c for Expeditar(c, _, _) in excepciones(m)])
+
+fn total_recontar(m: Mundo) -> Float
+    effects: none
+=
+    length([p for p in m.partes if conteo_vencido(m, p)])
+
+# ---- lo que se dibuja
+
+fn draw(m: Mundo) -> List[Figure]
+    effects: none
+=
+    (
+        [Rect(0, 0, ANCHO, ALTO, FONDO)]
+        ++ encabezado(m)
+        ++ avisos(m)
+        ++ recuadro(m)
+        ++ lista_partes(m)
+        ++ tabla(m)
+        ++ demanda(m)
+        ++ lista_excepciones(m)
+    )
+
+fn boton(x: Float, y: Float, w: Float, h: Float,
+         rotulo: Text, ev: Evento, fondo: Text, color: Text) -> List[Figure]
+    effects: none
+=
+    [
+        Box(x, y, w, h, 6, fondo),
+        Sign(x + w / 2, y + h / 2 + 4, rotulo, 12, color),
+        Zone(x, y, w, h, ev),
+    ]
+
+fn encabezado(m: Mundo) -> List[Figure]
+    effects: none
+=
+    (
+        [
+            Rect(0, 0, ANCHO, 72, OSCURO),
+            Rect(0, 72, ANCHO, 4, ACENTO),
+            Label(24, 32, "MRP · MOTORES ELÉCTRICOS", 14, 700, "#8cc4e8"),
+            Label(24, 56, "Planta de ejemplo · datos inventados", 12, 400, "#b9bcc2"),
+            Label(330, 32, "Hoy: " ++ nombre_dia(m.hoy) ++ " (día " ++ text((m.hoy - PRIMER_DIA) / UN_DIA + 1) ++ " de 15)", 14, 700, BLANCO),
+            Label(330, 56, text(total_planeadas(m)) ++ " órdenes planeadas", 12, 400, "#b9bcc2"),
+            Label(520, 56, text(total_expeditar(m)) ++ " por expeditar", 12, 700, "#f0a39a"),
+            Label(660, 56, text(total_recontar(m)) ++ " partes por recontar", 12, 700, "#f2c46b"),
+        ]
+        ++ boton(940, 20, 110, 32, "Avanzar día", AvanzarDia, ACENTO, BLANCO)
+        ++ boton(1060, 20, 100, 32, "Deshacer", Deshacer, "#3a3f47", BLANCO)
+        ++ boton(1170, 20, 100, 32, "Reiniciar", Reiniciar, "#3a3f47", BLANCO)
+    )
+
+fn avisos(m: Mundo) -> List[Figure]
+    effects: none
+=
+    ancho = if m.recuadro == [] then ANCHO - 2 * LISTA_X else RECUADRO_X - LISTA_X - 8
+    flatten([[Box(LISTA_X, 82, ancho, 26, 6, AMBAR_SUAVE),
+              Label(LISTA_X + 12, 99, t, 12, 600, AMBAR),
+              Zone(LISTA_X, 82, ancho, 26, CerrarAviso)]
+             for t in m.aviso])
+
+fn recuadro(m: Mundo) -> List[Figure]
+    effects: none
+=
+    flatten([dibujo_recuadro(r) for r in m.recuadro])
+
+fn dibujo_recuadro(r: Recuadro) -> List[Figure]
+    effects: none
+=
+    x = RECUADRO_X
+    (
+        [
+            Box(x, 82, ANCHO - x - LISTA_X, 26, 6, AZUL_SUAVE),
+            Label(x + 10, 99, "Recontar " ++ r.parte, 12, 700, TINTA),
+        ]
+        ++ boton(x + 120, 85, 34, 20, "−10", SumarRecuento(-10 pz), BOTON, TINTA)
+        ++ boton(x + 158, 85, 26, 20, "−1", SumarRecuento(-1 pz), BOTON, TINTA)
+        ++ [Sign(x + 220, 99, text(r.cantidad) ++ " pz", 12, TINTA)]
+        ++ boton(x + 256, 85, 26, 20, "+1", SumarRecuento(1 pz), BOTON, TINTA)
+        ++ boton(x + 286, 85, 34, 20, "+10", SumarRecuento(10 pz), BOTON, TINTA)
+        ++ boton(x + 324, 85, 40, 20, "+100", SumarRecuento(100 pz), BOTON, TINTA)
+        ++ boton(x + 372, 85, 116, 20, "Guardar conteo", GuardarRecuento, VERDE, BLANCO)
+        ++ boton(x + 494, 85, 72, 20, "Cancelar", CancelarRecuento, BOTON, TINTA)
+    )
+
+# ---- lista de partes
+
+fn lista_partes(m: Mundo) -> List[Figure]
+    effects: none
+=
+    (
+        [Label(LISTA_X, LISTA_Y, "PARTES", 11, 700, GRIS)]
+        ++ flatten([ficha_parte(m, p, LISTA_Y + 10 + k * LISTA_PASO) for p, k in m.partes])
+    )
+
+fn ficha_parte(m: Mundo, p: Parte, y: Float) -> List[Figure]
+    effects: none
+=
+    elegida = p.clave == m.seleccion
+    expired = conteo_vencido(m, p)
+    fondo = if elegida then AZUL_SUAVE else BLANCO
+    estado = match p.a_mano at m.hoy
+        Current(q) -> text(q) ++ " pz · contado el " ++ nombre_dia(p.contado)
+        Expired(_, _) -> "RECONTAR · contado el " ++ nombre_dia(p.contado)
+    color = if expired then ROJO else GRIS
+    (
+        [
+            Box(LISTA_X, y, 262, 46, 6, fondo),
+            Label(LISTA_X + 10, y + 18, p.clave ++ " · nivel " ++ text(p.nivel), 12, 700, TINTA),
+            Label(LISTA_X + 10, y + 36, estado, 10, 400, color),
+            Zone(LISTA_X, y, 196, 46, Seleccionar(p.clave)),
+        ]
+        ++ boton(LISTA_X + 200, y + 12, 56, 22, "Recontar", AbrirRecuento(p.clave), if expired then ROJO else BOTON, if expired then BLANCO else TINTA)
+    )
+
+# ---- tabla MRP de la parte elegida
+
+fn tabla(m: Mundo) -> List[Figure]
+    effects: none
+=
+    match [p for p in m.partes if p.clave == m.seleccion]
+        [p, ..._] -> tabla_de(m, p)
+        _ -> [Label(TABLA_X, TABLA_Y + 30, "Elige una parte de la lista", 13, 400, GRIS)]
+
+fn col_x(k: Float) -> Float
+    effects: none
+=
+    COL0 + k * COL_PASO
+
+fn tabla_de(m: Mundo, p: Parte) -> List[Figure]
+    effects: none
+=
+    filas = filas_de(m, p.clave)
+    tipo_parte = if p.comprada then "comprada" else "fabricada"
+    info = p.nombre ++ " · " ++ tipo_parte ++ " · entrega " ++ text(p.entrega / UN_DIA) ++ " días hábiles · lote mínimo " ++
+           text(p.lote_min) ++ " pz · múltiplo " ++ text(p.multiplo) ++ " pz · " ++ texto_seguridad(p)
+    y0 = TABLA_Y
+    (
+        [
+            Box(TABLA_X - 8, y0 - 6, ANCHO - TABLA_X - 8, 300, 8, BLANCO),
+            Label(TABLA_X, y0 + 14, p.clave, 16, 700, TINTA),
+            Label(TABLA_X + 90, y0 + 14, info, 11, 400, GRIS),
+        ]
+        ++ flatten([[Sign(col_x(k) + COL_PASO / 2, y0 + 40, nombre_dia(r.dia), 10, if r.dia == m.hoy then ACENTO else GRIS)] for r, k in filas])
+        ++ fila_numeros("Bruto", y0 + 40 + FILA_PASO, [r.bruto for r in filas])
+        ++ fila_numeros("Recepciones", y0 + 40 + 2 * FILA_PASO, [r.recepciones for r in filas])
+        ++ fila_numeros("Proyectado", y0 + 40 + 3 * FILA_PASO, [r.proyectado for r in filas])
+        ++ fila_numeros("Neto", y0 + 40 + 4 * FILA_PASO, [r.neto for r in filas])
+        ++ [Label(TABLA_X, y0 + 40 + 5 * FILA_PASO, "Orden (recibe)", 11, 700, TINTA)]
+        ++ flatten([celda_orden(m, p, r, col_x(k), y0 + 40 + 5 * FILA_PASO) for r, k in filas])
+        ++ fila_numeros("Liberación", y0 + 40 + 6 * FILA_PASO, [liberacion_en(m, filas, r.dia) for r in filas])
+        ++ [Label(TABLA_X, y0 + 40 + 7 * FILA_PASO, "Clic en una orden para liberarla (roja: ya debió liberarse).", 10, 400, GRIS)]
+        ++ recepciones_texto(m, p, y0 + 40 + 8 * FILA_PASO)
+    )
+
+fn liberacion_en(m: Mundo, filas: List[Renglon], d: Float date) -> Float pz assumed
+    effects: none
+=
+    sum([r.orden for r in filas if cae_en(m, r.liberacion, d)])
+
+fn fila_numeros(nombre: Text, y: Float, valores: List[Float pz]) -> List[Figure]
+    effects: none
+=
+    (
+        [Label(TABLA_X, y, nombre, 11, 700, TINTA)]
+        ++ [Sign(col_x(k) + COL_PASO / 2, y, text(v), 11, if v == 0 then LINEA else TINTA) for v, k in valores]
+    )
+
+fn celda_orden(m: Mundo, p: Parte, r: Renglon, x: Float, y: Float) -> List[Figure]
+    effects: none
+=
+    if r.orden > 0
+        tarde = r.liberacion < m.hoy
+        [
+            Box(x + 3, y - 15, COL_PASO - 6, 21, 5, if tarde then ROJO_SUAVE else VERDE_SUAVE),
+            Sign(x + COL_PASO / 2, y, text(r.orden), 11, if tarde then ROJO else VERDE),
+            Zone(x + 3, y - 15, COL_PASO - 6, 21, Liberar(p.clave, r.dia)),
+        ]
+    else
+        [Sign(x + COL_PASO / 2, y, "0", 11, LINEA)]
+
+fn recepciones_texto(m: Mundo, p: Parte, y: Float) -> List[Figure]
+    effects: none
+=
+    llegadas = ["tránsito (lo reporta el proveedor) " ++ text(x.cantidad) ++ " pz el " ++ nombre_dia(x.dia) ++
+                (if x.dia >= p.contado then "" else " (ya contado)")
+                for x in m.transito if x.parte == p.clave]
+    propias = ["liberada el " ++ nombre_dia(x.liberada) ++ ": " ++ text(x.cantidad) ++ " pz para el " ++ nombre_dia(x.recepcion)
+               for x in m.liberadas if x.parte == p.clave]
+    todas_r = llegadas ++ propias
+    lineas = if todas_r == [] then ["Sin recepciones programadas"] else todas_r
+    [Label(TABLA_X, y + k * 14, t, 10, 400, GRIS) for t, k in first(lineas, 4)]
+
+# ---- demanda de motores
+
+fn demanda(m: Mundo) -> List[Figure]
+    effects: none
+=
+    (
+        [
+            Box(TABLA_X - 8, DEMANDA_Y - 20, ANCHO - TABLA_X - 8, 166, 8, BLANCO),
+            Label(TABLA_X, DEMANDA_Y, "DEMANDA DE MOTORES", 11, 700, GRIS),
+        ]
+        ++ flatten([fila_motor(m, mo, DEMANDA_Y + 24 + k * 64) for mo, k in motores()])
+    )
+
+fn fila_motor(m: Mundo, mo: Text, y: Float) -> List[Figure]
+    effects: none
+=
+    days = horizonte(m)
+    expired = pronostico_vencido(m, mo)
+    rotulo = if expired then mo ++ " (venció)" else mo ++ " total"
+    (
+        [
+            Label(TABLA_X, y, rotulo, 11, 700, if expired then ROJO else TINTA),
+            Label(TABLA_X, y + 26, mo ++ " firme", 11, 400, TINTA),
+        ]
+        ++ [Sign(col_x(k) + COL_PASO / 2, y, text(demanda_dia(m, mo, d)), 11, TINTA) for d, k in days]
+        ++ flatten([celda_firme(m, mo, d, col_x(k), y + 26) for d, k in days])
+    )
+
+fn firme_de(m: Mundo, mo: Text, d: Float date) -> Float motores
+    effects: none
+=
+    sum([x.firme for x in m.demandas if x.motor == mo and x.dia == d])
+
+fn celda_firme(m: Mundo, mo: Text, d: Float date, x: Float, y: Float) -> List[Figure]
+    effects: none
+=
+    [
+        Box(x + 2, y - 14, 16, 18, 4, BOTON),
+        Sign(x + 10, y, "−", 11, TINTA),
+        Zone(x + 2, y - 14, 16, 18, CambiarFirme(mo, d, 0 - PASO_FIRME)),
+        Sign(x + COL_PASO / 2, y, text(firme_de(m, mo, d)), 11, TINTA),
+        Box(x + COL_PASO - 18, y - 14, 16, 18, 4, BOTON),
+        Sign(x + COL_PASO - 10, y, "+", 11, TINTA),
+        Zone(x + COL_PASO - 18, y - 14, 16, 18, CambiarFirme(mo, d, PASO_FIRME)),
+    ]
+
+# ---- excepciones en pantalla
+
+fn lista_excepciones(m: Mundo) -> List[Figure]
+    effects: none
+=
+    xs = excepciones(m)
+    lineas = if xs == [] then ["Sin mensajes de excepción"] else [texto_excepcion(e) for e in xs]
+    extra = length(lineas) - 14
+    mas = if extra > 0 then ["... y " ++ text(extra) ++ " mensajes más"] else []
+    (
+        [
+            Box(TABLA_X - 8, EXCEPCIONES_Y - 20, ANCHO - TABLA_X - 8, 250, 8, BLANCO),
+            Label(TABLA_X, EXCEPCIONES_Y, "MENSAJES DE EXCEPCIÓN", 11, 700, GRIS),
+        ]
+        ++ [Label(TABLA_X, EXCEPCIONES_Y + 18 + k * 15, t, 10, 400, color_linea(t)) for t, k in first(lineas, 14) ++ mas]
+    )
+
+fn color_linea(t: Text) -> Text
+    effects: none
+=
+    if starts_with(t, "EXPEDITAR") then ROJO else if starts_with(t, "RECONTAR") then AMBAR else if starts_with(t, "PRONÓSTICO") then ACENTO else GRIS
+
+# ======================================================================
+# ---- propiedades
+# Las funciones p_ vuelven a escribir cada regla con un cálculo propio, para no comparar
+# la herramienta contra sí misma.
+
+fn p_correr(m: Mundo, pasos: List[Evento]) -> Mundo
+    effects: none
+=
+    match pasos
+        [] -> m
+        [ev, ...resto] -> p_correr(update(m, ev), resto)
+
+fn p_vencido(m: Mundo, p: Parte) -> Bool
+    effects: none
+=
+    m.hoy - p.contado > VIGENCIA_CONTEO
+
+fn p_inicial(m: Mundo, p: Parte) -> Float pz expired by a_mano
+    effects: none
+=
+    if p_vencido(m, p) then 0 else p.a_mano though expired
+
+fn p_demanda_dia(m: Mundo, mo: Text, d: Float date) -> Float motores expired by pronostico
+    effects: none
+=
+    sum([x.firme + (if m.hoy - x.calculado > VIGENCIA_PRONOSTICO then 0 else x.pronostico though expired)
+          for x in m.demandas if x.motor == mo and x.dia == d])
+
+fn p_previos(m: Mundo, p: Parte) -> List[Float pz expired by a_mano]
+    effects: none
+=
+    [p_inicial(m, p)] ++ [r.proyectado for r in filas_de(m, p.clave)]
+
+fn p_es_multiplo(q: Float pz, mult: Float pz) -> Bool
+    effects: none
+=
+    almost_equal(round(q / mult, 0) * mult, q)
+
+# lo que el padre libera en todo el plan, en piezas del padre, para un hijo dado
+fn p_libera_padre(m: Mundo, padre: Text, hijo: Parte) -> Float pz assumed
+    effects: none
+=
+    sum([r.orden for r in filas_de(m, padre)]) +
+        sum([x.cantidad for x in m.liberadas if x.parte == padre and x.liberada >= hijo.contado])
+
+fn p_explosion(m: Mundo, p: Parte) -> Bool
+    effects: none
+=
+    total = sum([r.bruto for r in filas_de(m, p.clave)])
+    directo = sum([l.por_motor * p_demanda_dia(m, l.motor, d) for l in bom_motor() for d in horizonte(m) if l.parte == p.clave])
+    de_padres = sum([l.por_padre * p_libera_padre(m, l.padre, p) for l in bom_sub() if l.hijo == p.clave])
+    almost_equal(total, directo + de_padres)
+
+fn p_recepciones(m: Mundo, p: Parte, d: Float date) -> Float pz assumed
+    effects: none
+=
+    hoy_es = d == m.hoy
+    sum([x.cantidad for x in m.transito if x.parte == p.clave and x.dia >= p.contado and (x.dia == d or (hoy_es and x.dia < d))]) +
+        sum([x.cantidad for x in m.liberadas if x.parte == p.clave and x.recepcion >= p.contado and (x.recepcion == d or (hoy_es and x.recepcion < d))])
+
+fn p_hijo_de_sub(clave: Text) -> Bool
+    effects: none
+=
+    length([l for l in bom_sub() if l.hijo == clave]) > 0
+
+property "1. después de las órdenes planeadas el proyectado nunca baja del stock de seguridad"
+    for all r: Recorrido
+        m = p_correr(mundo_inicial(), r)
+        every([every([f.proyectado >= seguridad_de(p) for f in filas_de(m, p.clave)]) for p in m.partes])
+
+property "2. cada orden planeada respeta el lote mínimo y el múltiplo"
+    for all r: Recorrido
+        m = p_correr(mundo_inicial(), r)
+        every([every([f.orden == 0 or (f.orden >= p.lote_min and p_es_multiplo(f.orden, p.multiplo)) for f in filas_de(m, p.clave)]) for p in m.partes])
+
+property "3. la liberación es la recepción menos el tiempo de entrega"
+    for all r: Recorrido
+        m = p_correr(mundo_inicial(), r)
+        every([every([f.liberacion == f.dia - p.entrega for f in filas_de(m, p.clave)]) for p in m.partes])
+
+property "4. la explosión del nivel 2 suma lo que piden los motores y las órdenes del nivel 1"
+    for all r: Recorrido
+        m = p_correr(mundo_inicial(), r)
+        every([p_explosion(m, p) for p in m.partes if p.nivel == 2])
+
+fn p_bruto_nivel1(m: Mundo) -> Bool
+    effects: none
+=
+    every([every([almost_equal(f.bruto, sum([l.por_motor * p_demanda_dia(m, l.motor, f.dia) for l in bom_motor() if l.parte == p.clave]))
+                  for f in filas_de(m, p.clave)])
+           for p in m.partes if p.nivel == 1])
+
+# Los recorridos casi nunca avanzan muchos días; esto lleva el mismo estado 6 días adelante, donde
+# vencen conteos y pronósticos.
+fn p_tarde(m: Mundo) -> Mundo
+    effects: none
+=
+    p_correr(m, [AvanzarDia, AvanzarDia, AvanzarDia, AvanzarDia, AvanzarDia, AvanzarDia])
+
+property "5. el bruto del nivel 1 es la demanda de motores de ese día por las piezas por motor (sin el pronóstico vencido)"
+    for all r: Recorrido
+        m = p_correr(mundo_inicial(), r)
+        p_bruto_nivel1(m) and p_bruto_nivel1(p_tarde(m))
+
+property "6. balance: proyectado = anterior + recepciones + orden - bruto, empezando del conteo vigente"
+    for all r: Recorrido
+        m = p_correr(mundo_inicial(), r)
+        every([every([almost_equal(f.proyectado, a + f.recepciones + f.orden - f.bruto) for f, a in filas_de(m, p.clave), p_previos(m, p)])
+               for p in m.partes])
+
+property "7. el neto es lo que falta para el stock de seguridad, y la orden lo cubre o es cero"
+    for all r: Recorrido
+        m = p_correr(mundo_inicial(), r)
+        every([every([almost_equal(f.neto, max(0, seguridad_de(p) - (a + f.recepciones - f.bruto))) and
+                      (if f.neto > 0 then f.orden >= f.neto else f.orden == 0)
+                      for f, a in filas_de(m, p.clave), p_previos(m, p)])
+               for p in m.partes])
+
+property "8. una orden no pide un múltiplo de más: con un múltiplo menos ya no cubriría el neto o el lote mínimo"
+    for all r: Recorrido
+        m = p_correr(mundo_inicial(), r)
+        every([every([f.orden == 0 or f.orden - p.multiplo < max(f.neto, p.lote_min) for f in filas_de(m, p.clave)]) for p in m.partes])
+
+property "9. las recepciones son el tránsito y las liberadas después del conteo; lo atrasado cae hoy"
+    for all r: Recorrido
+        m = p_correr(mundo_inicial(), r)
+        every([every([almost_equal(f.recepciones, p_recepciones(m, p, f.dia)) for f in filas_de(m, p.clave)]) for p in m.partes])
+
+property "10. el horizonte va de hoy al día 15, un renglón por día"
+    for all r: Recorrido
+        m = p_correr(mundo_inicial(), r)
+        n = (ULTIMO_DIA - m.hoy) / UN_DIA + 1
+        every([length(filas_de(m, p.clave)) == n for p in m.partes]) and
+            every([f.dia >= m.hoy and f.dia <= ULTIMO_DIA for f in filas_de(m, m.seleccion)])
+
+property "11. el nivel de cada parte es 2 si y solo si va dentro de un subensamble"
+    every([(p.nivel == 2) == p_hijo_de_sub(p.clave) for p in partes_iniciales()]) and
+        every([p.nivel == 1 for p in partes_iniciales() if any([l.padre == p.clave for l in bom_sub()])])
+
+property "12. expeditar aparece justo para las órdenes planeadas cuya liberación cae antes de hoy"
+    for all r: Recorrido
+        m = p_correr(mundo_inicial(), r)
+        propias = flatten([[p.clave ++ "@" ++ text(f.dia) for f in filas_de(m, p.clave) if f.orden > 0 and f.dia - p.entrega < m.hoy]
+                           for p in m.partes])
+        herramienta = [c ++ "@" ++ text(d) for Expeditar(c, d, _) in excepciones(m)]
+        every([any([h == x for h in herramienta]) for x in propias]) and length(propias) == length(herramienta)
+
+property "13. recontar aparece justo para las partes con el conteo vencido (más de 7 días)"
+    for all r: Recorrido
+        m = p_correr(mundo_inicial(), r)
+        every([[c for Recontar(c) in excepciones(x)] == [p.clave for p in x.partes if p_vencido(x, p)] for x in [m, p_tarde(m)]])
+
+property "14. el pronóstico vencido se avisa en cada parte que va en ese motor"
+    for all r: Recorrido
+        m = p_correr(mundo_inicial(), r)
+        avisos_pv = [c ++ "/" ++ mo for PronosticoVencido(c, mo) in excepciones(m)]
+        vencidos = [mo for mo in motores() if any([m.hoy - x.calculado > VIGENCIA_PRONOSTICO for x in m.demandas if x.motor == mo])]
+        esperados = [p.clave ++ "/" ++ mo for p in m.partes for mo in vencidos
+                     if any([l.parte == p.clave for l in bom_motor() if l.motor == mo]) or
+                        any([s.hijo == p.clave and l.parte == s.padre for l in bom_motor() for s in bom_sub() if l.motor == mo])]
+        avisos_pv == esperados
+
+fn p_necesita(clave: Text) -> List[Text]
+    effects: none
+=
+    [clave] ++ [l.hijo for l in bom_sub() if l.padre == clave]
+
+fn p_liberar_ok(m: Mundo, p: Parte, f: Renglon) -> Bool
+    effects: none
+=
+    d = update(m, Liberar(p.clave, f.dia))
+    vencidos = [x.clave for x in m.partes if p_vencido(m, x) and any([c == x.clave for c in p_necesita(p.clave)])]
+    if vencidos != []
+        d.liberadas == m.liberadas and d.fotos == m.fotos and length(d.aviso) == 1 and
+            every([contains(t, "Recontar") and every([contains(t, v) for v in vencidos]) for t in d.aviso])
+    else
+        d.liberadas == m.liberadas ++ [Liberada { parte: p.clave, cantidad: f.orden, recepcion: f.dia, liberada: m.hoy }]
+
+property "15. liberar solo procede con conteos vigentes de la parte y de sus componentes; si no, dice qué recontar"
+    for all r: Recorrido
+        m = p_correr(mundo_inicial(), r)
+        tarde = p_tarde(m)
+        every([every([p_liberar_ok(x, p, f) for f in filas_de(x, p.clave) if f.orden > 0]) for x in [m, tarde] for p in x.partes if p.clave == x.seleccion or p.nivel == 1])
+
+fn p_liberar_conserva(m: Mundo, p: Parte, f: Renglon) -> Bool
+    effects: none
+=
+    d = update(m, Liberar(p.clave, f.dia))
+    antes = filas_de(m, p.clave)
+    despues = filas_de(d, p.clave)
+    length(d.liberadas) == length(m.liberadas) or
+        ([x.proyectado for x in despues] == [x.proyectado for x in antes] and
+         every([x.orden == 0 for x in despues if x.dia == f.dia]))
+
+property "16. liberar vuelve la orden recepción programada: el proyectado queda igual y la orden ya no está planeada"
+    for all r: Recorrido
+        m = p_correr(mundo_inicial(), r)
+        every([every([p_liberar_conserva(m, p, f) for f in filas_de(m, p.clave) if f.orden > 0]) for p in m.partes if p.clave == m.seleccion])
+
+property "17. liberar un día sin orden planeada solo avisa"
+    for all r: Recorrido, c: Text, d: Float between 0 and 16
+        m = p_correr(mundo_inicial(), r)
+        hay = length([f for f in filas_de(m, c) if f.dia == d and f.orden > 0]) > 0
+        hay or update(m, Liberar(c, d)) == m with { aviso: [c ++ ": no hay orden planeada que recibir el " ++ nombre_dia(d)] }
+
+property "18. deshacer después de cualquier cambio guardado regresa el día, las partes, las liberadas y la demanda"
+    for all r: Recorrido, ev: Evento
+        m = p_correr(mundo_inicial(), r)
+        d1 = update(m, ev)
+        d2 = update(d1, Deshacer)
+        length(d1.fotos) != length(m.fotos) + 1 or
+            (d2.hoy == m.hoy and d2.partes == m.partes and d2.liberadas == m.liberadas and d2.demandas == m.demandas and d2.fotos == m.fotos)
+
+property "19. reiniciar regresa al inicio"
+    for all r: Recorrido
+        update(p_correr(mundo_inicial(), r), Reiniciar) == mundo_inicial()
+
+property "20. guardar el conteo deja la cantidad formada, medida hoy, solo en esa parte"
+    for all r: Recorrido
+        m = p_correr(mundo_inicial(), r)
+        g = update(m, GuardarRecuento)
+        match m.recuadro
+            [] -> g == m
+            [rc, ..._] ->
+                every([(if a.clave == rc.parte
+                            then b.contado == m.hoy and (b.a_mano though expired) == rc.cantidad
+                            else a == b)
+                       for a, b in m.partes, g.partes]) and g.recuadro == []
+
+property "21. solo Guardar conteo, Deshacer y Reiniciar cambian los conteos"
+    for all r: Recorrido, ev: Evento
+        m = p_correr(mundo_inicial(), r)
+        match ev
+            GuardarRecuento | Deshacer | Reiniciar -> true
+            Seleccionar(_) | AvanzarDia | Liberar(_, _) | AbrirRecuento(_) | SumarRecuento(_) | CancelarRecuento | CambiarFirme(_, _, _) | CerrarAviso ->
+                update(m, ev).partes == m.partes
+
+property "22. abrir un recuento empieza en 0 y la cantidad formada nunca baja de 0"
+    for all r: Recorrido, c: Text
+        m = p_correr(mundo_inicial(), r)
+        a = update(m, AbrirRecuento(c))
+        existe = length([p for p in m.partes if p.clave == c]) > 0
+        every([q.cantidad >= 0 for q in m.recuadro]) and
+            (if existe then a.recuadro == [Recuadro { parte: c, cantidad: 0 }] else a == m)
+
+property "23. cancelar el recuento no cambia ningún conteo ni el plan"
+    for all r: Recorrido
+        m = p_correr(mundo_inicial(), r)
+        c = update(m, CancelarRecuento)
+        c.partes == m.partes and c.recuadro == [] and plan(c) == plan(m)
+
+property "24. cambiar el firme mueve solo esa demanda, un motor a la vez, y nunca la deja negativa"
+    for all r: Recorrido, k: Float between 0 and 29, sube: Bool
+        m = p_correr(mundo_inicial(), r)
+        delta = if sube then PASO_FIRME else 0 - PASO_FIRME
+        objetivo = last(first(m.demandas, k + 1), 1)
+        match objetivo
+            [x] ->
+                d = update(m, CambiarFirme(x.motor, x.dia, delta))
+                every([(if a.motor == x.motor and a.dia == x.dia
+                            then b.firme == max(0, a.firme + delta) or (a.firme + delta < 0 and b.firme == a.firme)
+                            else a == b)
+                       for a, b in m.demandas, d.demandas]) and every([b.firme >= 0 for b in d.demandas])
+            _ -> true
+
+property "25. Avanzar día suma un día hasta el 15 y no recuenta nada"
+    for all r: Recorrido
+        m = p_correr(mundo_inicial(), r)
+        d = update(m, AvanzarDia)
+        if m.hoy < ULTIMO_DIA
+            d.hoy == m.hoy + 1 and d.partes == m.partes and d.liberadas == m.liberadas and d.demandas == m.demandas
+        else
+            d.hoy == m.hoy and d.partes == m.partes
+
+property "26. el día de hoy siempre está entre el día 1 y el 15, y solo Avanzar día, Deshacer y Reiniciar lo mueven"
+    for all r: Recorrido, ev: Evento
+        m = p_correr(mundo_inicial(), r)
+        d = update(m, ev)
+        quieto = match ev
+            AvanzarDia | Deshacer | Reiniciar -> true
+            Seleccionar(_) | Liberar(_, _) | AbrirRecuento(_) | SumarRecuento(_) | GuardarRecuento | CancelarRecuento | CambiarFirme(_, _, _) | CerrarAviso -> d.hoy == m.hoy
+        m.hoy >= PRIMER_DIA and m.hoy <= ULTIMO_DIA and quieto
+
+property "27. ninguna cantidad del plan es negativa"
+    for all r: Recorrido
+        m = p_correr(mundo_inicial(), r)
+        every([every([f.bruto >= 0 and f.recepciones >= 0 and f.neto >= 0 and f.orden >= 0 for f in pl.renglones]) for pl in plan(m)])
+
+property "28. la tabla ofrece una zona Liberar por cada orden planeada de la parte elegida, y ninguna más"
+    for all r: Recorrido
+        m = p_correr(mundo_inicial(), r)
+        zonas = [z for z in zones_in(draw(m)) if z is Liberar]
+        esperadas = [Liberar(m.seleccion, f.dia) for f in filas_de(m, m.seleccion) if f.orden > 0]
+        zonas == esperadas
+
+property "29. cada parte tiene su zona para elegirla y su botón Recontar"
+    for all r: Recorrido
+        m = p_correr(mundo_inicial(), r)
+        zonas = zones_in(draw(m))
+        every([length([z for z in zonas if z == Seleccionar(p.clave)]) == 1 and length([z for z in zonas if z == AbrirRecuento(p.clave)]) == 1
+               for p in m.partes])
+
+property "30. el encabezado cuenta las órdenes planeadas, las de expeditar y las partes por recontar"
+    for all r: Recorrido
+        m = p_correr(mundo_inicial(), r)
+        ts = texts_in(draw(m))
+        planeadas = length(flatten([[f for f in filas_de(m, p.clave) if f.orden > 0] for p in m.partes]))
+        tarde = length(flatten([[f for f in filas_de(m, p.clave) if f.orden > 0 and f.dia - p.entrega < m.hoy] for p in m.partes]))
+        recontar = length([p for p in m.partes if p_vencido(m, p)])
+        any([t == text(planeadas) ++ " órdenes planeadas" for t in ts]) and
+            any([t == text(tarde) ++ " por expeditar" for t in ts]) and
+            any([t == text(recontar) ++ " partes por recontar" for t in ts])
+
+property "31. al inicio: FLE-01 no suma lo que llegó antes de su conteo y TOR-08 recibe sus 1000 pz el día 1"
+    m = mundo_inicial()
+    sum([f.recepciones for f in filas_de(m, "FLE-01")]) == 0 and
+        [f.recepciones for f in filas_de(m, "TOR-08") if f.dia == 1] == [1000]
+
+property "32. al inicio nada está vencido; el día 3 CAR-25 pide recontar y no deja liberar su orden"
+    m = mundo_inicial()
+    m3 = update(update(m, AvanzarDia), AvanzarDia)
+    excepciones(m) == [e for e in excepciones(m) if e is Expeditar] and
+        [c for Recontar(c) in excepciones(m3)] == ["CAR-25"] and
+        every(flatten([[contains(t, "Recontar CAR-25") for t in update(m3, Liberar("CAR-25", f.dia)).aviso]
+                       for f in filas_de(m3, "CAR-25") if f.orden > 0])) and
+        length([f for f in filas_de(m3, "CAR-25") if f.orden > 0]) > 0
+
+property "33. con el pronóstico de M25 vencido (día 6), EST-25 solo pide los pedidos en firme"
+    m = p_correr(mundo_inicial(), [AvanzarDia, AvanzarDia, AvanzarDia, AvanzarDia, AvanzarDia])
+    m.hoy == 6 and pronostico_vencido(m, "M25") and not pronostico_vencido(m, "M40") and
+        [f.bruto for f in filas_de(m, "EST-25")] == [firme_de(m, "M25", d) * sum([l.por_motor for l in bom_motor() if l.parte == "EST-25"]) for d in horizonte(m)]
+
+property "el stock de seguridad con el que se planea es el de los datos, escrito a mano, y cero solo donde falta"
+    m = mundo_inicial()
+    esperado = [10 pz, 5 pz, 10 pz, 8 pz, 4 pz, 30 pz, 200 pz, 500 pz, 0 pz, 10 pz]
+    [seguridad_de(p) for p in m.partes] == esperado
+
+property "solo ALA-01 empieza sin dato de seguridad, y se planea con cero"
+    m = mundo_inicial()
+    every([(p.clave == "ALA-01") == (p.seguridad is Missing) for p in m.partes]) and
+    every([seguridad_de(p) == 0 pz for p in m.partes if p.seguridad is Missing])
+
+fn p_falta_seg(p: Parte) -> Bool
+    effects: none
+=
+    match p.seguridad
+        Known(_) -> false
+        Missing -> true
+
+fn p_seg_es(x: Float pz, b: Parte) -> Bool
+    effects: none
+=
+    match b.seguridad
+        Known(otra) -> x == otra
+        Missing -> false
+
+fn p_misma_seg(a: Parte, b: Parte) -> Bool
+    effects: none
+=
+    match a.seguridad
+        Known(x) -> p_seg_es(x, b)
+        Missing -> p_falta_seg(b)
+
+property "35. la tabla de la parte elegida dice SIN DATO justo cuando falta su stock de seguridad"
+    for all r: Recorrido
+        m = p_correr(mundo_inicial(), r)
+        ts = texts_in(draw(m))
+        every([any([contains(t, "SIN DATO") for t in ts]) == p_falta_seg(p) for p in m.partes if p.clave == m.seleccion])
+
+property "36. ningún evento inventa, borra ni cambia el stock de seguridad (salvo Deshacer y Reiniciar)"
+    for all r: Recorrido, ev: Evento
+        m = p_correr(mundo_inicial(), r)
+        d = update(m, ev)
+        ev is Deshacer | Reiniciar or every([p_misma_seg(a, b) for a, b in m.partes, d.partes])
+
+property "el horizonte son los días que quedan del plan, escritos a mano: del 1 al 15 al empezar, del 3 al 15 dos días después"
+    m3 = p_correr(mundo_inicial(), [AvanzarDia, AvanzarDia])
+    horizonte(mundo_inicial()) == [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] and
+        horizonte(m3) == [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+
+property "el nombre de cada día, a mano: el día 1 es Lun S1, el 7 es Mar S2 (semanas de 5 días hábiles), el 15 es Vie S3 y el 16 ya cae fuera del plan"
     [nombre_dia(1), nombre_dia(7), nombre_dia(15), nombre_dia(16)] == ["Lun S1", "Mar S2", "Vie S3", "día 16"]
 </script>
 <script id="fuenteJs" type="text/plain">"use strict";
@@ -3133,7 +4412,7 @@ function f_p_misma_seg(v_a, v_b) {
   try { __r = ((v_a.seguridad === null) ? f_p_falta_seg(v_b) : (() => { let v_x = v_a.seguridad; return f_p_seg_es(v_x, v_b); })()); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { firme_inicial: f_firme_inicial, pronostico_vencido: f_pronostico_vencido, bom_motor: f_bom_motor, componentes: f_componentes, total_recontar: f_total_recontar, usa: f_usa, liberar: f_liberar, p_misma_seg: f_p_misma_seg, partes_iniciales: f_partes_iniciales, actualizar: f_actualizar, lista_partes: f_lista_partes, lista_excepciones: f_lista_excepciones, p_vencido: f_p_vencido, col_x: f_col_x, p_tarde: f_p_tarde, recepciones_texto: f_recepciones_texto, foto: f_foto, bom_sub: f_bom_sub, por_recontar: f_por_recontar, recuadro: f_recuadro, pronostico_m40: f_pronostico_m40, demanda_dia: f_demanda_dia, deshacer: f_deshacer, p_previos: f_p_previos, total_expeditar: f_total_expeditar, excepciones: f_excepciones, bruto_dia: f_bruto_dia, lote: f_lote, celda_orden: f_celda_orden, celda_firme: f_celda_firme, conteo_vencido: f_conteo_vencido, plan: f_plan, guardar_recuento: f_guardar_recuento, transito_inicial: f_transito_inicial, demandas_iniciales: f_demandas_iniciales, tabla_de: f_tabla_de, boton: f_boton, p_necesita: f_p_necesita, total_planeadas: f_total_planeadas, encabezado: f_encabezado, motores_vencidos: f_motores_vencidos, recontada: f_recontada, avisos: f_avisos, dibujar: f_dibujar, cae_en: f_cae_en, dias_plan: f_dias_plan, dibujo_recuadro: f_dibujo_recuadro, mundo_inicial: f_mundo_inicial, liberacion_en: f_liberacion_en, tabla: f_tabla, p_es_multiplo: f_p_es_multiplo, texto_seguridad: f_texto_seguridad, color_linea: f_color_linea, filas_de: f_filas_de, conteo_vigente: f_conteo_vigente, p_explosion: f_p_explosion, avanzar_dia: f_avanzar_dia, seguridad_de: f_seguridad_de, p_correr: f_p_correr, p_demanda_dia: f_p_demanda_dia, nombre_dia: f_nombre_dia, recepciones_dia: f_recepciones_dia, plan_de: f_plan_de, demanda_de: f_demanda_de, ficha_parte: f_ficha_parte, p_liberar_conserva: f_p_liberar_conserva, firme_de: f_firme_de, p_inicial: f_p_inicial, p_seg_es: f_p_seg_es, dia_semana_de: f_dia_semana_de, p_recepciones: f_p_recepciones, paso: f_paso, texto_excepcion: f_texto_excepcion, motores: f_motores, p_hijo_de_sub: f_p_hijo_de_sub, p_liberar_ok: f_p_liberar_ok, sumar_recuento: f_sumar_recuento, horizonte: f_horizonte, cambiar_firme: f_cambiar_firme, fila_numeros: f_fila_numeros, liberado_en: f_liberado_en, p_falta_seg: f_p_falta_seg, abrir_recuento: f_abrir_recuento, pronostico_m25: f_pronostico_m25, p_bruto_nivel1: f_p_bruto_nivel1, fila_motor: f_fila_motor, p_libera_padre: f_p_libera_padre, demanda: f_demanda, constantes: { LISTA_PASO: C_LISTA_PASO, CALCULO_M25: C_CALCULO_M25, TABLA_X: C_TABLA_X, FONDO: C_FONDO, AZUL_SUAVE: C_AZUL_SUAVE, FILA_PASO: C_FILA_PASO, ACENTO: C_ACENTO, GRIS: C_GRIS, EXCEPCIONES_Y: C_EXCEPCIONES_Y, ULTIMO_DIA: C_ULTIMO_DIA, LINEA: C_LINEA, LISTA_X: C_LISTA_X, ALTO: C_ALTO, ANCHO: C_ANCHO, DIAS_PLAN: C_DIAS_PLAN, VERDE: C_VERDE, ROJO: C_ROJO, BOTON: C_BOTON, TABLA_Y: C_TABLA_Y, RECUADRO_X: C_RECUADRO_X, AMBAR: C_AMBAR, AMBAR_SUAVE: C_AMBAR_SUAVE, VIGENCIA_CONTEO: C_VIGENCIA_CONTEO, CALCULO_M40: C_CALCULO_M40, COL_PASO: C_COL_PASO, PRIMER_DIA: C_PRIMER_DIA, PASO_FIRME: C_PASO_FIRME, VIGENCIA_PRONOSTICO: C_VIGENCIA_PRONOSTICO, COL0: C_COL0, UN_DIA: C_UN_DIA, VERDE_SUAVE: C_VERDE_SUAVE, BLANCO: C_BLANCO, ROJO_SUAVE: C_ROJO_SUAVE, DEMANDA_Y: C_DEMANDA_Y, LISTA_Y: C_LISTA_Y, OSCURO: C_OSCURO, TINTA: C_TINTA }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
+const Xyn = { bom_sub: f_bom_sub, col_x: f_col_x, p_correr: f_p_correr, liberado_en: f_liberado_en, transito_inicial: f_transito_inicial, p_es_multiplo: f_p_es_multiplo, p_liberar_conserva: f_p_liberar_conserva, avanzar_dia: f_avanzar_dia, deshacer: f_deshacer, filas_de: f_filas_de, recepciones_texto: f_recepciones_texto, lista_excepciones: f_lista_excepciones, plan_de: f_plan_de, demanda: f_demanda, abrir_recuento: f_abrir_recuento, plan: f_plan, p_necesita: f_p_necesita, encabezado: f_encabezado, tabla_de: f_tabla_de, por_recontar: f_por_recontar, firme_inicial: f_firme_inicial, firme_de: f_firme_de, p_tarde: f_p_tarde, cambiar_firme: f_cambiar_firme, sumar_recuento: f_sumar_recuento, actualizar: f_actualizar, seguridad_de: f_seguridad_de, dias_plan: f_dias_plan, excepciones: f_excepciones, demandas_iniciales: f_demandas_iniciales, dibujar: f_dibujar, componentes: f_componentes, liberar: f_liberar, pronostico_vencido: f_pronostico_vencido, p_bruto_nivel1: f_p_bruto_nivel1, p_recepciones: f_p_recepciones, mundo_inicial: f_mundo_inicial, cae_en: f_cae_en, total_recontar: f_total_recontar, texto_seguridad: f_texto_seguridad, liberacion_en: f_liberacion_en, demanda_de: f_demanda_de, motores: f_motores, guardar_recuento: f_guardar_recuento, total_expeditar: f_total_expeditar, boton: f_boton, p_libera_padre: f_p_libera_padre, demanda_dia: f_demanda_dia, fila_numeros: f_fila_numeros, p_hijo_de_sub: f_p_hijo_de_sub, fila_motor: f_fila_motor, dibujo_recuadro: f_dibujo_recuadro, usa: f_usa, lista_partes: f_lista_partes, nombre_dia: f_nombre_dia, total_planeadas: f_total_planeadas, ficha_parte: f_ficha_parte, recepciones_dia: f_recepciones_dia, bruto_dia: f_bruto_dia, lote: f_lote, texto_excepcion: f_texto_excepcion, tabla: f_tabla, p_explosion: f_p_explosion, partes_iniciales: f_partes_iniciales, foto: f_foto, pronostico_m40: f_pronostico_m40, color_linea: f_color_linea, p_vencido: f_p_vencido, p_seg_es: f_p_seg_es, p_misma_seg: f_p_misma_seg, motores_vencidos: f_motores_vencidos, recontada: f_recontada, paso: f_paso, p_previos: f_p_previos, celda_orden: f_celda_orden, conteo_vencido: f_conteo_vencido, p_liberar_ok: f_p_liberar_ok, p_inicial: f_p_inicial, p_falta_seg: f_p_falta_seg, dia_semana_de: f_dia_semana_de, celda_firme: f_celda_firme, conteo_vigente: f_conteo_vigente, p_demanda_dia: f_p_demanda_dia, pronostico_m25: f_pronostico_m25, bom_motor: f_bom_motor, horizonte: f_horizonte, avisos: f_avisos, recuadro: f_recuadro, constantes: { LINEA: C_LINEA, ACENTO: C_ACENTO, TABLA_X: C_TABLA_X, GRIS: C_GRIS, COL0: C_COL0, VIGENCIA_PRONOSTICO: C_VIGENCIA_PRONOSTICO, PRIMER_DIA: C_PRIMER_DIA, AMBAR: C_AMBAR, LISTA_X: C_LISTA_X, TINTA: C_TINTA, FILA_PASO: C_FILA_PASO, ROJO: C_ROJO, TABLA_Y: C_TABLA_Y, PASO_FIRME: C_PASO_FIRME, LISTA_Y: C_LISTA_Y, BOTON: C_BOTON, ALTO: C_ALTO, EXCEPCIONES_Y: C_EXCEPCIONES_Y, AMBAR_SUAVE: C_AMBAR_SUAVE, VERDE_SUAVE: C_VERDE_SUAVE, ROJO_SUAVE: C_ROJO_SUAVE, VIGENCIA_CONTEO: C_VIGENCIA_CONTEO, ANCHO: C_ANCHO, RECUADRO_X: C_RECUADRO_X, DIAS_PLAN: C_DIAS_PLAN, ULTIMO_DIA: C_ULTIMO_DIA, COL_PASO: C_COL_PASO, FONDO: C_FONDO, VERDE: C_VERDE, CALCULO_M40: C_CALCULO_M40, LISTA_PASO: C_LISTA_PASO, BLANCO: C_BLANCO, UN_DIA: C_UN_DIA, DEMANDA_Y: C_DEMANDA_Y, OSCURO: C_OSCURO, AZUL_SUAVE: C_AZUL_SUAVE, CALCULO_M25: C_CALCULO_M25 }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
 <script id="fuenteHo" type="text/plain">// Anfitrión genérico para módulos de Xyn con interfaz. No sabe nada de embarques:
 // pinta las figuras que devuelve dibujar, entrega como evento el valor que lleva la Zona donde se hizo clic
 // y guarda el modelo en el navegador para que los cambios sobrevivan a una recarga.
@@ -3673,7 +4952,7 @@ function f_p_misma_seg(v_a, v_b) {
   try { __r = ((v_a.seguridad === null) ? f_p_falta_seg(v_b) : (() => { let v_x = v_a.seguridad; return f_p_seg_es(v_x, v_b); })()); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { firme_inicial: f_firme_inicial, pronostico_vencido: f_pronostico_vencido, bom_motor: f_bom_motor, componentes: f_componentes, total_recontar: f_total_recontar, usa: f_usa, liberar: f_liberar, p_misma_seg: f_p_misma_seg, partes_iniciales: f_partes_iniciales, actualizar: f_actualizar, lista_partes: f_lista_partes, lista_excepciones: f_lista_excepciones, p_vencido: f_p_vencido, col_x: f_col_x, p_tarde: f_p_tarde, recepciones_texto: f_recepciones_texto, foto: f_foto, bom_sub: f_bom_sub, por_recontar: f_por_recontar, recuadro: f_recuadro, pronostico_m40: f_pronostico_m40, demanda_dia: f_demanda_dia, deshacer: f_deshacer, p_previos: f_p_previos, total_expeditar: f_total_expeditar, excepciones: f_excepciones, bruto_dia: f_bruto_dia, lote: f_lote, celda_orden: f_celda_orden, celda_firme: f_celda_firme, conteo_vencido: f_conteo_vencido, plan: f_plan, guardar_recuento: f_guardar_recuento, transito_inicial: f_transito_inicial, demandas_iniciales: f_demandas_iniciales, tabla_de: f_tabla_de, boton: f_boton, p_necesita: f_p_necesita, total_planeadas: f_total_planeadas, encabezado: f_encabezado, motores_vencidos: f_motores_vencidos, recontada: f_recontada, avisos: f_avisos, dibujar: f_dibujar, cae_en: f_cae_en, dias_plan: f_dias_plan, dibujo_recuadro: f_dibujo_recuadro, mundo_inicial: f_mundo_inicial, liberacion_en: f_liberacion_en, tabla: f_tabla, p_es_multiplo: f_p_es_multiplo, texto_seguridad: f_texto_seguridad, color_linea: f_color_linea, filas_de: f_filas_de, conteo_vigente: f_conteo_vigente, p_explosion: f_p_explosion, avanzar_dia: f_avanzar_dia, seguridad_de: f_seguridad_de, p_correr: f_p_correr, p_demanda_dia: f_p_demanda_dia, nombre_dia: f_nombre_dia, recepciones_dia: f_recepciones_dia, plan_de: f_plan_de, demanda_de: f_demanda_de, ficha_parte: f_ficha_parte, p_liberar_conserva: f_p_liberar_conserva, firme_de: f_firme_de, p_inicial: f_p_inicial, p_seg_es: f_p_seg_es, dia_semana_de: f_dia_semana_de, p_recepciones: f_p_recepciones, paso: f_paso, texto_excepcion: f_texto_excepcion, motores: f_motores, p_hijo_de_sub: f_p_hijo_de_sub, p_liberar_ok: f_p_liberar_ok, sumar_recuento: f_sumar_recuento, horizonte: f_horizonte, cambiar_firme: f_cambiar_firme, fila_numeros: f_fila_numeros, liberado_en: f_liberado_en, p_falta_seg: f_p_falta_seg, abrir_recuento: f_abrir_recuento, pronostico_m25: f_pronostico_m25, p_bruto_nivel1: f_p_bruto_nivel1, fila_motor: f_fila_motor, p_libera_padre: f_p_libera_padre, demanda: f_demanda, constantes: { LISTA_PASO: C_LISTA_PASO, CALCULO_M25: C_CALCULO_M25, TABLA_X: C_TABLA_X, FONDO: C_FONDO, AZUL_SUAVE: C_AZUL_SUAVE, FILA_PASO: C_FILA_PASO, ACENTO: C_ACENTO, GRIS: C_GRIS, EXCEPCIONES_Y: C_EXCEPCIONES_Y, ULTIMO_DIA: C_ULTIMO_DIA, LINEA: C_LINEA, LISTA_X: C_LISTA_X, ALTO: C_ALTO, ANCHO: C_ANCHO, DIAS_PLAN: C_DIAS_PLAN, VERDE: C_VERDE, ROJO: C_ROJO, BOTON: C_BOTON, TABLA_Y: C_TABLA_Y, RECUADRO_X: C_RECUADRO_X, AMBAR: C_AMBAR, AMBAR_SUAVE: C_AMBAR_SUAVE, VIGENCIA_CONTEO: C_VIGENCIA_CONTEO, CALCULO_M40: C_CALCULO_M40, COL_PASO: C_COL_PASO, PRIMER_DIA: C_PRIMER_DIA, PASO_FIRME: C_PASO_FIRME, VIGENCIA_PRONOSTICO: C_VIGENCIA_PRONOSTICO, COL0: C_COL0, UN_DIA: C_UN_DIA, VERDE_SUAVE: C_VERDE_SUAVE, BLANCO: C_BLANCO, ROJO_SUAVE: C_ROJO_SUAVE, DEMANDA_Y: C_DEMANDA_Y, LISTA_Y: C_LISTA_Y, OSCURO: C_OSCURO, TINTA: C_TINTA }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
+const Xyn = { bom_sub: f_bom_sub, col_x: f_col_x, p_correr: f_p_correr, liberado_en: f_liberado_en, transito_inicial: f_transito_inicial, p_es_multiplo: f_p_es_multiplo, p_liberar_conserva: f_p_liberar_conserva, avanzar_dia: f_avanzar_dia, deshacer: f_deshacer, filas_de: f_filas_de, recepciones_texto: f_recepciones_texto, lista_excepciones: f_lista_excepciones, plan_de: f_plan_de, demanda: f_demanda, abrir_recuento: f_abrir_recuento, plan: f_plan, p_necesita: f_p_necesita, encabezado: f_encabezado, tabla_de: f_tabla_de, por_recontar: f_por_recontar, firme_inicial: f_firme_inicial, firme_de: f_firme_de, p_tarde: f_p_tarde, cambiar_firme: f_cambiar_firme, sumar_recuento: f_sumar_recuento, actualizar: f_actualizar, seguridad_de: f_seguridad_de, dias_plan: f_dias_plan, excepciones: f_excepciones, demandas_iniciales: f_demandas_iniciales, dibujar: f_dibujar, componentes: f_componentes, liberar: f_liberar, pronostico_vencido: f_pronostico_vencido, p_bruto_nivel1: f_p_bruto_nivel1, p_recepciones: f_p_recepciones, mundo_inicial: f_mundo_inicial, cae_en: f_cae_en, total_recontar: f_total_recontar, texto_seguridad: f_texto_seguridad, liberacion_en: f_liberacion_en, demanda_de: f_demanda_de, motores: f_motores, guardar_recuento: f_guardar_recuento, total_expeditar: f_total_expeditar, boton: f_boton, p_libera_padre: f_p_libera_padre, demanda_dia: f_demanda_dia, fila_numeros: f_fila_numeros, p_hijo_de_sub: f_p_hijo_de_sub, fila_motor: f_fila_motor, dibujo_recuadro: f_dibujo_recuadro, usa: f_usa, lista_partes: f_lista_partes, nombre_dia: f_nombre_dia, total_planeadas: f_total_planeadas, ficha_parte: f_ficha_parte, recepciones_dia: f_recepciones_dia, bruto_dia: f_bruto_dia, lote: f_lote, texto_excepcion: f_texto_excepcion, tabla: f_tabla, p_explosion: f_p_explosion, partes_iniciales: f_partes_iniciales, foto: f_foto, pronostico_m40: f_pronostico_m40, color_linea: f_color_linea, p_vencido: f_p_vencido, p_seg_es: f_p_seg_es, p_misma_seg: f_p_misma_seg, motores_vencidos: f_motores_vencidos, recontada: f_recontada, paso: f_paso, p_previos: f_p_previos, celda_orden: f_celda_orden, conteo_vencido: f_conteo_vencido, p_liberar_ok: f_p_liberar_ok, p_inicial: f_p_inicial, p_falta_seg: f_p_falta_seg, dia_semana_de: f_dia_semana_de, celda_firme: f_celda_firme, conteo_vigente: f_conteo_vigente, p_demanda_dia: f_p_demanda_dia, pronostico_m25: f_pronostico_m25, bom_motor: f_bom_motor, horizonte: f_horizonte, avisos: f_avisos, recuadro: f_recuadro, constantes: { LINEA: C_LINEA, ACENTO: C_ACENTO, TABLA_X: C_TABLA_X, GRIS: C_GRIS, COL0: C_COL0, VIGENCIA_PRONOSTICO: C_VIGENCIA_PRONOSTICO, PRIMER_DIA: C_PRIMER_DIA, AMBAR: C_AMBAR, LISTA_X: C_LISTA_X, TINTA: C_TINTA, FILA_PASO: C_FILA_PASO, ROJO: C_ROJO, TABLA_Y: C_TABLA_Y, PASO_FIRME: C_PASO_FIRME, LISTA_Y: C_LISTA_Y, BOTON: C_BOTON, ALTO: C_ALTO, EXCEPCIONES_Y: C_EXCEPCIONES_Y, AMBAR_SUAVE: C_AMBAR_SUAVE, VERDE_SUAVE: C_VERDE_SUAVE, ROJO_SUAVE: C_ROJO_SUAVE, VIGENCIA_CONTEO: C_VIGENCIA_CONTEO, ANCHO: C_ANCHO, RECUADRO_X: C_RECUADRO_X, DIAS_PLAN: C_DIAS_PLAN, ULTIMO_DIA: C_ULTIMO_DIA, COL_PASO: C_COL_PASO, FONDO: C_FONDO, VERDE: C_VERDE, CALCULO_M40: C_CALCULO_M40, LISTA_PASO: C_LISTA_PASO, BLANCO: C_BLANCO, UN_DIA: C_UN_DIA, DEMANDA_Y: C_DEMANDA_Y, OSCURO: C_OSCURO, AZUL_SUAVE: C_AZUL_SUAVE, CALCULO_M25: C_CALCULO_M25 }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
 </script>
 <script>
 {
@@ -3725,7 +5004,7 @@ const dpi = () => { const r = Math.min(devicePixelRatio || 1, 2); cv.width = Mat
 new ResizeObserver(dpi).observe(cv); dpi();
 if (document.fonts) document.fonts.ready.then(pintar);
 
-const vistas = { tEs: 'fuenteEs', tDe: 'fuenteDe', tJs: 'fuenteJs', tHo: 'fuenteHo' }, pre = document.getElementById('codigo');
+const vistas = { tEs: 'fuenteEs', tDe: 'fuenteDe', tEn: 'fuenteEn', tJs: 'fuenteJs', tHo: 'fuenteHo' }, pre = document.getElementById('codigo');
 function verCodigo(id) {
   for (const t in vistas) document.getElementById(t).setAttribute('aria-pressed', t === id);
   pre.textContent = document.getElementById(vistas[id]).textContent.trim();

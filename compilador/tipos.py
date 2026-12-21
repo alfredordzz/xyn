@@ -86,11 +86,11 @@ BUILTINS = {  # nombre: (parámetros, retorno, efectos)
 
 
 def leer_numeros(fuente):
-    m = re.search(r'^\s*#\s*(numeros|números|zahlen)\s*:\s*(\w+)', fuente, re.M)
+    m = re.search(r'^\s*#\s*(numeros|números|zahlen|numbers)\s*:\s*(\w+)', fuente, re.M)
     if not m:
         return 'decimal'
     v = m.group(2).lower()
-    return {'gleitkomma': 'flotante', 'dezimal': 'decimal'}.get(v, v)
+    return {'gleitkomma': 'flotante', 'dezimal': 'decimal', 'float': 'flotante'}.get(v, v)
 
 
 def nombre_tipo(t):

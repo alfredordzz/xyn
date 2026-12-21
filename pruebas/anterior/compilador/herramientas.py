@@ -4,7 +4,7 @@ from math import floor as _piso
 from decimal import Decimal, getcontext
 
 # lo que esta etapa recibe de las otras (fase 6: cada etapa dice qué usa de las demás)
-from .lexico import ErrorCompilacion, tokenizar
+from .lexico import ErrorCompilacion, LOCALES, leer_cabecera, tokenizar
 from .sintaxis import P
 
 # su interfaz: lo que entrega a otras etapas y al paquete (ver INTERFACES.md)
@@ -25,20 +25,21 @@ tipo Figura =
 '''
 
 
-def leer_pruebas(fuente):
-    """La interfaz de pruebas: «# pruebas: f, g, h» en la cabecera de la herramienta."""
-    for l in fuente.split('\n')[:30]:
-        m = re.match(r'#\s*(?:pruebas|prüfungen)\s*:\s*(.*)$', l.strip())
-        if m:
-            return [x.strip() for x in m.group(1).split(',') if x.strip()]
-    return None
+def leer_pruebas(fuente, locale='es'):
+    """La interfaz de pruebas: «# pruebas: f, g, h» en la cabecera de la herramienta. Los nombres salen como en
+    el árbol: «update», en inglés, es «actualizar»."""
+    r = leer_cabecera(fuente, 'pruebas')
+    if r is None:
+        return None
+    inv = {v: k for k, v in LOCALES[locale].items()}
+    return [inv.get(x.strip(), x.strip()) for x in r[0].split(',') if x.strip()]
 
 
 def sin_propiedades(fuente):
     """El programa sin sus propiedades: lo que queda para pegarle pruebas de otro."""
     out, dentro = [], False
     for l in fuente.split('\n'):
-        if l.startswith('propiedad ') or l.startswith('eigenschaft '):
+        if l.startswith(tuple(t['propiedad'] + ' ' for t in LOCALES.values())):
             dentro = True; continue
         if dentro and (l.strip() == '' or l[0] in ' \t'):
             continue
@@ -49,7 +50,7 @@ def sin_propiedades(fuente):
 def unir_pruebas(herramienta, pruebas, locale='es'):
     """Pega pruebas escritas aparte a una herramienta, sin sus propiedades. Las pruebas solo pueden usar
     lo que la herramienta declara en «# pruebas:», y los tipos que aparecen en esas firmas."""
-    expuestas = leer_pruebas(herramienta)
+    expuestas = leer_pruebas(herramienta, locale)
     if expuestas is None:
         raise ErrorCompilacion('la herramienta no declara su interfaz de pruebas: falta una línea «# pruebas: f, g» en su cabecera')
     ph = P(tokenizar(herramienta, locale))

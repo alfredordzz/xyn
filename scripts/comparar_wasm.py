@@ -216,7 +216,7 @@ def _comparar(ruta, casos, semilla):
     if not X.leer_numeros(fuente) == 'flotante':
         return None
     try:
-        decl = X.compilar(fuente, 'de' if ruta.endswith('_de.xyn') else 'es')[0]
+        decl = X.compilar(fuente, X.idioma_de(ruta))[0]
     except Exception:
         return None
     try:

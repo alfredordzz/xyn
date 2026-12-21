@@ -90,11 +90,12 @@ footer{padding:36px 0 48px;color:var(--soft);font-size:14px}
   <div class="tabs" role="tablist">
     <button role="tab" id="tEs" aria-pressed="true">Xyn en español</button>
     <button role="tab" id="tDe" aria-pressed="false">Xyn auf Deutsch</button>
+    <button role="tab" id="tEn" aria-pressed="false">Xyn in English</button>
     <button role="tab" id="tJs" aria-pressed="false">JavaScript generado</button>
     <button role="tab" id="tHo" aria-pressed="false">El anfitrión</button>
   </div>
   <div style="position:relative"><button class="copiar" id="bCopiar">Copiar</button><pre class="codigo" id="codigo"></pre></div>
-  <p class="nota">La versión en alemán la produjo el traductor que trabaja sobre el árbol: solo cambia las palabras clave, y su árbol es idéntico al de la versión en español.</p>
+  <p class="nota">Las versiones en alemán y en inglés las produjo el traductor que trabaja sobre el árbol: solo cambian las palabras del lenguaje, y su árbol es idéntico al de la versión en español. Los nombres y los comentarios se quedan como los escribió el autor.</p>
 </section>
 <footer>Xyn es un lenguaje experimental. Esta página es una demostración con datos inventados; no contiene información de ninguna empresa.</footer>
 </main>
@@ -1310,16 +1311,16 @@ propiedad "las fallas programadas caen en una hora del turno, entre 0 y 7, y en 
     [f para f en m.fallas si f.hora < 0 o f.hora >= HORAS_TURNO o f.hora != piso(f.hora) o r_maq(m, f.clave) == []] == []
 </script>
 <script id="fuenteDe" type="text/plain"># register: produktion
-# numeros: flotante
+# zahlen: gleitkomma
 # Gemelo digital del estado de las máquinas de una planta de maquinado de rines de aluminio, escrito en Xyn.
 # Todos los datos son inventados: planta, máquinas, ciclos, horas y fallas.
 # Dos líneas (A y B) con cinco operaciones cada una. El turno dura 8 horas y se simula hora por hora.
 
 # Unidades: s (segundos), min (minutos), h (horas), rin (rines, buenos o malos) y dias.
 # Con dias existe también fecha: el día del calendario en que pasa algo.
-unidad s, rin, tage
-unidad min = 60 s
-unidad h = 60 min
+einheit s, rin, tage
+einheit min = 60 s
+einheit h = 60 min
 
 konstante ANCHO: Gleitkomma = 1240
 konstante ALTO: Gleitkomma = 800
@@ -1327,7 +1328,7 @@ konstante HORAS_TURNO: Gleitkomma h = 8
 # Conversiones escritas como constantes, para que las unidades cuadren a la vista.
 konstante UNA_HORA: Gleitkomma h = 1
 # El día del turno que se simula. Las lecturas del contador de husillo se abren contra este día.
-konstante HOY: Gleitkomma fecha = 412
+konstante HOY: Gleitkomma datum = 412
 # Una lectura del contador de horas de husillo vale 3 días: después ya no se sabe cuánto corrió la máquina.
 konstante VIGENCIA_LECTURA: Gleitkomma tage = 3
 konstante MAX_BITACORA: Gleitkomma = 6
@@ -1409,7 +1410,7 @@ typ Maquina = {
     # Horas de husillo: se leen del contador al arrancar el turno (leido) y el gemelo las proyecta
     # hora por hora; por eso la marca es supuesto. La lectura vence a los VIGENCIA_LECTURA días.
     husillo: Gleitkomma h angenommen gilt VIGENCIA_LECTURA tage ab leido,
-    leido: Gleitkomma fecha,
+    leido: Gleitkomma datum,
     # Límite del preventivo según el plan de mantenimiento del fabricante.
     limite: Gleitkomma h gemeldet,
     estado: EstadoMaq,
@@ -1445,9 +1446,9 @@ gastgeber
     aktualisieren: aktualisieren
     zeichnen: zeichnen
     # Solo una acción del panel (terminar un mantenimiento) pone el contador de husillo en 0: eso es contar.
-    cuenta: Hacer
+    zählt: Hacer
     # Reiniciar el turno regresa la hora a 0.
-    regresa: Reiniciar
+    geht_zurück: Reiniciar
 
 # ---- datos de ejemplo, todos inventados
 
@@ -1675,14 +1676,14 @@ fn maquinas_con(m: Mundo, clave: Text) -> Liste[Maquina]
     [x für x in m.maquinas wenn x.clave == clave]
 
 fn hacer(m: Mundo, clave: Text, mando: Mando) -> Mundo
-    effekte: cuenta
+    effekte: zählt
 =
     gemäß maquinas_con(m, clave)
         [x] -> mandar(m, x, mando)
         _ -> m
 
 fn mandar(m: Mundo, x: Maquina, mando: Mando) -> Mundo
-    effekte: cuenta
+    effekte: zählt
 =
     gemäß mando
         Arrancar ->
@@ -1777,7 +1778,7 @@ fn avanzar(m: Mundo) -> Mundo
         }
 
 fn aktualisieren(m: Mundo, e: Evento) -> Mundo
-    effekte: cuenta, regresa
+    effekte: zählt, geht_zurück
 =
     gemäß e
         Seleccionar(clave) -> m mit { seleccion: clave, aviso: [] }
@@ -2461,12 +2462,12 @@ eigenschaft "el panel de la máquina elegida ofrece las ocho acciones"
 # Datos de prueba: una lectura nueva del contador, de «horas», tomada hace «edad» días.
 # El compilador no deja renovar la fecha con las horas viejas, ni en datos de prueba: hay que dar una lectura.
 fn envejecer(m: Mundo, edad: Gleitkomma tage, horas: Gleitkomma h) -> Mundo
-    effekte: cuenta
+    effekte: zählt
 =
     m mit { maquinas: [leida_hace(maq, edad, horas) für maq in m.maquinas] }
 
 fn leida_hace(maq: Maquina, edad: Gleitkomma tage, horas: Gleitkomma h) -> Maquina
-    effekte: cuenta
+    effekte: zählt
 =
     Maquina {
         clave: maq.clave, linea: maq.linea, op: maq.op, nombre: maq.nombre,
@@ -2518,6 +2519,1216 @@ eigenschaft "el renglón de la hora en la bitácora dice los rines terminados y 
 eigenschaft "las fallas programadas caen en una hora del turno, entre 0 y 7, y en una máquina que existe"
     m = mundo_inicial()
     [f für f in m.fallas wenn f.hora < 0 oder f.hora >= HORAS_TURNO oder f.hora != abrunden(f.hora) oder r_maq(m, f.clave) == []] == []
+</script>
+<script id="fuenteEn" type="text/plain"># register: production
+# numbers: float
+# Gemelo digital del estado de las máquinas de una planta de maquinado de rines de aluminio, escrito en Xyn.
+# Todos los datos son inventados: planta, máquinas, ciclos, horas y fallas.
+# Dos líneas (A y B) con cinco operaciones cada una. El turno dura 8 horas y se simula hora por hora.
+
+# Unidades: s (segundos), min (minutos), h (horas), rin (rines, buenos o malos) y dias.
+# Con dias existe también fecha: el día del calendario en que pasa algo.
+unit s, rin, days
+unit min = 60 s
+unit h = 60 min
+
+constant ANCHO: Float = 1240
+constant ALTO: Float = 800
+constant HORAS_TURNO: Float h = 8
+# Conversiones escritas como constantes, para que las unidades cuadren a la vista.
+constant UNA_HORA: Float h = 1
+# El día del turno que se simula. Las lecturas del contador de husillo se abren contra este día.
+constant HOY: Float date = 412
+# Una lectura del contador de horas de husillo vale 3 días: después ya no se sabe cuánto corrió la máquina.
+constant VIGENCIA_LECTURA: Float days = 3
+constant MAX_BITACORA: Float = 6
+constant PLANO_X: Float = 20
+constant PLANO_Y: Float = 130
+constant PLANO_ANCHO: Float = 840
+constant PLANO_ALTO: Float = 440
+constant MAQ_X: Float = 44
+constant MAQ_PASO: Float = 166
+constant MAQ_ANCHO: Float = 130
+constant MAQ_ALTO: Float = 150
+constant LINEA_A_Y: Float = 196
+constant LINEA_B_Y: Float = 396
+constant PANEL_X: Float = 880
+constant PANEL_ANCHO: Float = 340
+constant BITACORA_Y: Float = 580
+
+constant FONDO: Text = "#eef0f2"
+constant TINTA: Text = "#1d232b"
+constant GRIS: Text = "#66707c"
+constant GRIS_CLARO: Text = "#b8c0c9"
+constant BLANCO: Text = "#ffffff"
+constant OSCURO: Text = "#1f2a36"
+constant ACENTO: Text = "#e0a526"
+constant VERDE: Text = "#2e8b57"
+constant VERDE_SUAVE: Text = "#e2f3e8"
+constant ROJO: Text = "#c0392b"
+constant ROJO_SUAVE: Text = "#f9e1de"
+constant AZUL: Text = "#2f6fb3"
+constant AZUL_SUAVE: Text = "#e1ecf8"
+constant BOTON: Text = "#e4e8ec"
+
+type Motivo =
+    | FaltaMaterial
+    | CambioHerramienta
+    | FallaMecanica
+    | ProblemaCalidad
+
+type Mantto =
+    | Preventivo
+    | Correctivo
+
+type EstadoMaq =
+    | Corriendo
+    | Parada(Motivo)
+    | Mantenimiento(Mantto)
+
+type Mando =
+    | Arrancar
+    | Parar(Motivo)
+    | Mandar(Mantto)
+    | Terminar
+
+type Rechazo =
+    | ArrancarEnMantenimiento
+    | YaEnMantenimiento
+    | SinMantenimiento
+    | PararEnMantenimiento
+    | MismoMotivo
+
+type Evento =
+    | Seleccionar(Text)
+    | Hacer(Text, Mando)
+    | AvanzarHora
+    | Reiniciar
+    | CerrarAviso
+
+type Maquina = {
+    clave: Text,
+    linea: Text,
+    op: Text,
+    nombre: Text,
+    # Dato de ingeniería del fabricante del equipo: alguien lo dijo, nadie lo midió aquí.
+    ciclo_ideal: Float s/rin reported,
+    # Promedio del estudio de tiempos en piso: se midió.
+    ciclo_real: Float s/rin measured,
+    # Cada cuántos rines sale uno malo: tasa estimada con el historial de calidad.
+    scrap_cada: Float rin/rin assumed,
+    # Horas de husillo: se leen del contador al arrancar el turno (leido) y el gemelo las proyecta
+    # hora por hora; por eso la marca es supuesto. La lectura vence a los VIGENCIA_LECTURA días.
+    husillo: Float h assumed valid VIGENCIA_LECTURA days since leido,
+    leido: Float date,
+    # Límite del preventivo según el plan de mantenimiento del fabricante.
+    limite: Float h reported,
+    estado: EstadoMaq,
+    # Lo producido y los minutos salen de la simulación, no de un conteo en piso.
+    buenos: Float rin assumed,
+    scrap: Float rin assumed,
+    min_corriendo: Float min assumed,
+    min_detenida: Float min assumed
+}
+
+# Las fallas programadas son el escenario fijo de la simulación. La hora no se marca supuesto:
+# esa marca pasaba por el filtro de las fallas aplicadas hasta el número de renglón de la bitácora
+# (ver notas). Lo que la simulación produce ya va marcado supuesto en Maquina.
+type Falla = { hora: Float h, clave: Text, motivo: Motivo }
+
+# El detalle del renglón de cada hora lleva los rines que produjo la simulación: es supuesto.
+type Registro = { numero: Float, hora: Float h, clave: Text, detalle: Text assumed }
+
+type Mundo = {
+    maquinas: List[Maquina],
+    fallas: List[Falla],
+    hora: Float h clock,
+    seleccion: Text,
+    bitacora: List[Registro],
+    aviso: List[Text],
+    siguiente: Float
+}
+
+host
+    model: Mundo
+    event: Evento
+    start: mundo_inicial
+    update: update
+    draw: draw
+    # Solo una acción del panel (terminar un mantenimiento) pone el contador de husillo en 0: eso es contar.
+    counts: Hacer
+    # Reiniciar el turno regresa la hora a 0.
+    rewinds: Reiniciar
+
+# ---- datos de ejemplo, todos inventados
+
+fn maquina(clave: Text, linea: Text, op: Text, nombre: Text, ideal: Float s/rin reported, real: Float s/rin measured, cada: Float rin/rin assumed, husillo: Float h measured, limite: Float h reported) -> Maquina
+    effects: none
+    requires: ideal > 0 and real >= ideal and cada >= 2 and husillo >= 0 and limite > 0
+=
+    Maquina {
+        clave: clave, linea: linea, op: op, nombre: nombre,
+        ciclo_ideal: ideal, ciclo_real: real, scrap_cada: cada, husillo: husillo, leido: HOY, limite: limite,
+        estado: Corriendo, buenos: 0, scrap: 0, min_corriendo: 0, min_detenida: 0
+    }
+
+fn mundo_inicial() -> Mundo
+    effects: none
+=
+    # maquina(clave, línea, operación, nombre, ciclo ideal, ciclo real, scrap cada, husillo, límite)
+    # Las horas de husillo son la lectura del contador al arrancar el turno, con fecha HOY.
+    linea_a = [
+        maquina("A-OP10", "A", "OP10", "Torno CNC: cara exterior", 95 s/rin, 102 s/rin, 15, 120 h, 250 h),
+        maquina("A-OP20", "A", "OP20", "Torno CNC: cara interior", 110 s/rin, 118 s/rin, 20, 245 h, 240 h),
+        maquina("A-OP30", "A", "OP30", "Centro de maquinado: barrenos de birlos y de válvula", 140 s/rin, 150 s/rin, 12, 300 h, 400 h),
+        maquina("A-OP40", "A", "OP40", "Prueba de fugas", 60 s/rin, 64 s/rin, 25, 90 h, 160 h),
+        maquina("A-OP50", "A", "OP50", "Balanceo y medición final", 75 s/rin, 80 s/rin, 30, 150 h, 300 h),
+    ]
+    linea_b = [
+        maquina("B-OP10", "B", "OP10", "Torno CNC: cara exterior", 92 s/rin, 100 s/rin, 18, 200 h, 260 h),
+        maquina("B-OP20", "B", "OP20", "Torno CNC: cara interior", 105 s/rin, 112 s/rin, 16, 80 h, 240 h) with { estado: Parada(CambioHerramienta) },
+        maquina("B-OP30", "B", "OP30", "Centro de maquinado: barrenos de birlos y de válvula", 135 s/rin, 146 s/rin, 10, 352 h, 360 h),
+        maquina("B-OP40", "B", "OP40", "Prueba de fugas", 62 s/rin, 66 s/rin, 22, 158 h, 160 h),
+        maquina("B-OP50", "B", "OP50", "Balanceo y medición final", 78 s/rin, 85 s/rin, 28, 40 h, 320 h),
+    ]
+    maquinas = linea_a ++ linea_b
+    fallas = [
+        Falla { hora: 2 h, clave: "B-OP10", motivo: CambioHerramienta },
+        Falla { hora: 3 h, clave: "B-OP30", motivo: FallaMecanica },
+        Falla { hora: 5 h, clave: "A-OP40", motivo: ProblemaCalidad },
+        Falla { hora: 6 h, clave: "A-OP10", motivo: FaltaMaterial },
+    ]
+    Mundo { maquinas: maquinas, fallas: fallas, hora: 0, seleccion: "A-OP10", bitacora: [], aviso: [], siguiente: 1 }
+
+# ---- reglas: estado, producción y OEE
+
+# Mantenimiento vencido: horas de husillo mayores que su límite.
+# Si la lectura del contador ya venció, no se sabe cuánto ha corrido la máquina: se trata como vencida
+# (lo conservador en planta) hasta que se lea de nuevo o se termine un mantenimiento.
+fn vencida(x: Maquina) -> Bool
+    effects: none
+=
+    match x.husillo at HOY
+        Current(horas) -> horas > x.limite
+        Expired(_, _) -> true
+
+fn producidos(x: Maquina) -> Float rin
+    effects: none
+=
+    x.buenos + x.scrap
+
+# Rines que salen en una hora corriendo: (3600 s/h × 1 h) / ciclo real en s/rin.
+fn rines_por_hora(x: Maquina) -> Float rin
+    effects: none
+    requires: x.ciclo_real > 0
+=
+    floor((UNA_HORA as s) / x.ciclo_real)
+
+fn scrap_de_hora(x: Maquina, hechos: Float rin) -> Float rin assumed
+    effects: none
+    requires: x.scrap_cada > 0
+=
+    normal = floor(hechos / x.scrap_cada)
+    if vencida(x) then normal * 2 else normal
+
+# Una hora de una máquina, ya con las fallas aplicadas.
+# El contador de husillo sube 1 h por hora corriendo sin cambiar la fecha de su lectura: no es contar.
+# Una lectura vencida no se proyecta: queda como está, marcada vencida, hasta el siguiente mantenimiento.
+fn producir(x: Maquina) -> Maquina
+    effects: none
+    ensures: result.min_corriendo + result.min_detenida == x.min_corriendo + x.min_detenida + 60
+=
+    if x.estado is Corriendo
+        hechos = rines_por_hora(x)
+        malos = scrap_de_hora(x, hechos)
+        corrida = x with {
+            buenos: x.buenos + hechos - malos,
+            scrap: x.scrap + malos,
+            min_corriendo: x.min_corriendo + (UNA_HORA as min),
+        }
+        match x.husillo at HOY
+            Current(horas) -> corrida with { husillo: horas + UNA_HORA }
+            Expired(_, _) -> corrida
+    else
+        x with { min_detenida: x.min_detenida + (UNA_HORA as min) }
+
+fn fallas_de(m: Mundo, x: Maquina) -> List[Falla]
+    effects: none
+=
+    [f for f in m.fallas if f.hora == m.hora and f.clave == x.clave]
+
+# Las fallas programadas se aplican al empezar la hora, solo si la máquina corre.
+fn con_falla(m: Mundo, x: Maquina) -> Maquina
+    effects: none
+=
+    match fallas_de(m, x)
+        [] -> x
+        [f, ..._] -> if x.estado is Corriendo then x with { estado: Parada(f.motivo) } else x
+
+fn minutos_turno(m: Mundo) -> Float min
+    effects: none
+=
+    m.hora as min
+
+fn disponibilidad(m: Mundo, x: Maquina) -> Float min/min assumed
+    effects: none
+    ensures: result >= 0 and result <= 1
+=
+    if m.hora <= 0 then 0 else clamp(x.min_corriendo / minutos_turno(m), 0, 1)
+
+fn rendimiento(m: Mundo, x: Maquina) -> Float s/s assumed
+    effects: none
+    ensures: result >= 0
+=
+    if m.hora <= 0 or x.min_corriendo <= 0 then 0 else (producidos(x) * x.ciclo_ideal) / (x.min_corriendo as s)
+
+fn calidad(m: Mundo, x: Maquina) -> Float rin/rin assumed
+    effects: none
+    ensures: result >= 0 and result <= 1
+=
+    if m.hora <= 0 or producidos(x) <= 0 then 0 else x.buenos / producidos(x)
+
+# El OEE decide a qué máquina se atiende primero: sale de la simulación, es supuesto y sin unidad.
+fn oee(m: Mundo, x: Maquina) -> Float min/min assumed
+    effects: none
+=
+    disponibilidad(m, x) * rendimiento(m, x) * calidad(m, x)
+
+fn oee_planta(m: Mundo) -> Float min/min assumed
+    effects: none
+=
+    if length(m.maquinas) == 0 then 0 else sum([oee(m, x) for x in m.maquinas]) / length(m.maquinas)
+
+# ---- textos
+
+fn nombre_motivo(mo: Motivo) -> Text
+    effects: none
+=
+    match mo
+        FaltaMaterial -> "falta de material"
+        CambioHerramienta -> "cambio de herramienta"
+        FallaMecanica -> "falla mecánica"
+        ProblemaCalidad -> "problema de calidad"
+
+fn nombre_mantto(t: Mantto) -> Text
+    effects: none
+=
+    match t
+        Preventivo -> "preventivo"
+        Correctivo -> "correctivo"
+
+fn estado_largo(e: EstadoMaq) -> Text
+    effects: none
+=
+    match e
+        Corriendo -> "Corriendo"
+        Parada(mo) -> "Parada: " ++ nombre_motivo(mo)
+        Mantenimiento(t) -> "En mantenimiento " ++ nombre_mantto(t)
+
+fn estado_corto(e: EstadoMaq) -> Text
+    effects: none
+=
+    match e
+        Corriendo -> "CORRIENDO"
+        Parada(_) -> "PARADA"
+        Mantenimiento(_) -> "MANTENIMIENTO"
+
+fn detalle_estado(e: EstadoMaq) -> List[Text]
+    effects: none
+=
+    match e
+        Corriendo -> []
+        Parada(mo) -> [nombre_motivo(mo)]
+        Mantenimiento(t) -> [nombre_mantto(t)]
+
+fn color_estado(e: EstadoMaq) -> Text
+    effects: none
+=
+    match e
+        Corriendo -> VERDE
+        Parada(_) -> ROJO
+        Mantenimiento(_) -> AZUL
+
+fn fondo_estado(e: EstadoMaq) -> Text
+    effects: none
+=
+    match e
+        Corriendo -> VERDE_SUAVE
+        Parada(_) -> ROJO_SUAVE
+        Mantenimiento(_) -> AZUL_SUAVE
+
+fn pct(x: Float) -> Text
+    effects: none
+=
+    text(round(x * 100, 1)) ++ "%"
+
+# Un porcentaje del turno: en la hora 0 no hay datos.
+fn pct_turno(m: Mundo, x: Float) -> Text
+    effects: none
+=
+    if m.hora <= 0 then "sin datos" else pct(x)
+
+fn texto_rechazo(r: Rechazo) -> Text
+    effects: none
+=
+    match r
+        ArrancarEnMantenimiento -> "está en mantenimiento; termina el mantenimiento para arrancarla"
+        YaEnMantenimiento -> "ya está en mantenimiento"
+        SinMantenimiento -> "no está en mantenimiento; no hay mantenimiento que terminar"
+        PararEnMantenimiento -> "está en mantenimiento; ya está detenida"
+        MismoMotivo -> "ya está parada por ese motivo"
+
+# ---- acciones
+
+fn maquinas_con(m: Mundo, clave: Text) -> List[Maquina]
+    effects: none
+=
+    [x for x in m.maquinas if x.clave == clave]
+
+fn hacer(m: Mundo, clave: Text, mando: Mando) -> Mundo
+    effects: counts
+=
+    match maquinas_con(m, clave)
+        [x] -> mandar(m, x, mando)
+        _ -> m
+
+fn mandar(m: Mundo, x: Maquina, mando: Mando) -> Mundo
+    effects: counts
+=
+    match mando
+        Arrancar ->
+            match x.estado
+                Corriendo -> m
+                Parada(_) -> registrar(m, x with { estado: Corriendo }, "arranca")
+                Mantenimiento(_) -> rechazar(m, x, ArrancarEnMantenimiento)
+        Parar(mo) ->
+            match x.estado
+                Corriendo -> registrar(m, x with { estado: Parada(mo) }, "se para por " ++ nombre_motivo(mo))
+                Parada(actual) ->
+                    if actual == mo
+                        rechazar(m, x, MismoMotivo)
+                    else
+                        registrar(m, x with { estado: Parada(mo) }, "cambia el motivo de paro a " ++ nombre_motivo(mo))
+                Mantenimiento(_) -> rechazar(m, x, PararEnMantenimiento)
+        Mandar(t) ->
+            match x.estado
+                Mantenimiento(_) -> rechazar(m, x, YaEnMantenimiento)
+                Corriendo | Parada(_) -> registrar(m, x with { estado: Mantenimiento(t) }, "entra a mantenimiento " ++ nombre_mantto(t))
+        Terminar ->
+            match x.estado
+                Mantenimiento(t) ->
+                    # El técnico pone el contador en 0 al cerrar la orden: es una lectura nueva, de hoy.
+                    registrar(m, x with { estado: Corriendo, husillo: 0 as measured, leido: HOY },
+                              "termina mantenimiento " ++ nombre_mantto(t) ++ "; husillo en 0 h")
+                Corriendo | Parada(_) -> rechazar(m, x, SinMantenimiento)
+
+# Una acción que no se permite no cambia nada: solo deja el aviso con el motivo.
+fn rechazar(m: Mundo, x: Maquina, r: Rechazo) -> Mundo
+    effects: none
+=
+    m with { aviso: [x.clave ++ ": " ++ texto_rechazo(r)] }
+
+fn reemplazar(x: Maquina, nueva: Maquina) -> Maquina
+    effects: none
+=
+    if x.clave == nueva.clave then nueva else x
+
+fn registrar(m: Mundo, nueva: Maquina, detalle: Text) -> Mundo
+    effects: none
+=
+    renglon = Registro { numero: m.siguiente, hora: m.hora, clave: nueva.clave, detalle: detalle }
+    m with {
+        maquinas: [reemplazar(x, nueva) for x in m.maquinas],
+        bitacora: [renglon] ++ m.bitacora,
+        aviso: [],
+        siguiente: m.siguiente + 1,
+    }
+
+# Un rin está terminado cuando sale bueno de la última operación de su línea (OP50).
+# Las piezas buenas de las otras operaciones siguen en proceso: sumarlas contaría el mismo rin varias veces.
+fn terminados(xs: List[Maquina]) -> Float rin
+    effects: none
+=
+    sum([x.buenos for x in xs if x.op == "OP50"])
+
+fn avanzar(m: Mundo) -> Mundo
+    effects: none
+=
+    if m.hora >= HORAS_TURNO
+        m with { aviso: ["el turno ya terminó (hora 8 de 8): no se puede avanzar; reinicia el turno"] }
+    else
+        con_fallas = [con_falla(m, x) for x in m.maquinas]
+        # Las que corrían y la falla de esta hora acaba de parar, ya con su motivo.
+        paradas = [nueva for x, nueva in m.maquinas, con_fallas if x.estado is Corriendo and not (nueva.estado is Corriendo)]
+        despues = [producir(x) for x in con_fallas]
+        buenos = terminados(despues) - terminados(m.maquinas)
+        malos = sum([x.scrap for x in despues]) - sum([x.scrap for x in m.maquinas])
+        renglones_falla = [Registro {
+                               numero: m.siguiente + k,
+                               hora: m.hora,
+                               clave: x.clave,
+                               detalle: "falla programada: " ++ estado_largo(x.estado),
+                           }
+                           for x, k in paradas]
+        n = length(paradas)
+        renglon_hora = Registro {
+            numero: m.siguiente + n,
+            hora: m.hora,
+            clave: "turno",
+            detalle: "hora " ++ text(m.hora) ++ " → " ++ text(m.hora + 1) ++
+                     ": +" ++ text(buenos) ++ " rines terminados, +" ++ text(malos) ++ " scrap",
+        }
+        nuevos = [r for r in [renglon_hora] ++ renglones_falla by -r.numero]
+        m with {
+            maquinas: despues,
+            hora: m.hora + 1,
+            bitacora: nuevos ++ m.bitacora,
+            aviso: [],
+            siguiente: m.siguiente + n + 1,
+        }
+
+fn update(m: Mundo, e: Evento) -> Mundo
+    effects: counts, rewinds
+=
+    match e
+        Seleccionar(clave) -> m with { seleccion: clave, aviso: [] }
+        Hacer(clave, mando) -> hacer(m, clave, mando)
+        AvanzarHora -> avanzar(m)
+        Reiniciar -> mundo_inicial()
+        CerrarAviso -> m with { aviso: [] }
+
+# ---- lo que se dibuja
+
+fn draw(m: Mundo) -> List[Figure]
+    effects: none
+=
+    [Rect(0, 0, ANCHO, ALTO, FONDO)] ++
+    encabezado(m) ++ avisos(m) ++ plano(m) ++ panel(m) ++ bitacora(m)
+
+fn encabezado(m: Mundo) -> List[Figure]
+    effects: none
+=
+    paradas = length([x for x in m.maquinas if x.estado is Parada])
+    mantto = length([x for x in m.maquinas if x.estado is Mantenimiento])
+    vencidas = length([x for x in m.maquinas if vencida(x)])
+    buenos = terminados(m.maquinas)
+    malos = sum([x.scrap for x in m.maquinas])
+    franja = [
+        Rect(0, 0, ANCHO, 84, OSCURO),
+        Rect(0, 84, ANCHO, 4, ACENTO),
+        Label(24, 34, "GEMELO DIGITAL · PLANTA DE RINES", 14, 700, ACENTO),
+        Label(24, 58, "Maquinado de rines de aluminio · datos inventados", 12, 400, GRIS_CLARO),
+    ]
+    indicadores = indicador(330, "OEE de la planta", pct_turno(m, oee_planta(m)), ACENTO) ++
+                  indicador(452, "rines terminados", text(buenos), VERDE) ++
+                  indicador(548, "scrap", text(malos), ROJO) ++
+                  indicador(618, "paradas", text(paradas), ROJO) ++
+                  indicador(688, "en mantenimiento", text(mantto), AZUL) ++
+                  indicador(796, "mant. vencidos", text(vencidas), ROJO) ++
+                  indicador(892, "hora del turno", text(m.hora) ++ " / 8", BLANCO)
+    botones = boton(990, 24, 124, 36, "Avanzar 1 hora", AvanzarHora, ACENTO, TINTA) ++
+              boton(1124, 24, 96, 36, "Reiniciar", Reiniciar, "#3a4654", BLANCO)
+    franja ++ indicadores ++ botones
+
+# El valor va antes que su nombre: así se leen juntos.
+fn indicador(x: Float, nombre: Text, valor: Text, color: Text) -> List[Figure]
+    effects: none
+=
+    [
+        Label(x, 40, valor, 22, 700, BLANCO),
+        Rect(x, 48, 26, 3, color),
+        Label(x, 66, nombre, 11, 400, GRIS_CLARO),
+    ]
+
+fn boton(x: Float, y: Float, w: Float, h: Float, rotulo: Text, ev: Evento, fondo: Text, color: Text) -> List[Figure]
+    effects: none
+=
+    [
+        Box(x, y, w, h, 6, fondo),
+        Sign(x + w / 2, y + h / 2 + 4, rotulo, 12, color),
+        Zone(x, y, w, h, ev),
+    ]
+
+fn avisos(m: Mundo) -> List[Figure]
+    effects: none
+=
+    flatten([[Box(20, 94, 1200, 28, 6, ROJO_SUAVE),
+              Label(34, 113, t, 12, 600, ROJO),
+              Label(1190, 113, "cerrar ×", 11, 600, ROJO),
+              Zone(20, 94, 1200, 28, CerrarAviso)]
+             for t in m.aviso])
+
+fn plano(m: Mundo) -> List[Figure]
+    effects: none
+=
+    marco = [
+        Box(PLANO_X, PLANO_Y, PLANO_ANCHO, PLANO_ALTO, 10, BLANCO),
+        Label(PLANO_X + 16, PLANO_Y + 24, "PLANO DE PLANTA · NAVE DE MAQUINADO", 11, 700, GRIS),
+    ] ++ leyenda()
+    marco ++ linea(m, "A", LINEA_A_Y) ++ linea(m, "B", LINEA_B_Y)
+
+fn leyenda() -> List[Figure]
+    effects: none
+=
+    [
+        Circle(500, PLANO_Y + 20, 5, VERDE), Label(510, PLANO_Y + 24, "corriendo", 11, 400, GRIS),
+        Circle(584, PLANO_Y + 20, 5, ROJO), Label(594, PLANO_Y + 24, "parada", 11, 400, GRIS),
+        Circle(652, PLANO_Y + 20, 5, AZUL), Label(662, PLANO_Y + 24, "mantenimiento", 11, 400, GRIS),
+        Label(752, PLANO_Y + 24, "⚠ vencido", 11, 700, ROJO),
+    ]
+
+fn linea(m: Mundo, nombre: Text, y: Float) -> List[Figure]
+    effects: none
+=
+    maqs = [x for x in m.maquinas if x.linea == nombre]
+    titulo = [Label(PLANO_X + 24, y - 12, "LÍNEA " ++ nombre, 12, 700, TINTA)]
+    flechas = flatten([flecha(MAQ_X + k * MAQ_PASO + MAQ_ANCHO + 4, MAQ_X + (k + 1) * MAQ_PASO - 4, y + MAQ_ALTO / 2)
+                       for x, k in maqs
+                       if k < length(maqs) - 1])
+    titulo ++ flechas ++ flatten([tarjeta(m, x, MAQ_X + k * MAQ_PASO, y) for x, k in maqs])
+
+fn flecha(x1: Float, x2: Float, y: Float) -> List[Figure]
+    effects: none
+=
+    [
+        Line(x1, y, x2, y, 2, GRIS),
+        Line(x2 - 7, y - 5, x2, y, 2, GRIS),
+        Line(x2 - 7, y + 5, x2, y, 2, GRIS),
+    ]
+
+fn tarjeta(m: Mundo, x: Maquina, px: Float, py: Float) -> List[Figure]
+    effects: none
+=
+    marco = if m.seleccion == x.clave then [Box(px - 3, py - 3, MAQ_ANCHO + 6, MAQ_ALTO + 6, 10, TINTA)] else []
+    motivo = [Label(px + 10, py + 96, t, 10, 400, color_estado(x.estado)) for t in detalle_estado(x.estado)]
+    marca = if vencida(x)
+        [
+            Circle(px + MAQ_ANCHO - 16, py + 18, 9, ROJO),
+            Sign(px + MAQ_ANCHO - 16, py + 22, "!", 12, BLANCO),
+            Label(px + 66, py + 122, "⚠ VENCIDO", 10, 700, ROJO),
+        ]
+    else
+        []
+    cuerpo = [
+        Box(px, py, MAQ_ANCHO, MAQ_ALTO, 8, "#f7f8f9"),
+        Label(px + 10, py + 24, x.clave, 14, 700, TINTA),
+        Label(px + 10, py + 42, x.op ++ " · " ++ nombre_corto(x.op), 10, 400, GRIS),
+        Box(px + 10, py + 56, MAQ_ANCHO - 20, 24, 6, color_estado(x.estado)),
+        Sign(px + MAQ_ANCHO / 2, py + 72, estado_corto(x.estado), 11, BLANCO),
+    ]
+    oee_txt = [
+        Label(px + 10, py + 122, "OEE", 10, 700, GRIS),
+        Label(px + 10, py + 140, pct_turno(m, oee(m, x)), 13, 700, TINTA),
+    ]
+    marco ++ cuerpo ++ motivo ++ oee_txt ++ marca ++
+    [Zone(px, py, MAQ_ANCHO, MAQ_ALTO, Seleccionar(x.clave))]
+
+fn nombre_corto(op: Text) -> Text
+    effects: none
+=
+    match op
+        "OP10" | "OP20" -> "Torno CNC"
+        "OP30" -> "Centro maq."
+        "OP40" -> "Prueba fugas"
+        "OP50" -> "Balanceo"
+        _ -> op
+
+fn panel(m: Mundo) -> List[Figure]
+    effects: none
+=
+    fondo = [
+        Box(PANEL_X, PLANO_Y, PANEL_ANCHO, 650, 10, BLANCO),
+        Label(PANEL_X + 16, PLANO_Y + 24, "MÁQUINA SELECCIONADA", 11, 700, GRIS),
+    ]
+    match maquinas_con(m, m.seleccion)
+        [x] -> fondo ++ ficha(m, x)
+        _ -> fondo ++ [Label(PANEL_X + 16, PLANO_Y + 56, "Elige una máquina en el plano", 13, 400, GRIS)]
+
+fn ficha(m: Mundo, x: Maquina) -> List[Figure]
+    effects: none
+=
+    px = PANEL_X + 16
+    y = PLANO_Y + 56
+    husillo_color = if vencida(x) then ROJO else TINTA
+    titulo = [
+        Label(px, y, x.clave, 20, 700, TINTA),
+        Label(px + 110, y, "Línea " ++ x.linea ++ " · " ++ x.op, 12, 600, GRIS),
+        Label(px, y + 20, x.nombre, 11, 400, GRIS),
+        Box(px, y + 30, PANEL_ANCHO - 32, 26, 6, fondo_estado(x.estado)),
+        Label(px + 10, y + 48, estado_largo(x.estado), 12, 700, color_estado(x.estado)),
+    ]
+    # La fila con k == 4 (horas de husillo) se pinta en rojo si el mantenimiento está vencido.
+    datos = [
+        ["Ciclo ideal", text(x.ciclo_ideal) ++ " s/rin"],
+        ["Ciclo real", text(x.ciclo_real) ++ " s/rin"],
+        ["Rines buenos", text(x.buenos)],
+        ["Scrap", text(x.scrap)],
+        # Se muestra aunque la lectura esté vencida, con su marca abajo.
+        ["Horas de husillo", text(x.husillo though expired) ++ " / " ++ text(x.limite) ++ " h"],
+        ["Disponibilidad", pct_turno(m, disponibilidad(m, x))],
+        ["Rendimiento", pct_turno(m, rendimiento(m, x))],
+        ["Calidad", pct_turno(m, calidad(m, x))],
+        ["OEE", pct_turno(m, oee(m, x))],
+    ]
+    filas = flatten([dato(px, y + 82 + k * 22, par, (if k == 4 then husillo_color else TINTA))
+                     for par, k in datos])
+    expired = if vencida(x) then [Label(px, y + 290, "⚠ Mantenimiento preventivo vencido", 11, 700, ROJO)] else []
+    lectura = match x.husillo at HOY
+        Current(_) -> []
+        Expired(_, days) -> [Label(px, y + 272, "⚠ Lectura del contador de hace " ++ text(days) ++ " días: vencida", 11, 700, ROJO)]
+    titulo ++ filas ++ lectura ++ expired ++ botones_accion(x, px, y + 306)
+
+fn dato(px: Float, y: Float, par: List[Text], color: Text) -> List[Figure]
+    effects: none
+=
+    match par
+        [nombre, valor] -> [Label(px, y, nombre, 12, 400, GRIS), Label(px + 170, y, valor, 12, 700, color)]
+        _ -> []
+
+fn botones_accion(x: Maquina, px: Float, y: Float) -> List[Figure]
+    effects: none
+=
+    w = PANEL_ANCHO - 32
+    mitad = (w - 8) / 2
+    der = px + mitad + 8
+    arrancar = boton(px, y, w, 30, "Arrancar", Hacer(x.clave, Arrancar), VERDE_SUAVE, VERDE)
+    parar = [Label(px, y + 52, "PARAR POR", 10, 700, GRIS)] ++
+            boton(px, y + 60, mitad, 28, "Falta de material", Hacer(x.clave, Parar(FaltaMaterial)), ROJO_SUAVE, ROJO) ++
+            boton(der, y + 60, mitad, 28, "Cambio de herramienta", Hacer(x.clave, Parar(CambioHerramienta)), ROJO_SUAVE, ROJO) ++
+            boton(px, y + 94, mitad, 28, "Falla mecánica", Hacer(x.clave, Parar(FallaMecanica)), ROJO_SUAVE, ROJO) ++
+            boton(der, y + 94, mitad, 28, "Problema de calidad", Hacer(x.clave, Parar(ProblemaCalidad)), ROJO_SUAVE, ROJO)
+    mantto = [Label(px, y + 144, "MANTENIMIENTO", 10, 700, GRIS)] ++
+             boton(px, y + 152, mitad, 28, "Preventivo", Hacer(x.clave, Mandar(Preventivo)), AZUL_SUAVE, AZUL) ++
+             boton(der, y + 152, mitad, 28, "Correctivo", Hacer(x.clave, Mandar(Correctivo)), AZUL_SUAVE, AZUL) ++
+             boton(px, y + 186, w, 28, "Terminar mantenimiento", Hacer(x.clave, Terminar), BOTON, TINTA)
+    arrancar ++ parar ++ mantto
+
+fn bitacora(m: Mundo) -> List[Figure]
+    effects: none
+=
+    y0 = BITACORA_Y
+    recientes = first(m.bitacora, MAX_BITACORA)
+    vacio = if recientes == [] then [Label(PLANO_X + 16, y0 + 52, "Todavía no hay acciones en este turno", 12, 400, GRIS)] else []
+    marco = [
+        Box(PLANO_X, y0, PLANO_ANCHO, 200, 10, BLANCO),
+        Label(PLANO_X + 16, y0 + 24, "BITÁCORA · más reciente arriba", 11, 700, GRIS),
+    ]
+    marco ++ vacio ++ flatten([renglon(r, y0 + 52 + k * 24) for r, k in recientes])
+
+fn renglon(r: Registro, y: Float) -> List[Figure]
+    effects: none
+=
+    [
+        Label(PLANO_X + 16, y, "#" ++ text(r.numero), 11, 700, ACENTO),
+        Label(PLANO_X + 60, y, "hora " ++ text(r.hora), 11, 400, GRIS),
+        Label(PLANO_X + 124, y, r.clave, 11, 700, TINTA),
+        Label(PLANO_X + 196, y, r.detalle, 11, 400, GRIS),
+    ]
+
+# ================================================================ propiedades
+# Las funciones r_* son un cálculo propio, escrito aparte de la herramienta a partir de la especificación,
+# para comparar contra él y no contra las mismas funciones que se prueban.
+
+fn correr(m: Mundo, pasos: List[Evento]) -> Mundo
+    effects: none
+=
+    match pasos
+        [] -> m
+        [paso, ...resto] -> correr(update(m, paso), resto)
+
+fn r_maq(m: Mundo, clave: Text) -> List[Maquina]
+    effects: none
+=
+    [maq for maq in m.maquinas if maq.clave == clave]
+
+fn r_otras(m: Mundo, clave: Text) -> List[Maquina]
+    effects: none
+=
+    [maq for maq in m.maquinas if maq.clave != clave]
+
+fn r_corre(e: EstadoMaq) -> Bool
+    effects: none
+=
+    match e
+        Corriendo -> true
+        Parada(_) -> false
+        Mantenimiento(_) -> false
+
+fn r_parada(e: EstadoMaq) -> Bool
+    effects: none
+=
+    match e
+        Corriendo -> false
+        Parada(_) -> true
+        Mantenimiento(_) -> false
+
+fn r_mantto(e: EstadoMaq) -> Bool
+    effects: none
+=
+    match e
+        Corriendo -> false
+        Parada(_) -> false
+        Mantenimiento(_) -> true
+
+fn r_estado_al_empezar(m: Mundo, maq: Maquina) -> EstadoMaq
+    effects: none
+=
+    match [f.motivo for f in m.fallas if f.hora == m.hora and f.clave == maq.clave]
+        [] -> maq.estado
+        [mo, ..._] -> if r_corre(maq.estado) then Parada(mo) else maq.estado
+
+# Horas del contador tal como están guardadas, vigentes o no. Solo para comparar lo que se muestra:
+# un número leído con «aunque vencido» no puede entrar en un campo de Maquina.
+fn r_horas(maq: Maquina) -> Float h expired by husillo
+    effects: none
+=
+    maq.husillo though expired
+
+# La lectura vale VIGENCIA_LECTURA días: vence cuando HOY menos el día de la lectura pasa de ahí.
+fn r_lectura_vigente(maq: Maquina) -> Bool
+    effects: none
+=
+    HOY - maq.leido <= VIGENCIA_LECTURA
+
+# Vencida: más horas que el límite, o una lectura vencida (se trata como vencida).
+# La fecha se revisa a mano con r_lectura_vigente; las horas se abren con «al», porque el compilador
+# no deja que una cuenta con «aunque vencido» llegue a buenos o scrap.
+fn r_vencida(maq: Maquina) -> Bool
+    effects: none
+=
+    not r_lectura_vigente(maq) or r_pasa_limite(maq)
+
+fn r_pasa_limite(maq: Maquina) -> Bool
+    effects: none
+=
+    match maq.husillo at HOY
+        Current(horas) -> horas > maq.limite
+        Expired(_, _) -> true
+
+fn r_hora(m: Mundo, maq: Maquina) -> Maquina
+    effects: none
+=
+    e0 = r_estado_al_empezar(m, maq)
+    if r_corre(e0)
+        # 3600 s en una hora: escrito con unidades, porque 3600 / ciclo solo daría rin/s.
+        hechos = floor((UNA_HORA as s) / maq.ciclo_real)
+        factor = if r_vencida(maq) then 2 else 1
+        malos = floor(hechos / maq.scrap_cada) * factor
+        base = maq with { estado: e0, buenos: maq.buenos + (hechos - malos), scrap: maq.scrap + malos, min_corriendo: maq.min_corriendo + 60 }
+        match maq.husillo at HOY
+            Current(horas) -> base with { husillo: horas + 1 }
+            Expired(_, _) -> base
+    else
+        maq with { estado: e0, min_detenida: maq.min_detenida + 60 }
+
+fn r_disp(m: Mundo, maq: Maquina) -> Float
+    effects: none
+=
+    if m.hora < 1 then 0 else maq.min_corriendo / (m.hora as min)
+
+fn r_rend(m: Mundo, maq: Maquina) -> Float
+    effects: none
+=
+    if m.hora < 1 or maq.min_corriendo == 0 then 0 else ((maq.buenos + maq.scrap) * maq.ciclo_ideal) / (maq.min_corriendo as s)
+
+fn r_cal(m: Mundo, maq: Maquina) -> Float
+    effects: none
+=
+    if m.hora < 1 or maq.buenos + maq.scrap == 0 then 0 else maq.buenos / (maq.buenos + maq.scrap)
+
+fn r_oee(m: Mundo, maq: Maquina) -> Float
+    effects: none
+=
+    r_disp(m, maq) * r_rend(m, maq) * r_cal(m, maq)
+
+fn r_por_ciento(m: Mundo, v: Float) -> Text
+    effects: none
+=
+    if m.hora == 0 then "sin datos" else text(round(v * 100, 1)) ++ "%"
+
+# Dos textos seguidos en la pantalla: un valor y su nombre, o un nombre y su valor.
+fn junto(ts: List[Text], a: Text, b: Text) -> Bool
+    effects: none
+=
+    any([t == a and last(first(ts, k + 2), 1) == [b] for t, k in ts])
+
+fn tarjeta_de(m: Mundo, maq: Maquina) -> List[Figure]
+    effects: none
+=
+    flatten([tarjeta(m, x, 0, 0) for x in m.maquinas if x.clave == maq.clave])
+
+fn colores_caja(fs: List[Figure]) -> List[Text]
+    effects: none
+=
+    [c for Box(_, _, _, _, _, c) in fs]
+
+fn sin_cambio(a: Mundo, b: Mundo) -> Bool
+    effects: none
+=
+    a.maquinas == b.maquinas and a.hora == b.hora and a.bitacora == b.bitacora and a.siguiente == b.siguiente and a.fallas == b.fallas
+
+fn panel_de(m: Mundo, clave: Text) -> List[Text]
+    effects: none
+=
+    texts_in(panel(m with { seleccion: clave }))
+
+fn r_primer_motivo(motivos: List[Motivo], si_vacia: Motivo) -> Motivo
+    effects: none
+=
+    match motivos
+        [] -> si_vacia
+        [primero, ..._] -> primero
+
+fn r_color(e: EstadoMaq) -> Text
+    effects: none
+=
+    match e
+        Corriendo -> "#2e8b57"
+        Parada(_) -> "#c0392b"
+        Mantenimiento(_) -> "#2f6fb3"
+
+fn r_texto_estado(e: EstadoMaq) -> Text
+    effects: none
+=
+    match e
+        Corriendo -> "Corriendo"
+        Parada(FaltaMaterial) -> "Parada: falta de material"
+        Parada(CambioHerramienta) -> "Parada: cambio de herramienta"
+        Parada(FallaMecanica) -> "Parada: falla mecánica"
+        Parada(ProblemaCalidad) -> "Parada: problema de calidad"
+        Mantenimiento(Preventivo) -> "En mantenimiento preventivo"
+        Mantenimiento(Correctivo) -> "En mantenimiento correctivo"
+
+fn mandos() -> List[Mando]
+    effects: none
+=
+    [Arrancar, Parar(FaltaMaterial), Parar(CambioHerramienta), Parar(FallaMecanica), Parar(ProblemaCalidad), Mandar(Preventivo), Mandar(Correctivo), Terminar]
+
+# ---- avanzar el tiempo
+
+# Las conversiones se prueban contra lo que dice cualquier reloj, escrito a mano: si un factor está mal
+# declarado, la referencia de las otras propiedades usa el mismo factor y no lo ve.
+property "una hora son 3600 segundos y un minuto 60, escritos a mano"
+    (1 h as s) == 3600 s and (1 min as s) == 60 s and (1 h as min) == 60 min
+
+property "avanzar una hora produce piso(3600 / ciclo real) por máquina corriendo, con su scrap, doble si está vencida"
+    for all r: Recorrido
+        m = correr(mundo_inicial(), r)
+        d = update(m, AvanzarHora)
+        m.hora >= 8 or d.maquinas == [r_hora(m, maq) for maq in m.maquinas]
+
+property "una falla programada para la hora actual sobre una máquina corriendo la deja sin producir esa hora"
+    for all r: Recorrido, mo: Motivo, clave: Text
+        m0 = correr(mundo_inicial(), r)
+        m = m0 with { fallas: m0.fallas ++ [Falla { hora: m0.hora, clave: clave, motivo: mo }] }
+        d = update(m, AvanzarHora)
+        motivos = [f.motivo for f in m.fallas if f.hora == m.hora and f.clave == clave]
+        m.hora >= 8 or [maq for maq in m.maquinas if maq.clave == clave and r_corre(maq.estado) and r_maq(d, clave) != [maq with { estado: Parada(r_primer_motivo(motivos, mo)), min_detenida: maq.min_detenida + 60 }]] == []
+
+property "en la hora 8 ya no se avanza: nada cambia y hay aviso"
+    for all r: Recorrido
+        m = correr(mundo_inicial(), r)
+        d = update(m, AvanzarHora)
+        (m.hora < 8 and d.hora == m.hora + 1 and d.aviso == []) or (m.hora >= 8 and sin_cambio(m, d) and d.aviso != [])
+
+property "la hora del turno queda entre 0 y 8"
+    for all r: Recorrido
+        m = correr(mundo_inicial(), r)
+        m.hora >= 0 and m.hora <= 8 and m.hora == floor(m.hora)
+
+property "cada máquina reparte los minutos del turno entre corriendo y detenida"
+    for all r: Recorrido
+        m = correr(mundo_inicial(), r)
+        [maq for maq in m.maquinas if maq.min_corriendo + maq.min_detenida != (m.hora as min) or maq.min_corriendo < 0 or maq.min_detenida < 0] == []
+
+property "buenos y scrap nunca son negativos y el scrap no pasa de lo producido"
+    for all r: Recorrido
+        m = correr(mundo_inicial(), r)
+        [maq for maq in m.maquinas if maq.buenos < 0 or maq.scrap < 0 or maq.scrap > maq.buenos + maq.scrap] == []
+
+property "ninguna acción cambia los datos fijos de una máquina: ciclos, scrap normal y límite"
+    for all r: Recorrido, e: Evento
+        m = correr(mundo_inicial(), r)
+        d = update(m, e)
+        [maq.clave for maq in m.maquinas for x in d.maquinas if maq.clave == x.clave and (maq.ciclo_ideal != x.ciclo_ideal or maq.ciclo_real != x.ciclo_real or maq.scrap_cada != x.scrap_cada or maq.limite != x.limite or maq.linea != x.linea)] == [] and [x.clave for x in d.maquinas] == [x.clave for x in m.maquinas]
+
+property "con un ciclo real cualquiera, una hora produce piso(3600 / ciclo real) y el scrap por su tasa"
+    for all r: Recorrido, ciclo: Float between 60 and 150, cada: Float between 2 and 60, h: Float between 0 and 500
+        m0 = correr(mundo_inicial(), r)
+        m = m0 with { maquinas: [maq with { ciclo_real: ciclo, ciclo_ideal: ciclo, scrap_cada: cada, husillo: h, limite: 250 h } for maq in m0.maquinas] }
+        d = update(m, AvanzarHora)
+        m.hora >= 8 or d.maquinas == [r_hora(m, maq) for maq in m.maquinas]
+
+# ---- acciones del panel
+
+fn rechazado(m: Mundo, clave: Text, mando: Mando) -> Bool
+    effects: none
+=
+    d = update(m, Hacer(clave, mando))
+    sin_cambio(m, d) and d.aviso != []
+
+property "a una máquina en mantenimiento no se le puede arrancar, parar ni volver a mandar a mantenimiento: nada cambia y hay aviso"
+    for all r: Recorrido, mo: Motivo, t: Mantto
+        m = correr(mundo_inicial(), r)
+        [maq for maq in m.maquinas if r_mantto(maq.estado) and not (rechazado(m, maq.clave, Arrancar) and rechazado(m, maq.clave, Parar(mo)) and rechazado(m, maq.clave, Mandar(t)))] == []
+
+property "no se puede terminar un mantenimiento que no existe"
+    for all r: Recorrido
+        m = correr(mundo_inicial(), r)
+        [maq for maq in m.maquinas if r_mantto(maq.estado) == false and not (sin_cambio(m, update(m, Hacer(maq.clave, Terminar))) and update(m, Hacer(maq.clave, Terminar)).aviso != [])] == []
+
+property "arrancar una máquina que ya corre no hace nada"
+    for all r: Recorrido
+        m = correr(mundo_inicial(), r)
+        [maq for maq in m.maquinas if r_corre(maq.estado) and update(m, Hacer(maq.clave, Arrancar)) != m] == []
+
+property "arrancar una máquina parada la deja corriendo y no toca a las demás"
+    for all r: Recorrido
+        m = correr(mundo_inicial(), r)
+        [maq for maq in m.maquinas if r_parada(maq.estado) and (r_maq(update(m, Hacer(maq.clave, Arrancar)), maq.clave) != [maq with { estado: Corriendo }] or r_otras(update(m, Hacer(maq.clave, Arrancar)), maq.clave) != r_otras(m, maq.clave))] == []
+
+property "parar una máquina que corre la deja parada con ese motivo"
+    for all r: Recorrido, mo: Motivo
+        m = correr(mundo_inicial(), r)
+        [maq for maq in m.maquinas if r_corre(maq.estado) and (r_maq(update(m, Hacer(maq.clave, Parar(mo))), maq.clave) != [maq with { estado: Parada(mo) }] or r_otras(update(m, Hacer(maq.clave, Parar(mo))), maq.clave) != r_otras(m, maq.clave))] == []
+
+property "a una máquina parada se le cambia el motivo; con el mismo motivo hay aviso y nada cambia"
+    for all r: Recorrido, mo: Motivo
+        m = correr(mundo_inicial(), r)
+        [maq for maq in m.maquinas if r_parada(maq.estado) and not (if maq.estado == Parada(mo) then sin_cambio(m, update(m, Hacer(maq.clave, Parar(mo)))) and update(m, Hacer(maq.clave, Parar(mo))).aviso != [] else r_maq(update(m, Hacer(maq.clave, Parar(mo))), maq.clave) == [maq with { estado: Parada(mo) }])] == []
+
+property "mandar a mantenimiento una máquina que corre o está parada la deja en ese mantenimiento"
+    for all r: Recorrido, t: Mantto
+        m = correr(mundo_inicial(), r)
+        [maq for maq in m.maquinas if r_mantto(maq.estado) == false and r_maq(update(m, Hacer(maq.clave, Mandar(t))), maq.clave) != [maq with { estado: Mantenimiento(t) }]] == []
+
+property "terminar un mantenimiento pone el husillo en 0, con lectura de hoy, y deja la máquina corriendo"
+    for all r: Recorrido
+        m = correr(mundo_inicial(), r)
+        [maq for maq in m.maquinas if r_mantto(maq.estado) and (r_maq(update(m, Hacer(maq.clave, Terminar)), maq.clave) != [maq with { estado: Corriendo, husillo: 0, leido: HOY }] or r_otras(update(m, Hacer(maq.clave, Terminar)), maq.clave) != r_otras(m, maq.clave))] == []
+
+property "una acción sobre una clave que no existe no cambia nada"
+    for all r: Recorrido, clave: Text, mando: Mando
+        m = correr(mundo_inicial(), r)
+        r_maq(m, clave) != [] or update(m, Hacer(clave, mando)) == m
+
+# ---- avisos, bitácora, reiniciar y selección
+
+property "un aviso de acción no permitida no cambia máquinas, hora ni bitácora"
+    for all r: Recorrido, e: Evento
+        m = correr(mundo_inicial(), r)
+        d = update(m, e)
+        d.aviso == [] or sin_cambio(m, d)
+
+property "toda acción permitida sobre una máquina queda en la bitácora, arriba, con el número siguiente"
+    for all r: Recorrido, clave: Text, mando: Mando
+        m = correr(mundo_inicial(), r)
+        d = update(m, Hacer(clave, mando))
+        d.maquinas == m.maquinas or (length(d.bitacora) == length(m.bitacora) + 1 and last(d.bitacora, length(m.bitacora)) == m.bitacora and [b for b in first(d.bitacora, 1) if b.numero == m.siguiente and b.clave == clave and b.hora == m.hora] != [] and d.siguiente == m.siguiente + 1)
+
+property "avanzar una hora deja un renglón por la hora y uno por cada falla aplicada"
+    for all r: Recorrido
+        m = correr(mundo_inicial(), r)
+        d = update(m, AvanzarHora)
+        aplicadas = length([maq for maq in m.maquinas if r_corre(maq.estado) and any([f.hora == m.hora and f.clave == maq.clave for f in m.fallas])])
+        m.hora >= 8 or (length(d.bitacora) == length(m.bitacora) + 1 + aplicadas and last(d.bitacora, length(m.bitacora)) == m.bitacora and d.siguiente == m.siguiente + 1 + aplicadas)
+
+property "los números de la bitácora no se repiten y van del más reciente arriba al más viejo"
+    for all r: Recorrido
+        m = correr(mundo_inicial(), r)
+        [a for a in m.bitacora for b in m.bitacora if a.numero == b.numero] == m.bitacora and [b for b in m.bitacora by -b.numero] == m.bitacora and [b for b in m.bitacora if b.numero >= m.siguiente] == []
+
+property "la bitácora muestra las últimas 6 acciones, la más reciente arriba"
+    for all r: Recorrido
+        m = correr(mundo_inicial(), r)
+        ts = texts_in(bitacora(m))
+        esperados = first([b for b in m.bitacora by -b.numero], 6)
+        [t for t in ts if starts_with(t, "#")] == ["#" ++ text(b.numero) for b in esperados] and every([junto(ts, b.clave, b.detalle) for b in esperados])
+
+property "reiniciar vuelve todo al estado inicial"
+    for all r: Recorrido
+        update(correr(mundo_inicial(), r), Reiniciar) == mundo_inicial()
+
+property "seleccionar una máquina solo cambia la selección"
+    for all r: Recorrido, clave: Text
+        m = correr(mundo_inicial(), r)
+        update(m, Seleccionar(clave)) == m with { seleccion: clave, aviso: [] }
+
+# ---- encabezado: un número, una propiedad
+
+property "el encabezado muestra el OEE de la planta: promedio del OEE de las diez máquinas"
+    for all r: Recorrido
+        m = correr(mundo_inicial(), r)
+        junto(texts_in(encabezado(m)), r_por_ciento(m, sum([r_oee(m, maq) for maq in m.maquinas]) / 10), "OEE de la planta")
+
+property "el encabezado muestra los rines terminados del turno: los buenos de OP50"
+    for all r: Recorrido
+        m = correr(mundo_inicial(), r)
+        junto(texts_in(encabezado(m)), text(sum([maq.buenos for maq in m.maquinas if maq.op == "OP50"])), "rines terminados")
+
+property "el encabezado muestra el scrap del turno"
+    for all r: Recorrido
+        m = correr(mundo_inicial(), r)
+        junto(texts_in(encabezado(m)), text(sum([maq.scrap for maq in m.maquinas])), "scrap")
+
+property "el encabezado cuenta las máquinas paradas"
+    for all r: Recorrido
+        m = correr(mundo_inicial(), r)
+        junto(texts_in(encabezado(m)), text(length([maq for maq in m.maquinas if r_parada(maq.estado)])), "paradas")
+
+property "el encabezado cuenta las máquinas en mantenimiento"
+    for all r: Recorrido
+        m = correr(mundo_inicial(), r)
+        junto(texts_in(encabezado(m)), text(length([maq for maq in m.maquinas if r_mantto(maq.estado)])), "en mantenimiento")
+
+property "el encabezado cuenta los mantenimientos vencidos: horas de husillo mayores que el límite o lectura vencida"
+    for all r: Recorrido
+        m = correr(mundo_inicial(), r)
+        junto(texts_in(encabezado(m)), text(length([maq for maq in m.maquinas if r_vencida(maq)])), "mant. vencidos")
+
+property "el encabezado muestra la hora del turno"
+    for all r: Recorrido
+        m = correr(mundo_inicial(), r)
+        junto(texts_in(encabezado(m)), text(m.hora) ++ " / 8", "hora del turno")
+
+# ---- el plano
+
+property "cada máquina del plano muestra su clave, su estado con su color y su OEE"
+    for all r: Recorrido
+        m = correr(mundo_inicial(), r)
+        [maq for maq in m.maquinas if not (every([contains(t, maq.clave) for t in first([t for t in texts_in(tarjeta_de(m, maq)) if t == maq.clave], 1)]) and length([t for t in texts_in(tarjeta_de(m, maq)) if t == maq.clave]) == 1 and junto(texts_in(tarjeta_de(m, maq)), "OEE", r_por_ciento(m, r_oee(m, maq))) and length([c for c in colores_caja(tarjeta_de(m, maq)) if c == r_color(maq.estado)]) == 1 and length([c for c in colores_caja(tarjeta_de(m, maq)) if c == "#2e8b57" or c == "#c0392b" or c == "#2f6fb3"]) == 1)] == []
+
+property "la marca de mantenimiento vencido aparece justo en las máquinas vencidas"
+    for all r: Recorrido
+        m = correr(mundo_inicial(), r)
+        [maq for maq in m.maquinas if any([contains(t, "VENCIDO") for t in texts_in(tarjeta_de(m, maq))]) != r_vencida(maq)] == []
+
+property "en el plano se puede elegir cada una de las diez máquinas, cinco por línea"
+    for all r: Recorrido
+        m = correr(mundo_inicial(), r)
+        zs = zones_in(plano(m))
+        [maq for maq in m.maquinas if length([z for z in zs if z == Seleccionar(maq.clave)]) != 1] == [] and length([maq for maq in m.maquinas if maq.linea == "A"]) == 5 and length([maq for maq in m.maquinas if maq.linea == "B"]) == 5
+
+# ---- el panel: un número, una propiedad
+
+property "el panel muestra el nombre, el estado y el motivo de la máquina"
+    for all r: Recorrido
+        m = correr(mundo_inicial(), r)
+        [maq for maq in m.maquinas if not (junto(panel_de(m, maq.clave), maq.clave, "Línea " ++ maq.linea ++ " · " ++ maq.op) and junto(panel_de(m, maq.clave), "Línea " ++ maq.linea ++ " · " ++ maq.op, maq.nombre) and any([t == r_texto_estado(maq.estado) for t in panel_de(m, maq.clave)]))] == []
+
+property "el panel muestra el ciclo ideal y el real, y el real nunca es menor"
+    for all r: Recorrido
+        m = correr(mundo_inicial(), r)
+        [maq for maq in m.maquinas if maq.ciclo_real < maq.ciclo_ideal or not junto(panel_de(m, maq.clave), "Ciclo ideal", text(maq.ciclo_ideal) ++ " s/rin") or not junto(panel_de(m, maq.clave), "Ciclo real", text(maq.ciclo_real) ++ " s/rin")] == []
+
+property "el panel muestra los rines buenos y el scrap de la máquina"
+    for all r: Recorrido
+        m = correr(mundo_inicial(), r)
+        [maq for maq in m.maquinas if not junto(panel_de(m, maq.clave), "Rines buenos", text(maq.buenos)) or not junto(panel_de(m, maq.clave), "Scrap", text(maq.scrap))] == []
+
+property "el panel muestra las horas de husillo contra su límite"
+    for all r: Recorrido
+        m = correr(mundo_inicial(), r)
+        [maq for maq in m.maquinas if not junto(panel_de(m, maq.clave), "Horas de husillo", text(r_horas(maq)) ++ " / " ++ text(maq.limite) ++ " h")] == []
+
+property "el panel muestra la disponibilidad: minutos corriendo entre minutos del turno"
+    for all r: Recorrido
+        m = correr(mundo_inicial(), r)
+        [maq for maq in m.maquinas if not junto(panel_de(m, maq.clave), "Disponibilidad", r_por_ciento(m, r_disp(m, maq)))] == []
+
+property "el panel muestra el rendimiento: producidos por ciclo ideal entre segundos corriendo"
+    for all r: Recorrido
+        m = correr(mundo_inicial(), r)
+        [maq for maq in m.maquinas if not junto(panel_de(m, maq.clave), "Rendimiento", r_por_ciento(m, r_rend(m, maq)))] == []
+
+property "el panel muestra la calidad: buenos entre producidos"
+    for all r: Recorrido
+        m = correr(mundo_inicial(), r)
+        [maq for maq in m.maquinas if not junto(panel_de(m, maq.clave), "Calidad", r_por_ciento(m, r_cal(m, maq)))] == []
+
+property "el panel muestra el OEE: disponibilidad por rendimiento por calidad"
+    for all r: Recorrido
+        m = correr(mundo_inicial(), r)
+        [maq for maq in m.maquinas if not junto(panel_de(m, maq.clave), "OEE", r_por_ciento(m, r_oee(m, maq)))] == []
+
+property "disponibilidad, rendimiento, calidad y OEE quedan entre 0 y 1"
+    for all r: Recorrido
+        m = correr(mundo_inicial(), r)
+        [maq for maq in m.maquinas if r_disp(m, maq) < 0 or r_disp(m, maq) > 1 or r_rend(m, maq) < 0 or r_rend(m, maq) > 1 or r_cal(m, maq) < 0 or r_cal(m, maq) > 1 or oee(m, maq) < 0 or oee(m, maq) > 1] == []
+
+property "en la hora 0 el panel y el plano dicen sin datos"
+    for all r: Recorrido
+        m = correr(mundo_inicial(), r)
+        m.hora != 0 or [maq for maq in m.maquinas if length([t for t in panel_de(m, maq.clave) if t == "sin datos"]) != 4 or not junto(texts_in(tarjeta_de(m, maq)), "OEE", "sin datos")] == []
+
+property "el panel de la máquina elegida ofrece las ocho acciones"
+    for all r: Recorrido
+        m = correr(mundo_inicial(), r)
+        zs = zones_in(panel(m))
+        r_maq(m, m.seleccion) == [] or [mando for mando in mandos() if length([z for z in zs if z == Hacer(m.seleccion, mando)]) != 1] == []
+
+# ---- reglas nuevas: lectura del contador, quién la renueva y la hora del turno
+
+# Datos de prueba: una lectura nueva del contador, de «horas», tomada hace «edad» días.
+# El compilador no deja renovar la fecha con las horas viejas, ni en datos de prueba: hay que dar una lectura.
+fn envejecer(m: Mundo, edad: Float days, horas: Float h) -> Mundo
+    effects: counts
+=
+    m with { maquinas: [leida_hace(maq, edad, horas) for maq in m.maquinas] }
+
+fn leida_hace(maq: Maquina, edad: Float days, horas: Float h) -> Maquina
+    effects: counts
+=
+    Maquina {
+        clave: maq.clave, linea: maq.linea, op: maq.op, nombre: maq.nombre,
+        ciclo_ideal: maq.ciclo_ideal, ciclo_real: maq.ciclo_real, scrap_cada: maq.scrap_cada,
+        husillo: horas as measured, leido: HOY - edad, limite: maq.limite,
+        estado: maq.estado, buenos: maq.buenos, scrap: maq.scrap,
+        min_corriendo: maq.min_corriendo, min_detenida: maq.min_detenida
+    }
+
+property "con una lectura de husillo vencida, avanzar duplica el scrap y no proyecta el contador; con una vigente, sí lo proyecta"
+    for all r: Recorrido, edad: Float between 0 and 10, horas: Float between 0 and 500
+        m = envejecer(correr(mundo_inicial(), r), edad, horas)
+        d = update(m, AvanzarHora)
+        m.hora >= 8 or d.maquinas == [r_hora(m, maq) for maq in m.maquinas]
+
+property "una lectura vencida se cuenta como mantenimiento vencido en el encabezado y en el plano"
+    for all r: Recorrido, edad: Float between 0 and 10, horas: Float between 0 and 500
+        m = envejecer(correr(mundo_inicial(), r), edad, horas)
+        junto(texts_in(encabezado(m)), text(length([maq for maq in m.maquinas if r_vencida(maq)])), "mant. vencidos") and
+        [maq for maq in m.maquinas if any([contains(t, "VENCIDO") for t in texts_in(tarjeta_de(m, maq))]) != r_vencida(maq)] == []
+
+property "el panel avisa la lectura vencida justo cuando pasa de la vigencia, con sus días"
+    for all r: Recorrido, edad: Float between 0 and 10, horas: Float between 0 and 500 when edad == floor(edad)
+        m = envejecer(correr(mundo_inicial(), r), edad, horas)
+        [maq for maq in m.maquinas if any([contains(t, "Lectura del contador") for t in panel_de(m, maq.clave)]) != (edad > 3) or (edad > 3 and not any([contains(t, "hace " ++ text(edad) ++ " días") for t in panel_de(m, maq.clave)]))] == []
+
+property "la fecha de la lectura solo cambia al terminar un mantenimiento, y queda en hoy"
+    for all r: Recorrido, e: Evento, edad: Float between 0 and 10, horas: Float between 0 and 500
+        m = envejecer(correr(mundo_inicial(), r), edad, horas)
+        d = update(m, e)
+        e == Reiniciar or [x for maq in m.maquinas for x in d.maquinas if maq.clave == x.clave and maq.leido != x.leido and not (e == Hacer(maq.clave, Terminar) and r_mantto(maq.estado) and x.leido == HOY)] == []
+
+property "la hora del turno solo avanza, de una en una; solo reiniciar la regresa a 0"
+    for all r: Recorrido, e: Evento
+        m = correr(mundo_inicial(), r)
+        d = update(m, e)
+        (e == Reiniciar and d.hora == 0) or d.hora == m.hora or (e == AvanzarHora and d.hora == m.hora + 1)
+
+property "el renglón de la hora en la bitácora dice los rines terminados y el scrap que salieron en esa hora"
+    for all r: Recorrido
+        m = correr(mundo_inicial(), r)
+        d = update(m, AvanzarHora)
+        mas_buenos = sum([maq.buenos for maq in d.maquinas if maq.op == "OP50"]) - sum([maq.buenos for maq in m.maquinas if maq.op == "OP50"])
+        mas_scrap = sum([maq.scrap for maq in d.maquinas]) - sum([maq.scrap for maq in m.maquinas])
+        m.hora >= 8 or any([b.clave == "turno" and contains(b.detalle, "+" ++ text(mas_buenos) ++ " rines terminados, +" ++ text(mas_scrap) ++ " scrap") for b in first(d.bitacora, 1)])
+
+# Una falla capturada en minutos (180 en vez de 3) compila, porque un número escrito se acomoda a h,
+# y nunca se aplicaría. Esta propiedad revisa los datos del escenario.
+property "las fallas programadas caen en una hora del turno, entre 0 y 7, y en una máquina que existe"
+    m = mundo_inicial()
+    [f for f in m.fallas if f.hora < 0 or f.hora >= HORAS_TURNO or f.hora != floor(f.hora) or r_maq(m, f.clave) == []] == []
 </script>
 <script id="fuenteJs" type="text/plain">"use strict";
 const __host = { mostrar: (t) => console.log(t) };
@@ -2974,7 +4185,7 @@ function f_leida_hace(v_maq, v_edad, v_horas) {
   try { __r = ({clave: v_maq.clave, linea: v_maq.linea, op: v_maq.op, nombre: v_maq.nombre, ciclo_ideal: v_maq.ciclo_ideal, ciclo_real: v_maq.ciclo_real, scrap_cada: v_maq.scrap_cada, husillo: v_horas, leido: (C_HOY - v_edad), limite: v_maq.limite, estado: v_maq.estado, buenos: v_maq.buenos, scrap: v_maq.scrap, min_corriendo: v_maq.min_corriendo, min_detenida: v_maq.min_detenida}); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { r_otras: f_r_otras, actualizar: f_actualizar, r_por_ciento: f_r_por_ciento, r_mantto: f_r_mantto, panel: f_panel, mandos: f_mandos, nombre_mantto: f_nombre_mantto, r_corre: f_r_corre, avisos: f_avisos, disponibilidad: f_disponibilidad, r_disp: f_r_disp, calidad: f_calidad, terminados: f_terminados, sin_cambio: f_sin_cambio, renglon: f_renglon, oee: f_oee, tarjeta_de: f_tarjeta_de, color_estado: f_color_estado, minutos_turno: f_minutos_turno, rendimiento: f_rendimiento, detalle_estado: f_detalle_estado, fallas_de: f_fallas_de, leida_hace: f_leida_hace, nombre_motivo: f_nombre_motivo, r_cal: f_r_cal, vencida: f_vencida, r_lectura_vigente: f_r_lectura_vigente, r_oee: f_r_oee, r_rend: f_r_rend, correr: f_correr, plano: f_plano, bitacora: f_bitacora, rechazado: f_rechazado, indicador: f_indicador, r_parada: f_r_parada, envejecer: f_envejecer, leyenda: f_leyenda, reemplazar: f_reemplazar, con_falla: f_con_falla, pct: f_pct, botones_accion: f_botones_accion, hacer: f_hacer, r_pasa_limite: f_r_pasa_limite, r_texto_estado: f_r_texto_estado, junto: f_junto, producir: f_producir, registrar: f_registrar, pct_turno: f_pct_turno, panel_de: f_panel_de, colores_caja: f_colores_caja, r_estado_al_empezar: f_r_estado_al_empezar, r_maq: f_r_maq, mundo_inicial: f_mundo_inicial, flecha: f_flecha, rines_por_hora: f_rines_por_hora, maquina: f_maquina, oee_planta: f_oee_planta, estado_largo: f_estado_largo, maquinas_con: f_maquinas_con, r_hora: f_r_hora, dibujar: f_dibujar, boton: f_boton, scrap_de_hora: f_scrap_de_hora, r_primer_motivo: f_r_primer_motivo, mandar: f_mandar, dato: f_dato, r_color: f_r_color, r_horas: f_r_horas, ficha: f_ficha, texto_rechazo: f_texto_rechazo, linea: f_linea, rechazar: f_rechazar, fondo_estado: f_fondo_estado, estado_corto: f_estado_corto, nombre_corto: f_nombre_corto, producidos: f_producidos, avanzar: f_avanzar, tarjeta: f_tarjeta, r_vencida: f_r_vencida, encabezado: f_encabezado, constantes: { LINEA_A_Y: C_LINEA_A_Y, PLANO_ALTO: C_PLANO_ALTO, PLANO_ANCHO: C_PLANO_ANCHO, PLANO_X: C_PLANO_X, ALTO: C_ALTO, ROJO_SUAVE: C_ROJO_SUAVE, MAX_BITACORA: C_MAX_BITACORA, BOTON: C_BOTON, VERDE: C_VERDE, TINTA: C_TINTA, MAQ_ANCHO: C_MAQ_ANCHO, VIGENCIA_LECTURA: C_VIGENCIA_LECTURA, PANEL_ANCHO: C_PANEL_ANCHO, BLANCO: C_BLANCO, UNA_HORA: C_UNA_HORA, ROJO: C_ROJO, HOY: C_HOY, PANEL_X: C_PANEL_X, AZUL_SUAVE: C_AZUL_SUAVE, ANCHO: C_ANCHO, GRIS_CLARO: C_GRIS_CLARO, OSCURO: C_OSCURO, GRIS: C_GRIS, BITACORA_Y: C_BITACORA_Y, MAQ_PASO: C_MAQ_PASO, PLANO_Y: C_PLANO_Y, VERDE_SUAVE: C_VERDE_SUAVE, AZUL: C_AZUL, HORAS_TURNO: C_HORAS_TURNO, LINEA_B_Y: C_LINEA_B_Y, FONDO: C_FONDO, MAQ_ALTO: C_MAQ_ALTO, ACENTO: C_ACENTO, MAQ_X: C_MAQ_X }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
+const Xyn = { r_primer_motivo: f_r_primer_motivo, encabezado: f_encabezado, bitacora: f_bitacora, r_color: f_r_color, producir: f_producir, r_otras: f_r_otras, rendimiento: f_rendimiento, registrar: f_registrar, r_pasa_limite: f_r_pasa_limite, r_texto_estado: f_r_texto_estado, avisos: f_avisos, r_vencida: f_r_vencida, leyenda: f_leyenda, scrap_de_hora: f_scrap_de_hora, correr: f_correr, r_lectura_vigente: f_r_lectura_vigente, texto_rechazo: f_texto_rechazo, colores_caja: f_colores_caja, oee_planta: f_oee_planta, avanzar: f_avanzar, envejecer: f_envejecer, r_por_ciento: f_r_por_ciento, sin_cambio: f_sin_cambio, producidos: f_producidos, plano: f_plano, pct_turno: f_pct_turno, tarjeta_de: f_tarjeta_de, r_mantto: f_r_mantto, maquina: f_maquina, r_hora: f_r_hora, mundo_inicial: f_mundo_inicial, r_cal: f_r_cal, leida_hace: f_leida_hace, fondo_estado: f_fondo_estado, indicador: f_indicador, junto: f_junto, detalle_estado: f_detalle_estado, nombre_motivo: f_nombre_motivo, minutos_turno: f_minutos_turno, nombre_corto: f_nombre_corto, actualizar: f_actualizar, dato: f_dato, nombre_mantto: f_nombre_mantto, botones_accion: f_botones_accion, r_estado_al_empezar: f_r_estado_al_empezar, mandar: f_mandar, rechazar: f_rechazar, r_maq: f_r_maq, vencida: f_vencida, r_corre: f_r_corre, r_rend: f_r_rend, r_disp: f_r_disp, panel: f_panel, panel_de: f_panel_de, linea: f_linea, hacer: f_hacer, flecha: f_flecha, estado_corto: f_estado_corto, r_oee: f_r_oee, r_parada: f_r_parada, tarjeta: f_tarjeta, boton: f_boton, ficha: f_ficha, reemplazar: f_reemplazar, renglon: f_renglon, color_estado: f_color_estado, calidad: f_calidad, r_horas: f_r_horas, dibujar: f_dibujar, terminados: f_terminados, estado_largo: f_estado_largo, con_falla: f_con_falla, mandos: f_mandos, oee: f_oee, rines_por_hora: f_rines_por_hora, disponibilidad: f_disponibilidad, rechazado: f_rechazado, fallas_de: f_fallas_de, maquinas_con: f_maquinas_con, pct: f_pct, constantes: { BITACORA_Y: C_BITACORA_Y, ROJO_SUAVE: C_ROJO_SUAVE, VIGENCIA_LECTURA: C_VIGENCIA_LECTURA, OSCURO: C_OSCURO, HOY: C_HOY, ACENTO: C_ACENTO, PANEL_X: C_PANEL_X, PANEL_ANCHO: C_PANEL_ANCHO, ALTO: C_ALTO, MAQ_ANCHO: C_MAQ_ANCHO, BLANCO: C_BLANCO, AZUL_SUAVE: C_AZUL_SUAVE, HORAS_TURNO: C_HORAS_TURNO, MAX_BITACORA: C_MAX_BITACORA, MAQ_PASO: C_MAQ_PASO, LINEA_A_Y: C_LINEA_A_Y, ANCHO: C_ANCHO, PLANO_X: C_PLANO_X, MAQ_X: C_MAQ_X, MAQ_ALTO: C_MAQ_ALTO, GRIS: C_GRIS, FONDO: C_FONDO, VERDE: C_VERDE, TINTA: C_TINTA, BOTON: C_BOTON, AZUL: C_AZUL, VERDE_SUAVE: C_VERDE_SUAVE, LINEA_B_Y: C_LINEA_B_Y, GRIS_CLARO: C_GRIS_CLARO, UNA_HORA: C_UNA_HORA, PLANO_ANCHO: C_PLANO_ANCHO, ROJO: C_ROJO, PLANO_Y: C_PLANO_Y, PLANO_ALTO: C_PLANO_ALTO }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
 <script id="fuenteHo" type="text/plain">// Anfitrión genérico para módulos de Xyn con interfaz. No sabe nada de embarques:
 // pinta las figuras que devuelve dibujar, entrega como evento el valor que lleva la Zona donde se hizo clic
 // y guarda el modelo en el navegador para que los cambios sobrevivan a una recarga.
@@ -3479,7 +4690,7 @@ function f_leida_hace(v_maq, v_edad, v_horas) {
   try { __r = ({clave: v_maq.clave, linea: v_maq.linea, op: v_maq.op, nombre: v_maq.nombre, ciclo_ideal: v_maq.ciclo_ideal, ciclo_real: v_maq.ciclo_real, scrap_cada: v_maq.scrap_cada, husillo: v_horas, leido: (C_HOY - v_edad), limite: v_maq.limite, estado: v_maq.estado, buenos: v_maq.buenos, scrap: v_maq.scrap, min_corriendo: v_maq.min_corriendo, min_detenida: v_maq.min_detenida}); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { r_otras: f_r_otras, actualizar: f_actualizar, r_por_ciento: f_r_por_ciento, r_mantto: f_r_mantto, panel: f_panel, mandos: f_mandos, nombre_mantto: f_nombre_mantto, r_corre: f_r_corre, avisos: f_avisos, disponibilidad: f_disponibilidad, r_disp: f_r_disp, calidad: f_calidad, terminados: f_terminados, sin_cambio: f_sin_cambio, renglon: f_renglon, oee: f_oee, tarjeta_de: f_tarjeta_de, color_estado: f_color_estado, minutos_turno: f_minutos_turno, rendimiento: f_rendimiento, detalle_estado: f_detalle_estado, fallas_de: f_fallas_de, leida_hace: f_leida_hace, nombre_motivo: f_nombre_motivo, r_cal: f_r_cal, vencida: f_vencida, r_lectura_vigente: f_r_lectura_vigente, r_oee: f_r_oee, r_rend: f_r_rend, correr: f_correr, plano: f_plano, bitacora: f_bitacora, rechazado: f_rechazado, indicador: f_indicador, r_parada: f_r_parada, envejecer: f_envejecer, leyenda: f_leyenda, reemplazar: f_reemplazar, con_falla: f_con_falla, pct: f_pct, botones_accion: f_botones_accion, hacer: f_hacer, r_pasa_limite: f_r_pasa_limite, r_texto_estado: f_r_texto_estado, junto: f_junto, producir: f_producir, registrar: f_registrar, pct_turno: f_pct_turno, panel_de: f_panel_de, colores_caja: f_colores_caja, r_estado_al_empezar: f_r_estado_al_empezar, r_maq: f_r_maq, mundo_inicial: f_mundo_inicial, flecha: f_flecha, rines_por_hora: f_rines_por_hora, maquina: f_maquina, oee_planta: f_oee_planta, estado_largo: f_estado_largo, maquinas_con: f_maquinas_con, r_hora: f_r_hora, dibujar: f_dibujar, boton: f_boton, scrap_de_hora: f_scrap_de_hora, r_primer_motivo: f_r_primer_motivo, mandar: f_mandar, dato: f_dato, r_color: f_r_color, r_horas: f_r_horas, ficha: f_ficha, texto_rechazo: f_texto_rechazo, linea: f_linea, rechazar: f_rechazar, fondo_estado: f_fondo_estado, estado_corto: f_estado_corto, nombre_corto: f_nombre_corto, producidos: f_producidos, avanzar: f_avanzar, tarjeta: f_tarjeta, r_vencida: f_r_vencida, encabezado: f_encabezado, constantes: { LINEA_A_Y: C_LINEA_A_Y, PLANO_ALTO: C_PLANO_ALTO, PLANO_ANCHO: C_PLANO_ANCHO, PLANO_X: C_PLANO_X, ALTO: C_ALTO, ROJO_SUAVE: C_ROJO_SUAVE, MAX_BITACORA: C_MAX_BITACORA, BOTON: C_BOTON, VERDE: C_VERDE, TINTA: C_TINTA, MAQ_ANCHO: C_MAQ_ANCHO, VIGENCIA_LECTURA: C_VIGENCIA_LECTURA, PANEL_ANCHO: C_PANEL_ANCHO, BLANCO: C_BLANCO, UNA_HORA: C_UNA_HORA, ROJO: C_ROJO, HOY: C_HOY, PANEL_X: C_PANEL_X, AZUL_SUAVE: C_AZUL_SUAVE, ANCHO: C_ANCHO, GRIS_CLARO: C_GRIS_CLARO, OSCURO: C_OSCURO, GRIS: C_GRIS, BITACORA_Y: C_BITACORA_Y, MAQ_PASO: C_MAQ_PASO, PLANO_Y: C_PLANO_Y, VERDE_SUAVE: C_VERDE_SUAVE, AZUL: C_AZUL, HORAS_TURNO: C_HORAS_TURNO, LINEA_B_Y: C_LINEA_B_Y, FONDO: C_FONDO, MAQ_ALTO: C_MAQ_ALTO, ACENTO: C_ACENTO, MAQ_X: C_MAQ_X }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
+const Xyn = { r_primer_motivo: f_r_primer_motivo, encabezado: f_encabezado, bitacora: f_bitacora, r_color: f_r_color, producir: f_producir, r_otras: f_r_otras, rendimiento: f_rendimiento, registrar: f_registrar, r_pasa_limite: f_r_pasa_limite, r_texto_estado: f_r_texto_estado, avisos: f_avisos, r_vencida: f_r_vencida, leyenda: f_leyenda, scrap_de_hora: f_scrap_de_hora, correr: f_correr, r_lectura_vigente: f_r_lectura_vigente, texto_rechazo: f_texto_rechazo, colores_caja: f_colores_caja, oee_planta: f_oee_planta, avanzar: f_avanzar, envejecer: f_envejecer, r_por_ciento: f_r_por_ciento, sin_cambio: f_sin_cambio, producidos: f_producidos, plano: f_plano, pct_turno: f_pct_turno, tarjeta_de: f_tarjeta_de, r_mantto: f_r_mantto, maquina: f_maquina, r_hora: f_r_hora, mundo_inicial: f_mundo_inicial, r_cal: f_r_cal, leida_hace: f_leida_hace, fondo_estado: f_fondo_estado, indicador: f_indicador, junto: f_junto, detalle_estado: f_detalle_estado, nombre_motivo: f_nombre_motivo, minutos_turno: f_minutos_turno, nombre_corto: f_nombre_corto, actualizar: f_actualizar, dato: f_dato, nombre_mantto: f_nombre_mantto, botones_accion: f_botones_accion, r_estado_al_empezar: f_r_estado_al_empezar, mandar: f_mandar, rechazar: f_rechazar, r_maq: f_r_maq, vencida: f_vencida, r_corre: f_r_corre, r_rend: f_r_rend, r_disp: f_r_disp, panel: f_panel, panel_de: f_panel_de, linea: f_linea, hacer: f_hacer, flecha: f_flecha, estado_corto: f_estado_corto, r_oee: f_r_oee, r_parada: f_r_parada, tarjeta: f_tarjeta, boton: f_boton, ficha: f_ficha, reemplazar: f_reemplazar, renglon: f_renglon, color_estado: f_color_estado, calidad: f_calidad, r_horas: f_r_horas, dibujar: f_dibujar, terminados: f_terminados, estado_largo: f_estado_largo, con_falla: f_con_falla, mandos: f_mandos, oee: f_oee, rines_por_hora: f_rines_por_hora, disponibilidad: f_disponibilidad, rechazado: f_rechazado, fallas_de: f_fallas_de, maquinas_con: f_maquinas_con, pct: f_pct, constantes: { BITACORA_Y: C_BITACORA_Y, ROJO_SUAVE: C_ROJO_SUAVE, VIGENCIA_LECTURA: C_VIGENCIA_LECTURA, OSCURO: C_OSCURO, HOY: C_HOY, ACENTO: C_ACENTO, PANEL_X: C_PANEL_X, PANEL_ANCHO: C_PANEL_ANCHO, ALTO: C_ALTO, MAQ_ANCHO: C_MAQ_ANCHO, BLANCO: C_BLANCO, AZUL_SUAVE: C_AZUL_SUAVE, HORAS_TURNO: C_HORAS_TURNO, MAX_BITACORA: C_MAX_BITACORA, MAQ_PASO: C_MAQ_PASO, LINEA_A_Y: C_LINEA_A_Y, ANCHO: C_ANCHO, PLANO_X: C_PLANO_X, MAQ_X: C_MAQ_X, MAQ_ALTO: C_MAQ_ALTO, GRIS: C_GRIS, FONDO: C_FONDO, VERDE: C_VERDE, TINTA: C_TINTA, BOTON: C_BOTON, AZUL: C_AZUL, VERDE_SUAVE: C_VERDE_SUAVE, LINEA_B_Y: C_LINEA_B_Y, GRIS_CLARO: C_GRIS_CLARO, UNA_HORA: C_UNA_HORA, PLANO_ANCHO: C_PLANO_ANCHO, ROJO: C_ROJO, PLANO_Y: C_PLANO_Y, PLANO_ALTO: C_PLANO_ALTO }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
 </script>
 <script>
 {
@@ -3531,7 +4742,7 @@ const dpi = () => { const r = Math.min(devicePixelRatio || 1, 2); cv.width = Mat
 new ResizeObserver(dpi).observe(cv); dpi();
 if (document.fonts) document.fonts.ready.then(pintar);
 
-const vistas = { tEs: 'fuenteEs', tDe: 'fuenteDe', tJs: 'fuenteJs', tHo: 'fuenteHo' }, pre = document.getElementById('codigo');
+const vistas = { tEs: 'fuenteEs', tDe: 'fuenteDe', tEn: 'fuenteEn', tJs: 'fuenteJs', tHo: 'fuenteHo' }, pre = document.getElementById('codigo');
 function verCodigo(id) {
   for (const t in vistas) document.getElementById(t).setAttribute('aria-pressed', t === id);
   pre.textContent = document.getElementById(vistas[id]).textContent.trim();

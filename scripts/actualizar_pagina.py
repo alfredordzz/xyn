@@ -9,6 +9,7 @@ pagina, fuente = [a for a in sys.argv[1:] if a != '--wasm']
 src = open(fuente).read()
 d, _, rev = xyn.compilar(src)
 de = xyn.traducir(src, 'es', 'de'); assert xyn.compilar(de, 'de')[0] == d and xyn.traducir(de, 'de', 'es') == src
+en = xyn.traducir(src, 'es', 'en'); assert xyn.compilar(en, 'en')[0] == d and xyn.traducir(en, 'en', 'es') == src
 js = xyn_js.compilar_js(d)
 # intérprete contra navegador en 150 recorridos
 it = xyn.Interprete(d, []); g = xyn.Generador(d, random.Random(8)); g.it = it
@@ -37,7 +38,7 @@ esc = lambda t: t.replace('</script', '<\\/script')
 def poner(h, id_, texto):
     a = f'<script id="{id_}" type="text/plain">'; i = h.index(a) + len(a); j = h.index('</script>', i)
     return h[:i] + texto + h[j:]
-h = poner(h, 'fuenteEs', esc(src)); h = poner(h, 'fuenteDe', esc(de)); h = poner(h, 'fuenteJs', esc(js))
+h = poner(h, 'fuenteEs', esc(src)); h = poner(h, 'fuenteDe', esc(de)); h = poner(h, 'fuenteEn', esc(en)); h = poner(h, 'fuenteJs', esc(js))
 # el módulo que corre: el script ejecutable que define Xyn
 if CON_WASM:
     import base64

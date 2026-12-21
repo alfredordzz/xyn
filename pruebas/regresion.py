@@ -23,6 +23,9 @@ ANTERIOR_PAQUETE = os.path.join(RAIZ, 'pruebas', 'anterior', 'compilador')
 if os.path.isdir(ANTERIOR_PAQUETE):
     ANTERIOR = os.path.join(ANTERIOR_PAQUETE, '__init__.py')
 
+def idioma_de(f):
+    return next((l for l in ('de', 'en') if f.endswith(f'_{l}.xyn')), 'es')
+
 def cargar(ruta, nombre):
     if ruta.endswith('__init__.py'):
         # una copia del compilador por etapas, cargada con otro nombre para que no se mezcle con el actual
@@ -42,7 +45,7 @@ def arboles():
     ANT = cargar(ANTERIOR, 'xyn_anterior'); NUE = cargar(NUEVO, 'xyn_nuevo')
     validos = cambian = rotos = rescatados = 0
     for f in programas(FUERA_ARBOLES):
-        src = open(f).read(); loc = 'de' if f.endswith('_de.xyn') else 'es'
+        src = open(f).read(); loc = idioma_de(f)
         try:
             a = ANT.compilar(src, loc)[0]
         except Exception:
@@ -68,7 +71,7 @@ def una(f):
     if not _cargados:
         _cargados['a'] = cargar(ANTERIOR, 'xa'); _cargados['n'] = cargar(NUEVO, 'xn')
     ANT, NUE = _cargados['a'], _cargados['n']
-    src = open(f).read(); loc = 'de' if f.endswith('_de.xyn') else 'es'
+    src = open(f).read(); loc = idioma_de(f)
     try:
         d = ANT.compilar(src, loc)[0]
     except Exception:
@@ -119,7 +122,7 @@ def una_js(f):
         _cargados['ja'] = traductor(TRADUCTOR_ANTERIOR if os.path.exists(TRADUCTOR_ANTERIOR) else TRADUCTOR, _cargados['a'], 'ja')
         _cargados['jn'] = traductor(TRADUCTOR, _cargados['n'], 'jn')
     V, ANT, NUE, JA, JN = (_cargados[k] for k in ('v', 'a', 'n', 'ja', 'jn'))
-    src = open(f).read(); loc = 'de' if f.endswith('_de.xyn') else 'es'
+    src = open(f).read(); loc = idioma_de(f)
     try:
         da = ANT.compilar(src, loc)[0]
     except Exception:

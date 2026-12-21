@@ -108,6 +108,62 @@ class Etapas(unittest.TestCase):
                 self.assertEqual(usados - propios - {'__file__', '__name__'}, set())
 
 
+class Idiomas(unittest.TestCase):
+    def test_tablas_completas(self):
+        # cada idioma tiene todas las palabras, sin repetir ninguna
+        for loc, t in X.LOCALES.items():
+            with self.subTest(loc):
+                self.assertEqual(set(t), set(X.CANON))
+                self.assertEqual(len(set(t.values())), len(t))
+                self.assertEqual(set(X.CABECERA[loc]), set(X.CABECERA['es']))
+
+    def test_ninguna_palabra_fuera_de_la_tabla(self):
+        # una palabra que el analizador compara y no está en la tabla se quedaría en español en los demás idiomas
+        import re
+        s = open(os.path.join(RAIZ, 'compilador', 'sintaxis.py')).read()
+        usadas = set(re.findall(r"(?:es|tomar)\('(?:name|kw)', '(\w+)'", s))
+        usadas |= set(re.findall(r"\('name', '(\w+)'\)", s)) | set(re.findall(r"\[1\] (?:==|!=) '(\w+)'", s))
+        for grupo in re.findall(r"(?:\[1\]|clave) in \(([^)]*)\)", s):
+            usadas |= set(re.findall(r"'(\w+)'", grupo))
+        self.assertGreater(len(usadas), 30)
+        self.assertEqual(usadas - set(X.CANON) - {'_', 'kw'}, set())
+
+    def test_herramientas_en_los_tres_idiomas(self):
+        for h in HERRAMIENTAS:
+            src = open(os.path.join(RAIZ, 'herramientas', h + '.xyn')).read()
+            d = X.compilar(src)[0]
+            for a in ('de', 'en'):
+                with self.subTest(h, a=a):
+                    t = X.traducir(src, 'es', a)
+                    self.assertEqual(X.compilar(t, a)[0], d)
+                    self.assertEqual(X.traducir(t, a, 'es'), src)
+                    self.assertEqual(X.leer_pruebas(t, a), X.leer_pruebas(src))
+
+    def test_un_nombre_no_cambia_de_significado(self):
+        # «date» en un programa en español no puede volverse la palabra «fecha» al pasar a inglés
+        src = '# numeros: flotante\n\nfn f(date: Flotante) -> Flotante\n    efectos: ninguno\n=\n    date + 1\n'
+        with self.assertRaises(X.ErrorCompilacion) as e:
+            X.traducir(src, 'es', 'en')
+        self.assertIn('línea 3: «date»', str(e.exception))
+        self.assertEqual(X.compilar(X.traducir(src, 'es', 'de'), 'de')[0], X.compilar(src)[0])
+
+    def test_nada_de_espanol_escondido(self):
+        src = '# numbers: float\n\nfn f(todo: Float) -> Float\n    effects: none\n=\n    todo\n'
+        with self.assertRaises(X.ErrorCompilacion) as e:
+            X.compilar(src, 'en')
+        self.assertIn('escribe «all»', str(e.exception))
+        # «y» y «no» son nombres comunes en inglés, y ahí no son palabras
+        bien = '# numbers: float\n\nfn f(y: Float, no: Bool) -> Float\n    effects: none\n=\n    if no and y > 1 then y else -y\n'
+        self.assertEqual(X.Interprete(X.compilar(bien, 'en')[0], []).llamar('f', [2.0, True]), 2.0)
+
+    def test_choques(self):
+        sys.path.insert(0, os.path.join(RAIZ, 'experimentos', 'fase8_ingles'))
+        import choques
+        c, malos = choques.correr()
+        self.assertEqual(malos, [])
+        self.assertGreater(c['mismo árbol, ida y vuelta'], 5000)
+
+
 class WebAssembly(unittest.TestCase):
     def test_igual_que_el_interprete(self):
         # fase 7: cada función traducida da lo mismo en WebAssembly que en el intérprete, bit a bit

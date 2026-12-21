@@ -5,10 +5,14 @@
         compila y prueba las propiedades (en JavaScript, repartidas entre los núcleos; con
         --interprete, en el intérprete de referencia). Los errores salen con código y renglón.
     xync js ARCHIVO [-o SALIDA]        el JavaScript que genera el compilador
-    xync traducir ARCHIVO [--a de|es]  el mismo programa en otro idioma (mismo árbol)
+    xync traducir ARCHIVO [--a de|en|es]  el mismo programa en otro idioma (mismo árbol)
     xync explicar CODIGO               qué quiere decir un código de error, como XU01
     xync codigos                       la lista de códigos
+    xync palabras                      las palabras de Xyn en cada idioma
     xync etapas                        las etapas del compilador y dónde vive cada una
+
+El idioma de un archivo sale de su nombre: planeador_en.xyn está en inglés, planeador_de.xyn en alemán,
+y sin sufijo, en español.
 
 Sale con 0 si todo compila y pasa, 1 si hay errores de compilación y 2 si falla una propiedad.
 """
@@ -20,8 +24,7 @@ sys.path.insert(0, os.path.join(RAIZ, 'prototipo'))
 import compilador as X
 
 
-def idioma(ruta):
-    return 'de' if ruta.endswith('_de.xyn') else 'es'
+idioma = X.idioma_de
 
 
 def compilar_o_explicar(fuente, loc):
@@ -94,8 +97,13 @@ def js(a):
 
 def traducir(a):
     fuente = open(a.archivo).read(); de = idioma(a.archivo)
-    print(X.traducir(fuente, de, a.a))
-    return 0
+    try:
+        print(X.traducir(fuente, de, a.a), end='' if fuente.endswith('\n') else '\n')
+        return 0
+    except X.ErrorCompilacion as e:
+        for d in X.diagnosticos(e):
+            print(d.texto(fuente), file=sys.stderr)
+        return 1
 
 
 def explicar(a):
@@ -105,6 +113,17 @@ def explicar(a):
 def codigos(a):
     for c, familia, _, titulo, _, seccion in X.CODIGOS:
         print(f'{c}  {familia:<9} {titulo}  (guía: «{seccion}»)')
+    return 0
+
+
+def palabras(a):
+    ls = list(X.LOCALES)
+    print('  '.join(f'{X.NOMBRE_IDIOMA[l]:<16}' for l in ls).rstrip())
+    for w in X.CANON:
+        print('  '.join(f'{X.LOCALES[l][w]:<16}' for l in ls).rstrip())
+    print('\nEn la cabecera:')
+    for w in X.CABECERA['es']:
+        print('  '.join(f'{X.CABECERA[l][w]:<16}' for l in ls).rstrip())
     return 0
 
 
@@ -122,9 +141,10 @@ def main():
     r = sub.add_parser('revisar'); r.add_argument('archivo'); r.add_argument('--casos', type=int, default=300)
     r.add_argument('--trabajos', type=int, default=None); r.add_argument('--interprete', action='store_true'); r.set_defaults(f=revisar)
     j = sub.add_parser('js'); j.add_argument('archivo'); j.add_argument('-o'); j.set_defaults(f=js)
-    t = sub.add_parser('traducir'); t.add_argument('archivo'); t.add_argument('--a', default='de'); t.set_defaults(f=traducir)
+    t = sub.add_parser('traducir'); t.add_argument('archivo'); t.add_argument('--a', default='de', choices=sorted(X.LOCALES)); t.set_defaults(f=traducir)
     x = sub.add_parser('explicar'); x.add_argument('codigo'); x.set_defaults(f=explicar)
     sub.add_parser('codigos').set_defaults(f=codigos)
+    sub.add_parser('palabras').set_defaults(f=palabras)
     sub.add_parser('etapas').set_defaults(f=etapas)
     a = p.parse_args()
     sys.exit(a.f(a))

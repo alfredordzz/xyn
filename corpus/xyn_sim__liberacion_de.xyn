@@ -159,7 +159,7 @@ fn pedido_antes(m: Mundo, o: OrdenFab, parte: Text) -> Gleitkomma
     summe([necesita(m, x, parte) für x in m.ordenes wenn compite(x) und antes_que(x, o)])
 
 # Lo que le falta de una parte: nunca más de lo que necesita.
-fn falta(m: Mundo, o: OrdenFab, parte: Text) -> Gleitkomma
+fn fehlt(m: Mundo, o: OrdenFab, parte: Text) -> Gleitkomma
     effekte: keine
     sichert: ergebnis >= 0 und ergebnis <= max(0, necesita(m, o, parte))
 =
@@ -170,7 +170,7 @@ fn falta(m: Mundo, o: OrdenFab, parte: Text) -> Gleitkomma
 fn faltas(m: Mundo, o: OrdenFab) -> Liste[Uso]
     effekte: keine
 =
-    [Uso { parte: p, por_pieza: falta(m, o, p) } für p in partes_de(m, o) wenn falta(m, o, p) > 0]
+    [Uso { parte: p, por_pieza: fehlt(m, o, p) } für p in partes_de(m, o) wenn fehlt(m, o, p) > 0]
 
 fn estado(m: Mundo, o: OrdenFab) -> Estado
     effekte: keine
@@ -559,7 +559,7 @@ fn lineas_partes(m: Mundo, o: OrdenFab, usos: Liste[Uso], x: Gleitkomma, y: Glei
 =
     gemäß usos
         [] -> []
-        [u, ...resto] -> [Beschriftung(x, y, u.parte ++ ": necesita " ++ text(necesita(m, o, u.parte)) ++ " · falta " ++ text(falta(m, o, u.parte)), 11, 400, GRIS)] ++ lineas_partes(m, o, resto, x, y + 18)
+        [u, ...resto] -> [Beschriftung(x, y, u.parte ++ ": necesita " ++ text(necesita(m, o, u.parte)) ++ " · fehlt " ++ text(fehlt(m, o, u.parte)), 11, 400, GRIS)] ++ lineas_partes(m, o, resto, x, y + 18)
 
 fn fila(x: Gleitkomma, y: Gleitkomma, nombre: Text, valor: Text, menos: Evento, mas: Evento) -> Liste[Figur]
     effekte: keine
@@ -892,10 +892,10 @@ eigenschaft "el estado de cualquier orden con sentido coincide con el reparto"
         m = correr(mundo_inicial(), r)
         estado(m, encauzar(x)) == r_estado(m, encauzar(x))
 
-eigenschaft "lo que falta de cada parte es lo que no alcanza después de lo apartado por las anteriores, entre cero y lo que necesita"
+eigenschaft "lo que fehlt de cada parte es lo que no alcanza después de lo apartado por las anteriores, entre cero y lo que necesita"
     für alle r: Recorrido
         m = correr(mundo_inicial(), r)
-        [x.folio für x in m.ordenes für u in r_bom(m, "MT-40") ++ r_bom(m, "MT-25") ++ r_bom(m, "CB-12") wenn falta(m, x, u.parte) != r_falta(m, x, u.parte) oder falta(m, x, u.parte) < 0 oder falta(m, x, u.parte) > max(0, r_necesita(m, x, u.parte))] == []
+        [x.folio für x in m.ordenes für u in r_bom(m, "MT-40") ++ r_bom(m, "MT-25") ++ r_bom(m, "CB-12") wenn fehlt(m, x, u.parte) != r_falta(m, x, u.parte) oder fehlt(m, x, u.parte) < 0 oder fehlt(m, x, u.parte) > max(0, r_necesita(m, x, u.parte))] == []
 
 eigenschaft "una orden lista se puede armar completa"
     für alle r: Recorrido

@@ -6,7 +6,7 @@ from decimal import Decimal, getcontext
 # lo que esta etapa recibe de las otras (fase 6: cada etapa dice qué usa de las demás)
 from .herramientas import PRELUDIO
 from .interprete import Interprete
-from .lexico import ErrorCompilacion, LOCALES, Linea, leer_registro, tokenizar
+from .lexico import CABECERA, CONTEXTUALES, ErrorCompilacion, LOCALES, Linea, NOMBRE_IDIOMA, leer_registro, tokenizar
 from .sintaxis import P
 from .tipos import Verificador, leer_numeros
 from .unidades import u_norm
@@ -77,48 +77,61 @@ def ejecutar(decl, principal='principal'):
 
 def traducir(fuente, de='es', a='de'):
     """Traduce sobre el árbol: solo cambia las palabras que el analizador leyó como palabras clave
-    o como nombres del lenguaje. Una palabra clave usada como nombre (una variable «o») se conserva."""
+    o como nombres del lenguaje, y las de la cabecera. Una palabra clave usada como nombre (una variable «o»)
+    se conserva. Si un nombre del programa es una palabra del idioma de destino, la traducción diría otra cosa:
+    no se hace, y el error dice cuáles son. Al final vuelve a leer lo que escribió y compara los dos árboles."""
     toks = tokenizar(fuente, de)
     p = P(toks)
-    p.programa()
+    arbol = p.programa()
     destino = LOCALES[a]
+    del_destino = {v: k for k, v in destino.items()}
     lineas = fuente.split('\n')
-    cambios = {}
+    cambios, choques = {}, {}
     for idx, tk in enumerate(toks):
-        if len(tk) < 4 or tk[0] not in ('kw', 'name') or idx in p.ctx:
+        if len(tk) < 4 or tk[0] not in ('kw', 'name'):
+            continue
+        if idx in p.ctx:
+            # «y» como nombre se queda «y» en todos los idiomas (una coordenada no se vuelve «and»); un campo que se
+            # llama como otra palabra clave («segun») cambia con ella, y al leerlo es el mismo nombre
+            cambios.setdefault(tk[2], []).append((tk[3][0], tk[3][1], tk[1] if tk[1] in CONTEXTUALES else destino[tk[1]]))
             continue
         nuevo = destino.get(tk[1])
-        if nuevo is None:
+        if nuevo is None or (de != 'es' and tk[0] == 'name' and tk[1] in CONTEXTUALES):
+            if del_destino.get(tk[1], tk[1]) != tk[1]:
+                choques.setdefault(tk[1], int(tk[2]))
             continue
         cambios.setdefault(tk[2], []).append((tk[3][0], tk[3][1], nuevo))
+    if choques:
+        raise ErrorCompilacion('\n'.join(
+            f'línea {n}: «{v}» es un nombre de este programa, y en {NOMBRE_IDIOMA[a]} es una palabra de Xyn («{del_destino[v]}» en español): '
+            f'cámbiale el nombre antes de traducir' for v, n in sorted(choques.items(), key=lambda x: x[1])))
     for n, cs in cambios.items():
         linea = lineas[n - 1]
         for c0, c1, nuevo in sorted(cs, reverse=True):
             linea = linea[:c0] + nuevo + linea[c1:]
         lineas[n - 1] = linea
+    inv = {v: k for k, v in LOCALES[de].items()}
+    for i, l in enumerate(lineas[:30]):
+        m = re.match(r'(\s*#\s*)([^\W\d]\w*)(\s*:\s*)(.*)$', l)
+        clave = next((c for c in ('registro', 'numeros', 'pruebas') if m and m.group(2) == CABECERA[de][c]), None)
+        if clave == 'pruebas':
+            valor = re.sub(r'[^\W\d]\w*', lambda x: destino[inv[x.group()]] if x.group() in inv and inv[x.group()] not in CONTEXTUALES else x.group(), m.group(4))
+        elif clave:
+            v_inv = {v: k for k, v in CABECERA[de].items()}
+            valor = re.sub(r'^\w+', lambda x: CABECERA[a].get(v_inv.get(x.group(), ''), x.group()), m.group(4))
+        if clave:
+            lineas[i] = m.group(1) + CABECERA[a][clave] + m.group(3) + valor
     salida = '\n'.join(lineas)
-    m = re.match(r'(\s*#\s*)(registro|register)(\s*:\s*)(\w+)', salida)
-    if m:
-        reg = {'es': {'produccion': 'produccion', 'exploracion': 'exploracion', 'produktion': 'produccion', 'erkundung': 'exploracion'},
-               'de': {'produccion': 'produktion', 'exploracion': 'erkundung', 'produktion': 'produktion', 'erkundung': 'erkundung'}}[a]
-        salida = m.group(1) + ('registro' if a == 'es' else 'register') + m.group(3) + reg.get(m.group(4), m.group(4)) + salida[m.end():]
+    try:
+        relectura = P(tokenizar(salida, a)).programa()
+    except ErrorCompilacion:
+        # «no» puede ser el nombre de una función en inglés, pero en español no se puede leer ahí
+        cortas = {tk[1]: int(tk[2]) for tk in reversed(toks) if tk[0] == 'name' and tk[1] in CONTEXTUALES}
+        if not cortas:
+            raise
+        raise ErrorCompilacion('\n'.join(
+            f'línea {n}: «{v}» es un nombre de este programa, y en {NOMBRE_IDIOMA[a]} es una palabra de Xyn: cámbiale el nombre antes de traducir'
+            for v, n in sorted(cortas.items(), key=lambda x: x[1])))
+    if relectura != arbol:
+        raise ErrorCompilacion(f'la traducción a {NOMBRE_IDIOMA[a]} no da el mismo árbol: es un error del traductor')
     return salida
-
-
-def traducir_texto(fuente, de='es', a='de'):
-    """Cambia solo las palabras clave y los nombres del lenguaje; el árbol no cambia."""
-    src_inv = {v: k for k, v in LOCALES[de].items()}
-    destino = LOCALES[a]
-    lineas = []
-    for linea in fuente.split('\n'):
-        partes = re.split(r'("[^"\n]*"|#.*$)', linea)
-        nuevas = []
-        for p in partes:
-            if p.startswith('"') or p.startswith('#'):
-                if p.startswith('#') and 'registro' in p:
-                    p = p.replace('registro', 'register').replace('produccion', 'produktion').replace('exploracion', 'erkundung')
-                nuevas.append(p)
-            else:
-                nuevas.append(re.sub(r'[^\W\d]\w*', lambda m: destino.get(src_inv.get(m.group(), ''), m.group()), p))
-        lineas.append(''.join(nuevas))
-    return '\n'.join(lineas)

@@ -57,6 +57,6 @@ c.push(...tabla(['Lo que falta', 'Es lo único que falta en'], [
   ['Un texto', '76'],
   ['Un Resultado (`ok` o `error`)', 'en 5, junto con texto'],
 ], [6000, 3360], { primeraCol: true }));
-c.push(p('Tampoco se traducen todavía los recorridos ordenados (`por`), que ninguna función usa hoy.'));
+c.push(p('Tampoco se traducen todavía los recorridos ordenados (`por`), que usan dos funciones de las herramientas. (Corregido en la 9.55: la primera versión de este ensayo decía que ninguna los usaba, por un error en el conteo.)'));
 c.push(...caja('clave', ['La edición siguiente son los textos: guardarlos, unirlos, compararlos, y que `texto(x)` dé el mismo número escrito que `String(x)` en JavaScript. Después siguen las figuras y el anfitrión, para comparar una herramienta completa clic por clic.'], 'Dónde va'));
 };

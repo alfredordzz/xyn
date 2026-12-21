@@ -39,9 +39,36 @@ class Propaga(Exception):
         self.res = res
 
 
+def _numero_js(v):
+    """Igual que String(x) en JavaScript. Los dígitos son los mismos que da repr (los más cortos que
+    vuelven a dar x); cambia dónde va el punto y cuándo se usa el exponente."""
+    if v != v:
+        return 'NaN'
+    if math.isinf(v):
+        return 'Infinity' if v > 0 else '-Infinity'
+    if v == 0:
+        return '0'
+    signo, dig, exp = Decimal(repr(v)).as_tuple()
+    dig = ''.join(map(str, dig))
+    k = len(dig) + exp                      # 0.dígitos por 10 a la k
+    dig = dig.rstrip('0')
+    if 0 < k <= 21:
+        t = dig.ljust(k, '0') if len(dig) <= k else dig[:k] + '.' + dig[k:]
+    elif -6 < k <= 0:
+        t = '0.' + '0' * -k + dig
+    else:
+        t = dig[0] + ('.' + dig[1:] if len(dig) > 1 else '') + f'e{k - 1:+d}'
+    return '-' * signo + t
+
+
+def _orden(v):
+    # los textos se ordenan por sus unidades UTF-16, como en JavaScript
+    return v.encode('utf-16-be', 'surrogatepass') if isinstance(v, str) else v
+
+
 def fmt(v):
-    if isinstance(v, float):        # igual que String(x) en JavaScript
-        return str(int(v)) if v.is_integer() and abs(v) < 1e21 else repr(v)
+    if isinstance(v, float):
+        return _numero_js(v)
     if isinstance(v, Decimal):
         s = format(v.normalize(), 'f') if v == v.to_integral() else format(v, 'f')
         return s
@@ -142,7 +169,10 @@ class Interprete:
         if nombre == 'texto':
             return fmt(args[0])
         if nombre == 'raiz':
-            return args[0] ** 0.5 if isinstance(args[0], float) else args[0].sqrt()
+            if isinstance(args[0], float):
+                # Math.sqrt: bien redondeada (x ** 0.5 a veces falla en el último dígito), y NaN si es negativo
+                return math.sqrt(args[0]) if args[0] >= 0 else math.nan
+            return args[0].sqrt()
         if nombre in self.ctor_args:
             return Ctor(nombre, args)
         if nombre == 'aplanar':
@@ -164,7 +194,6 @@ class Interprete:
                 return s_
             return sum(args[0], Decimal(0))
         if nombre in ('techo', 'piso'):
-            import math
             f = math.ceil if nombre == 'techo' else math.floor
             if self.flotante:
                 return _como_js(args[0], f)
@@ -308,6 +337,8 @@ class Interprete:
             if op == 'o':
                 return self.ev(e[2], env) or self.ev(e[3], env)
             a, b = self.ev(e[2], env), self.ev(e[3], env)
+            if op in ('<', '<=', '>', '>='):
+                a, b = _orden(a), _orden(b)
             return {'+': lambda: a + b, '-': lambda: a - b, '*': lambda: a * b, '/': lambda: dividir(a, b),
                     '++': lambda: a + b, '==': lambda: _igual(a, b), '!=': lambda: not _igual(a, b),
                     '<': lambda: a < b, '<=': lambda: a <= b, '>': lambda: a > b, '>=': lambda: a >= b}[op]()
@@ -344,7 +375,7 @@ class Interprete:
                         pasan.append(env2)
                 if len(e) > 7:
                     # orden estable: con claves iguales, se queda el orden de la lista
-                    pasan.sort(key=lambda env2: tuple(self.ev(c, env2) for c in e[7]))
+                    pasan.sort(key=lambda env2: tuple(_orden(self.ev(c, env2)) for c in e[7]))
                 return [self.ev(e[1], env2) for env2 in pasan]
             return [self.ev(e[1], {**env, e[2]: x}) for x in self.ev(e[3], env)
                     if e[5] is None or self.ev(e[5], {**env, e[2]: x})]

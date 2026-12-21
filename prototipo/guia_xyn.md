@@ -148,6 +148,7 @@ Una función que puede fallar devuelve `Resultado[T, E]`, donde E es un tipo con
 - Literal: `[1, 2, 3]`, o `[]` para la vacía.
 - Recorrido: `[e.kilos para e en envios]` produce una lista nueva.
 - Recorrido con filtro: `[e.guia para e en envios si e.kilos > 100]`.
+- Lo que va antes de `para` es una sola expresión: un `si` de bloque no cabe ahí. Usa el `si` de una línea (`[si e.urgente entonces 1 sino 0 para e en envios]`) o pon la decisión en una función.
 - Recorrido con posición: `[o.folio ++ " en el renglón " ++ texto(k) para o, k en ordenes]`. El segundo nombre es la posición del elemento en la lista, contando desde 0, y se puede usar en el filtro. La posición es la de la lista original, aunque el filtro deje fuera elementos. Sirve sobre todo para dibujar: `[Etiqueta(x, y + k * 18, t, 11, 400, GRIS) para t, k en textos]` pone cada texto en su renglón sin una función recursiva.
 - Dos listas a la par: `[r - f para r, f en reales, pronosticos]` recorre las dos listas juntas, el primer elemento de una con el primero de la otra, y así. Puede llevar filtro: `[abs(r - f) / r para r, f en reales, pronosticos si r > 0]`. Avanza hasta la lista más corta. Con una sola lista, el segundo nombre es la posición; con dos listas, es el elemento de la segunda.
 - Recorrido que acumula: `[f = inicio, a * d + (1 - a) * f para d en demanda]` lleva un estado de un elemento al siguiente. Empieza con `f = inicio`, y para cada elemento calcula el siguiente estado a partir del anterior. Da la lista de todos los estados, el inicial incluido, así que tiene un elemento más que la lista que recorre. El estado puede ser un registro, para llevar varios valores a la vez: `[e = Nivel { l: d1, t: d2 - d1 }, Nivel { l: ..., t: ... } para d en resto]`. Sustituye a las funciones recursivas que llevan un valor de un mes al siguiente. No lleva filtro, posición ni `por`.
@@ -186,7 +187,7 @@ Con `# numeros: flotante`, dividir entre cero no detiene el programa: da infinit
 
 De lo que se evalúa primero a lo que se evalúa al final:
 
-1. Llamadas, campos y sufijos: `f(x)`, `e.kilos`, `r?`, `e con { ... }`.
+1. Llamadas, campos y sufijos: `f(x)`, `e.kilos`, `r?`, `e con { ... }`, `x como medido`, `t como h`. Un sufijo toma solo lo que tiene justo antes: `a + b como medido` es `a + (b como medido)`; para una cuenta, paréntesis.
 2. El menos de un solo término: `-x`.
 3. `*` y `/`.
 4. `+` y `-`.
@@ -274,6 +275,7 @@ La marca va después del tipo (y de la unidad), en un campo, en un parámetro, e
 - Un número escrito y una constante son `medido`. Un campo sin marca es medido, y por eso solo acepta datos medidos: si guarda uno reportado, supuesto o vencido, márcalo (`estado: Texto supuesto`, `cobertura: Flotante vencido`).
 - Una cuenta toma el origen menos firme de todo lo que usa, también las condiciones de un `si` y lo que pasa por una función. Una lista lleva el de sus elementos, y `suma`, `mayor_de`, un recorrido o un patrón `[x]` lo conservan.
 - La marca es un tope: a `cantidad: Flotante supuesto` no se le pone un dato vencido, y `cantidad_con(m, ...)` no recibe uno vencido. En un campo y en el resultado de una función, además, dice qué es lo que se lee: `fn pronostico(k: Flotante) -> Flotante motores supuesto` devuelve estimaciones aunque sean números escritos en una tabla. Un dato más firme siempre entra donde va uno menos firme. La marca es del campo de ese registro: `Llegada.cantidad` y `OrdenFab.cantidad` pueden tener marcas distintas.
+- El resultado de una función sin marca no tiene tope: lleva el origen de lo que calcula.
 - Un parámetro sin marca no tiene tope, pero tampoco lava: si la función guarda lo que recibe en un campo medido, quien la llama con un dato menos firme recibe el error ahí.
 - Lo único que hace un dato más firme es contarlo, y se escribe donde se cuenta: `a_mano: l.cantidad como medido` (con paréntesis si es una cuenta). Contar es medir algo de fuera: lo que llegó, lo que hay en el anaquel, lo que marca un contador. No se cuenta un dato vencido ni una estimación (supuesto): esos se recalculan. Cada `como medido` es una afirmación que alguien firma.
 - Lo que conserva el origen: una cuenta, un `si`, una lista y lo que sale de ella (`suma`, `mayor_de`, `largo`, un recorrido, un filtro, `alguna`, un patrón `[x]`). Un `Bool` que decide algo con un dato vencido no siempre lleva la marca: lo atrapan las propiedades.
@@ -289,6 +291,7 @@ La marca va después del tipo (y de la unidad), en un campo, en un parámetro, e
         Vigente(d) -> d * (m.entrega + m.seguridad)
         Vencido(d, dias) -> 0
 
+- Un dato vence cuando pasan más días que su vigencia: con `vale 7 dias desde c`, el día `c + 7` todavía está vigente y el `c + 8` ya no.
 - `m.demanda` ya no se lee suelto. `Vigente(d)` da el valor; `Vencido(d, dias)` da el valor y los días que tiene (una duración), y en esa rama `d` y `dias` son vencidos. Faltar un caso es un error; si una rama no usa los datos, `Vigente(_)`, `Vencido(_, _)` o `Vencido(..)`. Un número escrito en esa rama no hereda nada.
 - Para solo preguntar, `m.demanda al HOY es Vencido` da un `Bool`.
 - Para usar el valor aunque esté vencido, a la vista: `m.demanda aunque vencido`. Lo que salga de ahí es vencido.
@@ -313,11 +316,12 @@ Poner un dato nuevo con fecha nueva es decir que se acaba de contar, y regresar 
 
     anfitrion
         ...
-        cuenta: GuardarConteo, AvanzarDia
+        cuenta: GuardarConteo
         recalcula: Recalcular
         regresa: Deshacer, Reiniciar
 
-- **Fecha nueva** quiere decir que la fecha de un dato que vence cambia: en un `con`, que no se deja igual; en un registro nuevo, que es el reloj del modelo. Un día escrito en los datos iniciales no es fecha nueva.
+- Una función declara varios efectos separados por comas: `efectos: cuenta, recalcula`. La función de inicio no declara efectos aunque arme el modelo con un día escrito: lo que regresa el día es llamarla (o armar el modelo así) desde una rama de `actualizar`, y eso pide el permiso `regresa`. Avanzar el reloj no es un efecto.
+- **Fecha nueva** quiere decir que la fecha de un dato que vence cambia: en un `con`, que no se deja igual; en un registro nuevo, que es el reloj del modelo. Un día escrito en los datos iniciales no es fecha nueva, pero tiene que estar escrito en el mismo registro (`contado: -3`): un día tomado de otra lista o de una variable no se reconoce como escrito.
 - Llega a `cuenta` una función que escribe `como medido` o que pone fecha nueva a un dato que vence (`m con { husillo: 0 como medido, leido: HOY }`, `Componente { ..., contado: m.hoy }`), y la que llama a una de ellas. Si el dato es una estimación (su campo es `supuesto`) y no se escribe `como medido`, es recalcularla: llega a `recalcula`. Así, el evento que guarda un conteo de almacén no puede, de paso, renovar los pronósticos. Llega a `regresa` la que escribe `como regreso`, la que llama a la función de inicio o arma el modelo con un día escrito (`Mundo { hoy: PRIMER_DIA, ... }`).
 - Una fecha nueva necesita un dato nuevo: un conteo (`... como medido`), una estimación recalculada si el campo es `supuesto` (`m con { pronostico: tabla(k), calculado: m.hoy }`), o un número escrito en un registro nuevo que no copia campos de otro del mismo tipo (una parte nueva con `a_mano: 0`). Cambiar la fecha sin cambiar el dato (`m con { calculada: HOY }`), o renovarla con el valor viejo o con algo que sale de él, no compila: le alarga la vida sin volver a contarlo.
 - Cambiar la cantidad sin cambiar la fecha (descontar lo que se embarcó) no es contar.
@@ -487,8 +491,9 @@ Un módulo con interfaz declara su frontera con el anfitrión: un modelo, un tip
         actualizar: actualizar
         dibujar: dibujar
         cuenta: GuardarConteo        # opcional: los eventos que pueden decir que algo se contó
+        recalcula: Recalcular        # opcional: los que pueden recalcular una estimación
         regresa: Deshacer            # opcional: los que pueden regresar el día
 
-`dibujar` devuelve una `Lista[Figura]`. Las figuras son `Rect(x, y, ancho, alto, color)`, `Circulo(x, y, radio, color)`, `Linea(x1, y1, x2, y2, grosor, color)`, `Letrero(x, y, texto, tamaño, color)` (texto centrado), `Etiqueta(x, y, texto, tamaño, peso, color)` (texto a la izquierda), `Caja(x, y, ancho, alto, radio, color)` y `Zona(x, y, ancho, alto, evento)`. Una `Zona` no se ve: lleva un valor del tipo de evento del módulo, y cuando el usuario hace clic sobre ella el anfitrión llama a `actualizar` con ese valor. Así, todo lo que el usuario puede hacer es un caso de `Evento`, y el `segun` de `actualizar` debe cubrirlos todos.
+`dibujar` devuelve una `Lista[Figura]`. Las figuras son `Rect(x, y, ancho, alto, color)`, `Circulo(x, y, radio, color)`, `Linea(x1, y1, x2, y2, grosor, color)`, `Letrero(x, y, texto, tamaño, color)` (texto centrado), `Etiqueta(x, y, texto, tamaño, peso, color)` (texto a la izquierda), `Caja(x, y, ancho, alto, radio, color)` y `Zona(x, y, ancho, alto, evento)`. Los colores son textos con su código, como `"#2f5d8a"`; mejor en constantes. Una `Zona` no se ve: lleva un valor del tipo de evento del módulo, y cuando el usuario hace clic sobre ella el anfitrión llama a `actualizar` con ese valor. Así, todo lo que el usuario puede hacer es un caso de `Evento`, y el `segun` de `actualizar` debe cubrirlos todos.
 
 Para revisar lo que se ve sin recorrer las siete figuras: `textos_en(figuras)` da los textos de los letreros y etiquetas, en orden, y `zonas_en(figuras)` da los eventos de las zonas donde se puede hacer clic. Por ejemplo, una propiedad puede afirmar que `largo([z para z en zonas_en(dibujar(m)) si z == Seleccionar(o.folio)]) >= 1`.

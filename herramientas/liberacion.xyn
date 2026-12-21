@@ -276,7 +276,7 @@ fn partes_de(m: Mundo, o: OrdenFab) -> Lista[Texto]
 
 # Lo que hay a la mano para planear, aunque el conteo haya vencido (la planeación lo cuenta como antes):
 # por eso su origen es vencido y nunca entra a la decisión de liberar.
-fn a_mano(m: Mundo, parte: Texto) -> Flotante pz vencido
+fn a_mano(m: Mundo, parte: Texto) -> Flotante pz vencido por a_mano
     efectos: ninguno
 =
     suma([c.a_mano aunque vencido para c en m.componentes si c.parte == parte])
@@ -311,7 +311,7 @@ fn por_recontar(m: Mundo, o: OrdenFab) -> Lista[Texto]
      si necesita(m, o, p) > 0 y alguna([conteo_vencido(m, c) para c en m.componentes si c.parte == p])]
 
 # Lo que habrá de una parte para una orden: lo que hay a la mano más lo que llega hasta su día.
-fn habra(m: Mundo, parte: Texto, dia: Flotante fecha) -> Flotante pz vencido
+fn habra(m: Mundo, parte: Texto, dia: Flotante fecha) -> Flotante pz vencido por a_mano
     efectos: ninguno
 =
     a_mano(m, parte) + suma([l.cantidad para l en m.llegadas si l.parte == parte y l.dia <= dia])
@@ -333,7 +333,7 @@ fn pedido_antes(m: Mundo, o: OrdenFab, parte: Texto) -> Flotante pz medido
     suma([necesita(m, x, parte) para x en m.ordenes si compite(x) y antes_que(x, o)])
 
 # Lo que le falta de una parte: nunca más de lo que necesita.
-fn falta(m: Mundo, o: OrdenFab, parte: Texto) -> Flotante pz vencido
+fn falta(m: Mundo, o: OrdenFab, parte: Texto) -> Flotante pz vencido por a_mano
     efectos: ninguno
     asegura: resultado >= 0 y resultado <= max(0, necesita(m, o, parte))
 =
@@ -392,7 +392,7 @@ fn estado(m: Mundo, o: OrdenFab) -> Estado
             [p, ..._] -> Faltan(p, falta(m, o, p))
 
 # Cuántas piezas completas de la orden se podrían armar en su día, con lo que le toca de lo que hay y de lo que llega hasta ese día.
-fn armables(m: Mundo, o: OrdenFab) -> Flotante ud
+fn armables(m: Mundo, o: OrdenFab) -> Flotante ud vencido por a_mano
     efectos: ninguno
     asegura: resultado >= 0 y resultado <= max(0, o.cantidad)
 =
@@ -1157,12 +1157,12 @@ fn r_necesita(m: Mundo, x: OrdenFab, parte: Texto) -> Flotante pz
 =
     x.cantidad * r_por_pieza(m, x.producto, parte)
 
-fn r_a_mano(m: Mundo, parte: Texto) -> Flotante pz
+fn r_a_mano(m: Mundo, parte: Texto) -> Flotante pz vencido por a_mano
     efectos: ninguno
 =
     suma([c.a_mano aunque vencido para c en m.componentes si c.parte == parte])
 
-fn r_disponible(m: Mundo, parte: Texto, dia: Flotante fecha) -> Flotante pz
+fn r_disponible(m: Mundo, parte: Texto, dia: Flotante fecha) -> Flotante pz vencido por a_mano
     efectos: ninguno
 =
     r_a_mano(m, parte) + suma([l.cantidad para l en m.llegadas si l.parte == parte y l.dia <= dia])
@@ -1185,7 +1185,7 @@ fn r_apartado(m: Mundo, x: OrdenFab, parte: Texto) -> Flotante pz
 =
     suma([r_necesita(m, z, parte) para z en m.ordenes si r_compite(z) y r_va_antes(z, x)])
 
-fn r_falta(m: Mundo, x: OrdenFab, parte: Texto) -> Flotante pz
+fn r_falta(m: Mundo, x: OrdenFab, parte: Texto) -> Flotante pz vencido por a_mano
     efectos: ninguno
 =
     max(0, max(0, r_necesita(m, x, parte)) - max(0, r_disponible(m, parte, x.dia) - r_apartado(m, x, parte)))
@@ -1331,7 +1331,7 @@ fn alguna_accion_cambia(m: Mundo, x: OrdenFab, accion: Accion) -> Bool
     sin_cambio(m, despues) y despues.aviso != [] y despues.fotos == m.fotos
 
 # Piezas completas que alcanzan de una parte, con lo que le queda a la orden después de lo apartado.
-fn r_completas(m: Mundo, x: OrdenFab, u: Uso) -> Flotante ud
+fn r_completas(m: Mundo, x: OrdenFab, u: Uso) -> Flotante ud vencido por a_mano
     efectos: ninguno
 =
     piso(max(0, r_disponible(m, u.parte, x.dia) - r_apartado(m, x, u.parte)) / u.por_pieza)
@@ -1343,7 +1343,7 @@ fn r_menor(xs: Lista[Flotante], actual: Flotante) -> Flotante
         [] -> actual
         [v, ...resto] -> r_menor(resto, min(v, actual))
 
-fn r_armables(m: Mundo, x: OrdenFab) -> Flotante ud
+fn r_armables(m: Mundo, x: OrdenFab) -> Flotante ud vencido por a_mano
     efectos: ninguno
 =
     piezas = [r_completas(m, x, u) para u en r_bom(m, x.producto) si u.por_pieza > 0]
@@ -1422,7 +1422,7 @@ propiedad "una orden posterior no le quita componentes a una anterior"
 # Una cantidad de la orden (ud) que se lleva todo lo que habrá de cada una de sus partes hasta el viernes.
 # Corregida en 9.33: antes la cantidad era 1 + la suma de las piezas disponibles (pz), sin dividir entre las
 # piezas que lleva cada ud; solo alcanzaba porque ninguna lista de ejemplo usa menos de una pieza por ud.
-fn r_cubre_todo(m: Mundo, x: OrdenFab) -> Flotante ud
+fn r_cubre_todo(m: Mundo, x: OrdenFab) -> Flotante ud vencido por a_mano
     efectos: ninguno
 =
     1 + suma([r_disponible(m, u.parte, ULTIMO_DIA) / u.por_pieza para u en r_bom(m, x.producto) si u.por_pieza > 0])

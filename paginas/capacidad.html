@@ -415,20 +415,20 @@ fn horas_de(piezas: Flotante pz, estandar: Flotante min/pz, ef: Flotante) -> Flo
 =
     ((piezas * estandar) como h) / ef
 
-fn carga_producto(m: Modelo, op: Operacion, d: Flotante fecha) -> Flotante h vencido
+fn carga_producto(m: Modelo, op: Operacion, d: Flotante fecha) -> Flotante h vencido por estandar
     efectos: ninguno
 =
     piezas = firmes(op.producto, d) + pronosticadas(m, op.producto, d)
     horas_de(piezas, op.estandar aunque vencido, eficiencia(op.celda))
 
-fn carga(m: Modelo, c: Celda, d: Flotante fecha) -> Flotante h vencido
+fn carga(m: Modelo, c: Celda, d: Flotante fecha) -> Flotante h vencido por estandar
     efectos: ninguno
 =
     suma([carga_producto(m, op, d) para op en m.operaciones si op.celda == c])
 
 # Sin horas reportadas no se inventa una capacidad: la casilla dice que falta el dato y no cuenta como
 # sobrecarga ni como celda libre. La carga se sigue mostrando, para que el planeador compare a mano.
-fn uso_con(q: Flotante h vencido, caps: Lista[Flotante h reportado]) -> Uso
+fn uso_con(q: Flotante h vencido por estandar, caps: Lista[Flotante h reportado]) -> Uso
     efectos: ninguno
 =
     segun caps
@@ -448,7 +448,7 @@ fn sobrecargada(u: Uso) -> Bool
         SinHoras -> falso
 
 # Una celda sin horas y con carga es la peor sobrecarga, no una celda libre.
-fn util_de(q: Flotante h vencido, cap: Flotante h reportado) -> Flotante vencido
+fn util_de(q: Flotante h vencido por estandar, cap: Flotante h reportado) -> Flotante vencido por estandar
     efectos: ninguno
 =
     si cap > 0 h
@@ -463,7 +463,7 @@ fn color_de(u: Flotante) -> Texto
 =
     si u <= LIM_VERDE entonces VERDE sino si u <= LIM_AMARILLO entonces AMARILLO sino ROJO
 
-fn sobrecargas(m: Modelo) -> Flotante
+fn sobrecargas(m: Modelo) -> Flotante vencido por estandar
     efectos: ninguno
 =
     largo([1 para c en celdas() para d en dias_horizonte() si d >= m.hoy y sobrecargada(uso(m, c, d))])
@@ -771,7 +771,7 @@ fn o_firmes(p: Texto, d: Flotante fecha) -> Flotante pz
 =
     suma([o.piezas para o en ordenes() si o.producto == p y o.dia == d])
 
-fn o_pron(m: Modelo, p: Texto, d: Flotante fecha) -> Flotante pz vencido
+fn o_pron(m: Modelo, p: Texto, d: Flotante fecha) -> Flotante pz vencido por piezas
     efectos: ninguno
 =
     suma([(si o_pron_vigente(m, pr) entonces pr.piezas aunque vencido sino 0 pz)
@@ -808,7 +808,7 @@ fn o_tiene_horas(c: Celda) -> Bool
     alguna([o_reporto(cd) para cd en celdas_datos() si cd.celda == c])
 
 # Lo que la casilla debe decir, escrito a mano: el texto y el color.
-fn o_util_casilla(m: Modelo, c: Celda, d: Flotante fecha) -> Flotante vencido
+fn o_util_casilla(m: Modelo, c: Celda, d: Flotante fecha) -> Flotante vencido por estandar o piezas
     efectos: ninguno
 =
     q = o_carga(m, c, d, verdadero)
@@ -828,7 +828,7 @@ fn o_uso_ok(m: Modelo, c: Celda, d: Flotante fecha) -> Bool
         SinHoras -> no o_tiene_horas(c)
 
 # Carga calculada a mano: minutos entre 60 minutos por hora, y entre la eficiencia.
-fn o_carga(m: Modelo, c: Celda, d: Flotante fecha, con_pron: Bool) -> Flotante h vencido
+fn o_carga(m: Modelo, c: Celda, d: Flotante fecha, con_pron: Bool) -> Flotante h vencido por estandar o piezas
     efectos: ninguno
 =
     suma([(o_firmes(op.producto, d) + (si con_pron entonces o_pron(m, op.producto, d) sino 0 pz)) *
@@ -1535,20 +1535,20 @@ fn horas_de(piezas: Gleitkomma pz, estandar: Gleitkomma min/pz, ef: Gleitkomma) 
 =
     ((piezas * estandar) als h) / ef
 
-fn carga_producto(m: Modelo, op: Operacion, d: Gleitkomma fecha) -> Gleitkomma h abgelaufen
+fn carga_producto(m: Modelo, op: Operacion, d: Gleitkomma fecha) -> Gleitkomma h abgelaufen nach estandar
     effekte: keine
 =
     piezas = firmes(op.producto, d) + pronosticadas(m, op.producto, d)
     horas_de(piezas, op.estandar obwohl abgelaufen, eficiencia(op.celda))
 
-fn carga(m: Modelo, c: Celda, d: Gleitkomma fecha) -> Gleitkomma h abgelaufen
+fn carga(m: Modelo, c: Celda, d: Gleitkomma fecha) -> Gleitkomma h abgelaufen nach estandar
     effekte: keine
 =
     summe([carga_producto(m, op, d) für op in m.operaciones wenn op.celda == c])
 
 # Sin horas reportadas no se inventa una capacidad: la casilla dice que falta el dato y no cuenta como
 # sobrecarga ni como celda libre. La carga se sigue mostrando, para que el planeador compare a mano.
-fn uso_con(q: Gleitkomma h abgelaufen, caps: Liste[Gleitkomma h gemeldet]) -> Uso
+fn uso_con(q: Gleitkomma h abgelaufen nach estandar, caps: Liste[Gleitkomma h gemeldet]) -> Uso
     effekte: keine
 =
     gemäß caps
@@ -1568,7 +1568,7 @@ fn sobrecargada(u: Uso) -> Wahrheit
         SinHoras -> falsch
 
 # Una celda sin horas y con carga es la peor sobrecarga, no una celda libre.
-fn util_de(q: Gleitkomma h abgelaufen, cap: Gleitkomma h gemeldet) -> Gleitkomma abgelaufen
+fn util_de(q: Gleitkomma h abgelaufen nach estandar, cap: Gleitkomma h gemeldet) -> Gleitkomma abgelaufen nach estandar
     effekte: keine
 =
     wenn cap > 0 h
@@ -1583,7 +1583,7 @@ fn color_de(u: Gleitkomma) -> Text
 =
     wenn u <= LIM_VERDE dann VERDE sonst wenn u <= LIM_AMARILLO dann AMARILLO sonst ROJO
 
-fn sobrecargas(m: Modelo) -> Gleitkomma
+fn sobrecargas(m: Modelo) -> Gleitkomma abgelaufen nach estandar
     effekte: keine
 =
     länge([1 für c in celdas() für d in dias_horizonte() wenn d >= m.hoy und sobrecargada(uso(m, c, d))])
@@ -1891,7 +1891,7 @@ fn o_firmes(p: Text, d: Gleitkomma fecha) -> Gleitkomma pz
 =
     summe([o.piezas für o in ordenes() wenn o.producto == p und o.dia == d])
 
-fn o_pron(m: Modelo, p: Text, d: Gleitkomma fecha) -> Gleitkomma pz abgelaufen
+fn o_pron(m: Modelo, p: Text, d: Gleitkomma fecha) -> Gleitkomma pz abgelaufen nach piezas
     effekte: keine
 =
     summe([(wenn o_pron_vigente(m, pr) dann pr.piezas obwohl abgelaufen sonst 0 pz)
@@ -1928,7 +1928,7 @@ fn o_tiene_horas(c: Celda) -> Wahrheit
     irgendeine([o_reporto(cd) für cd in celdas_datos() wenn cd.celda == c])
 
 # Lo que la casilla debe decir, escrito a mano: el texto y el color.
-fn o_util_casilla(m: Modelo, c: Celda, d: Gleitkomma fecha) -> Gleitkomma abgelaufen
+fn o_util_casilla(m: Modelo, c: Celda, d: Gleitkomma fecha) -> Gleitkomma abgelaufen nach estandar oder piezas
     effekte: keine
 =
     q = o_carga(m, c, d, wahr)
@@ -1948,7 +1948,7 @@ fn o_uso_ok(m: Modelo, c: Celda, d: Gleitkomma fecha) -> Wahrheit
         SinHoras -> nicht o_tiene_horas(c)
 
 # Carga calculada a mano: minutos entre 60 minutos por hora, y entre la eficiencia.
-fn o_carga(m: Modelo, c: Celda, d: Gleitkomma fecha, con_pron: Wahrheit) -> Gleitkomma h abgelaufen
+fn o_carga(m: Modelo, c: Celda, d: Gleitkomma fecha, con_pron: Wahrheit) -> Gleitkomma h abgelaufen nach estandar oder piezas
     effekte: keine
 =
     summe([(o_firmes(op.producto, d) + (wenn con_pron dann o_pron(m, op.producto, d) sonst 0 pz)) *
@@ -2787,7 +2787,7 @@ function f_o_cabe(v_f) {
   try { __r = (() => { const __t17 = v_f; if ((__t17 && __t17.c === "Rect" && true && true && true && true && true)) { const v_x = __t17.a[0]; const v_y = __t17.a[1]; const v_an = __t17.a[2]; const v_alto = __t17.a[3]; return ((((v_x >= 0) && (v_y >= 0)) && ((v_x + v_an) <= C_ANCHO)) && ((v_y + v_alto) <= C_ALTO)); } if ((__t17 && __t17.c === "Caja" && true && true && true && true && true && true)) { const v_x = __t17.a[0]; const v_y = __t17.a[1]; const v_an = __t17.a[2]; const v_alto = __t17.a[3]; return ((((v_x >= 0) && (v_y >= 0)) && ((v_x + v_an) <= C_ANCHO)) && ((v_y + v_alto) <= C_ALTO)); } if ((__t17 && __t17.c === "Zona" && true && true && true && true && true)) { const v_x = __t17.a[0]; const v_y = __t17.a[1]; const v_an = __t17.a[2]; const v_alto = __t17.a[3]; return ((((v_x >= 0) && (v_y >= 0)) && ((v_x + v_an) <= C_ANCHO)) && ((v_y + v_alto) <= C_ALTO)); } if ((__t17 && __t17.c === "Etiqueta" && true && true && true && true && true && true)) { const v_x = __t17.a[0]; const v_y = __t17.a[1]; return ((((v_x >= 0) && (v_y >= 0)) && (v_x <= C_ANCHO)) && (v_y <= C_ALTO)); } if ((__t17 && __t17.c === "Letrero" && true && true && true && true && true)) { const v_x = __t17.a[0]; const v_y = __t17.a[1]; return ((((v_x >= 0) && (v_y >= 0)) && (v_x <= C_ANCHO)) && (v_y <= C_ALTO)); } if ((__t17 && __t17.c === "Circulo" && true && true && true && true)) { const v_x = __t17.a[0]; const v_y = __t17.a[1]; const v_radio = __t17.a[2]; return (((((v_x - v_radio) >= 0) && ((v_y - v_radio) >= 0)) && ((v_x + v_radio) <= C_ANCHO)) && ((v_y + v_radio) <= C_ALTO)); } if ((__t17 && __t17.c === "Linea" && true && true && true && true && true && true)) { const v_x1 = __t17.a[0]; const v_y1 = __t17.a[1]; const v_x2 = __t17.a[2]; const v_y2 = __t17.a[3]; return ((((Math.min(v_x1, v_x2) >= 0) && (Math.min(v_y1, v_y2) >= 0)) && (Math.max(v_x1, v_x2) <= C_ANCHO)) && (Math.max(v_y1, v_y2) <= C_ALTO)); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { linea_producto: f_linea_producto, color_casilla: f_color_casilla, tabla_pron: f_tabla_pron, x_dia: f_x_dia, base_pron: f_base_pron, re_estudiar: f_re_estudiar, texto_util: f_texto_util, celdas_sin_horas: f_celdas_sin_horas, ordenes_de: f_ordenes_de, texto_capacidad: f_texto_capacidad, mundo_inicial: f_mundo_inicial, pronosticadas: f_pronosticadas, o_firmes: f_o_firmes, uso_con: f_uso_con, nombre_celda: f_nombre_celda, color_de: f_color_de, dibujar: f_dibujar, estudio_vencido: f_estudio_vencido, o_horas: f_o_horas, guardar: f_guardar, figuras_casilla: f_figuras_casilla, figuras_op: f_figuras_op, eficiencia: f_eficiencia, y_fila: f_y_fila, o_util_casilla: f_o_util_casilla, renovar: f_renovar, firmes: f_firmes, actualizar: f_actualizar, o_hay_texto: f_o_hay_texto, o_reporto: f_o_reporto, ordenes: f_ordenes, registrar_estudio: f_registrar_estudio, o_pron_al_dice_vencido: f_o_pron_al_dice_vencido, horas_reportadas: f_horas_reportadas, o_hay_zona: f_o_hay_zona, o_color_casilla: f_o_color_casilla, uso: f_uso, o_cabe: f_o_cabe, o_cap: f_o_cap, avanzar: f_avanzar, o_estudio_vigente: f_o_estudio_vigente, capacidad: f_capacidad, figuras_fila: f_figuras_fila, o_estudio_al_dice_vencido: f_o_estudio_al_dice_vencido, es_seleccionada: f_es_seleccionada, o_es_op: f_o_es_op, operaciones_iniciales: f_operaciones_iniciales, o_algun_texto_incluye: f_o_algun_texto_incluye, factor_semana: f_factor_semana, pron_vencido_dia: f_pron_vencido_dia, celdas: f_celdas, carga_producto: f_carga_producto, recalcular: f_recalcular, o_pron_vigente: f_o_pron_vigente, tabla_estudios: f_tabla_estudios, productos: f_productos, pron_vencido: f_pron_vencido, o_pron: f_o_pron, sobrecargada: f_sobrecargada, color_uso: f_color_uso, sobrecargas: f_sobrecargas, texto_pron: f_texto_pron, celdas_datos: f_celdas_datos, carga: f_carga, o_registro_correcto: f_o_registro_correcto, o_carga: f_o_carga, horas_de: f_horas_de, estudios_vencidos: f_estudios_vencidos, o_renovada_bien: f_o_renovada_bien, util_de: f_util_de, deshacer: f_deshacer, boton: f_boton, texto_uso: f_texto_uso, o_uso_ok: f_o_uso_ok, o_tiene_horas: f_o_tiene_horas, pron_valor: f_pron_valor, dias_horizonte: f_dias_horizonte, o_ef: f_o_ef, tiene_horas: f_tiene_horas, correr: f_correr, o_color: f_o_color, textos_detalle: f_textos_detalle, constantes: { Y_ENCAB: C_Y_ENCAB, PASO_OP: C_PASO_OP, VIG_ESTUDIO: C_VIG_ESTUDIO, PANEL: C_PANEL, X_OPS: C_X_OPS, VERDE: C_VERDE, ROJO: C_ROJO, AMARILLO: C_AMARILLO, X_BOTON: C_X_BOTON, PRON_CALCULADO: C_PRON_CALCULADO, Y_BOTONES: C_Y_BOTONES, ALTO: C_ALTO, LIM_VERDE: C_LIM_VERDE, PASO_BOTON: C_PASO_BOTON, FILA: C_FILA, UN_DIA: C_UN_DIA, BOTON: C_BOTON, Y_FILAS: C_Y_FILAS, LIM_AMARILLO: C_LIM_AMARILLO, MARCA: C_MARCA, COL: C_COL, FONDO: C_FONDO, ANCHO: C_ANCHO, Y_OPS: C_Y_OPS, ALTO_BOTON: C_ALTO_BOTON, Y_PANEL: C_Y_PANEL, ANCHO_BOTON: C_ANCHO_BOTON, BLANCO: C_BLANCO, GRIS: C_GRIS, TINTA: C_TINTA, RESALTE: C_RESALTE, PRIMER_DIA: C_PRIMER_DIA, ULTIMO_DIA: C_ULTIMO_DIA, SIN_DATO: C_SIN_DATO, VIG_PRON: C_VIG_PRON, X_TABLA: C_X_TABLA, X_DIAS: C_X_DIAS, BOTON_APAGADO: C_BOTON_APAGADO, SUAVE: C_SUAVE }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
+const Xyn = { o_pron: f_o_pron, recalcular: f_recalcular, uso: f_uso, o_renovada_bien: f_o_renovada_bien, avanzar: f_avanzar, tiene_horas: f_tiene_horas, o_reporto: f_o_reporto, o_es_op: f_o_es_op, o_estudio_al_dice_vencido: f_o_estudio_al_dice_vencido, pron_vencido_dia: f_pron_vencido_dia, celdas: f_celdas, o_carga: f_o_carga, texto_capacidad: f_texto_capacidad, capacidad: f_capacidad, operaciones_iniciales: f_operaciones_iniciales, guardar: f_guardar, o_pron_al_dice_vencido: f_o_pron_al_dice_vencido, o_cap: f_o_cap, carga_producto: f_carga_producto, celdas_sin_horas: f_celdas_sin_horas, dias_horizonte: f_dias_horizonte, carga: f_carga, tabla_estudios: f_tabla_estudios, util_de: f_util_de, dibujar: f_dibujar, ordenes_de: f_ordenes_de, productos: f_productos, o_util_casilla: f_o_util_casilla, deshacer: f_deshacer, textos_detalle: f_textos_detalle, tabla_pron: f_tabla_pron, o_estudio_vigente: f_o_estudio_vigente, mundo_inicial: f_mundo_inicial, firmes: f_firmes, o_hay_texto: f_o_hay_texto, texto_util: f_texto_util, texto_pron: f_texto_pron, estudio_vencido: f_estudio_vencido, o_color_casilla: f_o_color_casilla, o_pron_vigente: f_o_pron_vigente, o_registro_correcto: f_o_registro_correcto, factor_semana: f_factor_semana, o_algun_texto_incluye: f_o_algun_texto_incluye, ordenes: f_ordenes, color_de: f_color_de, pron_valor: f_pron_valor, eficiencia: f_eficiencia, o_uso_ok: f_o_uso_ok, o_hay_zona: f_o_hay_zona, re_estudiar: f_re_estudiar, sobrecargada: f_sobrecargada, boton: f_boton, o_horas: f_o_horas, y_fila: f_y_fila, nombre_celda: f_nombre_celda, figuras_op: f_figuras_op, x_dia: f_x_dia, o_tiene_horas: f_o_tiene_horas, o_firmes: f_o_firmes, o_cabe: f_o_cabe, registrar_estudio: f_registrar_estudio, pronosticadas: f_pronosticadas, figuras_casilla: f_figuras_casilla, correr: f_correr, celdas_datos: f_celdas_datos, color_uso: f_color_uso, linea_producto: f_linea_producto, texto_uso: f_texto_uso, horas_reportadas: f_horas_reportadas, color_casilla: f_color_casilla, renovar: f_renovar, o_ef: f_o_ef, horas_de: f_horas_de, uso_con: f_uso_con, estudios_vencidos: f_estudios_vencidos, figuras_fila: f_figuras_fila, es_seleccionada: f_es_seleccionada, actualizar: f_actualizar, pron_vencido: f_pron_vencido, base_pron: f_base_pron, o_color: f_o_color, sobrecargas: f_sobrecargas, constantes: { Y_ENCAB: C_Y_ENCAB, ULTIMO_DIA: C_ULTIMO_DIA, GRIS: C_GRIS, FILA: C_FILA, UN_DIA: C_UN_DIA, ROJO: C_ROJO, LIM_AMARILLO: C_LIM_AMARILLO, COL: C_COL, SUAVE: C_SUAVE, AMARILLO: C_AMARILLO, MARCA: C_MARCA, X_DIAS: C_X_DIAS, ANCHO_BOTON: C_ANCHO_BOTON, PASO_BOTON: C_PASO_BOTON, RESALTE: C_RESALTE, FONDO: C_FONDO, TINTA: C_TINTA, PANEL: C_PANEL, BOTON: C_BOTON, X_TABLA: C_X_TABLA, Y_OPS: C_Y_OPS, BLANCO: C_BLANCO, VIG_PRON: C_VIG_PRON, SIN_DATO: C_SIN_DATO, X_OPS: C_X_OPS, ALTO_BOTON: C_ALTO_BOTON, ANCHO: C_ANCHO, Y_BOTONES: C_Y_BOTONES, PRON_CALCULADO: C_PRON_CALCULADO, Y_FILAS: C_Y_FILAS, VIG_ESTUDIO: C_VIG_ESTUDIO, PASO_OP: C_PASO_OP, ALTO: C_ALTO, PRIMER_DIA: C_PRIMER_DIA, BOTON_APAGADO: C_BOTON_APAGADO, VERDE: C_VERDE, Y_PANEL: C_Y_PANEL, X_BOTON: C_X_BOTON, LIM_VERDE: C_LIM_VERDE }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
 <script id="fuenteHo" type="text/plain">// Anfitrión genérico para módulos de Xyn con interfaz. No sabe nada de embarques:
 // pinta las figuras que devuelve dibujar, entrega como evento el valor que lleva la Zona donde se hizo clic
 // y guarda el modelo en el navegador para que los cambios sobrevivan a una recarga.
@@ -3297,7 +3297,7 @@ function f_o_cabe(v_f) {
   try { __r = (() => { const __t17 = v_f; if ((__t17 && __t17.c === "Rect" && true && true && true && true && true)) { const v_x = __t17.a[0]; const v_y = __t17.a[1]; const v_an = __t17.a[2]; const v_alto = __t17.a[3]; return ((((v_x >= 0) && (v_y >= 0)) && ((v_x + v_an) <= C_ANCHO)) && ((v_y + v_alto) <= C_ALTO)); } if ((__t17 && __t17.c === "Caja" && true && true && true && true && true && true)) { const v_x = __t17.a[0]; const v_y = __t17.a[1]; const v_an = __t17.a[2]; const v_alto = __t17.a[3]; return ((((v_x >= 0) && (v_y >= 0)) && ((v_x + v_an) <= C_ANCHO)) && ((v_y + v_alto) <= C_ALTO)); } if ((__t17 && __t17.c === "Zona" && true && true && true && true && true)) { const v_x = __t17.a[0]; const v_y = __t17.a[1]; const v_an = __t17.a[2]; const v_alto = __t17.a[3]; return ((((v_x >= 0) && (v_y >= 0)) && ((v_x + v_an) <= C_ANCHO)) && ((v_y + v_alto) <= C_ALTO)); } if ((__t17 && __t17.c === "Etiqueta" && true && true && true && true && true && true)) { const v_x = __t17.a[0]; const v_y = __t17.a[1]; return ((((v_x >= 0) && (v_y >= 0)) && (v_x <= C_ANCHO)) && (v_y <= C_ALTO)); } if ((__t17 && __t17.c === "Letrero" && true && true && true && true && true)) { const v_x = __t17.a[0]; const v_y = __t17.a[1]; return ((((v_x >= 0) && (v_y >= 0)) && (v_x <= C_ANCHO)) && (v_y <= C_ALTO)); } if ((__t17 && __t17.c === "Circulo" && true && true && true && true)) { const v_x = __t17.a[0]; const v_y = __t17.a[1]; const v_radio = __t17.a[2]; return (((((v_x - v_radio) >= 0) && ((v_y - v_radio) >= 0)) && ((v_x + v_radio) <= C_ANCHO)) && ((v_y + v_radio) <= C_ALTO)); } if ((__t17 && __t17.c === "Linea" && true && true && true && true && true && true)) { const v_x1 = __t17.a[0]; const v_y1 = __t17.a[1]; const v_x2 = __t17.a[2]; const v_y2 = __t17.a[3]; return ((((Math.min(v_x1, v_x2) >= 0) && (Math.min(v_y1, v_y2) >= 0)) && (Math.max(v_x1, v_x2) <= C_ANCHO)) && (Math.max(v_y1, v_y2) <= C_ALTO)); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { linea_producto: f_linea_producto, color_casilla: f_color_casilla, tabla_pron: f_tabla_pron, x_dia: f_x_dia, base_pron: f_base_pron, re_estudiar: f_re_estudiar, texto_util: f_texto_util, celdas_sin_horas: f_celdas_sin_horas, ordenes_de: f_ordenes_de, texto_capacidad: f_texto_capacidad, mundo_inicial: f_mundo_inicial, pronosticadas: f_pronosticadas, o_firmes: f_o_firmes, uso_con: f_uso_con, nombre_celda: f_nombre_celda, color_de: f_color_de, dibujar: f_dibujar, estudio_vencido: f_estudio_vencido, o_horas: f_o_horas, guardar: f_guardar, figuras_casilla: f_figuras_casilla, figuras_op: f_figuras_op, eficiencia: f_eficiencia, y_fila: f_y_fila, o_util_casilla: f_o_util_casilla, renovar: f_renovar, firmes: f_firmes, actualizar: f_actualizar, o_hay_texto: f_o_hay_texto, o_reporto: f_o_reporto, ordenes: f_ordenes, registrar_estudio: f_registrar_estudio, o_pron_al_dice_vencido: f_o_pron_al_dice_vencido, horas_reportadas: f_horas_reportadas, o_hay_zona: f_o_hay_zona, o_color_casilla: f_o_color_casilla, uso: f_uso, o_cabe: f_o_cabe, o_cap: f_o_cap, avanzar: f_avanzar, o_estudio_vigente: f_o_estudio_vigente, capacidad: f_capacidad, figuras_fila: f_figuras_fila, o_estudio_al_dice_vencido: f_o_estudio_al_dice_vencido, es_seleccionada: f_es_seleccionada, o_es_op: f_o_es_op, operaciones_iniciales: f_operaciones_iniciales, o_algun_texto_incluye: f_o_algun_texto_incluye, factor_semana: f_factor_semana, pron_vencido_dia: f_pron_vencido_dia, celdas: f_celdas, carga_producto: f_carga_producto, recalcular: f_recalcular, o_pron_vigente: f_o_pron_vigente, tabla_estudios: f_tabla_estudios, productos: f_productos, pron_vencido: f_pron_vencido, o_pron: f_o_pron, sobrecargada: f_sobrecargada, color_uso: f_color_uso, sobrecargas: f_sobrecargas, texto_pron: f_texto_pron, celdas_datos: f_celdas_datos, carga: f_carga, o_registro_correcto: f_o_registro_correcto, o_carga: f_o_carga, horas_de: f_horas_de, estudios_vencidos: f_estudios_vencidos, o_renovada_bien: f_o_renovada_bien, util_de: f_util_de, deshacer: f_deshacer, boton: f_boton, texto_uso: f_texto_uso, o_uso_ok: f_o_uso_ok, o_tiene_horas: f_o_tiene_horas, pron_valor: f_pron_valor, dias_horizonte: f_dias_horizonte, o_ef: f_o_ef, tiene_horas: f_tiene_horas, correr: f_correr, o_color: f_o_color, textos_detalle: f_textos_detalle, constantes: { Y_ENCAB: C_Y_ENCAB, PASO_OP: C_PASO_OP, VIG_ESTUDIO: C_VIG_ESTUDIO, PANEL: C_PANEL, X_OPS: C_X_OPS, VERDE: C_VERDE, ROJO: C_ROJO, AMARILLO: C_AMARILLO, X_BOTON: C_X_BOTON, PRON_CALCULADO: C_PRON_CALCULADO, Y_BOTONES: C_Y_BOTONES, ALTO: C_ALTO, LIM_VERDE: C_LIM_VERDE, PASO_BOTON: C_PASO_BOTON, FILA: C_FILA, UN_DIA: C_UN_DIA, BOTON: C_BOTON, Y_FILAS: C_Y_FILAS, LIM_AMARILLO: C_LIM_AMARILLO, MARCA: C_MARCA, COL: C_COL, FONDO: C_FONDO, ANCHO: C_ANCHO, Y_OPS: C_Y_OPS, ALTO_BOTON: C_ALTO_BOTON, Y_PANEL: C_Y_PANEL, ANCHO_BOTON: C_ANCHO_BOTON, BLANCO: C_BLANCO, GRIS: C_GRIS, TINTA: C_TINTA, RESALTE: C_RESALTE, PRIMER_DIA: C_PRIMER_DIA, ULTIMO_DIA: C_ULTIMO_DIA, SIN_DATO: C_SIN_DATO, VIG_PRON: C_VIG_PRON, X_TABLA: C_X_TABLA, X_DIAS: C_X_DIAS, BOTON_APAGADO: C_BOTON_APAGADO, SUAVE: C_SUAVE }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
+const Xyn = { o_pron: f_o_pron, recalcular: f_recalcular, uso: f_uso, o_renovada_bien: f_o_renovada_bien, avanzar: f_avanzar, tiene_horas: f_tiene_horas, o_reporto: f_o_reporto, o_es_op: f_o_es_op, o_estudio_al_dice_vencido: f_o_estudio_al_dice_vencido, pron_vencido_dia: f_pron_vencido_dia, celdas: f_celdas, o_carga: f_o_carga, texto_capacidad: f_texto_capacidad, capacidad: f_capacidad, operaciones_iniciales: f_operaciones_iniciales, guardar: f_guardar, o_pron_al_dice_vencido: f_o_pron_al_dice_vencido, o_cap: f_o_cap, carga_producto: f_carga_producto, celdas_sin_horas: f_celdas_sin_horas, dias_horizonte: f_dias_horizonte, carga: f_carga, tabla_estudios: f_tabla_estudios, util_de: f_util_de, dibujar: f_dibujar, ordenes_de: f_ordenes_de, productos: f_productos, o_util_casilla: f_o_util_casilla, deshacer: f_deshacer, textos_detalle: f_textos_detalle, tabla_pron: f_tabla_pron, o_estudio_vigente: f_o_estudio_vigente, mundo_inicial: f_mundo_inicial, firmes: f_firmes, o_hay_texto: f_o_hay_texto, texto_util: f_texto_util, texto_pron: f_texto_pron, estudio_vencido: f_estudio_vencido, o_color_casilla: f_o_color_casilla, o_pron_vigente: f_o_pron_vigente, o_registro_correcto: f_o_registro_correcto, factor_semana: f_factor_semana, o_algun_texto_incluye: f_o_algun_texto_incluye, ordenes: f_ordenes, color_de: f_color_de, pron_valor: f_pron_valor, eficiencia: f_eficiencia, o_uso_ok: f_o_uso_ok, o_hay_zona: f_o_hay_zona, re_estudiar: f_re_estudiar, sobrecargada: f_sobrecargada, boton: f_boton, o_horas: f_o_horas, y_fila: f_y_fila, nombre_celda: f_nombre_celda, figuras_op: f_figuras_op, x_dia: f_x_dia, o_tiene_horas: f_o_tiene_horas, o_firmes: f_o_firmes, o_cabe: f_o_cabe, registrar_estudio: f_registrar_estudio, pronosticadas: f_pronosticadas, figuras_casilla: f_figuras_casilla, correr: f_correr, celdas_datos: f_celdas_datos, color_uso: f_color_uso, linea_producto: f_linea_producto, texto_uso: f_texto_uso, horas_reportadas: f_horas_reportadas, color_casilla: f_color_casilla, renovar: f_renovar, o_ef: f_o_ef, horas_de: f_horas_de, uso_con: f_uso_con, estudios_vencidos: f_estudios_vencidos, figuras_fila: f_figuras_fila, es_seleccionada: f_es_seleccionada, actualizar: f_actualizar, pron_vencido: f_pron_vencido, base_pron: f_base_pron, o_color: f_o_color, sobrecargas: f_sobrecargas, constantes: { Y_ENCAB: C_Y_ENCAB, ULTIMO_DIA: C_ULTIMO_DIA, GRIS: C_GRIS, FILA: C_FILA, UN_DIA: C_UN_DIA, ROJO: C_ROJO, LIM_AMARILLO: C_LIM_AMARILLO, COL: C_COL, SUAVE: C_SUAVE, AMARILLO: C_AMARILLO, MARCA: C_MARCA, X_DIAS: C_X_DIAS, ANCHO_BOTON: C_ANCHO_BOTON, PASO_BOTON: C_PASO_BOTON, RESALTE: C_RESALTE, FONDO: C_FONDO, TINTA: C_TINTA, PANEL: C_PANEL, BOTON: C_BOTON, X_TABLA: C_X_TABLA, Y_OPS: C_Y_OPS, BLANCO: C_BLANCO, VIG_PRON: C_VIG_PRON, SIN_DATO: C_SIN_DATO, X_OPS: C_X_OPS, ALTO_BOTON: C_ALTO_BOTON, ANCHO: C_ANCHO, Y_BOTONES: C_Y_BOTONES, PRON_CALCULADO: C_PRON_CALCULADO, Y_FILAS: C_Y_FILAS, VIG_ESTUDIO: C_VIG_ESTUDIO, PASO_OP: C_PASO_OP, ALTO: C_ALTO, PRIMER_DIA: C_PRIMER_DIA, BOTON_APAGADO: C_BOTON_APAGADO, VERDE: C_VERDE, Y_PANEL: C_Y_PANEL, X_BOTON: C_X_BOTON, LIM_VERDE: C_LIM_VERDE }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
 </script>
 <script>
 {

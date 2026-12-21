@@ -296,7 +296,7 @@ class Verificador:
                 m = re.match(r'línea (\d+):', self.errores[i])
                 n = int(m.group(1)) if m and int(m.group(1)) > 0 else 10 ** 9
                 # un número escrito sin unidad o una conversión sin prueba no cambian ningún valor: van al final
-                forma = 'escribe la unidad junto al número' in self.errores[i] or 'no tiene una propiedad que la compare' in self.errores[i]
+                forma = Diagnostico(0, re.sub(r'^línea \d+: ', '', self.errores[i])).codigo in AVISOS
                 return (forma, n, etapa[i], i)
             orden = sorted(range(len(self.errores)), key=clave)
             vistos, textos, columnas = set(), [], []

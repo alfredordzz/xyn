@@ -74,15 +74,19 @@ def analizar_origenes(decl, vig, reg_de=None):
             for x in e:
                 juntar_al(x)
     juntar_al(tuple(d for d in decl if d[0] not in ('propiedad', 'busqueda')))
-    def de_donde(o):
+    def de_donde(o, solo_lugar=False, campos=None):
         # para un error con un dato vencido: dónde se leyó vencido, y por qué marcar no lo arregla
         lineas = sorted(int(x[1:]) for x in o[1] if x.startswith('!'))
         lugares = [(l, lecturas_vencidas[l]) for l in lineas if l in lecturas_vencidas]
+        if campos is not None:
+            lugares = [x for x in lugares if any('.' + c in x[1] or c in x[1].split() for c in campos)]
         lugares = [x for x in lugares if 'aunque' in x[1]] or lugares
         donde = (' (sale ' + ' y '.join(('del ' + d[3:] if d.startswith('el ') else 'de ' + d) + f', línea {l}' for l, d in lugares[:2]) + ')') if lugares else ''
+        if solo_lugar:
+            return donde
         return (f'{donde}. Si este cálculo no debe usar el dato vencido, ábrelo con «segun ... al» y usa solo la rama Vigente; '
-                f'marcar «vencido» el campo, el parámetro o el resultado lo deja compilar, pero entonces todo lo que salga de ahí '
-                f'se declara viejo, y cualquier otro dato vencido entra sin aviso')
+                f'marcar «vencido» el campo, el parámetro o el resultado declara viejo todo lo que salga de ahí, '
+                f'y en una herramienta hay que decir de qué dato: «vencido por ...»')
     def valor_const(x):
         if x[:1] == ('num',):
             return float(x[1])
@@ -155,6 +159,35 @@ def analizar_origenes(decl, vig, reg_de=None):
         return False
     fns = {d[1]: d for d in decl if d[0] == 'fn'}
     marcas = {d[1]: (dict(d[2]), d[3]) for d in decl if d[0] == 'origen_fn'}
+    # «vencido por estandar»: función -> parámetro ('' el resultado) -> campos vencidos de los que puede venir
+    por = {d[1]: {pn: frozenset(cs) for pn, cs in d[2]} for d in decl if d[0] == 'vencido_por'}
+    errores_por = []
+    herramienta = any(d[0] == 'anfitrion' for d in decl)
+    for d in decl:
+        if d[0] == 'vencido_por':
+            mf = marcas.get(d[1], ({}, None))
+            for pn, cs in d[2]:
+                if (mf[1] if pn == '' else mf[0].get(pn)) != 'vencido':
+                    errores_por.append((d[-1], f'«por» sigue a «vencido»: «{d[1]}» lo usa en ' + ('su resultado' if pn == '' else f'«{pn}»')))
+                for c in cs:
+                    if c not in vig and NIVEL['vencido'] not in [v for (r, cc), v in por_reg.items() if cc == c]:
+                        errores_por.append((d[-1], f'«vencido por {c}» en «{d[1]}»: «{c}» no es un campo con vigencia ni un campo marcado «vencido»; '
+                                                   f'nombra el campo cuyo dato puede llegar vencido' +
+                                                   (f' ({", ".join(sorted(vig))})' if vig else '')))
+    def etiquetas_por(cs):
+        return frozenset('~' + c for c in cs)
+    def de_que(o):
+        # los campos vencidos de los que sale un valor; «@*» es un vencido que no dice de dónde
+        return {x[1:] for x in o[1] if x.startswith('~')}
+    def revisar_por(cs, o, quien):
+        if o[0] != NIVEL['vencido']:
+            return None
+        extra = de_que(o) - set(cs)
+        if not extra:
+            return None
+        cuales = ' y '.join('un parámetro marcado «vencido» sin «por»' if x == '*' else f'«{x}»' for x in sorted(extra))
+        return (f'{quien} solo puede venir vencido por {" o ".join(sorted(cs))}, y le llega un dato vencido de {cuales}' + de_donde(o, solo_lugar=True, campos=extra - {'*'})
+                + f'. Ábrelo con «segun ... al» y usa la rama Vigente; ampliar la marca a «vencido por {" o ".join(sorted(set(cs) | extra - {"*"}))}» solo si este cálculo de verdad debe usar ese dato viejo, con una propiedad que lo diga')
     registros = {d[1] for d in decl if d[0] == 'registro'}
     def fluye(t):
         # un registro no lleva origen propio (sus campos sí); un número, un texto o una lista de ellos, sí
@@ -187,9 +220,10 @@ def analizar_origenes(decl, vig, reg_de=None):
         if k == 'campo':
             base = 0
             if len(e) > 4 and e[4] == 'libre' and e[2] in vig:
-                return (NIVEL['vencido'], frozenset(['@' + e[2], '!' + str(e[3])]))
+                return (NIVEL['vencido'], frozenset(['@' + e[2], '~' + e[2], '!' + str(e[3])]))
             base = marca_campo(reg_de.get(id(e)), e[2]) or 0
-            return (base, frozenset())
+            # un campo marcado «vencido» guarda datos viejos: lo que sale de ahí dice de qué campo viene
+            return (base, frozenset(['~' + e[2]]) if base == NIVEL['vencido'] else frozenset())
         if k == 'como':
             o = origen(e[1], env, revisar)
             if e[2] == 'regreso':
@@ -211,7 +245,7 @@ def analizar_origenes(decl, vig, reg_de=None):
                 errores.append((n, f'«al» lee el reloj de «{hoy[1][1]}», un registro armado aquí: lee el reloj del modelo que llega como parámetro'))
             marca = frozenset(['@' + campo])
             env1 = dict(env); env1[nv[0]] = (marca_campo(vig[campo][0] if campo in vig else None, campo) or 0, marca)
-            mv = marca | {'!' + str(n)}
+            mv = marca | {'!' + str(n), '~' + campo}
             env2 = dict(env); env2[nd[0]] = (NIVEL['vencido'], mv); env2[nd[1]] = (NIVEL['vencido'], mv)
             return unir(origen(cv, env1, revisar), origen(cd, env2, revisar))
         if k == 'bloque':
@@ -304,11 +338,15 @@ def analizar_origenes(decl, vig, reg_de=None):
                         errores.append((e[-1] if isinstance(e[-1], int) else 0,
                                         f'«{nombre}» guarda «{pn}» en un campo que acepta hasta {ORIGENES[limites[nombre][pn]]}, y recibe uno {ORIGENES[oa[0]]}'
                                         + (de_donde(oa) if oa[0] == NIVEL['vencido'] else ': marca el parámetro o el campo')))
+                    if revisar and pn in por.get(nombre, {}):
+                        m = revisar_por(por[nombre][pn], oa, f'«{pn}» de «{nombre}»')
+                        if m:
+                            errores.append((e[-1] if isinstance(e[-1], int) else 0, m))
                     if not revisar and pn in limites[nombre]:
                         anotar_limite(oa, limites[nombre][pn])
                 nivel, pasan = resumen[nombre]
                 usados = [oa for (pn, _), oa in zip(f[2], oargs) if pn in pasan]
-                return unir((nivel, frozenset(x for x in pasan if x.startswith(('@', '!')))), *usados)
+                return unir((nivel, frozenset(x for x in pasan if x.startswith(('@', '!', '~')))), *usados)
             if nombre in ctor_marcas:
                 for i, oa in enumerate(oargs):
                     tope = ctor_marcas[nombre].get(i)
@@ -364,6 +402,8 @@ def analizar_origenes(decl, vig, reg_de=None):
             tope_r = marcas.get(n, ({}, None))[1]
             if tope_r is not None and NIVEL[tope_r] > o[0]:
                 o = (NIVEL[tope_r], o[1])
+            if '' in por.get(n, {}):
+                o = (o[0], o[1] | etiquetas_por(por[n]['']))
             if o != resumen[n] or limites[n] != antes:
                 resumen[n] = o; cambio = True
         if not cambio:
@@ -426,11 +466,37 @@ def analizar_origenes(decl, vig, reg_de=None):
     for n, f in fns.items():
         solo_pruebas[0] = n in prop_only
         topes, tope_ret = marcas.get(n, ({}, None))
-        env = {pn: (NIVEL[topes[pn]] if pn in topes else 0, frozenset()) for pn, _ in f[2]}
+        # un parámetro «vencido por x» trae vencidos de x; uno «vencido» a secas, de cualquier campo
+        env = {pn: (NIVEL[topes[pn]] if pn in topes else 0,
+                    etiquetas_por(por[n][pn]) if pn in por.get(n, {}) else frozenset(['~*']) if topes.get(pn) == 'vencido' else frozenset())
+               for pn, _ in f[2]}
         # una función que solo usan las pruebas arma datos de prueba: como las propiedades, no se revisa su origen
         o = origen(f[7], env, n not in prop_only)
         if tope_ret is not None and o[0] > NIVEL[tope_ret] and n not in prop_only:
             errores.append((f[-1], f'«{n}» promete datos hasta {tope_ret}, y su resultado es {ORIGENES[o[0]]}' + (de_donde(o) if o[0] == NIVEL['vencido'] else '')))
+        if n not in prop_only:
+            sin = [pn for pn, mk in topes.items() if mk == 'vencido' and pn not in por.get(n, {})]
+            def numerico(t):
+                return bool(t) and (t[0] in ('Flotante', 'Entero') or (t[0] == 'Lista' and len(t) > 1 and numerico(t[1])))
+            if tope_ret is None and o[0] == NIVEL['vencido'] and herramienta and numerico(f[3]):
+                cs = sorted(de_que(o) - {'*'})
+                errores.append((f[-1], f'«{n}» no marca su resultado y le llegan datos vencidos: no dice de qué dato puede venir'
+                                       + (f'; si de verdad trabaja con esos datos viejos, márcalo «vencido por {" o ".join(cs)}»' if cs else '')
+                                       + '. Si alguno no debe entrar, ábrelo con «segun ... al» y usa la rama Vigente'))
+            if tope_ret == 'vencido' and '' not in por.get(n, {}):
+                cs = sorted(de_que(o) - {'*'})
+                errores.append((f[-1], f'«{n}» marca su resultado «vencido» y no dice de qué dato puede venir'
+                                       + (f': si de verdad trabaja con esos datos viejos, escribe «vencido por {" o ".join(cs)}»; si alguno no debe entrar, ábrelo con «segun ... al»' if cs else
+                                          f': no le llega ningún dato vencido; márcalo «{ORIGENES[o[0]]}»' if o[0] < NIVEL['vencido'] else
+                                          ': escribe «vencido por» y el campo')
+                                       + ', para que otro dato vencido no entre sin aviso'))
+            for pn in sin:
+                errores.append((f[-1], f'«{n}» marca «{pn}» como «vencido» y no dice de qué dato puede venir: escribe «vencido por» y el campo'))
+        if '' in por.get(n, {}) and n not in prop_only:
+            m = revisar_por(por[n][''], o, f'el resultado de «{n}»')
+            if m:
+                errores.append((f[-1], m))
+    errores[:0] = errores_por
     for d in decl:
         if d[0] in ('propiedad', 'busqueda'):
             # las propiedades arman datos de prueba a mano: no se les revisan los topes

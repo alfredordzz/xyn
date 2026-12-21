@@ -134,7 +134,10 @@ class P:
             elif self.es('kw', 'fn'):
                 self.origenes_fn = ({}, None)
                 self.unidades_fn = ({}, None)
+                self.por_fn = {}
                 decl.append(self.fn())
+                if self.por_fn:
+                    decl.append(('vencido_por', decl[-1][1], tuple((pn, v[0]) for pn, v in self.por_fn.items()), decl[-1][-1]))
                 if self.unidades_fn[0] or self.unidades_fn[1] is not None:
                     decl.append(('unidad_fn', decl[-1][1], tuple(self.unidades_fn[0].items()), self.unidades_fn[1]))
                 if self.origenes_fn[0] or self.origenes_fn[1] is not None:
@@ -198,7 +201,7 @@ class P:
                     u = self.unidad_opcional()
                     if u is not None and hasattr(self, 'unidades_ctor_pend'):
                         self.unidades_ctor_pend.append((ctors[-1], len(ts) - 1, u))
-                    o = self.origen_opcional()
+                    o = self.origen_opcional(); self.sin_por()
                     if o is not None and hasattr(self, 'ctor_marcas_pend'):
                         self.ctor_marcas_pend.append((ctors[-1], len(ts) - 1, o))
                     if self.es('op', ','):
@@ -242,8 +245,28 @@ class P:
         self.o_interna = None
         if tk[0] == 'name' and tk[1] in ORIGENES:
             self.i += 1
+            if tk[1] == 'vencido' and self.ver()[:2] == ('name', 'por'):
+                # «-> Flotante h vencido por estandar»: de qué datos vencidos puede venir; «por estandar o piezas» para varios
+                self.i += 1
+                nombres = [self.tomar('name')[1]]
+                while self.es('kw', 'o') and self.ver(1)[0] == 'name' and self.ver(1)[1] != 'falta':
+                    self.i += 1; nombres.append(self.tomar('name')[1])
+                self.por_ultimo = (tuple(nombres), tk[2] if len(tk) > 2 else 0)
             return tk[1]
         return interna
+
+    def origen_opcional_simple(self):
+        guarda = getattr(self, 'o_interna', None)
+        self.o_interna = None
+        o = self.origen_opcional()
+        return o if o is not None else guarda
+
+    def sin_por(self):
+        # «vencido por» solo dice algo en un parámetro o un resultado de función
+        if getattr(self, 'por_ultimo', None):
+            n = self.por_ultimo[1]; self.por_ultimo = None
+            raise ErrorCompilacion(f'línea {n}: «vencido por ...» va en los parámetros y el resultado de una función; '
+                                   f'en un campo o en el dato de un caso, escribe solo «vencido»')
 
     def campos_tipo(self):
         self.tomar('op', '{')
@@ -254,7 +277,7 @@ class P:
             u = self.unidad_opcional()
             if u is not None and hasattr(self, 'unidades_pend'):
                 self.unidades_pend.append((cn, u))
-            o = self.origen_opcional()
+            o = self.origen_opcional(); self.sin_por()
             if o is not None and hasattr(self, 'origenes_pend'):
                 self.origenes_pend.append((cn, o))
             if self.es('kw', 'o') and self.ver(1)[0] == 'name' and self.ver(1)[1] == 'falta':
@@ -322,7 +345,8 @@ class P:
             if u is not None:
                 self.u_interna = u          # «Lista[Flotante pz]»: la lista se mide en lo que miden sus elementos
             if self.ver()[0] == 'name' and self.ver()[1] in ORIGENES:
-                self.o_interna = self.ver()[1]; self.i += 1     # «Lista[Flotante pz medido]»: la lista lleva el origen de sus elementos
+                # «Lista[Flotante pz medido]»: la lista lleva el origen de sus elementos («Lista[Flotante pz vencido por llenos]» también)
+                self.o_interna = self.origen_opcional_simple()
             while self.es('op', ','):
                 self.i += 1; args.append(self.tipo_expr())
             self.tomar('op', ']')
@@ -343,6 +367,8 @@ class P:
                 if u is not None and hasattr(self, 'unidades_fn'):
                     self.unidades_fn[0][pn] = u
                 o = self.origen_opcional()
+                if getattr(self, 'por_ultimo', None):
+                    self.por_fn[pn] = self.por_ultimo; self.por_ultimo = None
                 if o is not None and hasattr(self, 'origenes_fn'):
                     self.origenes_fn[0][pn] = o
             params.append((pn, pt))
@@ -356,6 +382,8 @@ class P:
             if u is not None and hasattr(self, 'unidades_fn'):
                 self.unidades_fn = (self.unidades_fn[0], u)
             o = self.origen_opcional()
+            if getattr(self, 'por_ultimo', None):
+                self.por_fn[''] = self.por_ultimo; self.por_ultimo = None
             if o is not None and hasattr(self, 'origenes_fn'):
                 self.origenes_fn = (self.origenes_fn[0], o)
         self.tomar('NL')

@@ -757,7 +757,7 @@ fn r_estado_al_empezar(m: Mundo, maq: Maquina) -> EstadoMaq
 
 # Horas del contador tal como están guardadas, vigentes o no. Solo para comparar lo que se muestra:
 # un número leído con «aunque vencido» no puede entrar en un campo de Maquina.
-fn r_horas(maq: Maquina) -> Flotante h
+fn r_horas(maq: Maquina) -> Flotante h vencido por husillo
     efectos: ninguno
 =
     maq.husillo aunque vencido

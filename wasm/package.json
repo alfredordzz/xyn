@@ -1,0 +1,6 @@
+{
+  "name": "xyn-wasm",
+  "private": true,
+  "description": "Ensambla y corre el WebAssembly que genera prototipo/xyn_wasm.py",
+  "dependencies": { "wabt": "1.0.36" }
+}

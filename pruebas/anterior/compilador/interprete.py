@@ -59,6 +59,19 @@ def _clave(a):
     return ('id', id(a))
 
 
+def _como_js(x, f, signo=None):
+    # piso, techo y redondeo como en JavaScript: un infinito o un NaN pasan tal cual, y un cero conserva su signo
+    # (Math.floor(-0) es -0, Math.ceil(-0.5) es -0, Math.round(-0.4) es -0)
+    import math
+    if x != x or x in (math.inf, -math.inf):
+        return x
+    r = float(f(x))
+    s = x if signo is None else signo
+    if r == 0 and math.copysign(1.0, s) < 0:
+        return -0.0
+    return r
+
+
 class Interprete:
     def __init__(self, decl, salida):
         self.flotante = any(d[0] == 'numeros' and d[1] == 'flotante' for d in decl)
@@ -101,12 +114,15 @@ class Interprete:
         if nombre in ('techo', 'piso'):
             import math
             f = math.ceil if nombre == 'techo' else math.floor
-            return float(f(args[0])) if self.flotante else Decimal(f(args[0]))
+            if self.flotante:
+                return _como_js(args[0], f)
+            return Decimal(f(args[0]))
         if nombre == 'redondear':
             if self.flotante:
                 # igual que Math.round en JavaScript: la mitad redondea hacia arriba (round de Python redondea al par)
                 f = 10.0 ** int(args[1])
-                return float(_piso(args[0] * f + 0.5) / f)
+                y = args[0] * f
+                return _como_js(y + 0.5, _piso, y) / f
             return args[0].quantize(Decimal(1).scaleb(-int(args[1])), rounding='ROUND_HALF_UP')
         if nombre == 'largo':
             return float(len(args[0])) if self.flotante else Decimal(len(args[0]))

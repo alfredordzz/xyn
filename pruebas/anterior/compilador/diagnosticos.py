@@ -52,6 +52,10 @@ CODIGOS = [
      'Un dato fechado en el futuro',
      'Un dato se cuenta o se calcula hoy: en un cambio, su fecha es el reloj del modelo (o la constante de «al»); en los datos iniciales, no pasa del día en que empieza el reloj.',
      'Datos que vencen'),
+    ('XP01', 'propiedades', r'los dos lados se equivocan igual',
+     'Una propiedad que se prueba a sí misma',
+     'Si la referencia de una propiedad usa una función que lo probado también usa por dentro, un error en esa función sale igual en los dos lados. Esa función necesita su ancla: una igualdad que fije su valor contra algo escrito a mano.',
+     'Una propiedad no se prueba a sí misma'),
     ('XV05', 'vigencia', r'no dice de qué dato|no dice de qué dato puede venir',
      'Un vencido sin decir de qué',
      'En una herramienta, una función que entrega o recibe datos vencidos dice de qué campo pueden venir: «-> Flotante h vencido por estandar». Así otro dato vencido no entra sin aviso.',
@@ -92,7 +96,8 @@ CODIGOS = [
 
 
 # códigos que son avisos: no cambian ningún valor; en una herramienta bloquean igual que un error
-AVISOS = {'XU04', 'XU06', 'XV05'}
+AVISOS = {'XU04', 'XU06', 'XV05', 'XP01'}
+AVISOS_SUAVES = {'XP01'}     # se dicen y no bloquean, ni en una herramienta
 
 
 class Diagnostico:

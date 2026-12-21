@@ -1326,3 +1326,9 @@ propiedad "el precio de cualquier material sale con su unidad, y un 0 sale como 
         esperado = si mt.precio == 0 entonces "Precio: 0 (falta)" sino "Precio: " ++ texto(mt.precio) ++ " pesos/" ++ unidad_txt
         falta_r1 = alguna([h.campo == "precio" para h en hallazgos_de([mt], [])])
         alguna([t == esperado para t en ts]) y falta_r1 == (mt.precio == 0)
+
+propiedad "la lista del inicio dibuja 14 renglones, cada uno con su caja de severidad"
+    largo([col para Caja(_, _, w, _, _, col) en lista(mundo_inicial()) si w == 64]) == 14
+
+propiedad "al inicio se ven 19 hallazgos, 14 por página: son 2 páginas"
+    paginas(mundo_inicial()) == 2

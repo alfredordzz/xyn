@@ -288,6 +288,8 @@ class Verificador:
         self.conversiones_resueltas = {}
         for n, msg in analizar_unidades(decl, self.reg_de, self.solo_pruebas, self.conversiones_resueltas):
             self.err(n, msg)
+        for n, msg in analizar_referencias(decl):
+            self.err(n, msg)
         etapa += [1] * (len(self.errores) - len(etapa))     # unidades
         if self.errores:
             # en el orden del programa; en un mismo renglón, primero la causa: tipos, luego unidades, luego origen.
@@ -305,9 +307,11 @@ class Verificador:
                     vistos.add(self.errores[i]); textos.append(self.errores[i]); columnas.append(self.columnas[i])
             # los avisos (un número escrito sin su unidad, una conversión sin prueba) no cambian ningún valor:
             # en un programa suelto se dicen y el programa compila; en una herramienta (con anfitrión) bloquean
-            avisos = [Diagnostico(0, re.sub(r'^línea \d+: ', '', t)).codigo in AVISOS for t in textos]
+            cods = [Diagnostico(0, re.sub(r'^línea \d+: ', '', t)).codigo for t in textos]
+            avisos = [c in AVISOS for c in cods]
             herramienta = any(d[0] == 'anfitrion' for d in decl)
-            if all(avisos) and not herramienta:
+            # una propiedad sin ancla (XP01) es una prueba débil, no un valor equivocado: se dice y no bloquea nunca
+            if all(avisos) and (not herramienta or all(c in AVISOS_SUAVES for c in cods)):
                 self.avisos = list(zip(textos, columnas))
                 return self.revisiones
             error = ErrorCompilacion('\n'.join(textos))

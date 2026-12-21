@@ -2125,3 +2125,7 @@ propiedad "el viernes, recontar VL-220 con la herramienta (350 piezas) destraba 
         [c.detalle para c en ultimos(m3.cambios, 1)] == ["recuento: 350 pz (Viernes)"] y
         aparece(dibujar(m3), "VL-220 · 350 pz · contado el viernes") y
         aparece(dibujar(m3), "CP-400 · RECONTAR (contado el martes pasado)")
+
+propiedad "las tarimas de cada día, a mano: día 1 = 120/20 + techo(40/6) = 13; día 3 = techo(900/80) + 60/6 = 22; día 4 = 80/20 + 400/80 = 9; día 5 = 300/150 + 30/6 = 7"
+    m = mundo_inicial()
+    [tarimas_del_dia(m, 1), tarimas_del_dia(m, 3), tarimas_del_dia(m, 4), tarimas_del_dia(m, 5)] == [13 tarimas, 22 tarimas, 9 tarimas, 7 tarimas]

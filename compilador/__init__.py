@@ -21,7 +21,7 @@ from decimal import getcontext
 
 getcontext().prec = 28
 
-ETAPAS = ('lexico', 'sintaxis', 'tipos', 'unidades', 'origen', 'interprete', 'propiedades',
+ETAPAS = ('lexico', 'sintaxis', 'tipos', 'unidades', 'origen', 'referencias', 'interprete', 'propiedades',
           'herramientas', 'etapas', 'diagnosticos')
 
 _aqui = os.path.dirname(os.path.abspath(__file__))

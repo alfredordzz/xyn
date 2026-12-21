@@ -126,6 +126,7 @@ require('./version15.js').argumento(H);
 require('./version16.js').argumento(H);
 require('./version17.js').argumento(H);
 require('./version18.js').argumento(H);
+require('./version19.js').argumento(H);
 c.push(p('Los dos capítulos anteriores dejan dos reglas más. Por Quine, lo que se firma es la equivalencia de conducta en lo comprobado, así que el agente debe devolver en la lengua de la persona lo que entendió antes de escribir el contrato. Por Turing y Rice, cada contrato lleva su grado de certeza, demostrado, revisado o muestreado, y los contratos del grado más alto se escriben en un sublenguaje restringido donde las propiedades sí se pueden decidir.'));
 c.push(...codigo(`# registro: producción · leído en español
 fn inventario_seguridad(demanda: Lista[Piezas], z: Decimal, entrega: Dias)

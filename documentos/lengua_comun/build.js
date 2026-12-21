@@ -8,7 +8,7 @@ c.push(new Paragraph({ spacing: { before: 2400, after: 200 }, border: { left: { 
 c.push(new Paragraph({ spacing: { after: 300 }, border: { bottom: { style: BorderStyle.SINGLE, size: 36, color: AMARILLO, space: 10 } }, children: [new TextRun({ text: 'La lengua común', bold: true, size: 64, color: NEG })] }));
 c.push(new Paragraph({ spacing: { after: 200 }, children: [new TextRun({ text: 'De Babel a Pentecostés: lo que catorce lenguajes de programación, diecinueve lenguas humanas, la lengua de las matemáticas y tres sistemas operativos enseñan sobre cómo se entienden muchas lenguas sin volverse una, y por qué la lengua común de esta época es una traducción que se puede verificar, hasta donde la verificación es posible.', size: 28, color: GRIS })] }));
 c.push(new Paragraph({ spacing: { before: 700, after: 80 }, children: [new TextRun({ text: 'Alfredo Rodríguez Villarreal', size: 24, color: GRIS })] }));
-c.push(new Paragraph({ spacing: { after: 80 }, children: [new TextRun({ text: 'Monterrey, diciembre de 2026 · Versión 18', size: 22, color: GRIS })] }));
+c.push(new Paragraph({ spacing: { after: 80 }, children: [new TextRun({ text: 'Monterrey, diciembre de 2026 · Versión 19', size: 22, color: GRIS })] }));
 c.push(new Paragraph({ spacing: { before: 500 }, children: [new TextRun({ text: 'Este texto se redactó con ayuda de Claude, un modelo de Anthropic. Varios de los casos citados involucran a esa empresa, y conviene leerlo con esa salvedad. Todos los datos de los ejemplos son inventados.', italics: true, size: 20, color: GRIS })] }));
 
 c.push(new Paragraph({ pageBreakBefore: true, spacing: { after: 200 }, children: [new TextRun({ text: 'Contenido', bold: true, size: 36, color: NEG })] }));
@@ -144,17 +144,21 @@ c.push(...tabla(['Versión', 'Ensayo', 'Edición', 'Pregunta y resultado'], [
   ['18', '54', '9.43', 'La marca bajo la expresión exacta en 347 de 366 trampas'],
   ['18', '55', '9.44', 'Una herramienta de capacidad desde cero con la guía 9.44; propuesta de forma estable; origen simplificado'],
   ['18', '56', '9.45', 'Avisos en el lenguaje; la pantalla revisada contra lo que se calcula; de 48 trampas pasan 2'],
+  ['19', '57', '9.46', 'Un dato que falta no es un cero: «o falta», Hay y Falta; de 54 intentos, ningún dañino'],
+  ['19', '58', 'Fase 1', 'Un kanban escrito por un agente solo con la guía: 54 de 55 pruebas aparte, 10 dañinos cerrados, 8 huecos del lenguaje'],
+  ['19', '59', '9.47', 'El tiempo en horas: la cuenta de un turno vuelve a revisarse; de 68 intentos, ningún dañino'],
+  ['19', '60', '9.48', '«vencido por»: el pronóstico vencido ya no entra a la carga; de 43 intentos no pasa ninguno'],
 ], [1000, 1000, 1000, 6360], { primeraCol: true }));
 c.push(h2('Lo que existe hoy'));
 c.push(...tabla(['Pieza', 'Estado'], [
-  ['Intérprete y verificador', 'Un compilador por etapas en Python, unas 4,200 líneas en diez archivos, con errores que llevan código, columnas exactas y avisos; la línea de comandos xync y sus propias pruebas'],
+  ['Intérprete y verificador', 'Un compilador por etapas en Python, unas 4,400 líneas en diez archivos, con errores que llevan código, columnas exactas y avisos; la línea de comandos xync y sus propias pruebas'],
   ['Traductor a JavaScript', 'Unas 300 líneas; traduce también las propiedades, que se revisan sobre el código de la página'],
   ['Dos idiomas', 'Español y alemán, con el mismo árbol en la ida y la vuelta'],
-  ['Programas escritos', '300 programas distintos en el corpus; en la edición 9.45, los 274 válidos dan el mismo árbol que en la 9.44, y 2,261 propiedades de 226 programas el mismo JavaScript'],
-  ['Herramientas publicadas', 'Siete: plan de embarques (91 propiedades), liberación a piso (72), MRP (33), gemelo digital de rines (53), pronóstico de demanda (47), revisión de datos maestros (45) y carga contra capacidad (48), la única escrita desde cero con la guía de la forma estable'],
-  ['Guía', 'Edición 9.45, unas 500 líneas: lo único que lee un agente antes de escribir Xyn, con el capítulo «Datos de fuera»'],
+  ['Programas escritos', 'Unos 300 programas distintos en el corpus; en la edición 9.48, los 270 válidos en la 9.47 dan el mismo árbol, y 2,055 propiedades de 222 programas el mismo JavaScript'],
+  ['Herramientas publicadas', 'Ocho: plan de embarques (91 propiedades), liberación a piso (72), MRP (37), gemelo digital de rines (53), pronóstico de demanda (47), revisión de datos maestros (45), carga contra capacidad (52) y supermercado de línea con kanban (50), escrito por un agente que solo leyó la guía y la especificación'],
+  ['Guía', 'Edición 9.48, unas 560 líneas: lo único que lee un agente antes de escribir Xyn, con el capítulo «Datos de fuera», los datos que faltan, el tiempo en otra unidad y de qué dato viene lo vencido'],
   ['Repositorio', 'alfredordzz/xyn, con cada cambio en una rama propia y su revisión'],
-  ['Siguiente paso', 'Decidir la forma de escribir un dato que falta; decir de qué dato viene lo vencido; y llevar los avisos y la forma estable a la guía como un documento propio'],
+  ['Siguiente paso', 'Las fases que quedan del plan (la 4 se salta): propiedades que no se prueban a sí mismas, la guía estable como documento propio, etapas con interfaces, WebAssembly y un tercer idioma'],
 ], [2600, 6760], { primeraCol: true }));
 
 // ---------- Anexo E ----------
@@ -269,4 +273,4 @@ const doc = new Document({
     children: c,
   }],
 });
-Packer.toBuffer(doc).then(buf => { fs.writeFileSync('La lengua comun - lenguajes de programacion (v18).docx', buf); console.log('ok'); });
+Packer.toBuffer(doc).then(buf => { fs.writeFileSync('La lengua comun - lenguajes de programacion (v19).docx', buf); console.log('ok'); });

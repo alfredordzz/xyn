@@ -3,6 +3,13 @@ import re, math, random, sys
 from math import floor as _piso
 from decimal import Decimal, getcontext
 
+# lo que esta etapa recibe de las otras (fase 6: cada etapa dice qué usa de las demás)
+from .lexico import ErrorCompilacion
+
+# su interfaz: lo que entrega a otras etapas y al paquete (ver INTERFACES.md)
+__all__ = ['ORIGENES', 'analizar_origenes', 'desarmar_vigencia', 'vigencias_de']
+
+
 ORIGENES = ('medido', 'reportado', 'supuesto', 'vencido')
 NIVEL = {o: i for i, o in enumerate(ORIGENES)}
 
@@ -448,6 +455,7 @@ def analizar_origenes(decl, vig, reg_de=None):
     de_pruebas = alcanza(llamadas(tuple(d for d in decl if d[0] in ('propiedad', 'busqueda')), set()))
     raices = llamadas(tuple(d for d in decl if d[0] not in ('propiedad', 'busqueda', 'fn')), set()) | (set(fns) - de_pruebas)
     prop_only = de_pruebas - alcanza(raices)
+    llamadas_todas = llamadas(tuple(f[7] for f in fns.values()) + tuple(d for d in decl if d[0] != 'fn'), set())
     # en los datos iniciales, nada se contó ni se calculó después del primer día: si el modelo empieza
     # con el reloj en un día escrito, ninguna fecha escrita de un dato que vence puede pasarlo
     valores_const = {d[1]: d[3] for d in decl if d[0] == 'const'}
@@ -496,7 +504,8 @@ def analizar_origenes(decl, vig, reg_de=None):
             sin = [pn for pn, mk in topes.items() if mk == 'vencido' and pn not in por.get(n, {})]
             def numerico(t):
                 return bool(t) and (t[0] in ('Flotante', 'Entero') or (t[0] == 'Lista' and len(t) > 1 and numerico(t[1])))
-            if tope_ret is None and o[0] == NIVEL['vencido'] and herramienta and numerico(f[3]):
+            # una función que nadie llama no lleva datos a ningún lado (las de prueba, al quitar las propiedades)
+            if tope_ret is None and o[0] == NIVEL['vencido'] and herramienta and numerico(f[3]) and n in llamadas_todas:
                 cs = sorted(de_que(o) - {'*'})
                 errores.append((f[-1], f'«{n}» no marca su resultado y le llegan datos vencidos: no dice de qué dato puede venir'
                                        + (f'; si de verdad trabaja con esos datos viejos, márcalo «vencido por {" o ".join(cs)}»' if cs else '')

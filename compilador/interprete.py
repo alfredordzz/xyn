@@ -3,6 +3,16 @@ import re, math, random, sys
 from math import floor as _piso
 from decimal import Decimal, getcontext
 
+# lo que esta etapa recibe de las otras (fase 6: cada etapa dice qué usa de las demás)
+from .lexico import ContratoRoto, FALTA, XynError
+from .origen import desarmar_vigencia, vigencias_de
+from .sintaxis import texto_expr
+from .tipos import caso_suelto, dividir
+
+# su interfaz: lo que entrega a otras etapas y al paquete (ver INTERFACES.md)
+__all__ = ['Ctor', 'Interprete', 'Res', 'fmt']
+
+
 # ---------------------------------------------------------------- ejecución
 class Ctor:
     def __init__(self, nombre, args=()):
@@ -316,20 +326,3 @@ class Interprete:
         return self.casa(pat[1], v.valor, env)
 
 
-def texto_expr(e):
-    k = e[0]
-    if k == 'num':
-        return e[1] + (' ' + u_texto(e[2]) if len(e) > 2 else '')
-    if k == 'var':
-        return e[1]
-    if k == 'bin':
-        return f'{texto_expr(e[2])} {e[1]} {texto_expr(e[3])}'
-    if k == 'llamada':
-        return f'{e[1]}(' + ', '.join(texto_expr(a) for a in e[2]) + ')'
-    if k == 'campo':
-        return f'{texto_expr(e[1])}.{e[2]}'
-    if k == 'neg':
-        return f'-{texto_expr(e[1])}'
-    if k == 'como':
-        return f'{texto_expr(e[1])} como {e[2]}'
-    return '…'

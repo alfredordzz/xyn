@@ -3,6 +3,15 @@ import re, math, random, sys
 from math import floor as _piso
 from decimal import Decimal, getcontext
 
+# lo que esta etapa recibe de las otras (fase 6: cada etapa dice qué usa de las demás)
+from .interprete import Ctor, Interprete, Res, fmt
+from .lexico import ContratoRoto, FALTA, XynError
+from .tipos import nombre_tipo
+
+# su interfaz: lo que entrega a otras etapas y al paquete (ver INTERFACES.md)
+__all__ = ['Generador', 'buscar', 'encoger', 'encoger_recorrido_roto', 'fmt_tipado', 'pasa', 'probar_propiedades']
+
+
 # ---------------------------------------------------------------- propiedades
 BORDES = [Decimal(x) for x in ('0', '1', '-1', '2', '3', '7', '0.1', '0.01', '100', '-100', '1000000')]
 

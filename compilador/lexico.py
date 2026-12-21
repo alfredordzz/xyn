@@ -3,6 +3,9 @@ import re, math, random, sys
 from math import floor as _piso
 from decimal import Decimal, getcontext
 
+# su interfaz: lo que entrega a otras etapas y al paquete (ver INTERFACES.md)
+__all__ = ['CONTEXTUALES', 'ContratoRoto', 'EMPIEZA_OPERANDO', 'ErrorCompilacion', 'FALTA', 'LOCALES', 'Linea', 'Pos', 'XynError', 'leer_registro', 'tokenizar']
+
 # ---------------------------------------------------------------- palabras clave
 CANON = ['tipo', 'fn', 'efectos', 'requiere', 'asegura', 'segun', 'si', 'sino',
          'propiedad', 'para', 'todo', 'y', 'o', 'no', 'verdadero', 'falso',

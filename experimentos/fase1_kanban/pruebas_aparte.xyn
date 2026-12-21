@@ -1,0 +1,432 @@
+# numeros: flotante
+
+# Pruebas escritas aparte para el supermercado de línea con kanban.
+# Prefijo t_ en todo lo propio (el prefijo o_ no compila: ver notas.md).
+# Las constantes de interfaz.md no se aceptan: van escritas a mano (vigencia del
+# conteo 2 h, del consumo 8 h, turno de 0 a 8).
+
+tipo TNum = { ll: Flotante, cs: Flotante, c: Flotante, ec: Flotante, mx: Flotante, ro: Flotante }
+
+tipo TEsperado = { aplica: Bool, clase: Flotante, p: Flotante, q: Flotante, q_claro: Bool }
+
+fn t_ub(clave: Texto, maximo: Flotante, reorden: Flotante, llenos: Flotante, contado: Flotante, consumo: Flotante, calculado: Flotante, pzc: Flotante, en_camino: Flotante) -> Ubicacion
+    efectos: ninguno
+=
+    Ubicacion { clave: clave, parte: "Parte " ++ clave, pzc: pzc, maximo: maximo, reorden: reorden, llenos: llenos, contado: contado, por_unidad: 1, consumo: consumo, calculado: calculado, en_camino: en_camino, real: Anaquel { pz: llenos * pzc, por_llegar: en_camino, pzc: pzc } }
+
+fn t_mundo(hora: Flotante, ubs: Lista[Ubicacion], clave: Texto) -> Mundo
+    efectos: ninguno
+=
+    Mundo { hora: hora, ubicaciones: ubs, sel: Elegida(clave), historial: [], aviso: "" }
+
+# Un mundo a la hora 2 con un caso de cada estado. Valores a mano:
+# U1: 3 - 250*(2-1)/500 + 0 = 2.5 (sig. 2), reorden 3, max 10 -> Reponer(2.5, 7)
+# U2: 6 - 40*(2-1)/40 = 5 (sig. 4), reorden 3 -> EnOrden(5)
+# U3: contado -1, a la hora 2 pasaron 3 > 2 horas -> Recontar
+# U4: sin piezas por contenedor -> SinDato
+# U5: 1 - 60*0/40 = 1, sig. 1 - 60/40 = -0.5 -> Urgente(1, 8) con max 9
+fn t_u1() -> Ubicacion
+    efectos: ninguno
+=
+    t_ub("U1", 10, 3, 3, 1, 250, 0, 500, 0) con { real: Anaquel { pz: 1250, por_llegar: 0, pzc: 500 } }
+
+fn t_u2() -> Ubicacion
+    efectos: ninguno
+=
+    t_ub("U2", 8, 3, 6, 1, 40, 0, 40, 0) con { real: Anaquel { pz: 200, por_llegar: 0, pzc: 40 } }
+
+fn t_u3() -> Ubicacion
+    efectos: ninguno
+=
+    t_ub("U3", 8, 3, 6, -1, 10, 0, 40, 0) con { real: Anaquel { pz: 210, por_llegar: 0, pzc: 40 } }
+
+fn t_u4() -> Ubicacion
+    efectos: ninguno
+=
+    t_ub("U4", 8, 3, 2, 1, 50, 0, 40, 0) con { pzc: Falta }
+
+fn t_u5() -> Ubicacion
+    efectos: ninguno
+=
+    t_ub("U5", 9, 3, 1, 2, 60, 0, 40, 0)
+
+fn t_mundo5(clave: Texto) -> Mundo
+    efectos: ninguno
+=
+    t_mundo(2, [t_u1(), t_u2(), t_u3(), t_u4(), t_u5()], clave)
+
+fn t_correr(m: Mundo, pasos: Lista[Evento]) -> Mundo
+    efectos: ninguno
+=
+    segun pasos
+        [] -> m
+        [e, ...resto] -> t_correr(actualizar(m, e), resto)
+
+fn t_buscar(m: Mundo, clave: Texto) -> Lista[Ubicacion]
+    efectos: ninguno
+=
+    [u para u en m.ubicaciones si u.clave == clave]
+
+fn t_llenos(u: Ubicacion) -> Flotante
+    efectos: ninguno
+=
+    u.llenos aunque vencido
+
+fn t_consumo(u: Ubicacion) -> Flotante
+    efectos: ninguno
+=
+    u.consumo aunque vencido
+
+# Piezas por contenedor como número; -1 si falta (para comparar sin abrir dos veces).
+fn t_pzc(u: Ubicacion) -> Flotante
+    efectos: ninguno
+=
+    segun u.pzc
+        Hay(c) -> c
+        Falta -> -1
+
+fn t_textos(m: Mundo) -> Lista[Texto]
+    efectos: ninguno
+=
+    [mayusculas(t) para t en textos_en(dibujar(m))]
+
+fn t_dice(ts: Lista[Texto], parte: Texto) -> Bool
+    efectos: ninguno
+=
+    alguna([incluye(t, parte) para t en ts])
+
+fn t_no_esperado() -> TEsperado
+    efectos: ninguno
+=
+    TEsperado { aplica: falso, clase: 0, p: 0, q: 0, q_claro: falso }
+
+# El estado esperado, escrito a mano con la especificación. clase: 0 en orden,
+# 1 reponer, 2 urgente. No aplica cuando falta el dato, algún dato vence o el
+# caso cae justo en una frontera que la especificación no decide.
+fn t_esperado(m: Mundo, ub: Ubicacion) -> TEsperado
+    efectos: ninguno
+=
+    segun ub.pzc
+        Falta -> t_no_esperado()
+        Hay(pzc) ->
+            n = TNum { ll: ub.llenos aunque vencido, cs: ub.consumo aunque vencido, c: pzc, ec: ub.en_camino, mx: ub.maximo, ro: ub.reorden }
+            vencido = m.hora - ub.contado > 2 o m.hora - ub.calculado > 8
+            si vencido o n.c <= 0
+                t_no_esperado()
+            sino
+                p = n.ll - n.cs * (m.hora - ub.contado) / n.c + n.ec
+                sig = n.ll - n.cs * (m.hora + 1 - ub.contado) / n.c + n.ec
+                pedir = max(1, piso(n.mx - p))
+                si casi_igual(sig, 0) o casi_igual(p, n.ro)
+                    t_no_esperado()
+                sino si sig < 0
+                    TEsperado { aplica: verdadero, clase: 2, p: p, q: pedir, q_claro: p >= 0 }
+                sino si p <= n.ro
+                    TEsperado { aplica: verdadero, clase: 1, p: p, q: pedir, q_claro: p >= 0 }
+                sino
+                    TEsperado { aplica: verdadero, clase: 0, p: p, q: 0, q_claro: verdadero }
+
+fn t_coincide(x: TEsperado, e: Estado) -> Bool
+    efectos: ninguno
+=
+    segun e
+        EnOrden(p) -> x.clase == 0 y casi_igual(p, x.p)
+        Reponer(p, q) -> x.clase == 1 y casi_igual(p, x.p) y (no x.q_claro o casi_igual(q, x.q))
+        Urgente(p, q) -> x.clase == 2 y casi_igual(p, x.p) y (no x.q_claro o casi_igual(q, x.q))
+        Recontar | SinConsumo | SinDato -> falso
+
+fn t_cambia(e: Evento) -> Bool
+    efectos: ninguno
+=
+    e es Avanzar | Contar | Surtir | Recalcular
+
+# ---------------- El cálculo, con valores a mano ----------------
+
+propiedad "proyectados a mano: 6 - 100*1/40 + 2 = 5.5 ahora y 6 - 100*2/40 + 2 = 3 a la siguiente vuelta"
+    ub = t_ub("T1", 8, 3, 6, 0, 100, 0, 40, 2)
+    segun proyeccion(t_mundo(1, [ub], "T1"), ub)
+        Proy(a, b) -> casi_igual(a, 5.5) y casi_igual(b, 3)
+        ConteoVencido | ConsumoVencido | SinPiezas -> falso
+
+propiedad "proyectados a mano con cajas de 500: 3 - 250/500 = 2.5 ahora y 2 a la siguiente vuelta"
+    segun proyeccion(t_mundo5("U1"), t_u1())
+        Proy(a, b) -> casi_igual(a, 2.5) y casi_igual(b, 2)
+        ConteoVencido | ConsumoVencido | SinPiezas -> falso
+
+propiedad "proyectados: contados menos lo consumido en contenedores más lo que viene en camino"
+    para todo ll: Flotante entre 0 y 10,
+              cs: Flotante entre 0 y 400,
+              d: Flotante entre 0 y 2,
+              ec: Flotante entre 0 y 4
+        ub = t_ub("T1", 20, 3, ll, 1, cs, 1, 40, ec)
+        segun proyeccion(t_mundo(1 + d, [ub], "T1"), ub)
+            Proy(a, b) -> casi_igual(a, ll - cs * d / 40 + ec) y casi_igual(b, ll - cs * (d + 1) / 40 + ec)
+            ConteoVencido | ConsumoVencido | SinPiezas -> falso
+
+propiedad "en orden arriba del punto de reorden: EnOrden(5.5)"
+    ub = t_ub("T1", 8, 3, 6, 0, 100, 0, 40, 2)
+    segun estado(t_mundo(1, [ub], "T1"), ub)
+        EnOrden(p) -> casi_igual(p, 5.5)
+        Reponer(..) | Urgente(..) | Recontar | SinConsumo | SinDato -> falso
+
+propiedad "se repone justo en el punto de reorden y se pide lo que falta al máximo: Reponer(4, 4)"
+    ub = t_ub("T3", 8, 4, 4, 1, 40, 0, 40, 0)
+    segun estado(t_mundo(1, [ub], "T3"), ub)
+        Reponer(p, q) -> casi_igual(p, 4) y casi_igual(q, 4)
+        EnOrden(_) | Urgente(..) | Recontar | SinConsumo | SinDato -> falso
+
+propiedad "lo que se pide se redondea hacia abajo: con 2.5 proyectados y máximo 10 se piden 7"
+    segun estado(t_mundo5("U1"), t_u1())
+        Reponer(p, q) -> casi_igual(p, 2.5) y casi_igual(q, 7)
+        EnOrden(_) | Urgente(..) | Recontar | SinConsumo | SinDato -> falso
+
+propiedad "nunca se pide menos de 1: a_pedir con máximo 4 y 3.6 proyectados da 1, con 2.5 y máximo 10 da 7"
+    ub = t_ub("T4", 4, 4, 4, 1, 16, 0, 40, 0)
+    casi_igual(a_pedir(ub, 3.6), 1) y casi_igual(a_pedir(t_u1(), 2.5), 7) y casi_igual(a_pedir(t_u1(), 10), 1)
+
+propiedad "con proyectados negativos nunca se pide más de lo que cabe en la ubicación (el máximo)"
+    ub = t_ub("T9", 8, 3, 1, 0, 20, 0, 10, 0)
+    segun estado(t_mundo(1, [ub], "T9"), ub)
+        Urgente(p, q) -> casi_igual(p, -1) y q <= 8 y q >= 1
+        EnOrden(_) | Reponer(..) | Recontar | SinConsumo | SinDato -> falso
+
+propiedad "urgente: se acaba antes de la siguiente vuelta, Urgente(1, 8)"
+    segun estado(t_mundo5("U5"), t_u5())
+        Urgente(p, q) -> casi_igual(p, 1) y casi_igual(q, 8)
+        EnOrden(_) | Reponer(..) | Recontar | SinConsumo | SinDato -> falso
+
+propiedad "urgente aunque hoy esté arriba del punto de reorden: 2 ahora, -1 a la siguiente vuelta"
+    ub = t_ub("T6", 8, 1, 2, 2, 120, 0, 40, 0)
+    e = estado(t_mundo(2, [ub], "T6"), ub)
+    e es Urgente y pide(e)
+
+propiedad "un conteo de hace 3 horas está vencido: se pide recontar y no se pide nada"
+    ub = t_ub("T7", 8, 3, 1, 0, 10, 0, 40, 0)
+    m = t_mundo(3, [ub], "T7")
+    e = estado(m, ub)
+    proyeccion(m, ub) == ConteoVencido y e == Recontar y no pide(e)
+
+propiedad "un conteo de hace justo 2 horas todavía vale: 6 - 10*2/40 = 5.5"
+    ub = t_ub("T7", 8, 3, 6, 0, 10, 0, 40, 0)
+    segun estado(t_mundo(2, [ub], "T7"), ub)
+        EnOrden(p) -> casi_igual(p, 5.5)
+        Reponer(..) | Urgente(..) | Recontar | SinConsumo | SinDato -> falso
+
+propiedad "sin piezas por contenedor no hay proyección ni reposición, aunque haya pocos contenedores"
+    m = t_mundo5("U4")
+    e = estado(m, t_u4())
+    proyeccion(m, t_u4()) == SinPiezas y e == SinDato y no pide(e)
+
+propiedad "solo reponer y urgente piden"
+    pide(Reponer(1, 2)) y pide(Urgente(1, 2)) y no pide(EnOrden(5)) y no pide(Recontar) y no pide(SinDato) y no pide(SinConsumo)
+
+propiedad "el estado de cada ubicación es el de la especificación, en cualquier recorrido"
+    para todo r: Recorrido
+        m = t_correr(mundo_inicial(), r)
+        todas([no t_esperado(m, ub).aplica o t_coincide(t_esperado(m, ub), estado(m, ub)) para ub en m.ubicaciones])
+
+propiedad "un conteo vencido nunca se usa para pedir, en cualquier recorrido"
+    para todo r: Recorrido
+        m = t_correr(mundo_inicial(), r)
+        todas([no (m.hora - ub.contado > 2) o (estado(m, ub) == Recontar o estado(m, ub) == SinDato) para ub en m.ubicaciones])
+
+propiedad "una parte sin dato nunca tiene reposición calculada, en cualquier recorrido"
+    para todo r: Recorrido
+        m = t_correr(mundo_inicial(), r)
+        todas([t_pzc(ub) >= 0 o (no pide(estado(m, ub)) y (estado(m, ub) == SinDato o estado(m, ub) == Recontar)) para ub en m.ubicaciones])
+
+propiedad "estados da un estado por ubicación, en el orden del tablero"
+    para todo r: Recorrido
+        m = t_correr(mundo_inicial(), r)
+        es = estados(m)
+        largo(es) == largo(m.ubicaciones) y todas([x == estado(m, ub) para x, ub en es, m.ubicaciones])
+
+# ---------------- Los datos iniciales ----------------
+
+propiedad "8 ubicaciones con claves distintas y el reloj en la hora 0"
+    ubs = ubicaciones_iniciales()
+    m = mundo_inicial()
+    largo(ubs) == 8 y largo([1 para a en ubs para b en ubs si a.clave == b.clave]) == 8 y m.hora == 0 y m.ubicaciones == ubs
+
+propiedad "una parte nueva no tiene todavía el dato de piezas por contenedor"
+    largo([ub para ub en ubicaciones_iniciales() si ub.pzc es Falta]) >= 1
+
+propiedad "en cada ubicación el punto de reorden está debajo del máximo y ambos son positivos"
+    todas([ub.reorden > 0 y ub.reorden < ub.maximo para ub en ubicaciones_iniciales()])
+
+propiedad "algún conteo que vale al empezar vence durante el turno sin que nadie cuente"
+    m0 = mundo_inicial()
+    m8 = t_correr(m0, [Avanzar, Avanzar, Avanzar, Avanzar, Avanzar, Avanzar, Avanzar, Avanzar])
+    alguna([estado(m0, a) != Recontar y estado(m8, b) == Recontar para a, b en m0.ubicaciones, m8.ubicaciones])
+
+propiedad "el plan cambia en la hora 4 y no antes"
+    plan_unidades(0) == plan_unidades(3) y plan_unidades(4) != plan_unidades(3)
+
+# ---------------- Los eventos ----------------
+
+propiedad "Avanzar pasa el reloj a la hora siguiente"
+    m = actualizar(mundo_inicial(), Avanzar)
+    m.hora == 1 y actualizar(m, Avanzar).hora == 2
+
+propiedad "Avanzar no cuenta, no recalcula y no toca máximos ni reorden"
+    para todo r: Recorrido
+        a = t_correr(mundo_inicial(), r)
+        b = actualizar(a, Avanzar)
+        todas([x.clave == y.clave y x.contado == y.contado y t_llenos(x) == t_llenos(y) y x.calculado == y.calculado y t_consumo(x) == t_consumo(y) y x.maximo == y.maximo y x.reorden == y.reorden para x, y en a.ubicaciones, b.ubicaciones])
+
+propiedad "el reloj solo avanza, salvo con Deshacer o Reiniciar"
+    para todo r: Recorrido, e: Evento
+        a = t_correr(mundo_inicial(), r)
+        b = actualizar(a, e)
+        e es Deshacer | Reiniciar o b.hora >= a.hora
+
+propiedad "el reloj se queda en el turno, de la hora 0 a la 8"
+    para todo r: Recorrido
+        m = t_correr(mundo_inicial(), r)
+        m.hora >= 0 y m.hora <= 8
+
+propiedad "Contar: el conteo es lo proyectado redondeado hacia abajo, medido ahora (5 en U2)"
+    m = actualizar(t_mundo5("U2"), Contar)
+    segun t_buscar(m, "U2")
+        [u] -> casi_igual(t_llenos(u), 5) y u.contado == 2
+        otro -> falso
+
+propiedad "Contar una ubicación por recontar la vuelve a calcular: 6 - 10*3/40 = 5.25, se cuentan 5"
+    m = actualizar(t_mundo5("U3"), Contar)
+    segun t_buscar(m, "U3")
+        [u] -> casi_igual(t_llenos(u), 5) y u.contado == 2 y estado(m, u) != Recontar
+        otro -> falso
+
+propiedad "Contar solo toca la ubicación seleccionada"
+    a = t_mundo5("U2")
+    b = actualizar(a, Contar)
+    todas([x == y para x, y en a.ubicaciones, b.ubicaciones si x.clave != "U2"])
+
+propiedad "Surtir lleva lo que se pide: 2.5 + 7 llegan, entre 9 y 9.5, sin pasar el máximo de 10, conteo de ahora"
+    m = actualizar(t_mundo5("U1"), Surtir)
+    segun t_buscar(m, "U1")
+        [u] -> t_llenos(u) >= 9 y t_llenos(u) <= 9.5 y u.contado == 2 y estado(m, u) es EnOrden
+        otro -> falso
+
+propiedad "Surtir una urgente: 1 + 8 llegan, conteo de ahora"
+    m = actualizar(t_mundo5("U5"), Surtir)
+    segun t_buscar(m, "U5")
+        [u] -> t_llenos(u) >= 8 y t_llenos(u) <= 9 y u.contado == 2
+        otro -> falso
+
+propiedad "Surtir no lleva nada donde no se pide: en orden, recontar y sin dato quedan igual"
+    no_cambia = [actualizar(t_mundo5(k), Surtir).ubicaciones == t_mundo5(k).ubicaciones para k en ["U2", "U3", "U4"]]
+    todas(no_cambia)
+
+propiedad "Surtir solo toca la ubicación seleccionada"
+    a = t_mundo5("U1")
+    b = actualizar(a, Surtir)
+    todas([x == y para x, y en a.ubicaciones, b.ubicaciones si x.clave != "U1"])
+
+propiedad "Recalcular pone el consumo del plan de la hora de ahora, sin tocar los conteos"
+    para todo r: Recorrido
+        a = t_correr(mundo_inicial(), r)
+        b = actualizar(a, Recalcular)
+        todas([(x.calculado == y.calculado y t_consumo(x) == t_consumo(y)) o (y.calculado == b.hora y casi_igual(t_consumo(y), plan_unidades(b.hora) * y.por_unidad)) para x, y en a.ubicaciones, b.ubicaciones]) y
+            todas([x.contado == y.contado y t_llenos(x) == t_llenos(y) para x, y en a.ubicaciones, b.ubicaciones])
+
+propiedad "Recalcular renueva el consumo de la ubicación seleccionada"
+    m = actualizar(t_mundo5("U2"), Recalcular)
+    segun t_buscar(m, "U2")
+        [u] -> u.calculado == 2 y casi_igual(t_consumo(u), plan_unidades(2) * 1)
+        otro -> falso
+
+propiedad "solo Contar y Surtir renuevan un conteo (y Deshacer o Reiniciar lo regresan)"
+    para todo r: Recorrido, e: Evento
+        a = t_correr(mundo_inicial(), r)
+        b = actualizar(a, e)
+        e es Contar | Surtir | Deshacer | Reiniciar o todas([x.contado == y.contado y t_llenos(x) == t_llenos(y) para x, y en a.ubicaciones, b.ubicaciones])
+
+propiedad "solo Recalcular renueva el consumo (y Deshacer o Reiniciar lo regresan)"
+    para todo r: Recorrido, e: Evento
+        a = t_correr(mundo_inicial(), r)
+        b = actualizar(a, e)
+        e es Recalcular | Deshacer | Reiniciar o todas([x.calculado == y.calculado y t_consumo(x) == t_consumo(y) para x, y en a.ubicaciones, b.ubicaciones])
+
+propiedad "ningún evento inventa, borra ni cambia las piezas por contenedor"
+    para todo r: Recorrido, e: Evento
+        m0 = mundo_inicial()
+        m = actualizar(t_correr(m0, r), e)
+        largo(m.ubicaciones) == largo(m0.ubicaciones) y todas([x.clave == y.clave y t_pzc(x) == t_pzc(y) para x, y en m0.ubicaciones, m.ubicaciones])
+
+propiedad "ningún evento borra las piezas por contenedor de una ubicación armada a mano"
+    para todo e: Evento
+        m = actualizar(t_mundo5("U4"), e)
+        todas([t_pzc(x) == t_pzc(y) para x, y en t_mundo5("U4").ubicaciones, m.ubicaciones]) o e es Deshacer | Reiniciar
+
+propiedad "Seleccionar elige la ubicación sin cambiar el reloj ni las ubicaciones"
+    para todo r: Recorrido
+        a = t_correr(mundo_inicial(), r)
+        todas([actualizar(a, Seleccionar(ub.clave)).sel == Elegida(ub.clave) y actualizar(a, Seleccionar(ub.clave)).hora == a.hora y actualizar(a, Seleccionar(ub.clave)).ubicaciones == a.ubicaciones para ub en a.ubicaciones])
+
+propiedad "Deshacer regresa el reloj y las ubicaciones de antes del último cambio (si el evento cambió algo)"
+    para todo r: Recorrido, e: Evento cuando t_cambia(e)
+        a = t_correr(mundo_inicial(), r)
+        c = actualizar(a, e)
+        b = actualizar(c, Deshacer)
+        (c.hora == a.hora y c.ubicaciones == a.ubicaciones) o (b.hora == a.hora y b.ubicaciones == a.ubicaciones)
+
+propiedad "Deshacer sin nada que deshacer no cambia nada"
+    m = actualizar(mundo_inicial(), Deshacer)
+    m.hora == 0 y m.ubicaciones == ubicaciones_iniciales()
+
+propiedad "Reiniciar regresa a la hora 0 con los datos iniciales"
+    para todo r: Recorrido
+        m = actualizar(t_correr(mundo_inicial(), r), Reiniciar)
+        m.hora == 0 y m.ubicaciones == ubicaciones_iniciales()
+
+# ---------------- La pantalla ----------------
+
+propiedad "el nombre de cada estado es el de la especificación"
+    mayusculas(nombre_estado(EnOrden(5))) == "EN ORDEN" y mayusculas(nombre_estado(Reponer(1, 2))) == "REPONER" y mayusculas(nombre_estado(Urgente(1, 2))) == "URGENTE" y mayusculas(nombre_estado(Recontar)) == "RECONTAR" y mayusculas(nombre_estado(SinDato)) == "SIN DATO"
+
+propiedad "la pantalla dice el estado de cada ubicación, en cualquier recorrido"
+    para todo r: Recorrido
+        m = t_correr(mundo_inicial(), r)
+        ts = t_textos(m)
+        todas([t_dice(ts, mayusculas(nombre_estado(estado(m, ub)))) para ub en m.ubicaciones])
+
+propiedad "la pantalla dice los cinco estados del mundo armado a mano"
+    ts = t_textos(t_mundo5("U1"))
+    t_dice(ts, "EN ORDEN") y t_dice(ts, "REPONER") y t_dice(ts, "URGENTE") y t_dice(ts, "RECONTAR") y t_dice(ts, "SIN DATO")
+
+propiedad "la tarjeta dice cuántos contenedores pedir: 7 en U1 y 8 en U5"
+    m = t_mundo5("U1")
+    t_dice(textos_en(tarjeta(m, t_u1(), 0)), "7") y t_dice(textos_en(tarjeta(m, t_u5(), 4)), "8")
+
+propiedad "la tarjeta de una ubicación que pide muestra lo que se pide, en cualquier recorrido"
+    para todo r: Recorrido
+        m = t_correr(mundo_inicial(), r)
+        todas([t_dice(textos_en(tarjeta(m, ub, k)), texto(t_esperado(m, ub).q)) para ub, k en m.ubicaciones si t_esperado(m, ub).aplica y t_esperado(m, ub).q_claro y t_esperado(m, ub).clase > 0])
+
+propiedad "el encabezado dice la hora"
+    para todo r: Recorrido
+        m = t_correr(mundo_inicial(), r)
+        t_dice(textos_en(encabezado(m)), texto(m.hora))
+
+propiedad "una parte sin dato lo dice en su tarjeta y no muestra un pedido"
+    ts = [mayusculas(t) para t en textos_en(tarjeta(t_mundo5("U4"), t_u4(), 3))]
+    t_dice(ts, "SIN DATO") y no t_dice(ts, "PEDIR")
+
+propiedad "cuantos cuenta los estados con ese nombre"
+    m = t_mundo5("U1")
+    es = estados(m)
+    cuantos(es, nombre_estado(Recontar)) == 1 y cuantos(es, nombre_estado(EnOrden(1))) == 1 y cuantos(es, nombre_estado(SinDato)) == 1
+
+propiedad "el detalle de la ubicación elegida dice su parte y de dónde viene cada número"
+    ts = [mayusculas(t) para t en textos_en(detalle(t_mundo5("U2")))]
+    t_dice(ts, "PARTE U2") y t_dice(ts, "PLAN") y t_dice(ts, "ALMAC")
+
+propiedad "todo lo que se puede hacer está en la pantalla"
+    m0 = mundo_inicial()
+    m = segun m0.ubicaciones
+        [] -> m0
+        [u, ...resto] -> m0 con { sel: Elegida(u.clave) }
+    zs = zonas_en(dibujar(m))
+    hay = [alguna([z == ev para z en zs]) para ev en [Avanzar, Contar, Surtir, Recalcular, Deshacer, Reiniciar]]
+    todas(hay) y todas([alguna([z == Seleccionar(ub.clave) para z en zs]) para ub en m.ubicaciones])

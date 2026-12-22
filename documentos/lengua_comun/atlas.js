@@ -219,6 +219,7 @@ c.push(...codigo(`fn über_grenze(nachfrage: Liste[Stück], grenze: Stück) -> S
     für jedes n in nachfrage
         wenn n > grenze
             sammeln n`, 'El mismo programa · auf Deutsch'));
+c.push(p('Esa tabla y estos dos programas son del diseño original. El prototipo tiene hoy tres idiomas, español, alemán e inglés, y no francés; las palabras que de verdad usa están en el anexo E.'));
 c.push(p('Los nombres que elige quien programa, como `demanda` o `nachfrage`, pueden traducirse con ayuda de un agente y guardarse como alias, pero el programa sigue siendo uno solo.'));
 c.push(...caja('cuidado', [
   'Los riesgos son reales. Los falsos amigos confunden: en la discusión pública de Hedy alguien notó que *gift* significa regalo en inglés y veneno en alemán. Buscar ayuda en internet se vuelve más difícil si cada quien ve palabras distintas. Y la comunidad se puede partir por idiomas. Por eso la forma canónica, la que se guarda, se busca y se comparte, es una sola, y la traducción es solo una vista.',
@@ -709,6 +710,7 @@ require('./version16.js').atlas(H);
 require('./version17.js').atlas(H);
 require('./version18.js').atlas(H);
 require('./version19.js').atlas(H);
+require('./version20.js').atlas(H);
 
 c.push(h2('Lo que Xyn rechaza'));
 c.push(...tabla(['Rechaza', 'Por qué', 'En su lugar'], [

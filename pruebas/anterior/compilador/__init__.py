@@ -3,6 +3,7 @@
     lexico        palabras clave (español, alemán e inglés), errores y tokens
     mensajes      lo que dice el compilador, en el idioma del programa
     sintaxis      del texto al árbol
+    entrada       los datos que llegan de fuera: la declaración y el lector
     tipos         tipos, efectos, casos completos y contratos
     unidades      unidades de medida, conversiones, fechas y duraciones
     origen        de dónde viene cada número y qué datos vencen
@@ -24,7 +25,7 @@ getcontext().prec = 28
 
 # las etapas, en el orden en que se usan: cada una importa de las anteriores solo lo que necesita
 # (fase 6: «from .lexico import ...» al principio de cada archivo) y ninguna ve los nombres de las demás
-ETAPAS = ('lexico', 'mensajes', 'diagnosticos', 'unidades', 'origen', 'sintaxis', 'referencias', 'tipos', 'interprete',
+ETAPAS = ('lexico', 'mensajes', 'diagnosticos', 'unidades', 'origen', 'sintaxis', 'entrada', 'referencias', 'tipos', 'interprete',
           'propiedades', 'herramientas', 'etapas')
 
 _modulos = [importlib.import_module(f'.{_etapa}', __name__) for _etapa in ETAPAS]

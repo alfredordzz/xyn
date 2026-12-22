@@ -11,6 +11,12 @@
 # - Origen: precio y entrega son reportados (los da el proveedor); de ahí salen Revision.falta,
 #   Mundo.pagina y el índice, marcados reportado.
 # - Sin vigencia, sin fechas, sin reloj ni cuenta/regresa: la herramienta no guarda cuándo se dio un dato.
+# CAMBIOS con la guía 9.59:
+# - Entradas: los materiales y los proveedores se pueden cargar de una tabla pegada o de un archivo. Lo que no se
+#   puede leer se rechaza con su renglón y su motivo, y la herramienta dice cuántos renglones no entraron.
+# - precio y entrega pueden faltar («o falta»): una celda vacía no es un cero. Un 0 escrito sigue contando como dato
+#   que falta, como dice la especificación.
+#
 # - Error real arreglado: la ficha decía «38.5 pesos» en vez de pesos por la unidad del material.
 
 # ---- unidades (guía 9.36, «Unidades de medida»)
@@ -25,6 +31,10 @@ unidad pesos, dias, ud, pct
 constante PRECIO_FALTA: Flotante pesos/ud = 0
 constante ENTREGA_FALTA: Flotante dias = 0
 constante CIEN_PCT: Flotante pct = 100
+
+constante DE_EJEMPLO: Texto = "de ejemplo"
+constante DE_ARCHIVO: Texto = "de tu archivo"
+constante RECHAZOS_A_LA_VISTA: Flotante = 11
 
 constante ANCHO: Flotante = 1240
 constante ALTO: Flotante = 800
@@ -63,8 +73,8 @@ tipo Material = {
     unidad: Texto,
     proveedor: Texto,
     parte: Texto,
-    precio: Flotante pesos/ud reportado,
-    entrega: Flotante dias reportado,
+    precio: Flotante pesos/ud reportado o falta,
+    entrega: Flotante dias reportado o falta,
     dueno: Texto,
     estado: Texto,
 }
@@ -78,6 +88,9 @@ tipo Hallazgo = { regla: Flotante, clave: Texto, campo: Texto, otro: Texto, seve
 # tiempo de entrega, que son reportados, así que la afirmación también lo es.
 tipo Revision = { campo: Texto, falta: Bool reportado, severidad: Texto }
 
+# Un renglón de un archivo que no se pudo leer: dónde está, qué decía y por qué no entró.
+tipo Rechazo = { renglon: Flotante, columna: Texto, valor: Texto, motivo: Texto }
+
 tipo Conteo = { alta: Flotante, media: Flotante, baja: Flotante }
 
 tipo Evento =
@@ -89,6 +102,9 @@ tipo Evento =
     | PaginaAnterior
     | PaginaSiguiente
     | CerrarAviso
+    | CargarMateriales(Lista[Material], Lista[Rechazo])
+    | CargarProveedores(Lista[Proveedor], Lista[Rechazo])
+    | CambiarVerRechazos
 
 tipo Mundo = {
     materiales: Lista[Material],
@@ -102,6 +118,12 @@ tipo Mundo = {
     # y el tiempo de entrega reportados; acotar la página a ese número le pasa el origen (ver notas.md).
     pagina: Flotante reportado,
     aviso: Lista[Texto],
+    # De dónde salieron las dos tablas, y lo que se rechazó de cada una la última vez que se cargó.
+    materiales_de: Texto,
+    proveedores_de: Texto,
+    rechazos_mat: Lista[Rechazo],
+    rechazos_prov: Lista[Rechazo],
+    ver_rechazos: Bool,
 }
 
 anfitrion
@@ -110,6 +132,24 @@ anfitrion
     inicio: mundo_inicial
     actualizar: actualizar
     dibujar: dibujar
+
+# ---- lo que se lee de un archivo: cada campo, con el nombre de su columna
+
+entrada leer_materiales: CargarMateriales
+    clave: "Material", "Clave" unica
+    descripcion: "Descripción", "Descripcion" o ""
+    unidad: "Unidad" o ""
+    proveedor: "Proveedor" o ""
+    parte: "Parte del proveedor", "Número de parte" o ""
+    precio: "Precio", "Precio (pesos)" en pesos/ud entre 0 y 1000000 pesos/ud
+    entrega: "Entrega", "Tiempo de entrega" en dias entre 0 y 730 dias
+    dueno: "Dueño", "Dueno" es "Compras" | "Planeación" | "Almacén" | "Calidad" o ""
+    estado: "Estado" es "Activo" | "Bloqueado"
+
+entrada leer_proveedores: CargarProveedores
+    codigo: "Código", "Codigo", "Proveedor" unica
+    nombre: "Nombre" o ""
+    estado: "Estado" es "Activo" | "Bloqueado"
 
 # ---- datos de la especificación, todos inventados
 
@@ -185,6 +225,11 @@ fn mundo_inicial() -> Mundo
         ver_revisados: verdadero,
         pagina: 1,
         aviso: [],
+        materiales_de: DE_EJEMPLO,
+        proveedores_de: DE_EJEMPLO,
+        rechazos_mat: [],
+        rechazos_prov: [],
+        ver_rechazos: falso,
     }
 
 fn duenos() -> Lista[Texto]
@@ -217,6 +262,21 @@ fn hallazgo(regla: Flotante, clave: Texto, campo: Texto, otro: Texto, severidad:
 =
     Hallazgo { regla: regla, clave: clave, campo: campo, otro: otro, severidad: severidad, dueno: dueno }
 
+# Un precio falta si la celda venía vacía o si alguien escribió 0, que en la especificación quiere decir lo mismo.
+fn sin_precio(mt: Material) -> Bool reportado
+    efectos: ninguno
+=
+    segun mt.precio
+        Hay(x) -> x == PRECIO_FALTA
+        Falta -> verdadero
+
+fn sin_entrega(mt: Material) -> Bool reportado
+    efectos: ninguno
+=
+    segun mt.entrega
+        Hay(x) -> x == ENTREGA_FALTA
+        Falta -> verdadero
+
 fn revisiones(mt: Material) -> Lista[Revision]
     efectos: ninguno
 =
@@ -226,8 +286,8 @@ fn revisiones(mt: Material) -> Lista[Revision]
         Revision { campo: "proveedor", falta: mt.proveedor == "", severidad: "Alta" },
         Revision { campo: "parte del proveedor", falta: mt.parte == "", severidad: "Media" },
         Revision { campo: "dueño", falta: mt.dueno == "", severidad: "Media" },
-        Revision { campo: "precio", falta: mt.precio == PRECIO_FALTA, severidad: "Alta" },
-        Revision { campo: "tiempo de entrega", falta: mt.entrega == ENTREGA_FALTA, severidad: "Media" },
+        Revision { campo: "precio", falta: sin_precio(mt), severidad: "Alta" },
+        Revision { campo: "tiempo de entrega", falta: sin_entrega(mt), severidad: "Media" },
     ]
 
 fn regla1(ms: Lista[Material]) -> Lista[Hallazgo]
@@ -261,19 +321,17 @@ fn regla3(ms: Lista[Material]) -> Lista[Hallazgo]
      para b en ms
      si a.clave < b.clave y duplicado_seguro(a, b)]
 
-fn posible_duplicado(a: Material, b: Material) -> Bool
-    efectos: ninguno
-=
-    na = normalizar(a.descripcion)
-    na != "" y na == normalizar(b.descripcion) y no duplicado_seguro(a, b)
+# La descripción se normaliza una vez por material, no una por pareja: un archivo trae miles.
+tipo Comparado = { mat: Material, nombre: Texto }
 
 fn regla4(ms: Lista[Material]) -> Lista[Hallazgo]
     efectos: ninguno
 =
-    [hallazgo(4, a.clave, "", b.clave, "Media", dueno_de(a))
-     para a en ms
-     para b en ms
-     si a.clave < b.clave y posible_duplicado(a, b)]
+    cs = [Comparado { mat: a, nombre: normalizar(a.descripcion) } para a en ms]
+    [hallazgo(4, a.mat.clave, "", b.mat.clave, "Media", dueno_de(a.mat))
+     para a en [x para x en cs si x.nombre != ""]
+     para b en cs
+     si a.nombre == b.nombre y a.mat.clave < b.mat.clave y no duplicado_seguro(a.mat, b.mat)]
 
 fn unidad_valida(u: Texto) -> Bool
     efectos: ninguno
@@ -436,7 +494,7 @@ fn filtrar_dueno(m: Mundo, d: Texto) -> Mundo
     sino si d == m.filtro_dueno
         avisar(m, "El filtro de dueño ya es " ++ d ++ ": no cambia nada")
     sino
-        ajustar(m con { filtro_dueno: d, pagina: 1, aviso: [] })
+        ajustar(m con { filtro_dueno: d, pagina: 1, aviso: [], ver_rechazos: falso })
 
 fn filtrar_sev(m: Mundo, s: Texto) -> Mundo
     efectos: ninguno
@@ -446,7 +504,7 @@ fn filtrar_sev(m: Mundo, s: Texto) -> Mundo
     sino si s == m.filtro_sev
         avisar(m, "El filtro de severidad ya es " ++ s ++ ": no cambia nada")
     sino
-        ajustar(m con { filtro_sev: s, pagina: 1, aviso: [] })
+        ajustar(m con { filtro_sev: s, pagina: 1, aviso: [], ver_rechazos: falso })
 
 fn elegir(m: Mundo, h: Hallazgo) -> Mundo
     efectos: ninguno
@@ -467,6 +525,41 @@ fn cambiar_revisado(m: Mundo) -> Mundo
             ajustar(m con { revisados: nuevos, aviso: [] })
         otro -> avisar(m, "Elige primero un hallazgo de la lista")
 
+# Lo que se cargó con las tablas nuevas: nada elegido, la primera página, y las marcas de los hallazgos que siguen ahí.
+fn con_tablas(m: Mundo, ms: Lista[Material], ps: Lista[Proveedor]) -> Mundo
+    efectos: ninguno
+=
+    hs = hallazgos_de(ms, ps)
+    m con {
+        materiales: ms,
+        proveedores: ps,
+        elegido: [],
+        revisados: [x para x en m.revisados si alguna([h == x para h en hs])],
+        pagina: 1,
+        aviso: [],
+        ver_rechazos: falso,
+    }
+
+# Un archivo del que no se pudo leer ningún renglón no borra la tabla que había.
+fn no_cargado(m: Mundo, rs: Lista[Rechazo]) -> Mundo
+    efectos: ninguno
+=
+    segun rs
+        [] -> avisar(m, "No se cargó nada: el archivo no trae renglones")
+        [r, ...otros] ->
+            mas = si otros == [] entonces "" sino " (y " ++ texto(largo(otros)) ++ " rechazos más)"
+            avisar(m, "No se cargó nada: " ++ texto_rechazo(r) ++ mas)
+
+fn cargar_materiales(m: Mundo, ms: Lista[Material], rs: Lista[Rechazo]) -> Mundo
+    efectos: ninguno
+=
+    si ms == [] entonces no_cargado(m, rs) sino con_tablas(m, ms, m.proveedores) con { materiales_de: DE_ARCHIVO, rechazos_mat: rs }
+
+fn cargar_proveedores(m: Mundo, ps: Lista[Proveedor], rs: Lista[Rechazo]) -> Mundo
+    efectos: ninguno
+=
+    si ps == [] entonces no_cargado(m, rs) sino con_tablas(m, m.materiales, ps) con { proveedores_de: DE_ARCHIVO, rechazos_prov: rs }
+
 fn actualizar(m: Mundo, e: Evento) -> Mundo
     efectos: ninguno
 =
@@ -475,7 +568,7 @@ fn actualizar(m: Mundo, e: Evento) -> Mundo
         FiltrarSeveridad(s) -> filtrar_sev(m, s)
         Elegir(h) -> elegir(m, h)
         CambiarRevisado -> cambiar_revisado(m)
-        CambiarVerRevisados -> ajustar(m con { ver_revisados: no m.ver_revisados, aviso: [] })
+        CambiarVerRevisados -> ajustar(m con { ver_revisados: no m.ver_revisados, aviso: [], ver_rechazos: falso })
         PaginaAnterior ->
             si m.pagina <= 1
                 avisar(m, "Ya estás en la primera página: el botón no hace nada")
@@ -487,8 +580,30 @@ fn actualizar(m: Mundo, e: Evento) -> Mundo
             sino
                 m con { pagina: m.pagina + 1, aviso: [] }
         CerrarAviso -> m con { aviso: [] }
+        CargarMateriales(ms, rs) -> cargar_materiales(m, ms, rs)
+        CargarProveedores(ps, rs) -> cargar_proveedores(m, ps, rs)
+        CambiarVerRechazos -> m con { ver_rechazos: no m.ver_rechazos, aviso: [] }
 
 # ---- textos
+
+fn texto_rechazo(r: Rechazo) -> Texto
+    efectos: ninguno
+=
+    donde = si r.columna == "" entonces "" sino ", " ++ r.columna
+    que = si r.valor == "" entonces "" sino " «" ++ r.valor ++ "»"
+    "renglón " ++ texto(r.renglon) ++ donde ++ que ++ " " ++ r.motivo
+
+# Cada renglón cuenta una vez, aunque tenga varias celdas mal.
+fn renglones_rechazados(rs: Lista[Rechazo]) -> Flotante
+    efectos: ninguno
+=
+    largo([r para r, k en rs si no alguna([x.renglon == r.renglon para x en primeros(rs, k)])])
+
+fn texto_tabla(n: Flotante, que: Texto, origen: Texto, rs: Lista[Rechazo]) -> Texto
+    efectos: ninguno
+=
+    fuera = renglones_rechazados(rs)
+    texto(n) ++ " " ++ que ++ " " ++ origen ++ (si fuera == 0 entonces "" sino ", " ++ texto(fuera) ++ " sin entrar")
 
 # Un número con exactamente un decimal: 25 da "25.0".
 fn un_decimal(x: Flotante) -> Texto
@@ -543,12 +658,16 @@ fn texto_precio(mt: Material) -> Texto
     efectos: ninguno
 =
     u = si mt.unidad == "" entonces "ud" sino mt.unidad
-    si mt.precio == PRECIO_FALTA entonces "0 (falta)" sino texto(mt.precio) ++ " pesos/" ++ u
+    segun mt.precio
+        Hay(x) -> si x == PRECIO_FALTA entonces "0 (falta)" sino texto(x) ++ " pesos/" ++ u
+        Falta -> "falta"
 
 fn texto_entrega(mt: Material) -> Texto
     efectos: ninguno
 =
-    si mt.entrega == ENTREGA_FALTA entonces "0 (falta)" sino texto(mt.entrega) ++ " días"
+    segun mt.entrega
+        Hay(x) -> si x == ENTREGA_FALTA entonces "0 (falta)" sino texto(x) ++ " días"
+        Falta -> "falta"
 
 fn ficha_material(mt: Material) -> Lista[Texto]
     efectos: ninguno
@@ -588,7 +707,7 @@ fn dibujar(m: Mundo) -> Lista[Figura]
     encabezado(m) ++
     avisos(m) ++
     filtros(m) ++
-    lista(m) ++
+    (si m.ver_rechazos entonces lista_rechazos(m) sino lista(m)) ++
     panel(m)
 
 fn indicador(x: Flotante, valor: Texto, nombre: Texto, color: Texto) -> Lista[Figura]
@@ -605,15 +724,25 @@ fn encabezado(m: Mundo) -> Lista[Figura]
     franja = [
         Rect(0, 0, ANCHO, 84, OSCURO),
         Rect(0, 84, ANCHO, 4, ACENTO),
-        Etiqueta(24, 30, "DATOS MAESTROS · datos inventados", 12, 700, ACENTO),
-        Etiqueta(24, 60, texto(largo(m.materiales)) ++ " materiales · " ++ texto(largo(m.proveedores)) ++ " proveedores", 14, 400, BLANCO),
+        Etiqueta(24, 24, "DATOS MAESTROS", 12, 700, ACENTO),
+        Etiqueta(24, 46, texto_tabla(largo(m.materiales), "materiales", m.materiales_de, m.rechazos_mat), 14, 400, BLANCO),
+        Etiqueta(24, 68, texto_tabla(largo(m.proveedores), "proveedores", m.proveedores_de, m.rechazos_prov), 14, 400, BLANCO),
     ]
-    franja ++
+    franja ++ boton_rechazos(m) ++
     indicador(480, un_decimal(indice_de(m.materiales, m.proveedores)) ++ "%", "índice de calidad", VERDE) ++
     indicador(640, texto(largo(hallazgos_m(m))), "hallazgos", ACENTO) ++
     indicador(760, texto(c.alta), "pendientes Alta", COLOR_ALTA) ++
     indicador(900, texto(c.media), "pendientes Media", COLOR_MEDIA) ++
     indicador(1050, texto(c.baja), "pendientes Baja", COLOR_BAJA)
+
+# Solo sale si algún renglón no entró: lo que falta en las tablas tampoco está en el índice.
+fn boton_rechazos(m: Mundo) -> Lista[Figura]
+    efectos: ninguno
+=
+    si m.rechazos_mat ++ m.rechazos_prov == []
+        []
+    sino
+        boton(330, 30, 130, 28, (si m.ver_rechazos entonces "Ver hallazgos" sino "Ver rechazos"), CambiarVerRechazos, ROJO_SUAVE, COLOR_ALTA)
 
 fn avisos(m: Mundo) -> Lista[Figura]
     efectos: ninguno
@@ -691,6 +820,29 @@ fn lista(m: Mundo) -> Lista[Figura]
           [Letrero(LISTA_X + LISTA_ANCHO / 2, 670, "página " ++ texto(m.pagina) ++ " de " ++ texto(paginas(m)), 12, TINTA)] ++
           boton(LISTA_X + LISTA_ANCHO - 134, 650, 120, 30, "siguiente ▶", PaginaSiguiente, BOTON, TINTA)
     marco ++ vacia ++ filas ++ pie
+
+fn lista_rechazos(m: Mundo) -> Lista[Figura]
+    efectos: ninguno
+=
+    x = LISTA_X + 14
+    todos = [["materiales", r.columna, r.valor, r.motivo, texto(r.renglon)] para r en m.rechazos_mat] ++
+            [["proveedores", r.columna, r.valor, r.motivo, texto(r.renglon)] para r en m.rechazos_prov]
+    quedan = largo(todos) - RECHAZOS_A_LA_VISTA
+    [Caja(LISTA_X, PANEL_Y, LISTA_ANCHO, 650, 10, BLANCO),
+     Etiqueta(x, PANEL_Y + 22, "NO ENTRARON · " ++ texto(largo(todos)) ++ " rechazos", 11, 700, GRIS),
+     Etiqueta(x, PANEL_Y + 44, "Estos renglones no están en las tablas ni cuentan en el índice. Corrígelos en el archivo y cárgalo otra vez.", 11, 400, GRIS)] ++
+    aplanar([fila_rechazo(t, x, PANEL_Y + 74 + k * 50) para t, k en primeros(todos, RECHAZOS_A_LA_VISTA)]) ++
+    (si quedan > 0 entonces [Etiqueta(x, PANEL_Y + 632, "y " ++ texto(quedan) ++ " más", 12, 700, GRIS)] sino [])
+
+fn fila_rechazo(t: Lista[Texto], x: Flotante, y0: Flotante) -> Lista[Figura]
+    efectos: ninguno
+=
+    segun t
+        [tabla, columna, valor, motivo, num] ->
+            que = si columna == "" entonces citado(valor) sino columna ++ " " ++ citado(valor)
+            [Etiqueta(x, y0, tabla ++ ", renglón " ++ num ++ " · " ++ que, 12, 700, TINTA),
+             Etiqueta(x, y0 + 18, motivo, 12, 400, COLOR_ALTA)]
+        otro -> []
 
 fn renglon(m: Mundo, h: Hallazgo, y0: Flotante) -> Lista[Figura]
     efectos: ninguno
@@ -776,6 +928,30 @@ fn r_si(c: Bool, h: Hallazgo) -> Lista[Hallazgo]
 =
     si c entonces [h] sino []
 
+fn r_sin_precio(mt: Material) -> Bool
+    efectos: ninguno
+=
+    mt.precio es Falta o alguna([x == 0 para x en r_precio(mt)])
+
+fn r_precio(mt: Material) -> Lista[Flotante pesos/ud reportado]
+    efectos: ninguno
+=
+    segun mt.precio
+        Falta -> []
+        Hay(x) -> [x]
+
+fn r_entrega(mt: Material) -> Lista[Flotante dias reportado]
+    efectos: ninguno
+=
+    segun mt.entrega
+        Falta -> []
+        Hay(x) -> [x]
+
+fn r_sin_entrega(mt: Material) -> Bool
+    efectos: ninguno
+=
+    mt.entrega es Falta o alguna([x == 0 para x en r_entrega(mt)])
+
 fn r_vacios(mt: Material) -> Lista[Hallazgo]
     efectos: ninguno
 =
@@ -785,8 +961,8 @@ fn r_vacios(mt: Material) -> Lista[Hallazgo]
     r_si(mt.proveedor == "", r_h(1, mt.clave, "proveedor", "", "Alta", d)) ++
     r_si(mt.parte == "", r_h(1, mt.clave, "parte del proveedor", "", "Media", d)) ++
     r_si(mt.dueno == "", r_h(1, mt.clave, "dueño", "", "Media", d)) ++
-    r_si(mt.precio == 0, r_h(1, mt.clave, "precio", "", "Alta", d)) ++
-    r_si(mt.entrega == 0, r_h(1, mt.clave, "tiempo de entrega", "", "Media", d))
+    r_si(r_sin_precio(mt), r_h(1, mt.clave, "precio", "", "Alta", d)) ++
+    r_si(r_sin_entrega(mt), r_h(1, mt.clave, "tiempo de entrega", "", "Media", d))
 
 fn r_codigos(ps: Lista[Proveedor]) -> Lista[Texto]
     efectos: ninguno
@@ -1161,7 +1337,10 @@ propiedad "las marcas de revisado no cambian el índice ni el total de hallazgos
     para todo r: Recorrido
         m = correr(mundo_inicial(), r)
         ts = textos_en(encabezado(m))
-        indice_de(m.materiales, m.proveedores) == 25 y junto(ts, "25.0%", "índice de calidad") y junto(ts, "19", "hallazgos")
+        casi_igual(indice_de(m.materiales, m.proveedores), r_indice(m.materiales, m.proveedores)) y
+        junto(ts, r_un_decimal(r_indice(m.materiales, m.proveedores)) ++ "%", "índice de calidad") y
+        junto(ts, texto(largo(r_todos(m.materiales, m.proveedores))), "hallazgos") y
+        (m.materiales != materiales_base() o m.proveedores != proveedores_base() o indice_de(m.materiales, m.proveedores) == 25)
 
 propiedad "el encabezado muestra el índice con un decimal y los pendientes de cada severidad"
     para todo r: Recorrido
@@ -1185,7 +1364,7 @@ propiedad "el resumen muestra, para cada dueño, sus pendientes y cuántos de ca
 
 propiedad "la página muestra a lo más 14 renglones, todos pasan los filtros, en el orden de la lista"
     para todo r: Recorrido
-        m = correr(mundo_inicial(), r)
+        m = correr(mundo_inicial(), r) con { ver_rechazos: falso }
         hs = elegibles(m)
         todos = [h para h en r_todos(m.materiales, m.proveedores) si r_pasa(m, h)]
         desde = (m.pagina - 1) * 14
@@ -1195,7 +1374,7 @@ propiedad "la página muestra a lo más 14 renglones, todos pasan los filtros, e
 
 propiedad "recorrer todas las páginas muestra cada hallazgo que pasa los filtros una sola vez"
     para todo r: Recorrido
-        m = correr(mundo_inicial(), r)
+        m = correr(mundo_inicial(), r) con { ver_rechazos: falso }
         n = paginas(m)
         vistos = aplanar([elegibles(m con { pagina: p + 1 }) para p en rango(n)])
         todos = [h para h en r_todos(m.materiales, m.proveedores) si r_pasa(m, h)]
@@ -1242,7 +1421,7 @@ propiedad "el panel del hallazgo elegido dice si está pendiente o revisado y mu
 
 propiedad "siempre se puede filtrar por cada dueño y cada severidad, mostrar u ocultar los revisados y cambiar de página; marcar, solo con un hallazgo elegido"
     para todo r: Recorrido
-        m = correr(mundo_inicial(), r)
+        m = correr(mundo_inicial(), r) con { ver_rechazos: falso }
         zs = zonas_en(dibujar(m))
         eventos = [FiltrarDueno(d) para d en ["Todos"] ++ duenos()] ++
                   [FiltrarSeveridad(s) para s en ["Todas"] ++ severidades()] ++
@@ -1252,7 +1431,7 @@ propiedad "siempre se puede filtrar por cada dueño y cada severidad, mostrar u 
 
 propiedad "cada renglón dibuja su severidad con su color"
     para todo r: Recorrido
-        m = correr(mundo_inicial(), r)
+        m = correr(mundo_inicial(), r) con { ver_rechazos: falso }
         cajas = [col para Caja(_, _, w, _, _, col) en lista(m) si w == 64]
         cajas == [(si h.severidad == "Alta" entonces "#c0392b" sino si h.severidad == "Media" entonces "#d68910" sino "#2f6fb3") para h en elegibles(m)]
 
@@ -1287,8 +1466,8 @@ propiedad "filtrar cambia el filtro, vuelve a la página 1 y no toca marcas ni e
         msv = actualizar(m, FiltrarSeveridad(s))
         valido_d = d == "Todos" o alguna([d == x para x en duenos()])
         valido_s = s == "Todas" o alguna([s == x para x en severidades()])
-        bien_d = (valido_d y d != m.filtro_dueno y md == m con { filtro_dueno: d, pagina: 1, aviso: [] }) o md == m con { aviso: md.aviso }
-        bien_s = (valido_s y s != m.filtro_sev y msv == m con { filtro_sev: s, pagina: 1, aviso: [] }) o msv == m con { aviso: msv.aviso }
+        bien_d = (valido_d y d != m.filtro_dueno y md == m con { filtro_dueno: d, pagina: 1, aviso: [], ver_rechazos: falso }) o md == m con { aviso: md.aviso }
+        bien_s = (valido_s y s != m.filtro_sev y msv == m con { filtro_sev: s, pagina: 1, aviso: [], ver_rechazos: falso }) o msv == m con { aviso: msv.aviso }
         bien_d y bien_s
 
 propiedad "a mano: un material con todo vacío da los siete campos, Alta primero y luego en el orden de la especificación"
@@ -1323,12 +1502,134 @@ propiedad "el precio de cualquier material sale con su unidad, y un 0 sale como 
     para todo mt: Material
         ts = ficha_material(mt)
         unidad_txt = si mt.unidad == "" entonces "ud" sino mt.unidad
-        esperado = si mt.precio == 0 entonces "Precio: 0 (falta)" sino "Precio: " ++ texto(mt.precio) ++ " pesos/" ++ unidad_txt
+        esperado = segun mt.precio
+            Falta -> "Precio: falta"
+            Hay(x) -> si x == 0 entonces "Precio: 0 (falta)" sino "Precio: " ++ texto(x) ++ " pesos/" ++ unidad_txt
         falta_r1 = alguna([h.campo == "precio" para h en hallazgos_de([mt], [])])
-        alguna([t == esperado para t en ts]) y falta_r1 == (mt.precio == 0)
+        alguna([t == esperado para t en ts]) y falta_r1 == r_sin_precio(mt)
 
 propiedad "la lista del inicio dibuja 14 renglones, cada uno con su caja de severidad"
     largo([col para Caja(_, _, w, _, _, col) en lista(mundo_inicial()) si w == 64]) == 14
 
 propiedad "al inicio se ven 19 hallazgos, 14 por página: son 2 páginas"
     paginas(mundo_inicial()) == 2
+
+# ---------------------------------------------------------------- lo que llega en un archivo
+
+# El archivo de la especificación de la entrada, escrito a mano: seis renglones, tres con problemas.
+fn r_archivo() -> Lista[Texto]
+    efectos: ninguno
+=
+    [
+        "Material;Descripción;Unidad;Proveedor;Parte del proveedor;Precio;Entrega (días);Dueño;Estado",
+        "T-1;Tuerca M8;PZA;PRV-02;TG-8;1,5;7;Almacén;Activo",
+        "T-2;Placa;KG;PRV-01;AN-9;1,234;21;Compras;Activo",
+        "T-3;Aceite;LT;PRV-07;PA-9;;;;Activo",
+        "T-4;Junta;PZA;PRV-03;HS-1;12.50;14;Logística;Activo",
+        "T-1;Tuerca M8;PZA;PRV-02;TG-8;1,5;7;Almacén;Activo",
+        "T-5;Perno;PZA;PRV-02;TG-5;3.2;5;Almacén;Bloqueado",
+    ]
+
+propiedad "a mano: del archivo entran T-3 y T-5, y se rechazan los renglones 2, 3, 5 y 6, cada uno con su motivo"
+    m = actualizar(mundo_inicial(), leer_materiales(r_archivo()))
+    m.materiales == [
+        Material { clave: "T-3", descripcion: "Aceite", unidad: "LT", proveedor: "PRV-07", parte: "PA-9", precio: Falta, entrega: Falta, dueno: "", estado: "Activo" },
+        Material { clave: "T-5", descripcion: "Perno", unidad: "PZA", proveedor: "PRV-02", parte: "TG-5", precio: 3.2 pesos/ud, entrega: 5 dias, dueno: "Almacén", estado: "Bloqueado" },
+    ] y m.rechazos_mat == [
+        Rechazo { renglon: 2, columna: "Material", valor: "T-1", motivo: "está repetida, o es casi igual, en los renglones 2, 6" },
+        Rechazo { renglon: 3, columna: "Precio", valor: "1,234", motivo: "puede ser 1234 o 1.234: di si el decimal de este archivo es punto o coma" },
+        Rechazo { renglon: 5, columna: "Dueño", valor: "Logística", motivo: "no es uno de los valores que se aceptan: Compras, Planeación, Almacén, Calidad" },
+        Rechazo { renglon: 6, columna: "Material", valor: "T-1", motivo: "está repetida, o es casi igual, en los renglones 2, 6" },
+    ] y m.proveedores == proveedores_base()
+
+propiedad "a mano: un archivo de proveedores llena el código, el nombre y el estado, y deja los materiales como estaban"
+    m = actualizar(mundo_inicial(), leer_proveedores(["Nombre,Código,Estado", "Uno,P-1,Activo", "Dos,P-2,Bloqueado", "Tres,P-3,Cerrado"]))
+    m.proveedores == [Proveedor { codigo: "P-1", nombre: "Uno", estado: "Activo" }, Proveedor { codigo: "P-2", nombre: "Dos", estado: "Bloqueado" }] y
+    [r.renglon para r en m.rechazos_prov] == [4] y m.materiales == materiales_base() y m.rechazos_mat == []
+
+propiedad "a mano: una clave que se repite con otras mayúsculas o con espacios es la misma, también en proveedores"
+    ps = actualizar(mundo_inicial(), leer_proveedores(["Código;Nombre;Estado", "P-1;Uno;Activo", "p-1 ;Otro;Bloqueado", "P-2;Dos;ACTIVO"]))
+    ps.proveedores == [Proveedor { codigo: "P-2", nombre: "Dos", estado: "Activo" }] y [r.renglon para r en ps.rechazos_prov] == [2, 3]
+
+propiedad "a mano: un espacio al final no esconde un duplicado seguro, y una columna que nadie lee detiene la carga"
+    enc = "Material;Descripción;Unidad;Proveedor;Parte del proveedor;Precio;Entrega;Dueño;Estado"
+    m = actualizar(mundo_inicial(), leer_materiales([enc, "T-1;a;KG;PRV-01;AN-1;5;7;Compras;Activo", "T-2;b;KG;PRV-01;AN-1 ;5;7;Compras;Activo"]))
+    otra = actualizar(mundo_inicial(), leer_materiales([enc ++ ";Moneda", "T-1;a;KG;PRV-01;AN-1;5;7;Compras;Activo;USD"]))
+    [h.regla para h en hallazgos_m(m) si h.regla != 7] == [3] y otra.materiales == materiales_base() y todas([incluye(t, "Moneda") para t en otra.aviso]) y otra.aviso != []
+
+propiedad "a mano: un precio de más de un millón o una entrega de más de 730 días no entran"
+    enc = "Material;Descripción;Unidad;Proveedor;Número de parte;Precio;Tiempo de entrega;Dueño;Estado"
+    m = actualizar(mundo_inicial(), leer_materiales([enc, "T-1;a;KG;PRV-01;AN-1;1000001;7;Compras;Activo", "T-2;b;KG;PRV-01;AN-2;1000000;730;Compras;Activo", "T-3;b;KG;PRV-01;AN-3;5;731;Compras;Activo"]))
+    [x.clave ++ " " ++ x.proveedor ++ " " ++ x.parte para x en m.materiales] == ["T-2 PRV-01 AN-2"] y [r.renglon para r en m.rechazos_mat] == [2, 4]
+
+propiedad "la lista de rechazos dice cuántos son, y cada uno con su tabla y el renglón del archivo"
+    para todo a: Lista[Rechazo], b: Lista[Rechazo]
+        m = mundo_inicial() con { rechazos_mat: a, rechazos_prov: b }
+        ts = textos_en(lista_rechazos(m))
+        n = largo(a) + largo(b)
+        alguna([t == "NO ENTRARON · " ++ texto(n) ++ " rechazos" para t en ts]) y
+        todas([alguna([empieza_con(t, "materiales, renglón " ++ texto(r.renglon) ++ " · ") para t en ts]) para r en primeros(a, 11)]) y
+        todas([alguna([empieza_con(t, "proveedores, renglón " ++ texto(r.renglon) ++ " · ") para t en ts]) para r en primeros(b, 11 - largo(a))]) y
+        (n <= 11 o alguna([t == "y " ++ texto(n - 11) ++ " más" para t en ts]))
+
+propiedad "a mano: con ese archivo, el encabezado dice que faltan 4 renglones y el índice cuenta solo los 2 que entraron"
+    m = actualizar(mundo_inicial(), leer_materiales(r_archivo()))
+    ts = textos_en(dibujar(m))
+    alguna([t == "2 materiales de tu archivo, 4 sin entrar" para t en ts]) y
+    alguna([t == "8 proveedores de ejemplo" para t en ts]) y alguna([t == "50.0%" para t en ts])
+
+propiedad "cargar una tabla la cambia entera, no toca la otra, y lo que estaba elegido se suelta"
+    para todo r: Recorrido, e: Evento
+        m = correr(mundo_inicial(), r)
+        f = actualizar(m, e)
+        segun e
+            CargarMateriales(ms, rs) ->
+                si ms == [] entonces f.materiales_de == m.materiales_de y f.materiales == m.materiales y f.rechazos_mat == m.rechazos_mat sino f.materiales_de == "de tu archivo" y f.proveedores_de == m.proveedores_de y f.materiales == ms y f.rechazos_mat == rs y f.proveedores == m.proveedores y f.rechazos_prov == m.rechazos_prov y f.elegido == []
+            CargarProveedores(ps, rs) ->
+                si ps == [] entonces f.proveedores_de == m.proveedores_de y f.proveedores == m.proveedores y f.rechazos_prov == m.rechazos_prov sino f.proveedores_de == "de tu archivo" y f.materiales_de == m.materiales_de y f.proveedores == ps y f.rechazos_prov == rs y f.materiales == m.materiales y f.rechazos_mat == m.rechazos_mat y f.elegido == []
+            FiltrarDueno(_) | FiltrarSeveridad(_) | Elegir(_) | CambiarRevisado | CambiarVerRevisados | PaginaAnterior | PaginaSiguiente | CerrarAviso | CambiarVerRechazos ->
+                f.materiales == m.materiales y f.proveedores == m.proveedores y f.rechazos_mat == m.rechazos_mat y f.rechazos_prov == m.rechazos_prov
+
+propiedad "un archivo del que no entra nada lo dice, con el primer motivo, y no cambia nada más"
+    para todo r: Recorrido, rs: Lista[Rechazo]
+        m = correr(mundo_inicial(), r)
+        f = actualizar(m, CargarMateriales([], rs))
+        dicho = segun rs
+            [] -> "No se cargó nada: el archivo no trae renglones"
+            [x, ...otros] -> x.motivo
+        cuantos = largo(rs) - 1
+        (cuantos < 1 o todas([termina_con(t, " (y " ++ texto(cuantos) ++ " rechazos más)") para t en f.aviso])) y
+        f con { aviso: m.aviso } == m y f.aviso != [] y todas([incluye(t, dicho) para t en f.aviso]) y
+        todas([alguna([v == t para v en textos_en(dibujar(f))]) para t en f.aviso])
+
+# Cuántos renglones distintos hay, contados quitando los que ya salieron.
+fn r_distintos(ns: Lista[Flotante]) -> Flotante
+    efectos: ninguno
+=
+    segun ns
+        [] -> 0
+        [n, ...resto] -> 1 + r_distintos([x para x en resto si x != n])
+
+propiedad "si algún renglón no entró, se ve cuántos, y el botón lleva a la lista con su motivo"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        ts = textos_en(dibujar(m))
+        fuera_m = r_distintos([x.renglon para x en m.rechazos_mat])
+        fuera_p = r_distintos([x.renglon para x en m.rechazos_prov])
+        lista_r = textos_en(dibujar(m con { ver_rechazos: verdadero }))
+        rs = primeros(m.rechazos_mat ++ m.rechazos_prov, 11)
+        (fuera_m == 0 o alguna([termina_con(t, " " ++ m.materiales_de ++ ", " ++ texto(fuera_m) ++ " sin entrar") y incluye(t, "materiales") para t en ts])) y
+        (fuera_p == 0 o alguna([termina_con(t, " " ++ m.proveedores_de ++ ", " ++ texto(fuera_p) ++ " sin entrar") y incluye(t, "proveedores") para t en ts])) y
+        alguna([z == CambiarVerRechazos para z en zonas_en(dibujar(m))]) == (fuera_m + fuera_p > 0) y
+        todas([alguna([t == x.motivo para t en lista_r]) para x en rs])
+
+propiedad "las marcas de revisado que quedan después de cargar son de hallazgos que siguen en la lista"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        todas([alguna([h == x para h en r_todos(m.materiales, m.proveedores)]) para x en m.revisados])
+
+propiedad "una celda vacía y un cero dan el mismo hallazgo, y la ficha dice cuál de los dos era"
+    vacio = Material { clave: "T-1", descripcion: "a", unidad: "KG", proveedor: "PRV-01", parte: "p", precio: Falta, entrega: Falta, dueno: "Compras", estado: "Activo" }
+    cero = vacio con { precio: 0, entrega: 0 }
+    regla1([vacio]) == regla1([cero]) y largo(regla1([vacio])) == 2 y
+    texto_precio(vacio) == "falta" y texto_precio(cero) == "0 (falta)" y texto_entrega(vacio) == "falta" y texto_entrega(cero) == "0 (falta)"

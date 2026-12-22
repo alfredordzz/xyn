@@ -1,0 +1,13 @@
+Material;Descripción;Unidad;Proveedor;Parte del proveedor;Precio;Entrega;Dueño;Estado
+T-1;Placa;KG;PRV-01;AN-1;50%;7;Compras;Activo
+T-2;Placa;KG;PRV-01;AN-1;1.2E+3;7;Compras;Activo
+T-3;Placa;KG;PRV-01;AN-1;NaN;7;Compras;Activo
+T-4;Placa;KG;PRV-01;AN-1;Infinity;7;Compras;Activo
+T-5;Placa;KG;PRV-01;AN-1;0x10;7;Compras;Activo
+T-6;Placa;KG;PRV-01;AN-1;1_000;7;Compras;Activo
+T-7;Placa;KG;PRV-01;AN-1;1e3;7;Compras;Activo
+T-8;Placa;KG;PRV-01;AN-1;٣;7;Compras;Activo
+T-9;Placa;KG;PRV-01;AN-1;１２;7;Compras;Activo
+T-10;Placa;KG;PRV-01;AN-1;1²;7;Compras;Activo
+T-11;Placa;KG;PRV-01;AN-1;.5;7;Compras;Activo
+T-12;Placa;KG;PRV-01;AN-1;5.;7;Compras;Activo

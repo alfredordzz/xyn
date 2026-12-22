@@ -1,0 +1,165 @@
+// El lector de una entrada, en la página: del texto de un archivo a las filas y los rechazos.
+// Está escrito aparte del de compilador/entrada.py, y las pruebas los comparan. No adivina: lo que se puede leer de
+// dos maneras se rechaza y dice las dos.
+function __leer(E, lineas) {
+  const filas = [], rechazos = [], [nr, nc, nv, nm] = E.rechazo;
+  const orilla = /^[ \t\u00a0\u2007\u2009\u202f\ufeff]+|[ \t\u00a0\u2007\u2009\u202f\ufeff]+$/g;
+  const pelar = (t) => t.replace(orilla, "");
+  const norma = (t) => pelar(t.normalize("NFC")).replace(/[ \t\u00a0\u2007\u2009\u202f\ufeff]+/g, " ").toLowerCase();
+  const parecida = (t) => norma(t).replace(/[\u2010-\u2015\u2212]/g, "-");
+  const perdidas = /\ufffd|[ÃÂ][\u0080-\u00bf\u0152-\u0178\u02c6\u02dc\u2013-\u203a\u20ac\u2122]/, deExcel = /^(#(N\/[AD]|[¡¿]?[A-ZÁÉÍÓÚÑ_\/0]+[!?]|#+)|=.*)$/s;
+  const sinDato = new Set(["n/a", "n/d", "s/d", "null", "-", "--", "?"]);
+  const fecha = /^([0-9]{1,2}-(ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic|jan|apr|aug|dec)(-[0-9]{2,4})?|(ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic|jan|apr|aug|dec)-[0-9]{2}|[0-9]{1,2}\/[0-9]{1,2}\/([0-9]{2}|[0-9]{4})|[0-9]{4}-[0-9]{2}-[0-9]{2})$/i;
+  // una celda de texto que no está vacía: { v } o { mal }
+  const leerTexto = (c, t) => {
+    const s = pelar(t.normalize("NFC")).replace(/[\t\u00a0\u2007\u2009\u202f]/g, " ");
+    if (perdidas.test(s)) return { mal: ["letras"] };
+    if (/[\u0000-\u001f\u007f-\u009f\u00ad\u200b-\u200f\u2028-\u202e\u2060-\u2064\ufeff]/.test(s)) return { mal: ["invisibles"] };
+    if (deExcel.test(s)) return { mal: ["excel"] };
+    if (/^([0-9]([.,][0-9]+)?[eE]\+[0-9]+|[0-9]{15}0+)$/.test(s)) return { mal: ["exponente"] };
+    if (fecha.test(s)) return { mal: ["fecha"] };
+    if (sinDato.has(s.toLowerCase())) return { mal: ["sin_dato"] };
+    if (c.valores === null || c.valores.includes(s)) return c.unica && /^(gran )?(sub ?)?total(es)?( .*)?$/s.test(s.toLowerCase()) ? { mal: ["total"] } : { v: s };
+    const iguales = c.valores.filter((v) => norma(v) === norma(s));
+    return iguales.length === 1 ? { v: iguales[0] } : { mal: ["no_esta", c.valores.join(", ")] };
+  };
+  const rechaza = (renglon, columna, valor, motivo, ...datos) => {
+    const letras = Array.from(valor);
+    rechazos.push({ [nr]: renglon, [nc]: columna, [nv]: letras.length <= 60 ? valor : letras.slice(0, 59).join("") + "…",
+      [nm]: __MOTIVOS[motivo].replace(/\{(\d)\}/g, (_, i) => String(datos[i])) });
+  };
+  const partir = (linea, sep) => {
+    const celdas = []; let celda = "", modo = "inicio";
+    for (let i = 0; i <= linea.length; i++) {
+      const ch = linea[i], fin = i === linea.length;
+      if (modo === "dentro") {
+        if (fin) return null;
+        if (ch !== '"') celda += ch; else if (linea[i + 1] === '"') { celda += '"'; i++; } else modo = "cerrada";
+      } else if (fin || ch === sep) { celdas.push(celda); celda = ""; modo = "inicio"; }
+      else if (modo === "cerrada") return null;
+      else if (modo === "inicio" && ch === '"') modo = "dentro";
+      else { celda += ch; modo = "libre"; }
+    }
+    return celdas;
+  };
+  const numero = (t, decimal) => {
+    if (!/^-?[0-9.,]*[0-9]$/.test(t)) return { mal: ["no_numero"] };
+    const signo = t[0] === "-" ? "-" : "", c = signo ? t.slice(1) : t;
+    const formas = {
+      ".": /^(?:[0-9]*|[1-9][0-9]{0,2}(?:,[0-9]{3})+)(?:\.[0-9]+)?$/,
+      ",": /^(?:[0-9]*|[1-9][0-9]{0,2}(?:\.[0-9]{3})+)(?:,[0-9]+)?$/,
+    };
+    const como = (d) => {
+      if (!formas[d].test(c)) return null;
+      const s = d === "." ? c.replace(/,/g, "") : c.replace(/\./g, "").replace(",", ".");
+      return s[0] === "." ? "0" + s : s;
+    };
+    const p = como("."), k = como(",");
+    let s = decimal === "." ? p : decimal === "," ? k : p === null ? k : p;
+    if (decimal) { if (s === null) return { mal: p === null && k === null ? ["no_numero"] : ["otro_decimal", decimal === "." ? "punto" : "coma"] }; }
+    else if (p !== null && k !== null && p !== k) return { mal: ["dos_lecturas", signo + p, signo + k] };
+    else if (s === null) return { mal: ["no_numero"] };
+    if (s.replace(".", "").replace(/^0+|0+$/g, "").length > 15) return { mal: ["digitos"] };
+    const v = Number(signo + s);
+    return { v: v === 0 ? 0 : v };
+  };
+  const L = lineas.map((l) => l.endsWith("\r") ? l.slice(0, -1) : l);
+  if (L.length && L[0][0] === "\ufeff") L[0] = L[0].slice(1);
+  let decimal = null, dicho = null, k = 0, ignora = new Set();
+  for (; L.length; L.shift()) {
+    if (/^decimal=[.,]$/.test(L[0])) decimal = L[0][8];
+    else if (L[0].startsWith("ignora=")) ignora = new Set(L[0].slice(7).split("\t").map(norma));
+    else break;
+  }
+  if (L.length && /^sep=[;,\t]$/.test(L[0])) { dicho = L[0][4]; k = 1; }
+  while (k < L.length && /^[ \t\u00a0\u2007\u2009\u202f\ufeff;,]*$/.test(L[k])) k++;
+  const fin = (sobran) => ({ filas, rechazos, sobran });
+  if (k >= L.length) { rechaza(1, "", "", "sin_renglones"); return fin([]); }
+  const buscar = (celdas) => {
+    const lugar = {}, problemas = [], usadas = new Set();
+    for (const c of E.columnas) {
+      const nombres = c.columnas.map(norma), hallados = [];
+      celdas.forEach((t, i) => {
+        const n = norma(t);
+        if (nombres.includes(n)) { hallados.push([i, null]); return; }
+        const m = c.numero ? n.match(/^(.*?) ?[(\[]([^()\[\]]*)[)\]]$/) : null;
+        if (m && nombres.includes(m[1])) hallados.push([i, m[2].trim()]);
+      });
+      hallados.forEach(([i]) => usadas.add(i));
+      if (hallados.length !== 1) { problemas.push([c.columnas[0], "", hallados.length ? "columna_doble" : "falta_columna"]); continue; }
+      const [i, u] = hallados[0]; lugar[c.campo] = i;
+      if (u === null) continue;
+      if (c.unidad === null) problemas.push([c.columnas[0], celdas[i], "sin_unidad", u]);
+      else if (!c.nombres_unidad.includes(u)) problemas.push([c.columnas[0], celdas[i], "otra_unidad", u, c.unidad]);
+    }
+    return { lugar, problemas, vistas: Object.keys(lugar).length, sobran: celdas.filter((t, i) => !usadas.has(i) && pelar(t) !== "") };
+  };
+  let mejor = null;
+  for (const sep of dicho ? [dicho] : ["\t", ";", ","]) {
+    const celdas = partir(L[k], sep);
+    if (celdas === null) continue;
+    const r = buscar(celdas);
+    if (!mejor || r.vistas > mejor.vistas) mejor = { sep, ancho: celdas.length, cabeza: celdas, ...r };
+  }
+  if (!mejor) { rechaza(k + 1, "", L[k], "comillas"); return fin([]); }
+  const { sep, ancho, cabeza, lugar, problemas, sobran } = mejor;
+  for (const t of sobran) if (!ignora.has(norma(t))) problemas.push([pelar(t), "", "no_se_lee"]);
+  if (problemas.length) { for (const [c, v, m, ...datos] of problemas) rechaza(k + 1, c, v, m, ...datos); return fin(sobran); }
+  const hojas = [];
+  for (let n = k + 1; n < L.length; n++) {
+    if (pelar(L[n].split(sep).map(pelar).join("")) === "") continue;
+    const celdas = partir(L[n], sep);
+    while (celdas && celdas.length > ancho && pelar(celdas[celdas.length - 1]) === "") celdas.pop();
+    hojas.push({ n: n + 1, linea: L[n], celdas });
+  }
+  if (!hojas.length) { rechaza(k + 1, "", "", "sin_datos"); return fin(sobran); }
+  const nums = E.columnas.filter((c) => c.numero), completa = (h) => h.celdas !== null && h.celdas.length === ancho;
+  const encima = new Set(cabeza.filter((t) => pelar(t) !== "").map(norma));
+  for (const h of hojas) {
+    if (h.celdas === null) continue;
+    let mal = null;
+    if (h.celdas.filter((t) => encima.has(norma(t))).length > 1) mal = "otra_tabla";
+    else if (h === hojas[0] && nums.length > 1 && completa(h)
+      && nums.every((c) => { const t = pelar(h.celdas[lugar[c.campo]]); return /^\p{L}[^0-9]*$/su.test(t) && !sinDato.has(t.toLowerCase()); })) mal = "renglon_unidades";
+    if (mal) { rechaza(h.n, "", h.linea, mal); return fin(sobran); }
+  }
+  const donde = {};
+  for (const c of E.columnas) if (c.unica) {
+    donde[c.campo] = new Map();
+    for (const h of hojas) {
+      const t = h.celdas === null ? undefined : h.celdas[lugar[c.campo]];
+      if (t === undefined || pelar(t) === "") continue;
+      const m = donde[c.campo], q = parecida(t);
+      if (m.has(q)) m.get(q).push(h.n); else m.set(q, [h.n]);
+    }
+  }
+  const contradice = decimal !== null && hojas.some((h) => completa(h) && nums.some((c) => (numero(pelar(h.celdas[lugar[c.campo]]), decimal).mal ?? [""])[0] === "otro_decimal"));
+  for (const { n, linea, celdas } of hojas) {
+    if (celdas === null) { rechaza(n, "", linea, "comillas"); continue; }
+    if (celdas.length !== ancho) { rechaza(n, "", linea, "celdas", celdas.length, ancho); continue; }
+    const fila = {}; let bien = true;
+    for (const c of E.columnas) {
+      const t = celdas[lugar[c.campo]], s = pelar(t);
+      const mal = (...m) => { bien = false; rechaza(n, c.columnas[0], ...m); };
+      if (s === "") { if (c.falta) fila[c.campo] = null; else if (c.vacia) fila[c.campo] = ""; else mal("", "vacia"); continue; }
+      if (c.numero) {
+        if (perdidas.test(s)) { mal(t, "letras"); continue; }
+        if (deExcel.test(s)) { mal(t, "excel"); continue; }
+        let r = numero(s, decimal);
+        if (contradice && !r.mal && numero(s, null).mal) r = numero(s, null);
+        if (r.mal) { if (r.mal[0] === "no_numero" && c.unidad) mal(t, "no_numero_u", c.unidad); else mal(t, ...r.mal); }
+        else if (c.minimo !== null && (r.v < c.minimo || r.v > c.maximo)) mal(t, "fuera", c.minimo, c.maximo);
+        else fila[c.campo] = r.v * c.factor;
+        continue;
+      }
+      const r = leerTexto(c, t), rs = c.unica ? donde[c.campo].get(parecida(t)) : [];
+      if (r.mal) mal(t, ...r.mal);
+      else if (rs.length > 1) {
+        mal(t, "repetida", rs.slice(0, 5).join(", ") + (rs.length > 5 ? __MOTIVOS.y_mas.replace("{0}", rs.length - 5) : ""));
+      }
+      else fila[c.campo] = r.v;
+    }
+    if (bien) { const f = {}; for (const cn of E.campos) f[cn] = fila[cn]; filas.push(f); }
+  }
+  return fin(sobran);
+}

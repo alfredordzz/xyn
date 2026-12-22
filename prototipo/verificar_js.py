@@ -33,7 +33,7 @@ function recorrido(clave) {
     if (zonas.length === 0) break;
     let e = null, sig = null;
     for (let i = 0; i < 4; i++) {
-      e = zonas[Math.floor(azar() * zonas.length)];
+      e = datos.cargas.length && azar() < 0.08 ? datos.cargas[Math.floor(azar() * datos.cargas.length)] : zonas[Math.floor(azar() * zonas.length)];
       ultimo = clics.concat([e]);
       sig = A.actualizar(m, e);
       if (!vistos.some(v => __igual(v, sig))) break;
@@ -145,6 +145,10 @@ def correr_en_node(decl, casos=300, semilla=2026, trabajos=None, M=None, J=None,
             gen.nuevo_caso()
             valores.append([None if t == ('Recorrido',) else plano(gen.valor(t), M) for v, t in vars_])
         plan.append({'vars': vs, 'valores': valores})
+    # las cargas que los recorridos meten entre los clics: las arma el mismo generador
+    cargas = []
+    for _ in range(60 if getattr(gen, 'cargas', None) else 0):
+        gen.nuevo_caso(); cargas.append(plano(gen.carga(rng.choice(sorted(gen.cargas))), M))
     # las propiedades se reparten entre varios procesos de node, uno por núcleo
     trabajos = max(1, min(trabajos or os.cpu_count() or 1, len(props) or 1))
     with tempfile.TemporaryDirectory() as tmp:
@@ -156,7 +160,7 @@ def correr_en_node(decl, casos=300, semilla=2026, trabajos=None, M=None, J=None,
             ruta_in, ruta_out = os.path.join(tmp, f'in{w}.json'), os.path.join(tmp, f'out{w}.json')
             solo = list(range(w, len(props), trabajos))
             with open(ruta_in, 'w') as fh:
-                json.dump({'semilla': semilla, 'casos': casos, 'propiedades': plan, 'solo': solo}, fh)
+                json.dump({'semilla': semilla, 'casos': casos, 'propiedades': plan, 'solo': solo, 'cargas': cargas}, fh)
             procs.append((subprocess.Popen(['node', '--stack-size=8000', ruta_js, ruta_in, ruta_out]), ruta_out))
         partes, ms = {}, 0
         for pr, ruta_out in procs:

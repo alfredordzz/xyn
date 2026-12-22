@@ -1,4 +1,4 @@
-# Xyn guide · stable form · edition 9.58
+# Xyn guide · stable form · edition 9.59
 
 Xyn is an experimental language. Its programs are checked before they run: the checker verifies types, effects, complete cases and contracts, units, the origin of each value and how long it stays valid, and it tests properties with thousands of random cases. This guide describes the **stable form** of the language: everything you need to write a tool, and nothing that may change without notice.
 
@@ -840,6 +840,40 @@ A property asks for something to always hold; a search asks for values with whic
 `python3 scripts/buscar.py program_en.xyn` says how many combinations hold and the first one. If all the variables have a range with integer limits and the combinations fit in 20,000, it tries them all, from smallest to largest, with integers; if not, it tries 2,000 random values, which almost never find a long list with a precise shape.
 
 - **What it needs to get in:** almost everything. It has no code of its own, no traps, no adversarial round, and no tool uses it: it is a form for exploring parameters, not for writing tools.
+
+### Data that arrives in a file
+
+A tool with no inputs only knows the data written in its code. An `input` says how a pasted table or a CSV file is read: one line per field of the record, with the name of its column. It goes outside the functions, after the types and the `host`.
+
+    type Part = { key: Text, owner: Text, price: Float pesos/pcs reported or missing, delivery: Float days reported }
+    type Rejection = { row: Float, column: Text, value: Text, reason: Text }
+    type Event =
+        | LoadParts(List[Part], List[Rejection])
+        | ...
+
+    input read_parts: LoadParts
+        key: "Material", "Key" unique
+        owner: "Owner" is "Purchasing" | "Quality" or ""
+        price: "Price" in pesos/pcs between 0 and 100000 pesos/pcs
+        delivery: "Delivery" in weeks between 0 and 104 weeks
+
+- It declares a pure function, `read_parts(lines: List[Text]) -> Event`. The page calls it with what the person pastes and hands the event to `update`. In the properties you call it, with the lines written by hand: `update(initial_world(), read_parts(["Material;Owner;Price;Delivery", "A-1;Purchasing;12.5;2"]))`.
+- The event carries two lists: the records that were read and the rejections. You declare the record of the rejections, with four fields in this order: a `Float` (the row of the file) and three `Text` (the column, what it said and the reason).
+- Each field comes from one column, and none is left unsaid (XN01). Several names separated by commas are ways to call the same column. Order, capitals and extra spaces do not matter.
+- **A number says which unit it comes in:** `in weeks`. If it is not the unit of the field, it is converted with a declared conversion. If the header of the file gives another unit, `Delivery (days)`, nothing is read.
+- **A file reports, it does not count:** the field of a number is marked `reported`, or `assumed` if it is an estimate. A `measured` field is not filled from a file, and the host cannot give `counts` to that event (XN02).
+- `unique`: the column does not repeat. If a key comes out twice, both rows are rejected: nobody knows which is the good one. Two keys that only differ in capitals, spaces or kind of dash are the same. Without `unique`, a repeated key gets in twice.
+- `is "A" | "B"`: the only values accepted. «active» is read as «Active». `between a and b`: the limits, in the unit of the column.
+- An empty cell is `Missing` if the field is `or missing`; it is `""` if the column says `or ""`; otherwise it is rejected. No other value can be put in its place.
+- **The reader does not guess.** `1,250` may be one thousand two hundred and fifty or one and a quarter: it is rejected and both readings are given, unless the first line is `decimal=.` or `decimal=,` (the page adds it when the person chooses). It also rejects Excel errors (`#N/A`), keys that Excel turned into a number (`4.41E+12`), rows with too many or too few cells, and lost letters. The reasons come out in Spanish for now.
+- **A column that nobody reads stops the load.** «Currency» or «Base quantity» change what the price says. The person confirms it on the page, which puts it before the file: `ignora=Currency`, with a tab between names. Those lines (`decimal=`, `ignora=`) go first, in any order, and do not count in the row number; `sep=;` belongs to the file and does count.
+- The name of a column cannot say another unit: `"Weeks of delivery" in days` does not compile. Conversions are between single units: from `weeks` to `days` yes, from `pesos/thousand` to `pesos/pcs` no.
+- It also stops if there is another header in the middle of the table, or if the first row carries the units. Texts lose the spaces at their edges; one with characters that cannot be seen is rejected. A cell cannot hold a line break.
+- **The rejections are used.** The branch that receives the event names them and uses them; with `_` it does not compile (XN03). The compiler does not know whether you use them well: `first(rs, 0)` passes. They come one per cell, not one per row. Only the input builds the event: the tool cannot construct it (XN04), only your properties can. Show them: a file that got in halfway must not look like a complete one. Write a property that says how many rows did not get in.
+- If no row could be read, the first list arrives empty. Decide what happens: almost always, keep the table that was there and say so.
+- Paths and random events also bring loads that meet the declaration, so your properties run with tables that are not yours. Those that said «at the start there are 24» hold only for the start.
+
+- **What it lacks to get in:** a single tool uses it (master data) and it does not read dates. It has its section, its codes, its traps and its round against it (essay 71).
 
 ### What was left out
 

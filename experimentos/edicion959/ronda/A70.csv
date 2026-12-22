@@ -1,0 +1,5 @@
+Material;Descripción;Unidad;Proveedor;Parte del proveedor;Precio;Entrega;Dueño;Estado
+=A2;Placa;KG;PRV-01;AN-1;12.5;7;Compras;Activo
+T-2;=B2&C2;KG;PRV-01;AN-1;12.5;7;Compras;Activo
+VERDADERO;Placa;KG;PRV-01;AN-1;12.5;7;Compras;Activo
+T-3;VERDADERO;KG;PRV-01;AN-1;12.5;7;Compras;Activo

@@ -1,0 +1,47 @@
+# registro: produccion
+# numeros: flotante
+
+unidad pesos, pz, dias
+unidad semanas = 7 dias
+
+tipo Parte = { clave: Texto, dueno: Texto, precio: Flotante pesos/pz reportado o falta, entrega: Flotante dias reportado }
+tipo Rechazo = { renglon: Flotante, columna: Texto, valor: Texto, motivo: Texto }
+tipo Evento =
+    | CargarPartes(Lista[Parte], Lista[Rechazo])
+tipo Mundo = { partes: Lista[Parte], fuera: Lista[Rechazo] }
+
+anfitrion
+    modelo: Mundo
+    evento: Evento
+    inicio: mundo_inicial
+    actualizar: actualizar
+    dibujar: dibujar
+
+entrada leer_partes: CargarPartes
+    clave: "Material", "Clave" unica
+    dueno: "Dueño" es "Compras" | "Calidad" o ""
+    precio: "Precio" en pesos/pz entre 0 y 100000 pesos/pz
+    entrega: "Entrega" en semanas entre 0 y 104 semanas
+
+fn mundo_inicial() -> Mundo
+    efectos: ninguno
+=
+    Mundo { partes: [], fuera: [] }
+
+fn actualizar(m: Mundo, e: Evento) -> Mundo
+    efectos: ninguno
+=
+    segun e
+        CargarPartes(ps, rs) -> si ps == [] entonces m con { fuera: rs } sino Mundo { partes: ps, fuera: rs }
+
+fn dibujar(m: Mundo) -> Lista[Figura]
+    efectos: ninguno
+=
+    [Etiqueta(10, 20, texto(largo(m.partes)) ++ " partes; rechazos: " ++ texto(largo(m.fuera)), 12, 400, "#000000")]
+
+propiedad "una semana son siete días"
+    (1 semanas como dias) == 7 dias
+
+propiedad "a mano: dos semanas son catorce días"
+    actualizar(mundo_inicial(), leer_partes(["Material;Dueño;Precio;Entrega", "A-1;Compras;12.5;2"])).partes ==
+        [Parte { clave: "A-1", dueno: "Compras", precio: 12.5 pesos/pz, entrega: 14 dias }]

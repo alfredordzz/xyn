@@ -14,7 +14,7 @@ js = xyn_js.compilar_js(d)
 # intérprete contra navegador en 150 recorridos
 it = xyn.Interprete(d, []); g = xyn.Generador(d, random.Random(8)); g.it = it
 anf = next(dict(x[1]) for x in d if x[0] == 'anfitrion')
-plano = lambda v: (v.nombre if not v.args else {'c': v.nombre, 'a': [plano(x) for x in v.args]}) if isinstance(v, xyn.Ctor) else ([plano(x) for x in v] if isinstance(v, list) else ({k: plano(x) for k, x in v.items()} if isinstance(v, dict) else v))
+plano = lambda v: None if v is xyn.FALTA else (v.nombre if not v.args else {'c': v.nombre, 'a': [plano(x) for x in v.args]}) if isinstance(v, xyn.Ctor) else ([plano(x) for x in v] if isinstance(v, list) else ({k: plano(x) for k, x in v.items()} if isinstance(v, dict) else v))
 recs = [g.recorrido() for _ in range(150)]
 py = []
 for r in recs:
@@ -67,6 +67,21 @@ if CON_WASM:
     from comparar_sesiones import sesiones
     r = sesiones(fuente, 100, 60)
     assert not r['difieren'], r['difieren']
+if any(x[0] == 'entrada' for x in d):
+    # el código que pega o abre una tabla: es el mismo para cualquier módulo con «entrada», y va dentro del anfitrión,
+    # que es quien guarda el modelo
+    assert not CON_WASM, 'una página con entradas todavía corre en JavaScript'
+    carga = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'prototipo', 'carga.js')).read()
+    ini, fin = '// ---- carga de tablas\n', '// ---- fin de la carga\n'
+    q = h.rindex("cv.addEventListener('click'")
+    if ini in h[q:]:
+        q = h.index(ini, q); h = h[:q] + ini + carga + fin + h[h.index(fin, q) + len(fin):]
+    else:
+        q = h.index('const vistas = {', q); h = h[:q] + ini + carga + fin + '\n' + h[q:]
+if any(x[0] == 'entrada' for x in d):
+    # la pestaña «El anfitrión» también lo enseña
+    u = h.index('id="fuenteHo"'); v = h.index('</script>', u); w = h.find(ini, u, v)
+    h = h[:w if w >= 0 else v].rstrip() + '\n\n' + ini + carga + h[v:]
 cif = {'difs': difs, 'clics': clics, 'lineas_h': nc(herr), 'fns_h': fns, 'lineas_p': nc(props)}
 if CON_WASM:
     cif['wasm'] = {'bytes': len(binario), 'clics': r['clics']}

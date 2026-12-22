@@ -15,6 +15,78 @@ from .lexico import CONTEXTUALES, LOCALES
 __all__ = ['MENSAJES', 'traducir_mensaje', 'traducir_valor']
 
 EN = {
+    'en {}, y el nombre de la columna «{}» dice «{}»':
+        'in {0}, and the name of the column «{1}» says «{2}»',
+    '«{}» arma «{}» dentro de la herramienta: ese evento solo llega de su entrada, con los rechazos que de verdad hubo':
+        '«{0}» builds «{1}» inside the tool: that event only comes from its input, with the rejections there really were',
+    'se llama como otra función del programa: dale otro nombre':
+        'has the same name as another function of the program: give it another name',
+    'necesita un módulo con anfitrión: lo que lee llega a la herramienta como un evento':
+        'needs a module with a host: what it reads reaches the tool as an event',
+    'lee números de punto flotante: declara «# numeros: flotante» en la cabecera':
+        'reads floating-point numbers: declare «# numbers: float» in the header',
+    'entrega «{}», y el evento no tiene ese caso':
+        'delivers «{0}», and the event does not have that case',
+    'necesita que «{}» lleve dos listas: los registros leídos y los rechazos, que son un registro con un Flotante (el renglón) y tres Texto (la columna, lo que decía y el motivo)':
+        'needs «{0}» to carry two lists: the records that were read and the rejections, which are a record with one Float (the row) and three Text (the column, what it said and the reason)',
+    'entrega «{}», y otra entrada ya lo entrega: cada entrada tiene su evento':
+        'delivers «{0}», and another input already delivers it: each input has its own event',
+    'la entrada «{}» {}':
+        'the input «{0}» {1}',
+    'entrega «{}», y el anfitrión le deja «{}»: un archivo reporta lo que alguien escribió, no cuenta nada ni regresa el día':
+        'delivers «{0}», and the host allows it «{1}»: a file reports what someone wrote, it does not count anything or go back a day',
+    'lee «{}» {}':
+        'reads «{0}» {1}',
+    'llena «{}», y «{}» no tiene ese campo':
+        'fills «{0}», and «{1}» does not have that field',
+    'llena «{}» dos veces':
+        'fills «{0}» twice',
+    'y ese dato vence: su fecha también tendría que llegar en el archivo, y una entrada todavía no lee fechas':
+        'and that value expires: its date would have to arrive in the file too, and an input does not read dates yet',
+    'no dice de qué columna sale «{}»':
+        'does not say which column «{0}» comes from',
+    'de una columna sin nombre':
+        'from a column with no name',
+    'con «en» o «entre», que son para números, y el campo es Texto':
+        'with «in» or «between», which are for numbers, and the field is Text',
+    'con «o ""», y el campo ya dice qué pasa si falta: quita uno de los dos':
+        'with «or ""», and the field already says what happens when it is missing: remove one of the two',
+    'como «unica», y una clave no puede faltar':
+        'as «unique», and a key cannot be missing',
+    'con un valor repetido en «es»':
+        'with a repeated value in «is»',
+    'y el campo no es Texto ni Flotante: una entrada solo lee esos dos':
+        'and the field is neither Text nor Float: an input only reads those two',
+    'con «es», «o ""» o «unica», que son para textos, y el campo es un número. Un número que puede faltar se marca «o falta» en su tipo':
+        'with «is», «or ""» or «unique», which are for texts, and the field is a number. A number that may be missing is marked «or missing» in its type',
+    'como fecha, y una entrada todavía no lee fechas':
+        'as a date, and an input does not read dates yet',
+    'y el campo es «medido»: lo que llega en un archivo alguien lo escribió, no lo contó esta herramienta. Márcalo «reportado»':
+        'and the field is «measured»: what arrives in a file was written by someone, this tool did not count it. Mark it «reported»',
+    'sin decir en qué unidad viene la columna: escribe «en {}», o la unidad del archivo si es otra':
+        'without saying which unit the column uses: write «in {0}», or the unit of the file if it is another',
+    'de la columna «{}», que ya se usa para «{}»':
+        'from the column «{0}», which is already used for «{1}»',
+    'dos veces de la columna «{}»':
+        'twice from the column «{0}»',
+    'y el campo no dice de dónde viene: márcalo «reportado», o «supuesto» si es una estimación':
+        'and the field does not say where it comes from: mark it «reported», or «assumed» if it is an estimate',
+    'en {}, y el campo no tiene unidad: ponla también en su tipo':
+        'in {0}, and the field has no unit: put it in its type too',
+    'entre dos límites al revés: el primero es el menor':
+        'between two limits the wrong way round: the first one is the smaller',
+    'en {}, y ninguna conversión lleva a {}':
+        'in {0}, and no conversion leads to {1}',
+    'con un límite en {}: los límites van en la unidad de la columna':
+        'with a limit in {0}: the limits use the unit of the column',
+    '«{}» recibe «{}» y tira los rechazos: ponles nombre y úsalos, para que se vea qué renglones del archivo no entraron':
+        '«{0}» receives «{1}» and throws away the rejections: name them and use them, so that it shows which rows of the file did not get in',
+    'con un límite sin unidad: escribe «{} {}»':
+        'with a limit with no unit: write «{0} {1}»',
+    'línea {}: la entrada «{}» lee «{}» en «{}», que no es una unidad declarada':
+        'line {0}: the input «{1}» reads «{2}» in «{3}», which is not a declared unit',
+    'línea {}: la entrada «{}» lee «{}» con un valor puesto cuando falta: solo se acepta o "", que dice que la celda puede venir vacía; lo que nadie escribió no se inventa':
+        'line {0}: the input «{1}» reads «{2}» with a value filled in when it is missing: only or "" is accepted, which says that the cell may be empty; what nobody wrote is not made up',
     'línea {}: la línea termina en «{}» y no sigue nada':
         'line {0}: the line ends in «{1}» and nothing follows',
     'línea {}: «{}» se abre y nunca se cierra':

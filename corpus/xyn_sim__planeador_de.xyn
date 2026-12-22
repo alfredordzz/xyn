@@ -756,7 +756,7 @@ fn con_folio(m: Mundo, folio: Text) -> Liste[Orden]
 =
     [od für od in m.ordenes wenn od.folio == folio]
 
-fn unica(m: Mundo, od: Orden) -> Wahrheit
+fn eindeutig(m: Mundo, od: Orden) -> Wahrheit
     effekte: keine
 =
     länge(con_folio(m, od.folio)) == 1
@@ -967,7 +967,7 @@ fn chequeo_embarcar(m: Mundo, od: Orden) -> Wahrheit
     effekte: keine
 =
     despues = aktualisieren(m, Editar(od.folio, Embarcar))
-    wenn nicht unica(m, od)
+    wenn nicht eindeutig(m, od)
         wahr
     sonst wenn puede_salir(m, od)
         con_folio(despues, od.folio) == [od mit { embarcada: wahr }] und despues.existencias == descontado(m, od) und registrado(m, despues, od.folio)
@@ -979,7 +979,7 @@ fn chequeo_mover(m: Mundo, od: Orden, accion: Accion, delta: Gleitkomma) -> Wahr
 =
     despues = aktualisieren(m, Editar(od.folio, accion))
     nuevo = od.dia + delta
-    wenn nicht unica(m, od)
+    wenn nicht eindeutig(m, od)
         wahr
     sonst wenn od.embarcada
         solo_aviso(m, despues)
@@ -994,7 +994,7 @@ fn chequeo_cantidad(m: Mundo, od: Orden, accion: Accion, delta: Gleitkomma) -> W
     despues = aktualisieren(m, Editar(od.folio, accion))
     nuevas = [x.renglones für x in con_folio(despues, od.folio)]
     n = länge(od.renglones)
-    wenn nicht unica(m, od)
+    wenn nicht eindeutig(m, od)
         wahr
     sonst wenn od.embarcada
         solo_aviso(m, despues)
@@ -1005,7 +1005,7 @@ fn chequeo_modo(m: Mundo, od: Orden) -> Wahrheit
     effekte: keine
 =
     despues = aktualisieren(m, Editar(od.folio, CambiarModo))
-    wenn nicht unica(m, od)
+    wenn nicht eindeutig(m, od)
         wahr
     sonst wenn od.embarcada
         solo_aviso(m, despues)
@@ -1038,7 +1038,7 @@ fn chequeo_alternar(m: Mundo, od: Orden, accion: Accion) -> Wahrheit
     effekte: keine
 =
     despues = aktualisieren(m, Editar(od.folio, accion))
-    wenn nicht unica(m, od) oder nicht es_alternar(accion)
+    wenn nicht eindeutig(m, od) oder nicht es_alternar(accion)
         wahr
     sonst wenn od.embarcada
         solo_aviso(m, despues)
@@ -1049,13 +1049,13 @@ fn chequeo_embarcada_fija(m: Mundo, od: Orden, accion: Accion) -> Wahrheit
     effekte: keine
 =
     despues = aktualisieren(m, Editar(od.folio, accion))
-    nicht unica(m, od) oder nicht od.embarcada oder (solo_aviso(m, despues) und despues.aviso == [od.folio ++ ": la orden ya se embarcó y no se puede cambiar"])
+    nicht eindeutig(m, od) oder nicht od.embarcada oder (solo_aviso(m, despues) und despues.aviso == [od.folio ++ ": la orden ya se embarcó y no se puede cambiar"])
 
 fn chequeo_bitacora(m: Mundo, od: Orden, accion: Accion) -> Wahrheit
     effekte: keine
 =
     despues = aktualisieren(m, Editar(od.folio, accion))
-    nicht unica(m, od) oder solo_aviso(m, despues) oder registrado(m, despues, od.folio)
+    nicht eindeutig(m, od) oder solo_aviso(m, despues) oder registrado(m, despues, od.folio)
 
 fn chequeo_otras_intactas(m: Mundo, od: Orden, accion: Accion) -> Wahrheit
     effekte: keine
@@ -1063,7 +1063,7 @@ fn chequeo_otras_intactas(m: Mundo, od: Orden, accion: Accion) -> Wahrheit
     despues = aktualisieren(m, Editar(od.folio, accion))
     antes_otras = [x für x in m.ordenes wenn x.folio != od.folio]
     despues_otras = [x für x in despues.ordenes wenn x.folio != od.folio und x.folio != od.folio ++ "-R"]
-    nicht unica(m, od) oder länge(con_folio(m, od.folio ++ "-R")) > 0 oder despues_otras == antes_otras
+    nicht eindeutig(m, od) oder länge(con_folio(m, od.folio ++ "-R")) > 0 oder despues_otras == antes_otras
 
 fn chequeo_deshacer(m: Mundo, od: Orden, accion: Accion) -> Wahrheit
     effekte: keine
@@ -1091,7 +1091,7 @@ fn chequeo_parcial_rechazado(m: Mundo, od: Orden) -> Wahrheit
     effekte: keine
 =
     despues = aktualisieren(m, Editar(od.folio, EmbarcarParcial))
-    nicht unica(m, od) oder parcial_procede(m, od) oder solo_aviso(m, despues)
+    nicht eindeutig(m, od) oder parcial_procede(m, od) oder solo_aviso(m, despues)
 
 fn aviso_parcial(m: Mundo, od: Orden) -> Text
     effekte: keine
@@ -1109,34 +1109,34 @@ fn chequeo_aviso_parcial(m: Mundo, od: Orden) -> Wahrheit
     effekte: keine
 =
     despues = aktualisieren(m, Editar(od.folio, EmbarcarParcial))
-    nicht unica(m, od) oder parcial_procede(m, od) oder despues.aviso == [aviso_parcial(m, od)]
+    nicht eindeutig(m, od) oder parcial_procede(m, od) oder despues.aviso == [aviso_parcial(m, od)]
 
 fn chequeo_parcial_sale(m: Mundo, od: Orden) -> Wahrheit
     effekte: keine
 =
     despues = aktualisieren(m, Editar(od.folio, EmbarcarParcial))
-    nicht unica(m, od) oder nicht parcial_procede(m, od) oder con_folio(despues, od.folio) == [od mit { renglones: enviados_esperados(m, od), embarcada: wahr }]
+    nicht eindeutig(m, od) oder nicht parcial_procede(m, od) oder con_folio(despues, od.folio) == [od mit { renglones: enviados_esperados(m, od), embarcada: wahr }]
 
 fn chequeo_parcial_queda(m: Mundo, od: Orden) -> Wahrheit
     effekte: keine
 =
     despues = aktualisieren(m, Editar(od.folio, EmbarcarParcial))
     queda = od mit { folio: od.folio ++ "-R", renglones: quedan_esperados(m, od), secuencia: (od.secuencia + abrunden(od.secuencia) + 1) / 2, embarcada: falsch }
-    nicht unica(m, od) oder länge(con_folio(m, od.folio ++ "-R")) > 0 oder nicht parcial_procede(m, od) oder con_folio(despues, od.folio ++ "-R") == [queda]
+    nicht eindeutig(m, od) oder länge(con_folio(m, od.folio ++ "-R")) > 0 oder nicht parcial_procede(m, od) oder con_folio(despues, od.folio ++ "-R") == [queda]
 
 fn chequeo_parcial_conserva(m: Mundo, od: Orden) -> Wahrheit
     effekte: keine
 =
     despues = aktualisieren(m, Editar(od.folio, EmbarcarParcial))
     partes = con_folio(despues, od.folio) ++ con_folio(despues, od.folio ++ "-R")
-    nicht unica(m, od) oder länge(con_folio(m, od.folio ++ "-R")) > 0 oder nicht parcial_procede(m, od) oder todos([summe([piezas_de(x, rg.sku) für x in partes]) == piezas_de(od, rg.sku) für rg in od.renglones])
+    nicht eindeutig(m, od) oder länge(con_folio(m, od.folio ++ "-R")) > 0 oder nicht parcial_procede(m, od) oder todos([summe([piezas_de(x, rg.sku) für x in partes]) == piezas_de(od, rg.sku) für rg in od.renglones])
 
 fn chequeo_parcial_existencias(m: Mundo, od: Orden) -> Wahrheit
     effekte: keine
 =
     despues = aktualisieren(m, Editar(od.folio, EmbarcarParcial))
     sale = od mit { renglones: enviados_esperados(m, od) }
-    nicht unica(m, od) oder nicht parcial_procede(m, od) oder (despues.existencias == descontado(m, sale) und todos([ex.a_mano >= 0 für ex in descontado(m, sale) wenn hay(m, ex.sku) >= 0]))
+    nicht eindeutig(m, od) oder nicht parcial_procede(m, od) oder (despues.existencias == descontado(m, sale) und todos([ex.a_mano >= 0 für ex in descontado(m, sale) wenn hay(m, ex.sku) >= 0]))
 
 fn chequeo_parcial_bitacora(m: Mundo, od: Orden) -> Wahrheit
     effekte: keine
@@ -1145,13 +1145,13 @@ fn chequeo_parcial_bitacora(m: Mundo, od: Orden) -> Wahrheit
     enviadas = summe([rg.cantidad für rg in enviados_esperados(m, od)])
     quedan = summe([rg.cantidad für rg in quedan_esperados(m, od)])
     detalle = "embarque parcial: " ++ text(enviadas) ++ " pz; quedan " ++ text(quedan) ++ " en " ++ od.folio ++ "-R"
-    nicht unica(m, od) oder nicht parcial_procede(m, od) oder (registrado(m, despues, od.folio) und [c.detalle für c in letzte(despues.cambios, 1)] == [detalle])
+    nicht eindeutig(m, od) oder nicht parcial_procede(m, od) oder (registrado(m, despues, od.folio) und [c.detalle für c in letzte(despues.cambios, 1)] == [detalle])
 
 fn chequeo_parcial_deja_pendiente(m: Mundo, od: Orden) -> Wahrheit
     effekte: keine
 =
     despues = aktualisieren(m, Editar(od.folio, EmbarcarParcial))
-    nicht unica(m, od) oder länge(con_folio(m, od.folio ++ "-R")) > 0 oder nicht parcial_procede(m, od) oder todos([esperado_faltante(despues, x) > 0 und nicht x.embarcada für x in con_folio(despues, od.folio ++ "-R")])
+    nicht eindeutig(m, od) oder länge(con_folio(m, od.folio ++ "-R")) > 0 oder nicht parcial_procede(m, od) oder todos([esperado_faltante(despues, x) > 0 und nicht x.embarcada für x in con_folio(despues, od.folio ++ "-R")])
 
 fn empata(a: Orden, b: Orden) -> Wahrheit
     effekte: keine
@@ -1163,7 +1163,7 @@ fn chequeo_no_roba(m: Mundo, od: Orden, accion: Accion) -> Wahrheit
 =
     despues = aktualisieren(m, Editar(od.folio, accion))
     otras = [x für x in m.ordenes wenn x.folio != od.folio und nicht x.embarcada und nicht empata(x, od)]
-    nicht unica(m, od) oder todos([esperado_faltante(despues, x) == esperado_faltante(m, x) für x in otras])
+    nicht eindeutig(m, od) oder todos([esperado_faltante(despues, x) == esperado_faltante(m, x) für x in otras])
 
 # ---- propiedades de las reglas del negocio
 
@@ -1427,7 +1427,7 @@ eigenschaft "los días se llaman de lunes a viernes, y el 6 es la próxima seman
 eigenschaft "la tarjeta muestra el primer material, +N si hay más renglones, el total de piezas y el modo"
     für alle r: Klickweg
         m = correr(mundo_inicial(), r)
-        todos([aparece(zeichnen(m), texto_material(od) ++ " · " ++ text(piezas(od)) ++ " pz · " ++ modo_corto(od.modo)) für od in m.ordenes wenn od.dia <= 5 und unica(m, od)])
+        todos([aparece(zeichnen(m), texto_material(od) ++ " · " ++ text(piezas(od)) ++ " pz · " ++ modo_corto(od.modo)) für od in m.ordenes wenn od.dia <= 5 und eindeutig(m, od)])
 
 eigenschaft "al inicio la tarjeta de SO-4103 dice KT-115 +1 · 700 pz · Terr."
     für alle k: Gleitkomma

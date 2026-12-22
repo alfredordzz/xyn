@@ -33,7 +33,7 @@ Diagnósticos: cada error con un código, su renglón del programa y una explica
 Etapa 4, unidades de medida y fechas.
 
 - **Recibe:** de `lexico`: `Linea`, `Pos`
-- **Entrega a otras etapas:** `MARCAS`, `MARCAS_COMO`, `analizar_unidades`, `u_norm`, `u_texto`
+- **Entrega a otras etapas:** `MARCAS`, `MARCAS_COMO`, `analizar_unidades`, `NOMBRES_LARGOS`, `u_norm`, `u_texto`
 - **Al paquete:** nada más.
 
 ## origen
@@ -51,6 +51,14 @@ Etapa 2, sintaxis: del texto al árbol (la clase P).
 - **Recibe:** de `lexico`: `CONTEXTUALES`, `EMPIEZA_OPERANDO`, `ErrorCompilacion`, `Pos`; de `unidades`: `u_norm`, `u_texto`; de `origen`: `ORIGENES`
 - **Entrega a otras etapas:** `P`, `texto_expr`
 - **Al paquete:** nada más.
+
+## entrada
+
+Entrada: la declaración que dice cómo se lee un archivo, y el lector.
+
+- **Recibe:** de `lexico`: `FALTA`; de `unidades`: `NOMBRES_LARGOS`, `u_texto`
+- **Entrega a otras etapas:** `MOTIVOS`, `analizar_entradas`, `carga_valida`, `entradas_de`, `leer_entrada`
+- **Al paquete:** los mismos. `entradas_de` da el esquema que usa también `prototipo/entrada.js`, el lector de la página.
 
 ## referencias
 

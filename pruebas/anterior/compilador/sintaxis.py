@@ -155,8 +155,18 @@ class P:
                 decl.append(self.propiedad())
             elif self.ver()[0] == 'name' and self.ver()[1] == 'buscar' and self.ver(1)[0] == 'str':
                 decl.append(self.busqueda())
+            elif self.ver()[:2] == ('name', 'fecha') and self.ver(1)[0] in ('num', 'op'):
+                # fecha 1 es "2026-12-21": qué día del calendario es el número de una fecha
+                n = self.ver()[2]; self.i += 1
+                signo = -1 if self.es('op', '-') else 1
+                self.i += signo < 0
+                v = signo * float(self.tomar('num')[1]); self.tomar('name', 'es')
+                decl.append(('calendario', v, self.tomar('str')[1][1:-1], n)); self.tomar('NL')
             elif (self.ver()[:2] == ('name', 'entrada') and self.ver(1)[0] == 'name' and self.ver(2)[:2] == ('op', ':')):
+                self.medidos_entrada = []
                 decl.append(self.entrada())
+                if self.medidos_entrada:
+                    decl.append(('entrada_medidos', decl[-1][1], tuple(self.medidos_entrada), decl[-1][-1]))
             elif self.es('kw', 'anfitrion'):
                 n = self.tomar('kw', 'anfitrion')[2]; self.tomar('NL'); self.tomar('INDENT')
                 campos = {}
@@ -465,6 +475,9 @@ class P:
                 vacia = True
             if self.ver()[:2] == ('name', 'unica'):
                 self.i += 1; unica = True
+            if self.ver()[:2] == ('name', 'como') and self.ver(1)[:2] == ('name', 'medido'):
+                # un conteo que hizo alguien más: se dice a la vista, como al contar en la herramienta
+                self.i += 2; self.medidos_entrada.append(campo)
             self.tomar('NL')
             columnas.append((campo, tuple(textos), unidad, limites, valores, vacia, unica, nc))
         self.tomar('DEDENT')

@@ -7,7 +7,10 @@
 # Para una orden de un día futuro también cuentan las llegadas de compra programadas hasta ese día.
 # Liberar a piso consume componentes reales: se decide solo con lo medido a la mano y con un conteo
 # vigente (de 10 días o menos). Una llegada reportada nunca cuenta para liberar.
-# Un conteo vencido se renueva solo con «Recontar»: quien recuenta forma el número desde 0 y lo guarda.
+# Un conteo vencido se renueva con «Recontar», donde quien recuenta forma el número desde 0 y lo guarda, o con un
+# archivo de conteos que traiga una fecha más nueva.
+# Entradas: los conteos y las llegadas se pueden cargar de una tabla. Un archivo nunca borra lo que esta
+# herramienta contó, recibió o descontó después del día que el archivo trae.
 
 # Unidades de la edición 9.33: piezas de componente (pz), unidades de producto terminado que arma una orden
 # (ud) y días del plan (dias). Una lista de materiales dice cuántas pz lleva cada ud: pz/ud. La prioridad, los
@@ -15,7 +18,7 @@
 unidad pz, ud, dias
 
 constante ANCHO: Flotante = 1240
-constante ALTO: Flotante = 800
+constante ALTO: Flotante = 838
 constante COL_X: Flotante = 20
 constante COL_ANCHO: Flotante = 176
 constante COL_PASO: Flotante = 184
@@ -32,6 +35,10 @@ constante UN_DIA: Flotante dias = 1
 constante ULTIMO_DIA: Flotante fecha = 5
 # Un conteo cíclico vale 10 días; después hay que volver a contar antes de liberar con él.
 constante VIGENCIA_CONTEO: Flotante dias = 10
+# El calendario de la semana de ejemplo: el día 1 es este lunes. Con esto se leen las fechas de un archivo.
+fecha 1 es "2026-12-21"
+# Cuántos renglones de la tabla de componentes se ven a la vez.
+constante FILAS_TABLA: Flotante = 5
 # Columnas de la tabla de componentes y de la bitácora (x).
 constante TABLA_CONTADO_X: Flotante = 272
 constante TABLA_VIGENCIA_X: Flotante = 394
@@ -71,6 +78,16 @@ tipo Componente = {
 
 # Una llegada es lo que el proveedor dice que va a entregar: reportado, no contado.
 tipo Llegada = { parte: Texto, cantidad: Flotante pz reportado, dia: Flotante fecha }
+
+# Lo que un archivo traía y no entró: el renglón, la columna, lo que decía y por qué.
+tipo Rechazo = { renglon: Flotante, columna: Texto, valor: Texto, motivo: Texto }
+
+# Lo que dejó la última carga de cada tabla, para verlo en el tablero. mal: algo del archivo no entró.
+tipo Nota = { tabla: Texto, dice: Texto, mal: Bool }
+
+# El último día en que la herramienta contó, recibió o descontó una parte: un conteo de ese día o de antes no
+# lo sabe.
+tipo Movido = { parte: Texto, dia: Flotante fecha }
 
 tipo OrdenFab = {
     folio: Texto,
@@ -136,6 +153,10 @@ tipo Evento =
     | PasoRecuento(Paso)
     | GuardarConteo
     | CancelarRecuento
+    | PaginaAnterior
+    | PaginaSiguiente
+    | CargarConteos(Lista[Componente], Lista[Rechazo])
+    | CargarLlegadas(Lista[Llegada], Lista[Rechazo])
 
 # El recuadro de recuento abierto: la parte y la cantidad que lleva formada quien recuenta. Es un conteo
 # físico en curso (medido); empieza en 0, nunca en el conteo anterior.
@@ -145,7 +166,14 @@ tipo Recuento = { parte: Texto, cantidad: Flotante pz }
 tipo Cambio = { numero: Flotante, folio: Texto, detalle: Texto reportado }
 
 # Deshacer regresa el día de la foto: por eso la foto guarda el día como reloj (ver notas).
-tipo Foto = { ordenes: Lista[OrdenFab], componentes: Lista[Componente], llegadas: Lista[Llegada], hoy: Flotante fecha reloj }
+tipo Foto = {
+    ordenes: Lista[OrdenFab],
+    componentes: Lista[Componente],
+    llegadas: Lista[Llegada],
+    hoy: Flotante fecha reloj,
+    movidos: Lista[Movido],
+    notas: Lista[Nota],
+}
 
 tipo Mundo = {
     productos: Lista[Producto],
@@ -160,6 +188,10 @@ tipo Mundo = {
     siguiente: Flotante,
     # vacía: no hay recuadro de recuento abierto; con un elemento: el recuadro abierto
     recuento: Lista[Recuento],
+    movidos: Lista[Movido],
+    notas: Lista[Nota],
+    # la página de la tabla de componentes, desde 0
+    pagina: Flotante,
 }
 
 anfitrion
@@ -168,8 +200,20 @@ anfitrion
     inicio: mundo_inicial
     actualizar: actualizar
     dibujar: dibujar
-    cuenta: GuardarConteo, AvanzarDia
+    cuenta: GuardarConteo, AvanzarDia, CargarConteos
     regresa: Deshacer, Reiniciar
+
+# Un archivo de conteos trae lo que alguien contó en piso y el día en que lo contó.
+entrada leer_conteos: CargarConteos
+    parte: "Parte", "Material", "Componente" unica
+    descripcion: "Descripción" o ""
+    a_mano: "A la mano", "Conteo" en pz entre 0 y 1000000 pz como medido
+    contado: "Contado", "Fecha de conteo" en fecha
+
+entrada leer_llegadas: CargarLlegadas
+    parte: "Parte", "Material", "Componente"
+    cantidad: "Cantidad" en pz entre 0 y 1000000 pz
+    dia: "Llega", "Fecha de llegada" en fecha
 
 # ---- datos de ejemplo, todos inventados
 
@@ -249,6 +293,9 @@ fn mundo_inicial() -> Mundo
         aviso: [],
         siguiente: 1,
         recuento: [],
+        movidos: [],
+        notas: [],
+        pagina: 0,
     }
 
 # ---- reglas: lista de materiales, reparto de componentes y estado
@@ -568,7 +615,20 @@ fn liberar(m: Mundo, o: OrdenFab) -> Mundo
         Libre ->
             componentes = [consumir(m, o, c) para c en m.componentes]
             registrar(m, o.folio, [o con { liberada: verdadero }], componentes,
-                      "liberada a piso: " ++ texto(o.cantidad) ++ " de " ++ o.producto)
+                      "liberada a piso: " ++ texto(o.cantidad) ++ " de " ++ o.producto) con {
+                movidos: con_movidos(m, partes_de(m, o), m.hoy),
+            }
+
+fn con_movidos(m: Mundo, partes: Lista[Texto], dia: Flotante fecha) -> Lista[Movido]
+    efectos: ninguno
+=
+    [v para v en m.movidos si no alguna([p == v.parte para p en partes])] ++
+    [Movido { parte: p, dia: dia } para p, k en partes si no alguna([q == p para q en primeros(partes, k)])]
+
+fn se_movio(m: Mundo, parte: Texto) -> Bool
+    efectos: ninguno
+=
+    alguna([v.parte == parte para v en m.movidos])
 
 # Lo que se lleva una orden liberada de un componente. Solo se llega aquí si ninguna parte que la orden
 # necesita está vencida; un componente vencido que la orden no usa se queda igual.
@@ -603,7 +663,7 @@ fn reemplazo(x: OrdenFab, nuevas: Lista[OrdenFab]) -> Lista[OrdenFab]
 fn foto(m: Mundo) -> Foto
     efectos: ninguno
 =
-    Foto { ordenes: m.ordenes, componentes: m.componentes, llegadas: m.llegadas, hoy: m.hoy }
+    Foto { ordenes: m.ordenes, componentes: m.componentes, llegadas: m.llegadas, hoy: m.hoy, movidos: m.movidos, notas: m.notas }
 
 # Recibir lo que llega de una parte: se cuenta al recibirlo, así que pasa de reportado a medido (uno de los
 # dos «como medido» del programa; el otro es Guardar conteo). La vigencia se mira el día en que llega (m ya
@@ -659,6 +719,7 @@ fn avanzar_dia(m: Mundo) -> Mundo
             fotos: [foto(m)] ++ m.fotos,
             aviso: [],
             siguiente: m.siguiente + 1,
+            movidos: con_movidos(m, [l.parte para l en llegan], nuevo),
         }
 
 # Las partes que llegan y no están en la tabla, una sola vez cada una, con cero a la mano y contadas el día
@@ -683,6 +744,8 @@ fn deshacer(m: Mundo) -> Mundo
                 componentes: f.componentes,
                 llegadas: f.llegadas,
                 hoy: f.hoy como regreso,
+                movidos: f.movidos,
+                notas: f.notas,
                 fotos: anteriores,
                 cambios: m.cambios ++ [cambio],
                 aviso: [],
@@ -703,6 +766,86 @@ fn actualizar(m: Mundo, e: Evento) -> Mundo
         PasoRecuento(paso) -> m con { recuento: [r con { cantidad: max(0, r.cantidad + delta_paso(paso)) } para r en m.recuento] }
         GuardarConteo -> guardar_conteo(m)
         CancelarRecuento -> m con { recuento: [], aviso: [] }
+        PaginaAnterior -> m con { pagina: max(0, pagina_de(m) - 1), aviso: [] }
+        PaginaSiguiente -> m con { pagina: min(ultima_pagina(m), pagina_de(m) + 1), aviso: [] }
+        CargarConteos(cs, rs) -> cargar_conteos(m, cs, rs)
+        CargarLlegadas(ls, rs) -> cargar_llegadas(m, ls, rs)
+
+# ---- cargar de un archivo
+
+# Una lista corta de nombres: «A, B, C y 4 más».
+fn nombrar(xs: Lista[Texto]) -> Texto
+    efectos: ninguno
+=
+    ys = [x para x, k en xs si no alguna([z == x para z en primeros(xs, k)])]
+    si largo(ys) <= 4
+        juntar(ys, ", ")
+    sino
+        juntar(primeros(ys, 3), ", ") ++ " y " ++ texto(largo(ys) - 3) ++ " más"
+
+# Una parte de la nota de carga; nada si no hay de qué avisar.
+fn aparte(que: Texto, xs: Lista[Texto]) -> Texto
+    efectos: ninguno
+=
+    si xs == [] entonces "" sino " · " ++ que ++ ": " ++ nombrar(xs)
+
+# Las partes de un archivo que ningún producto lleva: casi siempre, una clave escrita de otra manera.
+fn sin_uso(m: Mundo, partes: Lista[Texto]) -> Lista[Texto]
+    efectos: ninguno
+=
+    [p para p en partes si no alguna([u.parte == p para pr en m.productos para u en pr.lista])]
+
+fn con_nota(m: Mundo, n: Nota) -> Lista[Nota]
+    efectos: ninguno
+=
+    [x para x en m.notas si x.tabla != n.tabla] ++ [n]
+
+# Si no entra ningún renglón, la tabla que había sigue ahí.
+fn nada_entro(m: Mundo, tabla: Texto, rs: Lista[Rechazo], porque: Texto) -> Mundo
+    efectos: ninguno
+=
+    m con { aviso: ["No se cargó nada de " ++ tabla ++ "; sigue lo que había" ++ porque ++ aparte("renglones sin entrar", [texto(r.renglon) para r en rs])] }
+
+# El conteo que llega en un archivo reemplaza la tabla. Lo que la herramienta contó, recibió o descontó ese
+# mismo día o después no está en ese conteo: de esas partes se queda lo que había.
+fn cargar_conteos(m: Mundo, cs: Lista[Componente], rs: Lista[Rechazo]) -> Mundo
+    efectos: cuenta
+=
+    # si la tabla ya salió de un archivo, un conteo más nuevo tampoco se cambia por uno más viejo
+    de_archivo = alguna([n.tabla == "conteos" para n en m.notas])
+    viejos = [c.parte para c en cs si alguna([v.parte == c.parte y v.dia >= c.contado para v en m.movidos]) o
+                                      (de_archivo y alguna([x.parte == c.parte y x.contado > c.contado para x en m.componentes]))]
+    entran = [c para c en cs si no alguna([p == c.parte para p en viejos])]
+    se_quedan = [c para c en m.componentes si (se_movio(m, c.parte) o alguna([p == c.parte para p en viejos])) y no alguna([n.parte == c.parte para n en entran])]
+    no_saben = aparte("más viejos que la tabla, no entraron", viejos)
+    si entran == []
+        nada_entro(m, "conteos", rs, no_saben)
+    sino
+        # lo que algún producto usa y ya no tiene conteo
+        faltan = [u.parte para pr en m.productos para u en pr.lista si no alguna([c.parte == u.parte para c en entran ++ se_quedan])]
+        dice = "Conteos del archivo: " ++ texto(largo(entran)) ++ aparte("renglones sin entrar", [texto(r.renglon) para r en rs]) ++
+               no_saben ++ aparte("ningún producto usa", sin_uso(m, [c.parte para c en entran])) ++ aparte("se quedan sin conteo", faltan)
+        registrar(m, "", [], entran ++ se_quedan, "se cargaron " ++ texto(largo(entran)) ++ " conteos de un archivo") con {
+            notas: con_nota(m, Nota { tabla: "conteos", dice: dice, mal: rs != [] o viejos != [] o faltan != [] }),
+            pagina: 0,
+        }
+
+# Las llegadas del archivo reemplazan las que había. Una con fecha de hoy o de antes ya debió llegar: puede estar
+# en el conteo, así que no se suma; se avisa, y si llegó, se recuenta.
+fn cargar_llegadas(m: Mundo, ls: Lista[Llegada], rs: Lista[Rechazo]) -> Mundo
+    efectos: ninguno
+=
+    futuras = [l para l en ls si l.dia > m.hoy]
+    pasadas = aparte("con fecha de hoy o antes, no se suman", [l.parte para l en ls si l.dia <= m.hoy])
+    si futuras == []
+        nada_entro(m, "llegadas", rs, pasadas)
+    sino
+        dice = "Llegadas del archivo: " ++ texto(largo(futuras)) ++ aparte("renglones sin entrar", [texto(r.renglon) para r en rs]) ++
+               pasadas ++ aparte("ningún producto usa", sin_uso(m, [l.parte para l en futuras]))
+        registrar(m, "", [], m.componentes, "se cargaron " ++ texto(largo(futuras)) ++ " llegadas de un archivo") con {
+            llegadas: futuras,
+            notas: con_nota(m, Nota { tabla: "llegadas", dice: dice, mal: rs != [] o pasadas != "" }),
+        }
 
 # ---- recontar
 
@@ -745,7 +888,7 @@ fn guardar_conteo(m: Mundo) -> Mundo
                     }
                     componentes = aplanar([recontado(m.componentes, c, k, nuevo) para c, k en m.componentes])
                     detalle = "recuento " ++ r.parte ++ ": " ++ texto(r.cantidad) ++ " pz, contado el " ++ nombre_dia(m.hoy)
-                    registrar(m, r.parte, [], componentes, detalle) con { recuento: [] }
+                    registrar(m, r.parte, [], componentes, detalle) con { recuento: [], movidos: con_movidos(m, [r.parte], m.hoy) }
 
 # El renglón de la tabla después del recuento: el primero de la parte toma el nuevo conteo y los demás de la
 # misma parte salen.
@@ -827,7 +970,9 @@ fn encabezado(m: Mundo) -> Lista[Figura]
         Rect(0, 0, ANCHO, 72, OSCURO),
         Rect(0, 72, ANCHO, 4, ACENTO),
         Etiqueta(24, 32, "LIBERACIÓN A PISO · HOY " ++ nombre_dia(m.hoy), 13, 700, ACENTO),
-        Etiqueta(24, 56, "Planta de ejemplo · datos inventados", 13, 400, "#b9bcc2"),
+        Etiqueta(24, 56, si m.notas == [] entonces "Planta de ejemplo · datos inventados" sino
+                 "Cargado de un archivo: " ++ juntar([n.tabla para n en m.notas], ", ") ++
+                 (si alguna([n.tabla == "conteos" para n en m.notas]) entonces "" sino " · conteos inventados"), 13, 400, "#b9bcc2"),
     ]
     indicadores = indicador(340, "por recontar", texto(por_recontar_hoy), ROJO) ++
                   indicador(440, "listas", texto(listas), VERDE) ++
@@ -966,7 +1111,8 @@ fn lineas_partes(m: Mundo, o: OrdenFab, usos: Lista[Uso], x: Flotante, y: Flotan
     efectos: ninguno
 =
     [Etiqueta(x, y + k * 18,
-              u.parte ++ ": necesita " ++ texto(necesita(m, o, u.parte)) ++ " · falta " ++ texto(falta(m, o, u.parte)),
+              u.parte ++ ": necesita " ++ texto(necesita(m, o, u.parte)) ++ " · falta " ++ texto(falta(m, o, u.parte)) ++
+              (si alguna([c.parte == u.parte para c en m.componentes]) entonces "" sino " · sin conteo"),
               11, 400, GRIS)
      para u, k en usos]
 
@@ -978,13 +1124,46 @@ fn fila(x: Flotante, y: Flotante, nombre: Texto, valor: Texto, menos: Evento, ma
     [Letrero(x + 156, y + 19, valor, 13, TINTA)] ++
     boton(x + 212, y, 28, 28, "+", mas, "#ebe7df", TINTA)
 
+fn ultima_pagina(m: Mundo) -> Flotante
+    efectos: ninguno
+=
+    max(0, piso((largo(m.componentes) - 1) / FILAS_TABLA))
+
+# La página que se ve: si la tabla se hizo más corta, la última que tiene algo.
+fn pagina_de(m: Mundo) -> Flotante
+    efectos: ninguno
+=
+    acotar(m.pagina, 0, ultima_pagina(m))
+
+fn visibles(m: Mundo) -> Lista[Componente]
+    efectos: ninguno
+=
+    desde = pagina_de(m) * FILAS_TABLA
+    [c para c, k en m.componentes si k >= desde y k < desde + FILAS_TABLA]
+
+# Qué renglones se ven, cuántos conteos están vencidos en toda la tabla, y los botones para pasar de página.
+fn paginas_tabla(m: Mundo, y: Flotante) -> Lista[Figura]
+    efectos: ninguno
+=
+    n = largo(m.componentes)
+    si n <= FILAS_TABLA
+        []
+    sino
+        desde = pagina_de(m) * FILAS_TABLA
+        vencidos = largo([c para c en m.componentes si conteo_vencido(m, c)])
+        [Etiqueta(COL_X + 16, y, texto(desde + 1) ++ " a " ++ texto(min(n, desde + FILAS_TABLA)) ++ " de " ++ texto(n) ++
+                  " · con conteo vencido: " ++ texto(vencidos), 11, 600, si vencidos > 0 entonces ROJO sino GRIS)] ++
+        boton(COL_X + BOTON_RECONTAR_X - 84, y - 16, 78, 22, "Anterior", PaginaAnterior, "#ebe7df", TINTA) ++
+        boton(COL_X + BOTON_RECONTAR_X, y - 16, BOTON_RECONTAR_ANCHO, 22, "Siguiente", PaginaSiguiente, "#ebe7df", TINTA)
+
 fn componentes_tabla(m: Mundo) -> Lista[Figura]
     efectos: ninguno
 =
     y0 = TABLERO_Y + 482
-    filas = aplanar([fila_componente(m, c, y0 + 52 + k * 22) para c, k en m.componentes])
+    filas = aplanar([fila_componente(m, c, y0 + 52 + k * 22) para c, k en visibles(m)]) ++ paginas_tabla(m, y0 + 166)
+    notas = [Etiqueta(COL_X + 16, y0 + 202 + k * 18, n.dice, 11, 600, si n.mal entonces ROJO sino GRIS) para n, k en m.notas]
     titulos = [
-        Caja(COL_X, y0, 1200, 194, 10, BLANCO),
+        Caja(COL_X, y0, 1200, 232, 10, BLANCO),
         Etiqueta(COL_X + 16, y0 + 26, "COMPONENTES", 11, 700, GRIS),
         Etiqueta(COL_X + 190, y0 + 26, "A LA MANO", 11, 700, GRIS),
         Etiqueta(COL_X + TABLA_CONTADO_X, y0 + 26, "CONTADO", 11, 700, GRIS),
@@ -995,7 +1174,7 @@ fn componentes_tabla(m: Mundo) -> Lista[Figura]
     derecha = segun m.recuento
         [] -> bitacora(m, y0)
         [r, ..._] -> recuadro(m, r, y0)
-    titulos ++ filas ++ derecha
+    titulos ++ filas ++ derecha ++ notas
 
 # El día de un conteo, legible: el día 1 es el lunes de esta semana, el 0 el domingo anterior, el -6 el lunes
 # de la semana pasada. Los días de esta semana van por su nombre («lunes»); los de la semana pasada, con
@@ -1051,6 +1230,8 @@ fn fila_componente(m: Mundo, c: Componente, y: Flotante) -> Lista[Figura]
     ]
     [
         Etiqueta(COL_X + 16, y, c.parte ++ " · " ++ c.descripcion, 12, 400, TINTA),
+        # lo que no cabe de una descripción larga queda tapado: no se encima con la cantidad
+        Caja(COL_X + 184, y - 15, BITACORA_X - 200, 21, 0, BLANCO),
         Etiqueta(COL_X + 190, y, cantidad, 12, 700, TINTA),
         Etiqueta(COL_X + TABLA_CONTADO_X, y, fecha_conteo(c.contado), 11, 400, TINTA),
         Etiqueta(COL_X + TABLA_LLEGA_X, y, texto(llega), 12, 400, GRIS),
@@ -1140,7 +1321,7 @@ fn otras(m: Mundo, folio: Texto) -> Lista[OrdenFab]
 fn sin_cambio(a: Mundo, b: Mundo) -> Bool
     efectos: ninguno
 =
-    a.ordenes == b.ordenes y a.componentes == b.componentes y a.llegadas == b.llegadas y a.hoy == b.hoy
+    a.ordenes == b.ordenes y a.componentes == b.componentes y a.llegadas == b.llegadas y a.hoy == b.hoy y a.movidos == b.movidos y a.notas == b.notas
 
 fn r_bom(m: Mundo, producto: Texto) -> Lista[Uso]
     efectos: ninguno
@@ -1527,6 +1708,13 @@ fn r_renglones_nuevos(m: Mundo, dia: Flotante fecha) -> Flotante
               suma([l.cantidad para l en m.llegadas si l.parte == p y l.dia <= dia]) != 0 y
               no alguna([c.parte == p y dia - c.contado <= VIGENCIA_CONTEO para c en m.componentes])])
 
+# Las partes que llegan hasta el día dia y no estaban en la tabla, una vez cada una.
+fn r_partes_nuevas(m: Mundo, dia: Flotante fecha) -> Flotante
+    efectos: ninguno
+=
+    ps = [l.parte para l en m.llegadas si l.dia <= dia y no alguna([c.parte == l.parte para c en m.componentes])]
+    largo([x para x, k en ps si no alguna([q == x para q en primeros(ps, k)])])
+
 propiedad "avanzar el día mete a la mano lo que llega hasta el nuevo día, también lo atrasado, sin pasar del viernes"
     para todo r: Recorrido, extra: Llegada
         m0 = correr(mundo_inicial(), r)
@@ -1539,13 +1727,14 @@ propiedad "avanzar el día mete a la mano lo que llega hasta el nuevo día, tamb
         si m.hoy >= ULTIMO_DIA
             sin_cambio(m, d) y d.aviso != []
         sino
-            d.hoy == m.hoy + 1 y d.ordenes == m.ordenes y d.llegadas == [l para l en m.llegadas si l.dia > d.hoy] y largo(d.componentes) == largo(m.componentes) + r_renglones_nuevos(m, d.hoy) y [c para c en m.componentes si r_a_mano(d, c.parte) != r_a_mano(m, c.parte) + suma([l.cantidad para l en m.llegadas si l.parte == c.parte y l.dia <= d.hoy])] == []
+            d.hoy == m.hoy + 1 y d.ordenes == m.ordenes y d.llegadas == [l para l en m.llegadas si l.dia > d.hoy] y largo(d.componentes) == largo(m.componentes) + r_renglones_nuevos(m, d.hoy) + r_partes_nuevas(m, d.hoy) y [c para c en m.componentes si abs(r_a_mano(d, c.parte) - r_a_mano(m, c.parte) - suma([l.cantidad para l en m.llegadas si l.parte == c.parte y l.dia <= d.hoy])) >= 0.001] == []
 
 propiedad "avanzar el día no pierde ni inventa componentes"
     para todo r: Recorrido
         m = correr(mundo_inicial(), r)
         d = actualizar(m, AvanzarDia)
-        suma([c.a_mano aunque vencido para c en d.componentes]) + suma([l.cantidad para l en d.llegadas]) == suma([c.a_mano aunque vencido para c en m.componentes]) + suma([l.cantidad para l en m.llegadas])
+        # las cantidades de un archivo pueden traer decimales: al sumarlas en otro orden cambia la última cifra
+        abs(suma([c.a_mano aunque vencido para c en d.componentes]) + suma([l.cantidad para l en d.llegadas]) - suma([c.a_mano aunque vencido para c en m.componentes]) - suma([l.cantidad para l en m.llegadas])) < 0.001
 
 propiedad "avanzar el día no le quita la liberación posible a ninguna orden lista"
     para todo r: Recorrido
@@ -1709,9 +1898,9 @@ propiedad "el tablero destaca «Recontar» en el renglón de cada componente con
         # «Recontar» destacado: el botón con letra blanca sobre rojo
         en_recontar = [alto_y para Letrero(_, alto_y, t, _, col) en fs si t == "Recontar" y col == BLANCO]
         # la altura de cada renglón, en el orden de la tabla (una parte puede tener dos renglones)
-        renglones = [alto_y para Etiqueta(_, alto_y, t, _, _, _) en fs si alguna([t == c.parte ++ " · " ++ c.descripcion para c en m.componentes])]
-        en_vencidos = [alto_y para alto_y, c en renglones, m.componentes si r_conteo_vencido(m, c)]
-        largo(renglones) == largo(m.componentes) y en_recontar == en_vencidos
+        renglones = [alto_y para Etiqueta(_, alto_y, t, _, _, _) en fs si alguna([t == c.parte ++ " · " ++ c.descripcion para c en visibles(m)])]
+        en_vencidos = [alto_y para alto_y, c en renglones, visibles(m) si r_conteo_vencido(m, c)]
+        largo(renglones) == largo(visibles(m)) y en_recontar == en_vencidos
 
 propiedad "recibir una llegada la deja medida y contada ese día: sirve para liberar en cuanto entra"
     para todo r: Recorrido, q: Flotante entre 0 y 500
@@ -1744,7 +1933,7 @@ propiedad "al rechazar una orden de hoy por un conteo vencido, el aviso pide rec
         m = correr(mundo_inicial(), r)
         segun ordenes_de(m, folio)
             [x] ->
-                partes = [u.parte para u en r_bom(m, x.producto) si r_necesita(m, x, u.parte) > 0]
+                partes = [u.parte para u en r_bom(m, x.producto) si r_necesita(m, x, u.parte) > 0 y alguna([c.parte == u.parte para c en m.componentes])]
                 x.liberada o x.retenida o x.dia > m.hoy o
                     [p para p en partes
                      si [t para t en actualizar(m con { componentes: [si c.parte == p entonces Componente { parte: c.parte, descripcion: c.descripcion, a_mano: c.a_mano aunque vencido, contado: m.hoy - edad } sino c
@@ -1758,7 +1947,7 @@ fn r_recibido(m: Mundo, d: Mundo, parte: Texto) -> Flotante pz
 =
     suma([l.cantidad para l en m.llegadas si l.parte == parte y l.dia <= d.hoy])
 
-propiedad "ningún clic salvo Guardar conteo renueva la fecha de un conteo: un renglón con fecha nueva solo puede ser lo recibido ese día"
+propiedad "nada salvo Guardar conteo o un archivo de conteos renueva la fecha de un conteo: un renglón con fecha nueva solo puede ser lo recibido ese día"
     para todo r: Recorrido, e: Evento
         m = correr(mundo_inicial(), r)
         d = actualizar(m, e)
@@ -1769,7 +1958,9 @@ propiedad "ningún clic salvo Guardar conteo renueva la fecha de un conteo: un r
             Deshacer -> d.componentes == m.componentes o [d.componentes] == [f.componentes para f en primeros(m.fotos, 1)]
             Reiniciar -> d.componentes == mundo_inicial().componentes
             AvanzarDia -> [c2 para c2 en nuevos si c2.contado != d.hoy o (c2.a_mano aunque vencido) != r_recibido(m, d, c2.parte)] == []
+            CargarConteos(cs, _) -> [n para n en nuevos si no alguna([c == n para c en cs])] == []
             Seleccionar(_) | Editar(_, _) | CerrarAviso | AbrirRecuento(_) | PasoRecuento(_) | CancelarRecuento -> nuevos == []
+            PaginaAnterior | PaginaSiguiente | CargarLlegadas(_, _) -> nuevos == []
 
 propiedad "la ficha de una orden de hoy que necesita una parte vencida pide recontarla"
     m0 = mundo_inicial()
@@ -1809,6 +2000,7 @@ propiedad "solo Avanzar día cambia el día; Deshacer lo regresa al de la foto y
             Reiniciar -> d.hoy == 1
             Seleccionar(_) | Editar(_, _) | CerrarAviso -> d.hoy == m.hoy
             AbrirRecuento(_) | PasoRecuento(_) | GuardarConteo | CancelarRecuento -> d.hoy == m.hoy
+            PaginaAnterior | PaginaSiguiente | CargarConteos(_, _) | CargarLlegadas(_, _) -> d.hoy == m.hoy
 
 # ---------------------------------------------------------------- vigencia a la vista y Recontar
 # Cálculo propio para estas propiedades: cuánto suma cada botón del recuadro y la cantidad que queda formada
@@ -1851,13 +2043,13 @@ propiedad "sin recontar, al usar la herramienta ES-11 vence el miércoles, RD-07
     para todo r: Recorrido
         m = correr(mundo_inicial(), r)
         viernes = correr(m, [AvanzarDia, AvanzarDia, AvanzarDia, AvanzarDia])
-        recontado_alguna_vez = alguna([ev == GuardarConteo para ev en r])
+        recontado_alguna_vez = alguna([ev == GuardarConteo o ev es CargarConteos para ev en r])
         recontado_alguna_vez o (r_calendario(m) y viernes.hoy == ULTIMO_DIA y r_calendario(viernes))
 
 propiedad "al avanzar los días con la herramienta se llega a conteos vencidos, y liberar una orden que los necesita se rechaza pidiendo recontar"
     para todo r: Recorrido
         viernes = correr(correr(mundo_inicial(), r), [AvanzarDia, AvanzarDia, AvanzarDia, AvanzarDia])
-        recontado_alguna_vez = alguna([ev == GuardarConteo para ev en r])
+        recontado_alguna_vez = alguna([ev == GuardarConteo o ev es CargarConteos para ev en r])
         bloqueadas = [x para x en viernes.ordenes si pendiente(x) y x.dia <= viernes.hoy y r_necesita_vencido(viernes, x)]
         (recontado_alguna_vez o alguna([r_conteo_vencido(viernes, c) para c en viernes.componentes])) y
         todas([ordenes_de(actualizar(viernes, Editar(x.folio, Liberar)), x.folio) == [x] y
@@ -1880,9 +2072,9 @@ propiedad "el recuento empieza en 0 para cualquier parte, vencida o vigente, aun
             # la cifra grande del recuadro (el único letrero de tamaño 24) dice 0, no el conteo anterior
             [t para Letrero(_, _, t, tam, _) en dibujar(actualizar(m, AbrirRecuento(c.parte))) si tam == 24] == ["0 pz"] y
             # y la columna A LA MANO de los renglones de esa parte tampoco lo enseña
-            r_columna_a_mano(dibujar(actualizar(m, AbrirRecuento(c.parte))), m.componentes, c.parte) ==
-                [["en recuento"] para c2 en m.componentes si c2.parte == c.parte]
-            para c en m.componentes])
+            r_columna_a_mano(dibujar(actualizar(m, AbrirRecuento(c.parte))), visibles(m), c.parte) ==
+                [["en recuento"] para c2 en visibles(m) si c2.parte == c.parte]
+            para c en visibles(m)])
 
 propiedad "tras guardar un recuento la parte queda vigente con la cantidad formada, contada hoy y en un solo renglón"
     para todo r: Recorrido, pasos: Lista[Paso]
@@ -1939,26 +2131,26 @@ propiedad "cada renglón de la tabla tiene su botón Recontar, y al oprimirlo se
     para todo r: Recorrido
         m = correr(mundo_inicial(), r)
         fs = dibujar(m)
-        renglones = [alto_y para Etiqueta(_, alto_y, t, _, _, _) en fs si alguna([t == c.parte ++ " · " ++ c.descripcion para c en m.componentes])]
+        renglones = [alto_y para Etiqueta(_, alto_y, t, _, _, _) en fs si alguna([t == c.parte ++ " · " ++ c.descripcion para c en visibles(m)])]
         # en cada renglón, un solo letrero «Recontar», y sobre él (un poco arriba de su línea de base) una sola
         # zona, la que abre el recuento de la parte de ese renglón
-        largo(renglones) == largo(m.componentes) y
-        largo([t para Letrero(_, _, t, _, _) en fs si t == "Recontar"]) == largo(m.componentes) y
+        largo(renglones) == largo(visibles(m)) y
+        largo([t para Letrero(_, _, t, _, _) en fs si t == "Recontar"]) == largo(visibles(m)) y
         todas([todas([r_zonas_en_punto(fs, lx, alto_y - 5) == [AbrirRecuento(c.parte)]
                       para Letrero(lx, ly, t, _, _) en fs si t == "Recontar" y ly == alto_y]) y
                largo([t para Letrero(_, ly, t, _, _) en fs si t == "Recontar" y ly == alto_y]) == 1
-               para alto_y, c en renglones, m.componentes])
+               para alto_y, c en renglones, visibles(m)])
 
 propiedad "el renglón de cada componente avisa «vence mañana» justo el último día vigente de su conteo, y «VENCIDO» después"
     para todo r: Recorrido
         m = correr(mundo_inicial(), r)
         fs = dibujar(m)
-        renglones = [alto_y para Etiqueta(_, alto_y, t, _, _, _) en fs si alguna([t == c.parte ++ " · " ++ c.descripcion para c en m.componentes])]
+        renglones = [alto_y para Etiqueta(_, alto_y, t, _, _, _) en fs si alguna([t == c.parte ++ " · " ++ c.descripcion para c en visibles(m)])]
         dice = [[t para Etiqueta(_, b, t, _, _, _) en fs si b == alto_y] para alto_y en renglones]
-        largo(renglones) == largo(m.componentes) y
+        largo(renglones) == largo(visibles(m)) y
         todas([alguna([t == "vence mañana" para t en ts]) == (m.hoy - c.contado <= VIGENCIA_CONTEO y m.hoy + 1 - c.contado > VIGENCIA_CONTEO) y
                alguna([t == "VENCIDO" para t en ts]) == (m.hoy - c.contado > VIGENCIA_CONTEO)
-               para ts, c en dice, m.componentes])
+               para ts, c en dice, visibles(m)])
 
 propiedad "el día de conteo se lee en cada renglón, y el martes ES-11 avisa que vence mañana"
     lunes = mundo_inicial()
@@ -1979,7 +2171,7 @@ propiedad "mientras el recuadro está abierto, los demás botones funcionan igua
         m = m0 con { aviso: [] }
         segun e
             AbrirRecuento(_) | PasoRecuento(_) | GuardarConteo | CancelarRecuento | Reiniciar -> verdadero
-            Seleccionar(_) | Editar(_, _) | AvanzarDia | Deshacer | CerrarAviso ->
+            Seleccionar(_) | Editar(_, _) | AvanzarDia | Deshacer | CerrarAviso | PaginaAnterior | PaginaSiguiente | CargarConteos(_, _) | CargarLlegadas(_, _) ->
                 todas([
                     actualizar(abierto, e) == actualizar(m, e) con { recuento: abierto.recuento } y
                     todas([alguna([z2 == z para z2 en zonas_en(dibujar(abierto))]) para z en zonas_en(dibujar(m))])
@@ -2003,6 +2195,186 @@ fn con_cifra(m: Mundo, parte: Texto) -> Mundo
     efectos: ninguno
 =
     m con { componentes: [si c.parte == parte entonces c con { a_mano: 4321 pz } sino c para c en m.componentes] }
+
+# ---------------------------------------------------------------- conteos y llegadas de un archivo
+
+propiedad "a mano: de un archivo de conteos sucio entra solo lo que se puede leer de una manera, y cada renglón que no entra dice por qué"
+    # hoy es el martes 22 de diciembre de 2026, el día 2
+    leer_conteos(2, [
+        "Parte;Descripción;A la mano (pz);Contado",
+        "ES-11;Estator 40 kW;18;2026-12-13",
+        "ES-08;Estator 25 kW;20;18/12/2026",
+        "RD-07;Rodamiento 6207;70;12/11/2026",
+        "TR-90;;400;22.12.2026",
+        "TP-03;Tapa de bornes;40;23/12/2026",
+        "TP-04;Tapa ciega;12;30/02/2026",
+        "TP-05;Tapa lateral;12;46377",
+        "TP-06;Tapa alta;12;18/12/26",
+    ]) == CargarConteos([
+        Componente { parte: "ES-11", descripcion: "Estator 40 kW", a_mano: 18 pz, contado: -7 },
+        Componente { parte: "ES-08", descripcion: "Estator 25 kW", a_mano: 20 pz, contado: -2 },
+        Componente { parte: "TR-90", descripcion: "", a_mano: 400 pz, contado: 2 },
+    ], [
+        Rechazo { renglon: 4, columna: "Contado", valor: "12/11/2026", motivo: "puede ser 2026-11-12 o 2026-12-11: di si en este archivo va primero el día o el mes" },
+        Rechazo { renglon: 6, columna: "Contado", valor: "23/12/2026", motivo: "queda después de hoy, 2026-12-22: nadie ha contado eso todavía" },
+        Rechazo { renglon: 7, columna: "Contado", valor: "30/02/2026", motivo: "no es un día del calendario" },
+        Rechazo { renglon: 8, columna: "Contado", valor: "46377", motivo: "es el número con que Excel guarda una fecha: dale formato de fecha a la columna" },
+        Rechazo { renglon: 9, columna: "Contado", valor: "18/12/26", motivo: "escribe el año con cuatro cifras: así puede ser más de un día" },
+    ])
+
+propiedad "a mano: la misma fecha vence o no según lo que la persona diga de su archivo"
+    filas = ["Parte;Descripción;A la mano;Contado", "ES-11;Estator 40 kW;18;12/11/2026"]
+    dia_primero = actualizar(mundo_inicial(), leer_conteos(1, ["fechas=dma"] ++ filas))
+    mes_primero = actualizar(mundo_inicial(), leer_conteos(1, ["fechas=mda"] ++ filas))
+    [conteo_vencido(dia_primero, c) para c en dia_primero.componentes] == [verdadero] y
+    [conteo_vencido(mes_primero, c) para c en mes_primero.componentes] == [falso]
+
+propiedad "a mano: llegadas de un archivo, con la fecha en palabras y una que ya pasó"
+    m = mundo_inicial()
+    d = actualizar(m, leer_llegadas(["Material,Cantidad,Llega", "RD-07,40,22 dic 2026", "ES-11,10,2026-12-24 00:00:00", "TR-90,300,2026-12-18", "TP-03,30,2026-12-21"]))
+    d.llegadas == [Llegada { parte: "RD-07", cantidad: 40 pz, dia: 2 }, Llegada { parte: "ES-11", cantidad: 10 pz, dia: 4 }] y
+    [n.dice para n en d.notas] == ["Llegadas del archivo: 2 · con fecha de hoy o antes, no se suman: TR-90, TP-03"] y
+    d.componentes == m.componentes
+
+propiedad "a mano: un conteo de hoy o de antes no devuelve lo que ya se liberó; uno del día siguiente sí manda"
+    # OF-201 se lleva 10 de los 18 estatores ES-11: quedan 8
+    lunes = actualizar(mundo_inicial(), Editar("OF-201", Liberar))
+    viejo = actualizar(lunes, leer_conteos(1, ["Parte;Descripción;A la mano;Contado", "ES-11;Estator;18;2026-12-21", "ES-08;Estator;5;2026-12-21"]))
+    martes = correr(lunes, [AvanzarDia])
+    nuevo = actualizar(martes, leer_conteos(2, ["Parte;Descripción;A la mano;Contado", "ES-11;Estator;7;2026-12-22"]))
+    [r_a_mano(viejo, "ES-11"), r_a_mano(viejo, "ES-08")] == [8 pz, 5 pz] y
+    [n.dice para n en viejo.notas] == ["Conteos del archivo: 1 · más viejos que la tabla, no entraron: ES-11 · se quedan sin conteo: TP-03"] y
+    [n.mal para n en viejo.notas] == [verdadero] y
+    r_a_mano(nuevo, "ES-11") == 7 pz
+
+propiedad "a mano: lo que se recibió el martes no se borra con un conteo del lunes, y cada tabla guarda su nota"
+    # el martes llegan 40 rodamientos RD-07 a los 70 que había
+    martes = actualizar(mundo_inicial(), AvanzarDia)
+    d = correr(martes, [leer_conteos(2, ["Parte;Descripción;A la mano;Contado", "RD-07;Rodamiento;70;2026-12-21", "ZZ-01;Otra;5;2026-12-21"]),
+                        leer_llegadas(["Parte;Cantidad;Llega", "RD-07;60;2026-12-23"])])
+    r_a_mano(d, "RD-07") == 110 pz y [c.parte para c en d.componentes] == ["ZZ-01", "RD-07"] y
+    [n.tabla para n en d.notas] == ["conteos", "llegadas"] y
+    [incluye(n.dice, "ningún producto usa: ZZ-01") para n en d.notas] == [verdadero, falso]
+
+# Un cálculo propio del último día en que se tocó una parte, siguiendo los clics uno por uno.
+fn r_tocadas(m: Mundo, d: Mundo, e: Evento) -> Lista[Texto]
+    efectos: ninguno
+=
+    si e es CargarConteos
+        []
+    sino
+        ps = [c.parte para c en m.componentes ++ d.componentes]
+        [x para x en ps si r_a_mano(m, x) != r_a_mano(d, x)]
+
+propiedad "un archivo de conteos no borra lo que la herramienta contó, recibió o descontó ese día o después, y no cambia nada más"
+    para todo r: Recorrido, e: Evento, f: Evento
+        antes = correr(mundo_inicial(), r)
+        m = actualizar(antes, e)
+        tocadas = si e es Deshacer o e es Reiniciar entonces [] sino r_tocadas(antes, m, e)
+        segun f
+            CargarConteos(cs, rs) ->
+                d = actualizar(m, f)
+                # lo tocado hoy: solo un conteo de después lo puede cambiar, y todavía no hay ninguno
+                todas([[c para c en d.componentes si c.parte == x] == [c para c en m.componentes si c.parte == x] para x en tocadas]) y
+                # lo que nunca se tocó queda exactamente como lo dice el archivo
+                (d.componentes == m.componentes o
+                 todas([[c2 para c2 en d.componentes si c2.parte == c.parte] == [c] para c en cs si no alguna([v.parte == c.parte para v en m.movidos]) y no alguna([x.parte == c.parte y x.contado > c.contado para x en m.componentes])])) y
+                d.ordenes == m.ordenes y d.llegadas == m.llegadas y d.recuento == m.recuento
+            CargarLlegadas(_, _) | Seleccionar(_) | Editar(_, _) | AvanzarDia | Deshacer | Reiniciar | CerrarAviso | AbrirRecuento(_) | PasoRecuento(_) | GuardarConteo | CancelarRecuento | PaginaAnterior | PaginaSiguiente -> verdadero
+
+propiedad "a mano: un archivo de conteos más viejo no pisa a uno más nuevo, y el tablero lo dice en rojo"
+    m = actualizar(mundo_inicial(), leer_conteos(1, ["Parte;Descripción;A la mano;Contado", "ES-11;Estator;5;2026-12-21", "RD-07;Rodamiento;90;2026-12-18", "TR-90;Tornillo;400;2026-12-18"]))
+    d = actualizar(m, leer_conteos(1, ["Parte;Descripción;A la mano;Contado", "ES-11;Estator;18;2026-12-14", "RD-07;Rodamiento;80;2026-12-19", "TR-90;Tornillo;390;2026-12-18"]))
+    # el mismo día, el segundo archivo corrige al primero
+    [r_a_mano(d, "ES-11"), r_a_mano(d, "RD-07"), r_a_mano(d, "TR-90")] == [5 pz, 80 pz, 390 pz] y [n.mal para n en d.notas] == [verdadero] y
+    incluye(juntar([n.dice para n en d.notas], ""), "más viejos que la tabla, no entraron: ES-11")
+
+propiedad "si un archivo deja sin conteo una parte que algún producto usa, el tablero la nombra o dice cuántas son"
+    d = actualizar(mundo_inicial(), leer_conteos(1, ["Parte;Descripción;A la mano;Contado", "ES-11;Estator;18;2026-12-21", "TR-90;Tornillo;400;2026-12-21"]))
+    [n.dice para n en d.notas] == ["Conteos del archivo: 2 · se quedan sin conteo: RD-07, ES-08, TP-03"] y [n.mal para n en d.notas] == [verdadero]
+
+propiedad "a mano: un recuento de hoy en la herramienta no lo borra un archivo contado hoy"
+    m = correr(mundo_inicial(), [AbrirRecuento("TP-03"), PasoRecuento(Mas10), GuardarConteo])
+    d = actualizar(m, leer_conteos(1, ["Parte;Descripción;A la mano;Contado", "TP-03;Tapa;48;2026-12-21", "ES-11;Estator;20;2026-12-21"]))
+    [r_a_mano(d, "TP-03"), r_a_mano(d, "ES-11")] == [10 pz, 20 pz]
+
+propiedad "la columna CONTADO dice el día que trae cada conteo, no el día en que se cargó"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        fs = dibujar(m)
+        [t para Etiqueta(x, y1, t, _, _, _) en fs si x == COL_X + TABLA_CONTADO_X y y1 > TABLERO_Y + 482 + 30] ==
+            [r_dia_contado(c.contado) para c en visibles(m)]
+
+# El día de un conteo escrito por otro camino: contando las semanas hacia atrás de una en una.
+fn r_dia_contado(d: Flotante fecha) -> Texto
+    efectos: ninguno
+=
+    nombres = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
+    semanas = techo(max(0, (1 fecha - d) / 7 dias))
+    dia = juntar([x para x, k en nombres si k == (d - 1 fecha) / 1 dias + 7 * semanas], "")
+    dia ++ (si semanas == 0 entonces "" sino si semanas == 1 entonces " pasado" sino ", hace " ++ texto(semanas) ++ " sem.")
+
+propiedad "las llegadas de un archivo solo cuentan si son de después de hoy, y no cambian los conteos ni las órdenes"
+    para todo r: Recorrido, f: Evento
+        m = correr(mundo_inicial(), r)
+        segun f
+            CargarLlegadas(ls, rs) ->
+                d = actualizar(m, f)
+                futuras = [l para l en ls si l.dia > m.hoy]
+                d.llegadas == (si futuras == [] entonces m.llegadas sino futuras) y d.componentes == m.componentes y d.ordenes == m.ordenes y d.movidos == m.movidos
+            CargarConteos(_, _) | Seleccionar(_) | Editar(_, _) | AvanzarDia | Deshacer | Reiniciar | CerrarAviso | AbrirRecuento(_) | PasoRecuento(_) | GuardarConteo | CancelarRecuento | PaginaAnterior | PaginaSiguiente -> verdadero
+
+propiedad "si de un archivo no entra nada, todo sigue como estaba y el aviso lo dice"
+    para todo r: Recorrido, rs: Lista[Rechazo]
+        m = correr(mundo_inicial(), r)
+        todas([sin_cambio(m, d) y d.fotos == m.fotos y d.cambios == m.cambios y
+               [empieza_con(t, "No se cargó nada") y (rs == [] o incluye(t, "renglones sin entrar: " ++ texto(primero_de(rs)))) para t en d.aviso] == [verdadero]
+               para d en [actualizar(m, CargarConteos([], rs)), actualizar(m, CargarLlegadas([], rs))]])
+
+fn primero_de(rs: Lista[Rechazo]) -> Flotante
+    efectos: ninguno
+=
+    segun rs
+        [] -> 0
+        [x, ..._] -> x.renglon
+
+propiedad "el tablero dice en rojo qué dejó fuera cada carga, hasta la siguiente carga de esa tabla"
+    para todo r: Recorrido, f: Evento
+        m = correr(mundo_inicial(), r)
+        d = actualizar(m, f)
+        en_rojo = [t para Etiqueta(_, _, t, _, _, col) en dibujar(d) si col == ROJO]
+        segun f
+            CargarConteos(_, rs) -> rs == [] o alguna([incluye(t, "renglones sin entrar: " ++ texto(primero_de(rs))) y (incluye(t, "conteos") o incluye(t, "Conteos")) para t en en_rojo])
+            CargarLlegadas(_, rs) -> rs == [] o alguna([incluye(t, "renglones sin entrar: " ++ texto(primero_de(rs))) y (incluye(t, "llegadas") o incluye(t, "Llegadas")) para t en en_rojo])
+            Seleccionar(_) | Editar(_, _) | AvanzarDia | Deshacer | Reiniciar | CerrarAviso | AbrirRecuento(_) | PasoRecuento(_) | GuardarConteo | CancelarRecuento | PaginaAnterior | PaginaSiguiente -> verdadero
+
+propiedad "pasando las páginas se ve cada renglón de la tabla una sola vez, y ninguno se sale de su caja"
+    para todo r: Recorrido
+        m0 = correr(mundo_inicial(), r)
+        n = techo(largo(m0.componentes) / 5)
+        m1 = correr(m0, [PaginaAnterior para x en rango(n)])
+        hojas = [correr(m1, [PaginaSiguiente para y en rango(x)]) para x en rango(n)]
+        aplanar([visibles(h) para h en hojas]) == m0.componentes y
+        # en la última página, «Siguiente» se queda ahí: no lleva a una vacía
+        visibles(correr(m1, [PaginaSiguiente para y en rango(n)])) == aplanar([visibles(h) para h en ultimos(hojas, 1)]) y
+        todas([largo(visibles(h)) <= 5 y (m0.componentes == [] o visibles(h) != []) y todas([y1 <= TABLERO_Y + 482 + 232 para Etiqueta(_, y1, _, _, _, _) en dibujar(h)]) para h en hojas])
+
+propiedad "con más de cinco renglones, la tabla dice cuántos conteos están vencidos, también los que no se ven"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        vencidos = largo([c para c en m.componentes si r_conteo_vencido(m, c)])
+        dice = [t para Etiqueta(x, y1, t, _, _, _) en dibujar(m) si x == COL_X + 16 y y1 == TABLERO_Y + 482 + 166]
+        si largo(m.componentes) <= 5
+            dice == []
+        sino
+            [termina_con(t, " de " ++ texto(largo(m.componentes)) ++ " · con conteo vencido: " ++ texto(vencidos)) para t en dice] == [verdadero]
+
+propiedad "la ficha dice «sin conteo» de cada parte que la orden necesita y no está en la tabla, y de ninguna otra"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        ts = [t para t en textos_en(dibujar(m)) si incluye(t, ": necesita ")]
+        largo([t para t en ts si termina_con(t, " · sin conteo")]) ==
+            largo([u para x en m.ordenes para u en r_bom(m, x.producto) si x.folio == m.seleccion y [c para c en m.componentes si c.parte == u.parte] == []])
 
 propiedad "una orden de hoy o de antes que su tarjeta da por LISTA se puede liberar, y una que pide recontar no"
     para todo r: Recorrido

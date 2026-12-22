@@ -291,7 +291,8 @@ class JS:
             out.append(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'entrada.js')).read().rstrip())
             out.append('const __entradas = ' + json.dumps(entradas, ensure_ascii=False) + ';')
             for n in entradas:
-                out.append(f'function f_{n}(v_renglones) {{ const r = __leer(__entradas.{n}, v_renglones); return {{c: __entradas.{n}.caso, a: [r.filas, r.rechazos]}}; }}')
+                hoy = 'v_hoy, ' if entradas[n]['hoy'] else ''
+                out.append(f'function f_{n}({hoy}v_renglones) {{ const r = __leer(__entradas.{n}, v_renglones{", v_hoy" if hoy else ""}); return {{c: __entradas.{n}.caso, a: [r.filas, r.rechazos]}}; }}')
         exporta = ', '.join(f'{f}: f_{f}' for f in self.fns)
         # el tamaño del lienzo: ANCHO y ALTO, o WIDTH y HEIGHT en un programa en inglés; la página lee los primeros
         tam = [f'{e}: C_{i}' for e, i in (('ANCHO', 'WIDTH'), ('ALTO', 'HEIGHT')) if self.anfitrion and i in self.consts and e not in self.consts]
@@ -301,7 +302,7 @@ class JS:
             a = self.anfitrion
             fr = f', anfitrion: {{ inicio: f_{a["inicio"]}, actualizar: f_{a["actualizar"]}, dibujar: f_{a["dibujar"]} }}'
         if entradas:
-            fr += ', entradas: { ' + ', '.join(f'{n}: {{ esquema: __entradas.{n}, leer: (l) => __leer(__entradas.{n}, l), evento: f_{n} }}' for n in entradas) + ' }'
+            fr += ', entradas: { ' + ', '.join(f'{n}: {{ esquema: __entradas.{n}, leer: (l, hoy) => __leer(__entradas.{n}, l, hoy), evento: f_{n} }}' for n in entradas) + ' }'
         extra = ', propiedades: __propiedades' if self.con_propiedades else ''
         out.append(f'const Xyn = {{ {exporta + ", " if exporta else ""}constantes: {{ {consts} }}, __host{fr}{extra} }};')
         return '\n'.join(out)

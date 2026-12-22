@@ -11,18 +11,20 @@ leer de dos maneras se rechaza y dice las dos. En la página corre prototipo/ent
 los comparan.
 """
 import re, unicodedata
+from datetime import date
 
 # lo que esta etapa recibe de las otras (fase 6: cada etapa dice qué usa de las demás)
 from .lexico import FALTA
 from .unidades import NOMBRES_LARGOS, u_texto
 
 # su interfaz: lo que entrega a otras etapas y al paquete (ver INTERFACES.md)
-__all__ = ['analizar_entradas', 'carga_valida', 'entradas_de', 'leer_entrada', 'MOTIVOS']
+__all__ = ['analizar_entradas', 'carga_valida', 'entradas_de', 'leer_entrada', 'trae_conteo', 'MOTIVOS']
 
+_UNIX = date(1970, 1, 1).toordinal()
 ORIGENES_DE_FUERA = ('reportado', 'supuesto')
 # palabras de un encabezado que dicen en qué se mide: si no son la unidad de la columna, el nombre la contradice
 PALABRAS_UNIDAD = {'semana', 'semanas', 'week', 'weeks', 'mes', 'meses', 'month', 'months', 'año', 'años', 'usd', 'dolares', 'dólares', 'eur', 'euros', 'mxn',
-                   'millar', 'millares', 'ciento', 'cientos', 'docena', 'docenas', 'tonelada', 'toneladas', 'gramos', 'litros', 'libras'}
+                   'caja', 'cajas', 'tarima', 'tarimas', 'paquete', 'paquetes', 'bulto', 'bultos', 'pallet', 'pallets', 'millar', 'millares', 'ciento', 'cientos', 'docena', 'docenas', 'tonelada', 'toneladas', 'gramos', 'litros', 'libras'}
 
 
 def _factor(decl, desde, hasta):
@@ -57,9 +59,17 @@ def _partes(decl, d):
 def analizar_entradas(decl):
     """Los errores de las declaraciones «entrada»: [(línea, mensaje)]."""
     entradas = [d for d in decl if d[0] == 'entrada']
-    if not entradas:
-        return []
     errores = []
+    calendarios = [d for d in decl if d[0] == 'calendario']
+    for d in calendarios:
+        if _dia(d[2]) is None:
+            errores.append((d[-1], f'el calendario dice «{d[2]}», que no es un día: escríbelo como "2026-12-21"'))
+        if d[1] != int(d[1]):
+            errores.append((d[-1], f'el calendario numera un día con «{d[1]}»: un día completo lleva un número entero'))
+        if d is not calendarios[0]:
+            errores.append((d[-1], 'el calendario ya se dijo: un programa cuenta sus días desde un solo lugar'))
+    if not entradas:
+        return errores
     anf = next((dict(d[1]) for d in decl if d[0] == 'anfitrion'), None)
     unidades = {(d[1], cn): u for d in decl if d[0] == 'unidad_campos' for cn, u in d[2]}
     origenes = {(d[1], cn): o for d in decl if d[0] == 'origen_campos' for cn, o in d[2]}
@@ -94,10 +104,13 @@ def analizar_entradas(decl):
         if caso in casos:
             err(f'entrega «{caso}», y otra entrada ya lo entrega: cada entrada tiene su evento')
         casos.add(caso)
+        contados = {c for x in decl if x[0] == 'entrada_medidos' and x[1] == nombre for c in x[2]}
         for marca in ('cuenta', 'regresa'):
-            if caso in (anf.get(marca) or ()):
+            if caso in (anf.get(marca) or ()) and not (marca == 'cuenta' and contados):
                 err(f'entrega «{caso}», y el anfitrión le deja «{marca}»: un archivo reporta lo que alguien escribió, no cuenta nada ni regresa el día')
         campos = dict(regs[reg])
+        if trae_conteo(decl, d) and _campo_reloj(decl) is None:
+            err('trae la fecha de un conteo, y el modelo no tiene reloj: sin saber qué día es hoy, un conteo de mañana entraría sin que nadie lo note')
         vistos, usados = set(), {}
         for col in columnas:
             campo, textos, unidad, limites, valores, vacia, unica, nc = col
@@ -117,6 +130,10 @@ def analizar_entradas(decl):
                     errc(f'de la columna «{t}», que ya se usa para «{usados[k]}»' if usados[k] != campo else f'dos veces de la columna «{t}»')
                 usados.setdefault(k, campo)
             t, u = campos[campo], unidades.get((reg, campo))
+            if campo in contados and (t != ('Flotante',) or u == (('fecha', 1),)):
+                errc('como medido, y solo un número que alguien contó se dice «como medido», no un texto ni una fecha')
+            if any(x[0] == 'reloj_campos' and x[1] == reg and campo in x[2] for x in decl):
+                errc('y el campo es un reloj: el día de hoy lo lleva la herramienta, no un archivo')
             if unidad is not None:
                 suyas = _nombres_de(unidad)
                 for x in textos:
@@ -138,10 +155,20 @@ def analizar_entradas(decl):
                     errc('con «es», «o ""» o «unica», que son para textos, y el campo es un número. Un número que puede faltar se marca «o falta» en su tipo')
                 o = origenes.get((reg, campo))
                 if u == (('fecha', 1),):
-                    errc('como fecha, y una entrada todavía no lee fechas')
-                    continue
-                if o == 'medido':
-                    errc(f'y el campo es «medido»: lo que llega en un archivo alguien lo escribió, no lo contó esta herramienta. Márcalo «reportado»')
+                    if any(x[0] == 'tiempo' for x in decl) or not any('dias' in x[1] for x in decl if x[0] == 'unidades'):
+                        errc('como fecha, y este programa no mide el tiempo en días: una entrada solo lee días del calendario')
+                    elif not calendarios:
+                        errc('como fecha, y el programa no dice qué día es cada número: agrega, por ejemplo, «fecha 1 es "2026-12-21"»')
+                elif o == 'medido' and campo not in contados:
+                    errc(f'y el campo es «medido»: lo que llega en un archivo alguien lo escribió, no lo contó esta herramienta. Si es un conteo, dilo a la vista con «como medido» en la columna; si no, márcalo «reportado»')
+                elif o == 'medido' and (reg, campo) not in vigentes:
+                    errc('y el campo es «medido» y no vence: un conteo que llega en un archivo necesita la fecha en que se contó, «vale 10 dias desde contado»')
+                elif o == 'medido' and caso not in (anf.get('cuenta') or ()):
+                    errc(f'y el campo es «medido»: dale el permiso a la vista, «cuenta: {caso}» en el anfitrión')
+                elif o == 'medido':
+                    pass
+                elif campo in contados:
+                    errc('como medido, y el campo no está marcado «medido»')
                 elif o not in ORIGENES_DE_FUERA:
                     errc(f'y el campo no dice de dónde viene: márcalo «reportado», o «supuesto» si es una estimación')
                 if u is not None and unidad is None:
@@ -160,8 +187,6 @@ def analizar_entradas(decl):
                         errc('entre dos límites al revés: el primero es el menor')
             else:
                 errc('y el campo no es Texto ni Flotante: una entrada solo lee esos dos')
-            if (reg, campo) in vigentes:
-                errc('y ese dato vence: su fecha también tendría que llegar en el archivo, y una entrada todavía no lee fechas')
         for campo in campos:
             if campo not in vistos:
                 err(f'no dice de qué columna sale «{campo}»')
@@ -170,7 +195,7 @@ def analizar_entradas(decl):
     for f in decl:
         if f[0] != 'fn' or f[1] in fns_prop:
             continue
-        armado = next((x[1] for x in _nodos(f[7]) if x[:1] == ('llamada',) and x[1] in casos), None)
+        armado = next((x[1] for x in _nodos(f[7]) if x[:1] == ('llamada',) and x[1] in casos | {d[1] for d in entradas}), None)
         if armado:
             errores.append((f[-1], f'«{f[1]}» arma «{armado}» dentro de la herramienta: ese evento solo llega de su entrada, con los rechazos que de verdad hubo'))
         for s in _nodos(f[7]):
@@ -183,6 +208,19 @@ def analizar_entradas(decl):
                             errores.append((f[-1], f'«{f[1]}» recibe «{q[1]}» y tira los rechazos: ponles nombre y úsalos, '
                                                    f'para que se vea qué renglones del archivo no entraron'))
     return errores
+
+
+def _dia(t):
+    """El número de un día del calendario escrito «2026-12-21», o None."""
+    m = re.fullmatch('([0-9]{4})-([0-9]{2})-([0-9]{2})', t)
+    return _ordinal(*map(int, m.groups())) if m else None
+
+
+def _ordinal(a, m, d):
+    try:
+        return date(a, m, d).toordinal() if 1900 <= a <= 2100 else None
+    except ValueError:
+        return None
 
 
 def _nombres_de(unidad):
@@ -216,6 +254,19 @@ def _solo_pruebas(decl):
     return set(cuerpos) - vistas
 
 
+def trae_conteo(decl, d):
+    """Si esta entrada llena la fecha de un dato que vence: entonces necesita saber qué día es hoy."""
+    _, args, _, fila = _partes(decl, d)
+    reg = fila(args[0]) if args and len(args) == 2 else None
+    fechas = {x[2] for v in decl if v[0] == 'vigencia' and v[1] == reg for x in v[2]}
+    return any(c[0] in fechas for c in d[3])
+
+
+def _campo_reloj(decl):
+    anf = next(dict(d[1]) for d in decl if d[0] == 'anfitrion')
+    return next((c for d in decl if d[0] == 'reloj_campos' and d[1] == anf['modelo'][0] for c in d[2]), None)
+
+
 def entradas_de(decl):
     """Lo que el lector necesita de cada entrada, sin nada del árbol: {nombre: esquema}. Pasa tal cual a la página."""
     out = {}
@@ -228,9 +279,12 @@ def entradas_de(decl):
         tipos = dict(regs[reg])
         unidades = {cn: u for x in decl if x[0] == 'unidad_campos' and x[1] == reg for cn, u in x[2]}
         faltas = {cn for x in decl if x[0] == 'falta_campos' and x[1] == reg for cn in x[2]}
+        cal = next((x for x in decl if x[0] == 'calendario'), None)
+        de_conteo = {x[2] for v in decl if v[0] == 'vigencia' and v[1] == reg for x in v[2]}
         cols = []
         for campo, textos, unidad, limites, valores, vacia, unica, _ in columnas:
-            num = tipos[campo] == ('Flotante',)
+            fecha = unidades.get(campo) == (('fecha', 1),)
+            num = tipos[campo] == ('Flotante',) and not fecha
             ut = u_texto(unidad) if unidad else None
             sola = unidad[0][0] if unidad and len(unidad) == 1 and unidad[0][1] == 1 else None
             cols.append({
@@ -239,9 +293,13 @@ def entradas_de(decl):
                 'factor': _factor(decl, unidad, unidades.get(campo)) if unidad else 1.0,
                 'minimo': float(limites[0][0]) if limites else None, 'maximo': float(limites[1][0]) if limites else None,
                 'valores': list(valores) if valores is not None else None,
-                'vacia': vacia, 'falta': campo in faltas, 'unica': unica})
+                'vacia': vacia, 'falta': campo in faltas, 'unica': unica,
+                # una fecha: a qué número del programa equivale el día 0 del calendario (1970-01-01), y si es la de un
+                # conteo, que no puede ser de un día que no ha llegado
+                'fecha': {'cero': cal[1] - (_dia(cal[2]) - _UNIX), 'pasada': campo in de_conteo} if fecha else None})
         out[nombre] = {'caso': caso, 'registro': reg, 'campos': [cn for cn, _ in regs[reg]],
-                       'rechazo': [cn for cn, _ in regs[rech]], 'columnas': cols}
+                       'rechazo': [cn for cn, _ in regs[rech]], 'columnas': cols,
+                       'hoy': _campo_reloj(decl) if any(c['fecha'] and c['fecha']['pasada'] for c in cols) else None}
     return out
 
 
@@ -275,6 +333,16 @@ MOTIVOS = {
     'digitos': 'tiene más dígitos de los que se pueden guardar',
     'dos_lecturas': 'puede ser {0} o {1}: di si el decimal de este archivo es punto o coma',
     'otro_decimal': 'no se puede leer si el decimal es {0}',
+    'no_fecha': 'no es un día del calendario',
+    'no_se_lee_fecha': 'no se lee como una fecha: escríbela como 2026-12-21',
+    'mezcla': 'otras fechas de esta columna vienen como 21/12/2026, y Excel pudo voltear esta: puede ser {0} o {1}; deja toda la columna escrita igual',
+    'orden_contrario': 'el encabezado dice «{0}», y aquí se eligió que va primero el {1}',
+    'ano_corto': 'escribe el año con cuatro cifras: así puede ser más de un día',
+    'serial': 'es el número con que Excel guarda una fecha: dale formato de fecha a la columna',
+    'dos_fechas': 'puede ser {0} o {1}: di si en este archivo va primero el día o el mes',
+    'otra_fecha': 'no se puede leer si va primero el {0}',
+    'otro_orden': 'el encabezado dice «{0}»: para una fecha solo se lee ahí el orden, como dd/mm/aaaa',
+    'futura': 'queda después de hoy, {0}: nadie ha contado eso todavía',
     'fuera': 'está fuera de lo que se acepta: entre {0} y {1}',
 }
 _BLANCOS = ' \t\u00a0\u2007\u2009\u202f\ufeff'
@@ -392,12 +460,80 @@ def _numero(t, decimal):
     return (0.0 if v == 0 else v), None
 
 
+# los meses en español, inglés y alemán, enteros y como los abrevia Excel
+_MESES = dict(
+    enero=1, january=1, januar=1, ene=1, jan=1,
+    febrero=2, february=2, februar=2, feb=2,
+    marzo=3, march=3, märz=3, mar=3, mär=3,
+    abril=4, april=4, abr=4, apr=4,
+    mayo=5, may=5, mai=5,
+    junio=6, june=6, juni=6, jun=6,
+    julio=7, july=7, juli=7, jul=7,
+    agosto=8, august=8, ago=8, aug=8,
+    septiembre=9, september=9, sep=9, sept=9,
+    octubre=10, october=10, oktober=10, oct=10, okt=10,
+    noviembre=11, november=11, nov=11,
+    diciembre=12, december=12, dezember=12, dic=12, dec=12, dez=12)
+
+
+_DIAGONALES = re.compile('[0-9]{1,2}([-/])[0-9]{1,2}\\1[0-9]{4}')
+_ISO = re.compile('[0-9]{4}[-/.]?[0-9]')
+
+
+def _iso(dia):
+    return date.fromordinal(dia).isoformat()
+
+
+def _fecha(t, orden):
+    """(día, None) o (None, (motivo, datos...)). orden es «dma», «mda» o None si nadie lo ha dicho."""
+    t = re.sub('[' + _BLANCOS + ']+', ' ', t).lower()
+    # la hora no cambia el día: Excel la agrega al exportar
+    t = re.sub(r'[ t][0-9]{1,2}:[0-9]{2}(:[0-9]{2}(\.[0-9]+)?)?( ?[ap]\.? ?m\.?)?', '', t) if re.search(r'[ t][0-9]{1,2}:[0-9]{2}(:[0-9]{2}(\.[0-9]+)?)?( ?[ap]\.? ?m\.?)?\Z', t) else t
+    m = re.fullmatch(r'([0-9]{4})([-/.])([0-9]{1,2})\2([0-9]{1,2})', t) or re.fullmatch('([0-9]{4})()([0-9]{2})([0-9]{2})', t)
+    if m:
+        d = _ordinal(int(m[1]), int(m[3]), int(m[4]))
+        return (d, None) if d else (None, ('no_fecha',))
+    m = re.fullmatch(r'([0-9]{1,2})(?:[-/ .]|\. )(?:de )?([^\W\d_]+)\.?[-/ .](?:del? )?([0-9]{4})', t)
+    d, mes, a = m.groups() if m else (None, None, None)
+    if not m:
+        m = re.fullmatch(r'([^\W\d_]+)\.? ([0-9]{1,2}),? ([0-9]{4})', t)
+        mes, d, a = m.groups() if m else (None, None, None)
+    if m:
+        x = _ordinal(int(a), _MESES[mes], int(d)) if mes in _MESES else None
+        return (x, None) if x else (None, ('no_fecha',))
+    m = re.fullmatch(r'([0-9]{1,2})([-/.])([0-9]{1,2})\2([0-9]{4})', t)
+    if m:
+        a, b, c = int(m[1]), int(m[3]), int(m[4])
+        dma, mda = _ordinal(c, b, a), _ordinal(c, a, b)
+        if m[2] == '.' and not orden:
+            mda = None                     # con puntos se escribe día.mes.año, si nadie dice otra cosa
+        if dma is None and mda is None:
+            return None, ('no_fecha',)
+        if orden:
+            x = dma if orden == 'dma' else mda
+            return (x, None) if x else (None, ('otra_fecha', 'día' if orden == 'dma' else 'mes'))
+        if dma and mda and dma != mda:
+            return None, ('dos_fechas', _iso(dma), _iso(mda))
+        return dma or mda, None
+    if re.fullmatch(r'[0-9]{1,2}([-/.])[0-9]{1,2}\1[0-9]{2}', t) or re.fullmatch(r'[0-9]{1,2}[- ][^\W\d_]+\.?[- ][0-9]{2}', t):
+        return None, ('ano_corto',)
+    return None, ('serial',) if re.fullmatch(r'[0-9]{5}([.,][0-9]+)?', t) else ('no_se_lee_fecha',)
+
+
+def _orden_de(u):
+    # «Contado (dd/mm/aaaa)»: el encabezado dice en qué orden van
+    m = re.fullmatch(r'(d{1,2}|m{1,2})[-/. ](d{1,2}|m{1,2})[-/. ][ayj]{4}', u)
+    if re.fullmatch(r'[ayj]{4}[-/. ]m{1,2}[-/. ][dt]{1,2}', u):
+        return ''
+    return {'dm': 'dma', 'md': 'mda'}.get(m[1][0] + m[2][0]) if m else None
+
+
 def _corto(x):
     # los límites, en el motivo: 100000 y no 100000.0
     return str(int(x)) if x == int(x) and abs(x) < 1e15 else repr(x)
 
 
-def leer_entrada(esquema, lineas):
+def leer_entrada(esquema, lineas, hoy=None):
     """(filas, rechazos, columnas del archivo que no se usan)."""
     filas, rechazos = [], []
     nr, nc, nv, nm = esquema['rechazo']
@@ -405,7 +541,7 @@ def leer_entrada(esquema, lineas):
     def rechaza(renglon, columna, valor, motivo, *datos):
         valor = valor if len(valor) <= 60 else valor[:59] + '…'
         rechazos.append({nr: float(renglon), nc: columna, nv: valor, nm: MOTIVOS[motivo].format(*datos)})
-    decimal, ignora, dicho = None, set(), None
+    decimal, orden, ignora, dicho = None, None, set(), None
     lineas = [l[:-1] if l.endswith('\r') else l for l in lineas]
     if lineas and lineas[0].startswith('\ufeff'):
         lineas[0] = lineas[0][1:]
@@ -414,6 +550,8 @@ def leer_entrada(esquema, lineas):
     while lineas:
         if re.fullmatch('decimal=[.,]', lineas[0]):
             decimal = lineas[0][-1]
+        elif re.fullmatch('fechas=(dma|mda)', lineas[0]):
+            orden = lineas[0][7:]
         elif lineas[0].startswith('ignora='):
             ignora = {_norma(x) for x in lineas[0][7:].split('\t')}
         else:
@@ -431,14 +569,14 @@ def leer_entrada(esquema, lineas):
         return filas, rechazos, []
     # el separador es el que deja ver más columnas de las declaradas
     def busca(celdas):
-        lugar, problemas, usadas = {}, [], set()
+        lugar, problemas, usadas, ordenes = {}, [], set(), {}
         for c in cols:
             hallados = []
             for i, t in enumerate(celdas):
                 n = _norma(t)
                 if any(n == _norma(x) for x in c['columnas']):
                     hallados.append((i, None))
-                elif c['numero']:
+                elif c['numero'] or c['fecha']:
                     m = re.fullmatch(r'(.*?) ?[(\[]([^()\[\]]*)[)\]]', n)
                     if m and any(m.group(1) == _norma(x) for x in c['columnas']):
                         hallados.append((i, m.group(2).strip(' ')))
@@ -450,11 +588,17 @@ def leer_entrada(esquema, lineas):
             else:
                 i, u = hallados[0]
                 lugar[c['campo']] = i
-                if u is not None and c['unidad'] is None:
+                if u is not None and c['fecha']:
+                    if _orden_de(u) is None:
+                        problemas.append((c['columnas'][0], celdas[i], 'otro_orden', u))
+                    elif orden and _orden_de(u) and _orden_de(u) != orden:
+                        problemas.append((c['columnas'][0], celdas[i], 'orden_contrario', u, 'día' if orden == 'dma' else 'mes'))
+                    ordenes[c['campo']] = _orden_de(u)
+                elif u is not None and c['unidad'] is None:
                     problemas.append((c['columnas'][0], celdas[i], 'sin_unidad', u))
                 elif u is not None and u not in c['nombres_unidad']:
                     problemas.append((c['columnas'][0], celdas[i], 'otra_unidad', u, c['unidad']))
-        return lugar, problemas, [t for i, t in enumerate(celdas) if i not in usadas and _sin_orilla(t)]
+        return lugar, problemas, [t for i, t in enumerate(celdas) if i not in usadas and _sin_orilla(t)], ordenes
     mejor = None
     for sep in ([dicho] if dicho else ['\t', ';', ',']):
         celdas = _celdas(lineas[k], sep)
@@ -466,7 +610,7 @@ def leer_entrada(esquema, lineas):
     if mejor is None:
         rechaza(k + 1, '', lineas[k], 'comillas')
         return filas, rechazos, []
-    sep, encabezado, (lugar, problemas, sobran) = mejor
+    sep, encabezado, (lugar, problemas, sobran, ordenes) = mejor
     # una columna que nadie lee puede cambiar a las demás («Moneda», «Cantidad base»): la persona la confirma
     problemas += [(_sin_orilla(t), '', 'no_se_lee') for t in sobran if _norma(t) not in ignora]
     if problemas:
@@ -486,6 +630,9 @@ def leer_entrada(esquema, lineas):
         return filas, rechazos, sobran
     nombres = {_norma(t) for t in encabezado if _sin_orilla(t)}
     numeros = [c for c in cols if c['numero']]
+    fechas = [c for c in cols if c['fecha']]
+    def dia_de(c, s, con=True):
+        return _fecha(s, (ordenes.get(c['campo']) or orden) if con else None)
     for i, (n, linea, celdas) in enumerate(leidos):
         if celdas is None:
             continue
@@ -499,13 +646,21 @@ def leer_entrada(esquema, lineas):
                 return filas, rechazos, sobran
     # una clave cortada también cuenta: si el renglón se rechaza por otra cosa, el otro sigue sin ser de fiar
     donde = {c['campo']: {} for c in cols if c['unica']}
-    contradice = False
+    contradice = al_reves = False
+    con_diagonal = set()                   # columnas con alguna fecha como 21/12/2026
     for n, _, celdas in leidos:
         if celdas is None:
             continue
         for campo, vistos in donde.items():
             if lugar[campo] < len(celdas) and _sin_orilla(celdas[lugar[campo]]):
                 vistos.setdefault(_parecida(celdas[lugar[campo]]), []).append(n)
+        # en un renglón con celdas de más o de menos no se sabe cuál es la fecha: se miran todas
+        completo = len(celdas) == len(encabezado)
+        for c in fechas:
+            for t in [celdas[lugar[c['campo']]]] if completo else celdas:
+                al_reves = al_reves or (dia_de(c, _sin_orilla(t))[1] or ('',))[0] == 'otra_fecha'
+                if completo and _DIAGONALES.match(_sin_orilla(t)):
+                    con_diagonal.add(c['campo'])
         if decimal and len(celdas) == len(encabezado):
             contradice = contradice or any((_numero(_sin_orilla(celdas[lugar[c['campo']]]), decimal)[1] or ('',))[0] == 'otro_decimal' for c in numeros)
     for n, linea, celdas in leidos:
@@ -539,6 +694,24 @@ def leer_entrada(esquema, lineas):
                     rechaza(n, nombre, t, 'fuera', _corto(c['minimo']), _corto(c['maximo']))
                 else:
                     fila[c['campo']] = v * c['factor']
+            elif c['fecha']:
+                v, mal = (None, ('letras',)) if _LETRAS.search(s) else (None, ('excel',)) if _EXCEL.fullmatch(s) else dia_de(c, s)
+                if al_reves and not mal:
+                    mal = dia_de(c, s, False)[1]      # otra celda dice que el orden es el contrario
+                if not mal and c['campo'] in con_diagonal and _ISO.match(s):
+                    a = date.fromordinal(v)
+                    if a.day <= 12 and a.day != a.month:
+                        mal = ('mezcla', _iso(v), _iso(date(a.year, a.day, a.month).toordinal()))
+                x = None if mal else v - _UNIX + c['fecha']['cero']
+                a_dia = lambda y: _iso(int(y - c['fecha']['cero']) + _UNIX)
+                if mal:
+                    rechaza(n, nombre, t, *mal)
+                elif c['fecha']['pasada'] and hoy is not None and x > hoy:
+                    rechaza(n, nombre, t, 'futura', a_dia(hoy))
+                elif c['minimo'] is not None and not c['minimo'] <= x <= c['maximo']:
+                    rechaza(n, nombre, t, 'fuera', a_dia(c['minimo']), a_dia(c['maximo']))
+                else:
+                    fila[c['campo']] = float(x)
             else:
                 v, mal = _texto(c, t)
                 rs = donde[c['campo']][_parecida(t)] if c['unica'] else ()
@@ -553,7 +726,7 @@ def leer_entrada(esquema, lineas):
     return filas, rechazos, sobran
 
 
-def carga_valida(esquema, filas):
+def carga_valida(esquema, filas, hoy=None):
     """Si estas filas podrían salir del lector: las propiedades solo prueban cargas que pueden llegar."""
     for c in esquema['columnas']:
         vals = [f[c['campo']] for f in filas]
@@ -565,6 +738,9 @@ def carga_valida(esquema, filas):
             if c['numero']:
                 x = v / c['factor']
                 if v != v or (c['minimo'] is not None and not c['minimo'] - 1e-9 <= x <= c['maximo'] + 1e-9):
+                    return False
+            elif c['fecha']:
+                if v != int(v) or (c['fecha']['pasada'] and hoy is not None and v > hoy) or (c['minimo'] is not None and not c['minimo'] <= v <= c['maximo']):
                     return False
             elif v == '':
                 if not c['vacia']:

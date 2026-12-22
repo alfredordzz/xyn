@@ -1,7 +1,7 @@
 // El lector de una entrada, en la página: del texto de un archivo a las filas y los rechazos.
 // Está escrito aparte del de compilador/entrada.py, y las pruebas los comparan. No adivina: lo que se puede leer de
 // dos maneras se rechaza y dice las dos.
-function __leer(E, lineas) {
+function __leer(E, lineas, hoy) {
   const filas = [], rechazos = [], [nr, nc, nv, nm] = E.rechazo;
   const orilla = /^[ \t\u00a0\u2007\u2009\u202f\ufeff]+|[ \t\u00a0\u2007\u2009\u202f\ufeff]+$/g;
   const pelar = (t) => t.replace(orilla, "");
@@ -63,11 +63,46 @@ function __leer(E, lineas) {
     const v = Number(signo + s);
     return { v: v === 0 ? 0 : v };
   };
+  // las fechas: el día como número desde 1970-01-01, o por qué no se pudo leer
+  const DIA = 86400000, iso = (n) => new Date(n * DIA).toISOString().slice(0, 10);
+  const diaDe = (a, m, d) => {
+    const x = new Date(Date.UTC(a, m - 1, d));
+    return a >= 1900 && a <= 2100 && x.getUTCFullYear() === a && x.getUTCMonth() === m - 1 && x.getUTCDate() === d ? x.getTime() / DIA : null;
+  };
+  const MESES = ["ene enero jan january januar", "feb febrero february februar", "mar marzo march mär märz", "abr abril apr april", "mayo may mai",
+    "jun junio june juni", "jul julio july juli", "ago agosto aug august", "sep sept septiembre september", "oct octubre october okt oktober",
+    "nov noviembre november", "dic diciembre dec december dez dezember"].map((x) => x.split(" "));
+  const mesDe = (t) => MESES.findIndex((x) => x.includes(t)) + 1;
+  const leerFecha = (celda, orden) => {
+    const t = celda.replace(/[ \t\u00a0\u2007\u2009\u202f\ufeff]+/g, " ").toLowerCase().replace(/[ t][0-9]{1,2}:[0-9]{2}(?::[0-9]{2}(?:\.[0-9]+)?)?(?: ?[ap]\.? ?m\.?)?$/, "");
+    const o = (n) => n === null ? { mal: ["no_fecha"] } : { dia: n };
+    let m = /^([0-9]{4})(?:-([0-9]{1,2})-([0-9]{1,2})|\/([0-9]{1,2})\/([0-9]{1,2})|\.([0-9]{1,2})\.([0-9]{1,2})|([0-9]{2})([0-9]{2}))$/.exec(t);
+    if (m) { const [mes, dia] = m.slice(2).filter((x) => x !== undefined); return o(diaDe(+m[1], +mes, +dia)); }
+    m = /^([0-9]{1,2})(?:[-\/ .]|\. )(?:de )?(\p{L}+)\.?[-\/ .](?:del? )?([0-9]{4})$/u.exec(t);
+    if (m) return o(mesDe(m[2]) ? diaDe(+m[3], mesDe(m[2]), +m[1]) : null);
+    m = /^(\p{L}+)\.? ([0-9]{1,2}),? ([0-9]{4})$/u.exec(t);
+    if (m) return o(mesDe(m[1]) ? diaDe(+m[3], mesDe(m[1]), +m[2]) : null);
+    m = /^([0-9]{1,2})([-\/.])([0-9]{1,2})([-\/.])([0-9]{4})$/.exec(t);
+    if (m && m[2] === m[4]) {
+      const dma = diaDe(+m[5], +m[3], +m[1]);
+      if (m[2] === "." && !orden) return o(dma);
+      const mda = diaDe(+m[5], +m[1], +m[3]);
+      if (dma === null && mda === null) return { mal: ["no_fecha"] };
+      if (orden) { const x = orden === "dma" ? dma : mda; return x === null ? { mal: ["otra_fecha", orden === "dma" ? "día" : "mes"] } : { dia: x }; }
+      if (dma !== null && mda !== null && dma !== mda) return { mal: ["dos_fechas", iso(dma), iso(mda)] };
+      return { dia: dma ?? mda };
+    }
+    if (/^[0-9]{1,2}(?:-[0-9]{1,2}-|\/[0-9]{1,2}\/|\.[0-9]{1,2}\.|[- ]\p{L}+\.?[- ])[0-9]{2}$/u.test(t)) return { mal: ["ano_corto"] };
+    return { mal: [/^[0-9]{5}(?:[.,][0-9]+)?$/.test(t) ? "serial" : "no_se_lee_fecha"] };
+  };
+  // «(dd/mm/aaaa)» en un encabezado: "dma", "mda", "" si va primero el año, o null si no habla de fechas
+  const ordenDe = (u) => /^[ayj]{4}[-\/. ]m{1,2}[-\/. ][dt]{1,2}$/.test(u) ? "" : /^d{1,2}[-\/. ]m{1,2}[-\/. ][ayj]{4}$/.test(u) ? "dma" : /^m{1,2}[-\/. ]d{1,2}[-\/. ][ayj]{4}$/.test(u) ? "mda" : null;
   const L = lineas.map((l) => l.endsWith("\r") ? l.slice(0, -1) : l);
   if (L.length && L[0][0] === "\ufeff") L[0] = L[0].slice(1);
-  let decimal = null, dicho = null, k = 0, ignora = new Set();
+  let decimal = null, orden = null, dicho = null, k = 0, ignora = new Set();
   for (; L.length; L.shift()) {
     if (/^decimal=[.,]$/.test(L[0])) decimal = L[0][8];
+    else if (/^fechas=(dma|mda)$/.test(L[0])) orden = L[0].slice(7);
     else if (L[0].startsWith("ignora=")) ignora = new Set(L[0].slice(7).split("\t").map(norma));
     else break;
   }
@@ -76,23 +111,29 @@ function __leer(E, lineas) {
   const fin = (sobran) => ({ filas, rechazos, sobran });
   if (k >= L.length) { rechaza(1, "", "", "sin_renglones"); return fin([]); }
   const buscar = (celdas) => {
-    const lugar = {}, problemas = [], usadas = new Set();
+    const lugar = {}, problemas = [], usadas = new Set(), ordenes = {};
     for (const c of E.columnas) {
       const nombres = c.columnas.map(norma), hallados = [];
       celdas.forEach((t, i) => {
         const n = norma(t);
         if (nombres.includes(n)) { hallados.push([i, null]); return; }
-        const m = c.numero ? n.match(/^(.*?) ?[(\[]([^()\[\]]*)[)\]]$/) : null;
+        const m = c.numero || c.fecha ? n.match(/^(.*?) ?[(\[]([^()\[\]]*)[)\]]$/) : null;
         if (m && nombres.includes(m[1])) hallados.push([i, m[2].trim()]);
       });
       hallados.forEach(([i]) => usadas.add(i));
       if (hallados.length !== 1) { problemas.push([c.columnas[0], "", hallados.length ? "columna_doble" : "falta_columna"]); continue; }
       const [i, u] = hallados[0]; lugar[c.campo] = i;
       if (u === null) continue;
+      if (c.fecha) {
+        ordenes[c.campo] = ordenDe(u);
+        if (ordenDe(u) === null) problemas.push([c.columnas[0], celdas[i], "otro_orden", u]);
+        else if (orden && ordenDe(u) && ordenDe(u) !== orden) problemas.push([c.columnas[0], celdas[i], "orden_contrario", u, orden === "dma" ? "día" : "mes"]);
+        continue;
+      }
       if (c.unidad === null) problemas.push([c.columnas[0], celdas[i], "sin_unidad", u]);
       else if (!c.nombres_unidad.includes(u)) problemas.push([c.columnas[0], celdas[i], "otra_unidad", u, c.unidad]);
     }
-    return { lugar, problemas, vistas: Object.keys(lugar).length, sobran: celdas.filter((t, i) => !usadas.has(i) && pelar(t) !== "") };
+    return { lugar, problemas, ordenes, vistas: Object.keys(lugar).length, sobran: celdas.filter((t, i) => !usadas.has(i) && pelar(t) !== "") };
   };
   let mejor = null;
   for (const sep of dicho ? [dicho] : ["\t", ";", ","]) {
@@ -102,7 +143,7 @@ function __leer(E, lineas) {
     if (!mejor || r.vistas > mejor.vistas) mejor = { sep, ancho: celdas.length, cabeza: celdas, ...r };
   }
   if (!mejor) { rechaza(k + 1, "", L[k], "comillas"); return fin([]); }
-  const { sep, ancho, cabeza, lugar, problemas, sobran } = mejor;
+  const { sep, ancho, cabeza, lugar, ordenes, problemas, sobran } = mejor;
   for (const t of sobran) if (!ignora.has(norma(t))) problemas.push([pelar(t), "", "no_se_lee"]);
   if (problemas.length) { for (const [c, v, m, ...datos] of problemas) rechaza(k + 1, c, v, m, ...datos); return fin(sobran); }
   const hojas = [];
@@ -133,6 +174,10 @@ function __leer(E, lineas) {
       if (m.has(q)) m.get(q).push(h.n); else m.set(q, [h.n]);
     }
   }
+  const deFecha = E.columnas.filter((c) => c.fecha), diaCelda = (c, s) => leerFecha(s, ordenes[c.campo] || orden);
+  const miradas = (h, c) => (h.celdas ? (completa(h) ? [h.celdas[lugar[c.campo]]] : h.celdas) : []).map(pelar);
+  const alReves = hojas.some((h) => deFecha.some((c) => miradas(h, c).some((t) => diaCelda(c, t).mal?.[0] === "otra_fecha")));
+  const mezclada = deFecha.filter((c) => hojas.some((h) => completa(h) && /^[0-9]{1,2}(?:\/[0-9]{1,2}\/|-[0-9]{1,2}-)[0-9]{4}/.test(pelar(h.celdas[lugar[c.campo]]))));
   const contradice = decimal !== null && hojas.some((h) => completa(h) && nums.some((c) => (numero(pelar(h.celdas[lugar[c.campo]]), decimal).mal ?? [""])[0] === "otro_decimal"));
   for (const { n, linea, celdas } of hojas) {
     if (celdas === null) { rechaza(n, "", linea, "comillas"); continue; }
@@ -150,6 +195,23 @@ function __leer(E, lineas) {
         if (r.mal) { if (r.mal[0] === "no_numero" && c.unidad) mal(t, "no_numero_u", c.unidad); else mal(t, ...r.mal); }
         else if (c.minimo !== null && (r.v < c.minimo || r.v > c.maximo)) mal(t, "fuera", c.minimo, c.maximo);
         else fila[c.campo] = r.v * c.factor;
+        continue;
+      }
+      if (c.fecha) {
+        if (perdidas.test(s)) { mal(t, "letras"); continue; }
+        if (deExcel.test(s)) { mal(t, "excel"); continue; }
+        let r = diaCelda(c, s);
+        if (alReves && !r.mal && leerFecha(s, null).mal) r = leerFecha(s, null);
+        if (r.mal) { mal(t, ...r.mal); continue; }
+        if (mezclada.includes(c) && /^[0-9]{4}[-\/.]?[0-9]/.test(s)) {
+          // Excel voltea en silencio las fechas que puede leer con el mes primero y deja como texto las demás
+          const [aa, mm, dd] = iso(r.dia).split("-").map(Number);
+          if (dd <= 12 && dd !== mm) { mal(t, "mezcla", iso(r.dia), iso(diaDe(aa, dd, mm))); continue; }
+        }
+        const x = r.dia + c.fecha.cero, isoDe = (y) => iso(Math.trunc(y - c.fecha.cero));
+        if (c.fecha.pasada && hoy !== undefined && x > hoy) mal(t, "futura", isoDe(hoy));
+        else if (c.minimo !== null && (x < c.minimo || x > c.maximo)) mal(t, "fuera", isoDe(c.minimo), isoDe(c.maximo));
+        else fila[c.campo] = x;
         continue;
       }
       const r = leerTexto(c, t), rs = c.unica ? donde[c.campo].get(parecida(t)) : [];

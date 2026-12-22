@@ -1,0 +1,53 @@
+# registro: produccion
+# numeros: flotante
+
+unidad pz, dias
+fecha 1 es "2026-12-21"
+
+tipo Conteo = { parte: Texto, hay: Flotante pz medido vale 10 dias desde contado, contado: Flotante fecha }
+tipo Rechazo = { renglon: Flotante, columna: Texto, valor: Texto, motivo: Texto }
+tipo Evento =
+    | CargarConteos(Lista[Conteo], Lista[Rechazo])
+    | Manana
+tipo Mundo = { conteos: Lista[Conteo], fuera: Lista[Rechazo], hoy: Flotante fecha reloj }
+
+anfitrion
+    modelo: Mundo
+    evento: Evento
+    inicio: mundo_inicial
+    actualizar: actualizar
+    dibujar: dibujar
+    cuenta: CargarConteos
+
+entrada leer_conteos: CargarConteos
+    parte: "Parte", "Material" unica
+    hay: "Hay" en pz entre 0 y 100000 pz como medido
+    contado: "Contado" en fecha como medido
+
+fn mundo_inicial() -> Mundo
+    efectos: ninguno
+=
+    Mundo { conteos: [], fuera: [], hoy: 1 }
+
+fn actualizar(m: Mundo, e: Evento) -> Mundo
+    efectos: cuenta
+=
+    segun e
+        CargarConteos(cs, rs) -> si cs == [] entonces m con { fuera: rs } sino m con { conteos: cs, fuera: rs }
+        Manana -> m con { hoy: m.hoy + 1 }
+
+fn sirve(m: Mundo, c: Conteo) -> Texto
+    efectos: ninguno
+=
+    segun c.hay al m.hoy
+        Vigente(q) -> texto(q) ++ " pz"
+        Vencido(_, _) -> "hay que recontar"
+
+fn dibujar(m: Mundo) -> Lista[Figura]
+    efectos: ninguno
+=
+    [Etiqueta(10, 20 + 20 * k, c.parte ++ ": " ++ sirve(m, c), 12, 400, "#000000") para c, k en m.conteos] ++
+    [Etiqueta(300, 20, "renglones con problemas: " ++ texto(largo(m.fuera)), 12, 400, "#000000"), Zona(300, 40, 80, 30, Manana)]
+
+propiedad "algo"
+    largo(mundo_inicial().conteos) == 0

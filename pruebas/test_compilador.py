@@ -67,6 +67,25 @@ TRAMPAS = {
     'edicion959/N10_ignora_con_nombre.xyn': 'XN03',
     'edicion959/N11_boton_que_recarga.xyn': 'XN04',
     'edicion959/N12_semanas_leidas_en_dias.xyn': 'XN01',
+    'edicion960/N01_sin_calendario.xyn': 'XN01',
+    'edicion960/N02_medido_sin_decirlo.xyn': 'XN02',
+    'edicion960/N03_sin_permiso.xyn': 'XN02',
+    'edicion960/N04_conteo_sin_fecha.xyn': 'XN02',
+    'edicion960/N05_reportado_como_medido.xyn': 'XN01',
+    'edicion960/N06_sin_reloj.xyn': 'XN01',
+    'edicion960/N07_fecha_sin_columna.xyn': 'XN01',
+    'edicion960/N08_dos_calendarios.xyn': 'XN01',
+    'edicion960/N09_dia_que_no_existe.xyn': 'XN01',
+    'edicion960/N10_la_herramienta_lee.xyn': 'XN04',
+    'edicion960/N11_fecha_en_dias.xyn': 'XN01',
+    'edicion960/N12_fecha_sin_decirlo.xyn': 'XN01',
+    'edicion960/N13_fecha_como_medida.xyn': 'XN01',
+    'edicion960/N14_reloj_en_el_archivo.xyn': 'XN01',
+    'edicion960/N15_limite_sin_unidad.xyn': 'XN01',
+    'edicion960/N16_renovar_por_otro_registro.xyn': 'XV02',
+    'edicion960/N17_renovar_por_un_parametro.xyn': 'XV02',
+    'edicion960/N18_el_archivo_adelanta_el_reloj.xyn': 'XN02',
+    'edicion960/N19_columna_en_cajas.xyn': 'XN01',
 }
 
 
@@ -267,9 +286,9 @@ class Idiomas(unittest.TestCase):
             ('1e3', *['no es un número'] * 3), ('#N/A', *['es un error o una fórmula de Excel'] * 3), ('', *['está vacía'] * 3), ('1234567890123456', *['tiene más dígitos'] * 3)]
         E = {'caso': 'C', 'registro': 'R', 'campos': ['x', 'y'], 'rechazo': ['r', 'c', 'v', 'm'], 'columnas': [
             {'campo': 'x', 'columnas': ['X'], 'numero': True, 'unidad': 'dias', 'nombres_unidad': ['dias'], 'factor': 1.0, 'minimo': None, 'maximo': None,
-             'valores': None, 'vacia': False, 'falta': False, 'unica': False},
+             'valores': None, 'vacia': False, 'falta': False, 'unica': False, 'fecha': None},
             {'campo': 'y', 'columnas': ['Y'], 'numero': False, 'unidad': None, 'nombres_unidad': [], 'factor': 1.0, 'minimo': None, 'maximo': None,
-             'valores': None, 'vacia': False, 'falta': False, 'unica': False}]}
+             'valores': None, 'vacia': False, 'falta': False, 'unica': False, 'fecha': None}]}
         for celda, *casos in esperado:
             for dec, bien in zip((None, '.', ','), casos):
                 with self.subTest(celda=celda, decimal=dec):
@@ -278,6 +297,47 @@ class Idiomas(unittest.TestCase):
                         self.assertEqual(filas, []); self.assertTrue(malos[0]['m'].startswith(bien), malos[0]['m']); self.assertEqual(malos[0]['r'], 2)
                     else:
                         self.assertEqual((filas, malos), ([{'x': bien, 'y': 'z'}], []))
+
+    def test_las_fechas_no_se_adivinan(self):
+        # escrito a mano: cada celda y lo que se lee sin decir el orden, con el día primero y con el mes primero
+        import datetime
+        dia = lambda a, m, d: float((datetime.date(a, m, d) - datetime.date(2026, 12, 20)).days)      # el lunes 21 es el 1
+        no, corto, serie = 'no es un día', 'escribe el año', 'es el número con que Excel'
+        esperado = [
+            ('2026-04-03', *[dia(2026, 4, 3)] * 3), ('2026-04-03 00:00:00', *[dia(2026, 4, 3)] * 3), ('20260403', *[dia(2026, 4, 3)] * 3),
+            ('03/04/2026', 'puede ser 2026-04-03 o 2026-03-04', dia(2026, 4, 3), dia(2026, 3, 4)), ('3-4-2026', 'puede ser 2026-04-03 o 2026-03-04', dia(2026, 4, 3), dia(2026, 3, 4)),
+            ('04/04/2026', *[dia(2026, 4, 4)] * 3), ('13/04/2026', dia(2026, 4, 13), dia(2026, 4, 13), 'no se puede leer si va primero el mes'),
+            ('04/13/2026', dia(2026, 4, 13), 'no se puede leer si va primero el día', dia(2026, 4, 13)), ('03.04.2026', dia(2026, 4, 3), dia(2026, 4, 3), dia(2026, 3, 4)), ('13.04.2026', dia(2026, 4, 13), dia(2026, 4, 13), 'no se puede leer si va primero el mes'),
+            ('3 de abril de 2026', *[dia(2026, 4, 3)] * 3), ('3. April 2026', *[dia(2026, 4, 3)] * 3), ('April 3, 2026', *[dia(2026, 4, 3)] * 3), ('03-abr-2026', *[dia(2026, 4, 3)] * 3),
+            ('2024-02-29', *[dia(2024, 2, 29)] * 3), ('2026-02-29', *[no] * 3), ('31/04/2026', *[no] * 3), ('03/04/26', *[corto] * 3), ('03-abr-26', *[corto] * 3), ('46115', *[serie] * 3),
+            ('22/12/2026', 'queda después de hoy, 2026-12-21', 'queda después de hoy, 2026-12-21', 'no se puede leer si va primero el mes'), ('ayer', *['no se lee como una fecha'] * 3), ('2026-12-01T03:00:00Z', *['no se lee como una fecha'] * 3), ('', *['está vacía'] * 3)]
+        E = next(iter(X.entradas_de(X.compilar(open(os.path.join(RAIZ, 'experimentos/edicion960/P00_conteos.xyn')).read())[0]).values()))
+        for celda, *casos in esperado:
+            for orden, bien in zip((None, 'dma', 'mda'), casos):
+                with self.subTest(celda=celda, orden=orden):
+                    filas, malos, _ = X.leer_entrada(E, (['fechas=' + orden] if orden else []) + ['Parte;Hay;Contado', 'A;1;' + celda], 1.0)
+                    if isinstance(bien, str):
+                        self.assertEqual(filas, []); self.assertTrue(malos[0]['motivo'].startswith(bien), malos[0]['motivo'])
+                    else:
+                        self.assertEqual((filas, malos), ([{'parte': 'A', 'hay': 1.0, 'contado': bien}], []))
+
+    def test_un_archivo_que_se_contradice(self):
+        # el orden de las fechas, la mezcla que deja Excel y un encabezado contrario: qué renglones entran y por qué no los demás
+        E = next(iter(X.entradas_de(X.compilar(open(os.path.join(RAIZ, 'experimentos/edicion960/P00_conteos.xyn')).read())[0]).values()))
+        for lineas, entran, motivo in [
+                (['Parte;Hay;Contado', 'A;1;2026-12-11 00:00:00', 'B;1;18/12/2026', 'C;1;2026-12-14 00:00:00'], 'BC', 'pudo voltear esta: puede ser 2026-12-11 o 2026-11-12'),
+                (['Parte;Hay;Contado', 'A;1;2026-12-11', 'C;1;2026-12-14'], 'AC', None),
+                (['fechas=mda', 'Parte;Hay;Contado', 'A;1;12/11/2026', 'B;1;13/11/2026'], '', 'puede ser 2026-11-12 o 2026-12-11'),
+                (['fechas=mda', 'Parte;Hay;Contado', 'A;1;12/11/2026', 'B;13/11/2026'], '', 'puede ser 2026-11-12 o 2026-12-11'),
+                (['fechas=mda', 'Parte;Hay;Contado (dd/mm/aaaa)', 'A;1;12/11/2026'], '', 'y aquí se eligió que va primero el mes'),
+                (['Parte;Hay;Contado (mm.dd.aaaa)', 'A;1;11.12.2026'], 'A', None)]:
+            with self.subTest(lineas):
+                filas, malos, _ = X.leer_entrada(E, lineas, 1.0)
+                self.assertEqual(''.join(f['parte'] for f in filas), entran)
+                if motivo:
+                    self.assertTrue(any(motivo in m['motivo'] for m in malos), malos)
+                else:
+                    self.assertEqual(malos, [])
 
     def test_los_dos_lectores(self):
         # el de la página y el del intérprete, escritos aparte, con archivos sucios al azar

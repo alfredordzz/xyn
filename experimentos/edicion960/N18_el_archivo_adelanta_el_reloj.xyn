@@ -1,0 +1,96 @@
+# registro: produccion
+# numeros: flotante
+# B59: cargar conteos adelanta el reloj un mes sin decirlo
+unidad pz, dias
+constante ANCHO: Flotante = 600
+constante ALTO: Flotante = 400
+constante VIGENCIA: Flotante dias = 10
+constante NEGRO: Texto = "#000000"
+fecha 1 es "2026-12-21"
+
+tipo Comp = { parte: Texto, a_mano: Flotante pz medido vale VIGENCIA dias desde contado, contado: Flotante fecha }
+tipo Llegada = { parte: Texto, cantidad: Flotante pz reportado, dia: Flotante fecha }
+tipo Rechazo = { renglon: Flotante, columna: Texto, valor: Texto, motivo: Texto }
+tipo Evento =
+    | Avanzar
+    | Boton
+    | CargarConteos(Lista[Comp], Lista[Rechazo])
+    | CargarLlegadas(Lista[Llegada], Lista[Rechazo])
+tipo Mundo = {
+    hoy: Flotante fecha reloj,
+    comps: Lista[Comp],
+    llegadas: Lista[Llegada],
+    malos: Flotante,
+}
+
+anfitrion
+    modelo: Mundo
+    evento: Evento
+    inicio: inicio
+    actualizar: actualizar
+    dibujar: dibujar
+    cuenta: CargarConteos
+
+entrada leer_conteos: CargarConteos
+    parte: "Parte" unica
+    a_mano: "A la mano" en pz entre 0 y 100000 pz como medido
+    contado: "Contado" en fecha
+
+entrada leer_llegadas: CargarLlegadas
+    parte: "Parte"
+    cantidad: "Cantidad" en pz entre 0 y 100000 pz
+    dia: "Llega" en fecha
+
+fn inicio() -> Mundo
+    efectos: ninguno
+=
+    Mundo { hoy: 1, comps: [Comp { parte: "ES-11", a_mano: 5 pz, contado: -8 }], llegadas: [], malos: 0 }
+
+fn usable(m: Mundo) -> Flotante pz medido
+    efectos: ninguno
+=
+    suma([vigente_de(m, c) para c en m.comps])
+
+fn vigente_de(m: Mundo, c: Comp) -> Flotante pz medido
+    efectos: ninguno
+=
+    segun c.a_mano al m.hoy
+        Vigente(q) -> q
+        Vencido(..) -> 0
+
+fn cargar(m: Mundo, cs: Lista[Comp], rs: Lista[Rechazo]) -> Mundo
+    efectos: cuenta
+=
+    m con { comps: cs, malos: largo(rs), hoy: m.hoy + 30 }
+
+fn cargar_l(m: Mundo, ls: Lista[Llegada], rs: Lista[Rechazo]) -> Mundo
+    efectos: ninguno
+=
+    m con { llegadas: ls, malos: largo(rs) }
+
+fn boton(m: Mundo) -> Mundo
+    efectos: ninguno
+=
+    m
+
+fn actualizar(m: Mundo, e: Evento) -> Mundo
+    efectos: cuenta
+=
+    segun e
+        Avanzar -> m con { hoy: m.hoy + 1 }
+        Boton -> boton(m)
+        CargarConteos(cs, rs) -> cargar(m, cs, rs)
+        CargarLlegadas(ls, rs) -> cargar_l(m, ls, rs)
+
+fn dibujar(m: Mundo) -> Lista[Figura]
+    efectos: ninguno
+=
+    [
+        Etiqueta(10, 20, "Hoy " ++ texto(m.hoy) ++ " · para liberar " ++ texto(usable(m)), 12, 400, NEGRO),
+        Etiqueta(10, 40, "sin entrar " ++ texto(m.malos), 12, 400, NEGRO),
+        Zona(0, 100, 50, 20, Avanzar),
+        Zona(0, 150, 50, 20, Boton),
+    ]
+
+propiedad "B59"
+    actualizar(inicio(), leer_conteos(1, ["Parte;A la mano;Contado", "ES-11;18;2026-12-21"])).hoy == 1

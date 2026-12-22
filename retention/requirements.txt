@@ -1,0 +1,9 @@
+matplotlib
+numpy
+pandas
+playwright
+psycopg2-binary
+pyreadr
+pytest
+scipy
+statsmodels

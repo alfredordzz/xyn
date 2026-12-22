@@ -204,6 +204,18 @@ def analizar_origenes(decl, vig, reg_de=None):
     resumen = {n: (0, frozenset()) for n in fns}
     limites = {n: {} for n in fns}      # función -> parámetro -> el origen más débil que acepta, por lo que hace con él
     actual = [None]
+    # un dato que vence no se renueva dándole la vuelta por un parámetro o por otro registro:
+    # renueva: función -> (parámetro, campo): le pone fecha nueva a ese campo con lo que recibe ahí
+    # guarda: función -> (parámetro, registro y campo): lo guarda en un campo sin vigencia
+    # lleva: (registro, campo) sin vigencia -> de qué campos que vencen salió lo que guarda
+    renueva, guarda, lleva = {n: set() for n in fns}, {n: set() for n in fns}, {}
+    def sigue(o, f, cual, dato):
+        for x in o[1]:
+            pn = x.lstrip('&')
+            if f is not None and pn in {p for p, _ in fns[f][2]}:
+                cual[f].add((pn, dato))
+    def numero_suelto(t):
+        return bool(t) and (t[0] in ('Flotante', 'Entero') or (t[0] == 'Lista' and len(t) > 1 and numero_suelto(t[1])))
     def anotar_limite(oc, tope):
         f = actual[0]
         if f is None:
@@ -231,7 +243,7 @@ def analizar_origenes(decl, vig, reg_de=None):
                 return (NIVEL['vencido'], frozenset(['@' + e[2], '~' + e[2], '!' + str(e[3])]))
             base = marca_campo(reg_de.get(id(e)), e[2]) or 0
             # un campo marcado «vencido» guarda datos viejos: lo que sale de ahí dice de qué campo viene
-            return (base, frozenset(['~' + e[2]]) if base == NIVEL['vencido'] else frozenset())
+            return (base, (frozenset(['~' + e[2]]) if base == NIVEL['vencido'] else frozenset()) | frozenset(lleva.get((reg_de.get(id(e)), e[2]), ())))
         if k == 'como':
             o = origen(e[1], env, revisar)
             if e[2] == 'regreso':
@@ -244,7 +256,7 @@ def analizar_origenes(decl, vig, reg_de=None):
                 # contar es medir algo de fuera: una estimación no se cuenta, se recalcula (y eso es el efecto «recalcula»)
                 errores.append((e[3], f'«como medido» toma una estimación (supuesto): una estimación no se cuenta, se recalcula. '
                                       f'Guárdala en un campo «supuesto» sin «como medido»; contar es medir algo de fuera, como lo que llegó o lo que hay en el anaquel'))
-            return (NIVEL[e[2]], frozenset(x for x in o[1] if x.startswith('@')))
+            return (NIVEL[e[2]], frozenset(x if x.startswith(('@', '&')) else '&' + x for x in o[1] if not x.startswith(('!', '~'))))
         if k == 'vigencia_segun':
             _, obj, campo, hoy, (nv, cv), (nd, cd), n = e
             if isinstance(hoy, tuple) and hoy[:2] == ('bin', '+'):
@@ -326,6 +338,12 @@ def analizar_origenes(decl, vig, reg_de=None):
                     if x[:1] == ('como',) and x[2] == 'regreso':
                         regresos.add(id(x))
                 oc = origen(ce, env, revisar)
+                if not revisar and actual[0] is not None:
+                    if cn in vig and vig[cn][2] in nombres:
+                        sigue(oc, actual[0], renueva, cn)
+                    elif cn not in vig and reg is not None and numero_suelto(tipo_campo.get((reg, cn))):
+                        sigue(oc, actual[0], guarda, (reg, cn))
+                        lleva.setdefault((reg, cn), set()).update(x for x in oc[1] if x.startswith('@'))
                 tope = marca_campo(reg, cn)
                 # un registro, o una lista de registros, no lleva origen propio: lo llevan sus campos, que ya se revisaron
                 # al armarlo; elegirlo con un dato reportado no vuelve reportados sus campos
@@ -367,11 +385,25 @@ def analizar_origenes(decl, vig, reg_de=None):
                         m = revisar_por(por[nombre][pn], oa, f'«{pn}» de «{nombre}»')
                         if m:
                             errores.append((e[-1] if isinstance(e[-1], int) else 0, m))
+                    for p2, campo in sorted(renueva[nombre]):
+                        if p2 == pn and not revisar:
+                            sigue(oa, actual[0], renueva, campo)
+                        elif p2 == pn and '@' + campo in oa[1]:
+                            errores.append((e[-1] if isinstance(e[-1], int) else 0,
+                                            f'«{nombre}» le pone fecha nueva a «{campo}» con lo que recibe en «{pn}», y aquí le llega un valor sacado del mismo «{campo}»: '
+                                            f'eso le alarga la vida sin volver a calcularlo'))
+                    for p2, dato in sorted(guarda[nombre]) if not revisar and actual[0] is not None else ():
+                        if p2 == pn:
+                            sigue(oa, actual[0], guarda, dato)
+                            lleva.setdefault(dato, set()).update(x for x in oa[1] if x.startswith('@'))
                     if not revisar and pn in limites[nombre]:
                         anotar_limite(oa, limites[nombre][pn])
                 nivel, pasan = resumen[nombre]
                 usados = [oa for (pn, _), oa in zip(f[2], oargs) if pn in pasan]
-                return unir((nivel, frozenset(x for x in pasan if x.startswith(('@', '!', '~')))), *usados)
+                # lo que la función contó «como medido» deja de ser reportado, pero sigue siendo el mismo valor
+                contados = [(0, frozenset(x if x.startswith(('@', '&')) else '&' + x for x in oa[1] if not x.startswith(('!', '~'))))
+                            for (pn, _), oa in zip(f[2], oargs) if '&' + pn in pasan]
+                return unir((nivel, frozenset(x for x in pasan if x.startswith(('@', '!', '~')))), *usados, *contados)
             if nombre in ctor_marcas:
                 for i, oa in enumerate(oargs):
                     tope = ctor_marcas[nombre].get(i)
@@ -414,25 +446,6 @@ def analizar_origenes(decl, vig, reg_de=None):
                 os_ += [origen(x, env2, revisar) for x in caso[1:] if isinstance(x, tuple)]
             return unir(*os_)
         return unir(*[origen(x, env, revisar) for x in e[1:] if isinstance(x, tuple)])
-    # punto fijo de los resúmenes
-    for _ in range(len(fns) + 2):
-        cambio = False
-        for n, f in fns.items():
-            env = {pn: ((0, frozenset([pn])) if fluye(pt) else (0, frozenset())) for pn, pt in f[2]}
-            antes = dict(limites[n]); actual[0] = n
-            o = origen(f[7], env, False)
-            actual[0] = None
-            # un resultado marcado dice qué es lo que devuelve, como un campo: «-> Flotante supuesto» devuelve estimaciones,
-            # aunque estén escritas a mano en una tabla
-            tope_r = marcas.get(n, ({}, None))[1]
-            if tope_r is not None and NIVEL[tope_r] > o[0]:
-                o = (NIVEL[tope_r], o[1])
-            if '' in por.get(n, {}):
-                o = (o[0], o[1] | etiquetas_por(por[n]['']))
-            if o != resumen[n] or limites[n] != antes:
-                resumen[n] = o; cambio = True
-        if not cambio:
-            break
     # funciones que solo usan las propiedades: arman datos de prueba y pueden poner fechas a mano
     def llamadas(e, out):
         if isinstance(e, tuple):
@@ -458,6 +471,25 @@ def analizar_origenes(decl, vig, reg_de=None):
     firmas = ('unidad_fn', 'origen_fn', 'vencido_por') if any(d[0] == 'anfitrion' for d in decl) else ()
     raices = llamadas(tuple(d for d in decl if d[0] not in ('propiedad', 'busqueda', 'fn') + firmas), set()) | (set(fns) - de_pruebas)
     prop_only = de_pruebas - alcanza(raices)
+    # punto fijo de los resúmenes
+    for _ in range(len(fns) + 2):
+        cambio = False
+        for n, f in fns.items():
+            env = {pn: ((0, frozenset([pn])) if fluye(pt) else (0, frozenset())) for pn, pt in f[2]}
+            antes = (dict(limites[n]), len(renueva[n]), len(guarda[n]), sum(map(len, lleva.values()))); actual[0] = n if n not in prop_only else None
+            o = origen(f[7], env, False)
+            actual[0] = None
+            # un resultado marcado dice qué es lo que devuelve, como un campo: «-> Flotante supuesto» devuelve estimaciones,
+            # aunque estén escritas a mano en una tabla
+            tope_r = marcas.get(n, ({}, None))[1]
+            if tope_r is not None and NIVEL[tope_r] > o[0]:
+                o = (NIVEL[tope_r], o[1])
+            if '' in por.get(n, {}):
+                o = (o[0], o[1] | etiquetas_por(por[n]['']))
+            if o != resumen[n] or (limites[n], len(renueva[n]), len(guarda[n]), sum(map(len, lleva.values()))) != antes:
+                resumen[n] = o; cambio = True
+        if not cambio:
+            break
     llamadas_todas = llamadas(tuple(f[7] for f in fns.values()) + tuple(d for d in decl if d[0] not in ('fn', 'unidad_fn', 'origen_fn', 'vencido_por')), set())
     # en los datos iniciales, nada se contó ni se calculó después del primer día: si el modelo empieza
     # con el reloj en un día escrito, ninguna fecha escrita de un dato que vence puede pasarlo

@@ -41,8 +41,6 @@ EN = {
         'fills «{0}», and «{1}» does not have that field',
     'llena «{}» dos veces':
         'fills «{0}» twice',
-    'y ese dato vence: su fecha también tendría que llegar en el archivo, y una entrada todavía no lee fechas':
-        'and that value expires: its date would have to arrive in the file too, and an input does not read dates yet',
     'no dice de qué columna sale «{}»':
         'does not say which column «{0}» comes from',
     'de una columna sin nombre':
@@ -59,10 +57,34 @@ EN = {
         'and the field is neither Text nor Float: an input only reads those two',
     'con «es», «o ""» o «unica», que son para textos, y el campo es un número. Un número que puede faltar se marca «o falta» en su tipo':
         'with «is», «or ""» or «unique», which are for texts, and the field is a number. A number that may be missing is marked «or missing» in its type',
-    'como fecha, y una entrada todavía no lee fechas':
-        'as a date, and an input does not read dates yet',
-    'y el campo es «medido»: lo que llega en un archivo alguien lo escribió, no lo contó esta herramienta. Márcalo «reportado»':
-        'and the field is «measured»: what arrives in a file was written by someone, this tool did not count it. Mark it «reported»',
+    'como fecha, y este programa no mide el tiempo en días: una entrada solo lee días del calendario':
+        'as a date, and this program does not measure time in days: an input only reads calendar days',
+    'como fecha, y el programa no dice qué día es cada número: agrega, por ejemplo, «fecha 1 es "2026-12-21"»':
+        'as a date, and the program does not say which day each number is: add, for example, «date 1 is "2026-12-21"»',
+    'como medido, y solo un número que alguien contó se dice «como medido», no un texto ni una fecha':
+        'as measured, and only a number that someone counted is written «as measured», not a text or a date',
+    'y el campo es un reloj: el día de hoy lo lleva la herramienta, no un archivo':
+        'and the field is a clock: the tool keeps the current day, not a file',
+    'trae la fecha de un conteo, y el modelo no tiene reloj: sin saber qué día es hoy, un conteo de mañana entraría sin que nadie lo note':
+        'brings the date of a count, and the model has no clock: without knowing which day today is, a count from tomorrow would get in without anyone noticing',
+    'el evento «{}» llega de un archivo y mueve el reloj: un archivo no adelanta el reloj, eso lo hace otro evento':
+        'the event «{0}» comes from a file and moves the clock: a file does not move the clock forward, another event does that',
+    '«{}» le pone fecha nueva a «{}» con lo que recibe en «{}», y aquí le llega un valor sacado del mismo «{}»: eso le alarga la vida sin volver a calcularlo':
+        '«{0}» gives «{1}» a new date with what it receives in «{2}», and here it gets a value taken from the same «{3}»: that extends its life without calculating it again',
+    'el calendario dice «{}», que no es un día: escríbelo como "2026-12-21"':
+        'the calendar says «{0}», which is not a day: write it like "2026-12-21"',
+    'el calendario numera un día con «{}»: un día completo lleva un número entero':
+        'the calendar numbers a day with «{0}»: a full day has a whole number',
+    'el calendario ya se dijo: un programa cuenta sus días desde un solo lugar':
+        'the calendar was already given: a program counts its days from a single place',
+    'y el campo es «medido»: lo que llega en un archivo alguien lo escribió, no lo contó esta herramienta. Si es un conteo, dilo a la vista con «como medido» en la columna; si no, márcalo «reportado»':
+        'and the field is «measured»: what arrives in a file was written by someone, this tool did not count it. If it is a count, say so openly with «as measured» on the column; if not, mark it «reported»',
+    'y el campo es «medido» y no vence: un conteo que llega en un archivo necesita la fecha en que se contó, «vale 10 dias desde contado»':
+        'and the field is «measured» and does not expire: a count that arrives in a file needs the date it was counted, «valid 10 days since contado»',
+    'y el campo es «medido»: dale el permiso a la vista, «cuenta: {}» en el anfitrión':
+        'and the field is «measured»: give it the permission openly, «counts: {0}» in the host',
+    'como medido, y el campo no está marcado «medido»':
+        'as measured, and the field is not marked «measured»',
     'sin decir en qué unidad viene la columna: escribe «en {}», o la unidad del archivo si es otra':
         'without saying which unit the column uses: write «in {0}», or the unit of the file if it is another',
     'de la columna «{}», que ya se usa para «{}»':

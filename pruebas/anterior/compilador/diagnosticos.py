@@ -14,9 +14,9 @@ __all__ = ['AVISOS', 'AVISOS_SUAVES', 'CODIGOS', 'CODIGOS_EN', 'Diagnostico', 'd
 
 # código, familia, cómo reconocerlo en el mensaje, título, explicación, sección de la guía
 CODIGOS = [
-    ('XN02', 'entrada', r'y el campo es «medido»|le deja «(cuenta|regresa)»: un archivo reporta',
+    ('XN02', 'entrada', r'y el campo es «medido»|le deja «(cuenta|regresa)»: un archivo reporta|un archivo no adelanta el reloj',
      'Un archivo no cuenta',
-     'Lo que llega en un archivo alguien lo escribió: es un dato reportado, o supuesto si es una estimación. Contarlo es otra cosa, y lo hace la herramienta con un evento.',
+     'Lo que llega en un archivo alguien lo escribió: es un dato reportado, o supuesto si es una estimación. Un conteo que hizo alguien más puede llegar en un archivo si trae su fecha, si la columna lo dice («como medido») y si el anfitrión le da «cuenta» a ese evento.',
      'Datos que llegan en un archivo'),
     ('XN03', 'entrada', r'tira los rechazos',
      'Los renglones rechazados se pierden',
@@ -26,7 +26,7 @@ CODIGOS = [
      'Una carga que no viene de un archivo',
      'El evento de una entrada trae lo que se leyó y lo que se rechazó de un archivo. Si la herramienta lo arma por su cuenta, puede decir que no hubo rechazos cuando sí los hubo.',
      'Datos que llegan en un archivo'),
-    ('XN01', 'entrada', r'^la entrada «',
+    ('XN01', 'entrada', r'^la entrada «|^el calendario ',
      'Una entrada que no corresponde con sus datos',
      'Una entrada dice de qué columna sale cada campo del registro: todos, una sola vez, con la unidad en que viene el archivo y de dónde viene el dato. Lo que el campo no pueda guardar no se lee.',
      'Datos que llegan en un archivo'),
@@ -119,7 +119,7 @@ CODIGOS = [
 
 # los mismos códigos en inglés: título, explicación, sección de la guía en inglés
 CODIGOS_EN = {
-    'XN02': ('A file does not count', 'What arrives in a file was written by someone: it is a reported value, or an assumed one if it is an estimate. Counting it is something else, and the tool does it with an event.', 'Data that arrives in a file'),
+    'XN02': ('A file does not count', 'What arrives in a file was written by someone: it is a reported value, or an assumed one if it is an estimate. A count made by someone else may arrive in a file if it brings its date, if the column says so («as measured») and if the host gives «counts» to that event.', 'Data that arrives in a file'),
     'XN03': ('The rejected rows are lost', 'The event of an input carries two lists: what was read and what was rejected. If the tool throws the second away, a file that got in halfway looks the same as a complete one.', 'Data that arrives in a file'),
     'XN04': ('A load that does not come from a file', 'The event of an input carries what was read and what was rejected from a file. If the tool builds it on its own, it can say there were no rejections when there were.', 'Data that arrives in a file'),
     'XN01': ('An input that does not match its data', 'An input says which column each field of the record comes from: all of them, once each, with the unit the file uses and where the value comes from. What the field cannot hold is not read.', 'Data that arrives in a file'),

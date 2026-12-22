@@ -49,7 +49,63 @@ fn dib(m: Mundo) -> Lista[Figura]
     []
 propiedad "semana"
     (1 semanas como dias) == 7 dias
+''',
+    'conteos': '''# registro: produccion
+# numeros: flotante
+unidad pz, dias
+fecha 1 es "2026-12-21"
+tipo Fila = { parte: Texto, hay: Flotante pz medido vale 10 dias desde contado, contado: Flotante fecha, llega: Flotante fecha o falta }
+tipo Malo = { r: Flotante, c: Texto, v: Texto, m: Texto }
+tipo Ev =
+    | Cargar(Lista[Fila], Lista[Malo])
+tipo Mundo = { filas: Lista[Fila], malos: Lista[Malo], hoy: Flotante fecha reloj }
+anfitrion
+    modelo: Mundo
+    evento: Ev
+    inicio: ini
+    actualizar: act
+    dibujar: dib
+    cuenta: Cargar
+entrada leer: Cargar
+    parte: "Parte" unica
+    hay: "Hay" en pz como medido
+    contado: "Contado" en fecha
+    llega: "Llega" en fecha entre -3000 fecha y 300 fecha
+fn ini() -> Mundo
+    efectos: ninguno
+=
+    Mundo { filas: [], malos: [], hoy: 1 }
+fn act(m: Mundo, e: Ev) -> Mundo
+    efectos: cuenta
+=
+    segun e
+        Cargar(fs, ms) -> m con { filas: fs, malos: ms }
+fn dib(m: Mundo) -> Lista[Figura]
+    efectos: ninguno
+=
+    []
 '''}
+MESES = 'enero feb. marzo abr mayo Juni Juli AUG sept okt november Dez dezember märz mai january jan ene mär foo sepx'.split()
+
+
+def archivo_fechas(r):
+    limpio, estilo = r.random() < 0.6, r.randint(0, 7)
+    def fecha():
+        a, m, d = r.choice([2026, 2026, 2026, 2025, 2027, 2024, 1899, 2101]) if not limpio else r.choice([2026, 2026, 2025]), r.randint(1, 12), r.randint(1, 28)
+        if not limpio and r.random() < 0.3: m, d = r.randint(0, 14), r.randint(0, 32)
+        e = estilo if limpio and r.random() < 0.95 else r.randint(0, 15)
+        t = ['%04d-%02d-%02d' % (a, m, d), '%02d/%02d/%04d' % (d, m, a), '%d/%d/%d' % (m, d, a), '%02d.%02d.%04d' % (d, m, a),
+             '%d %s %d' % (d, r.choice(MESES), a), '%s %d, %d' % (r.choice(MESES), d, a), '%d-%d-%d' % (d, m, a), '%d de %s de %d' % (d, r.choice(MESES), a),
+             '%04d%02d%02d' % (a, m, d), '%02d/%02d/%02d' % (d, m, a % 100), '%d-%s-%02d' % (d, r.choice(MESES), a % 100), str(r.randint(45000, 47000)),
+             '%04d/%d/%d' % (a, m, d), '%d/%d-%d' % (d, m, a), r.choice(['', ' ', 'hoy', '-', '#N/A', '2026-12', '12/2026', '46377,5', '\ufffd', '######', '22.12', '٢٠٢٦-12-01', 'x']),
+             r.choice(['%04d.%02d.%02d' % (a, m, d), '%d. %s %d' % (d, r.choice(MESES), a)])][e]
+        if r.random() < 0.1: t += r.choice([' 00:00:00', 'T00:00', ' 0:00', ' 12:30 p. m.', ' 12:30 PM', ' 00:00:00.000', ' ', '\u00a0', ' x', 'T00:00:00Z'])
+        return t
+    sep = r.choice('\t;')
+    enc = ['Parte', r.choice(['Hay', 'Hay (pz)']), r.choice(['Contado'] * 5 + ['Contado (dd/mm/aaaa)', 'Contado (mm/dd/yyyy)', 'Contado (yyyy-mm-dd)', 'contado [TT.MM.JJJJ]', 'Contado (dia)', 'Contado (d-m-aaaa)']), r.choice(['Llega', 'Llega', 'Llega', 'Llega (dd/mm/yyyy)'])]
+    lineas = [sep.join(enc)] + [sep.join(['P%d' % k, str(r.randint(0, 9)), fecha(), fecha() if r.random() < 0.6 else '']) for k in range(r.randint(1, 8))]
+    if r.random() < 0.35: lineas.insert(0, r.choice(['fechas=dma', 'fechas=mda', 'fechas=mda', 'fechas=amd']))
+    return lineas
 
 
 def archivo(r):
@@ -109,30 +165,31 @@ def plano(x):
 
 def comparar(cuantos=20000, semilla=959):
     r = random.Random(semilla)
-    d = X.compilar(ESQUEMAS['tabla'])[0]
-    esquema = next(iter(X.entradas_de(d).values()))
-    casos = [archivo(r) for _ in range(cuantos)]
-    with tempfile.TemporaryDirectory() as tmp:
-        ent, sal, js = (os.path.join(tmp, x) for x in ('e.json', 's.json', 'p.js'))
-        json.dump({'E': esquema, 'casos': casos}, open(ent, 'w'))
-        lector = open(os.path.join(RAIZ, 'prototipo', 'entrada.js')).read()
-        open(js, 'w').write('const __MOTIVOS = ' + json.dumps(X.MOTIVOS) + ';\n' + lector + '\nconst fs = require("fs"), D = JSON.parse(fs.readFileSync(process.argv[2]));'
-                            'fs.writeFileSync(process.argv[3], JSON.stringify(D.casos.map((l) => { const r = __leer(D.E, l); return [r.filas, r.rechazos, r.sobran]; })));')
-        subprocess.run(['node', js, ent, sal], check=True)
-        otros = json.load(open(sal))
     difieren, filas, motivos = [], 0, {}
-    for l, o in zip(casos, otros):
-        m = [plano(x) for x in X.leer_entrada(esquema, l)]
-        filas += len(m[0])
-        for x in m[1]:
-            k = max((k for k, t in X.MOTIVOS.items() if re.fullmatch('.*'.join(re.escape(z) for z in re.split(r'\{\d\}', t)), x['m'], re.S)), key=lambda k: len(X.MOTIVOS[k]))
-            motivos[k] = motivos.get(k, 0) + 1
-        if m != o:
-            difieren.append((l, m, o))
-        # lo que el lector entrega tiene que cumplir la declaración: así las propiedades prueban lo mismo que llega
-        if not X.carga_valida(esquema, X.leer_entrada(esquema, l)[0]):
-            difieren.append((l, 'la carga no cumple su declaración', m[0]))
-    return {'archivos': cuantos, 'filas': filas, 'motivos': motivos, 'difieren': difieren}
+    for nombre, hacer in (('tabla', archivo), ('conteos', archivo_fechas)):
+        d = X.compilar(ESQUEMAS[nombre])[0]
+        esquema = next(iter(X.entradas_de(d).values()))
+        casos = [(hacer(r), r.choice([1.0, 1.0, 5.0, -400.0])) for _ in range(cuantos // 2)]
+        with tempfile.TemporaryDirectory() as tmp:
+            ent, sal, js = (os.path.join(tmp, x) for x in ('e.json', 's.json', 'p.js'))
+            json.dump({'E': esquema, 'casos': casos}, open(ent, 'w'))
+            lector = open(os.path.join(RAIZ, 'prototipo', 'entrada.js')).read()
+            open(js, 'w').write('const __MOTIVOS = ' + json.dumps(X.MOTIVOS) + ';\n' + lector + '\nconst fs = require("fs"), D = JSON.parse(fs.readFileSync(process.argv[2]));'
+                                'fs.writeFileSync(process.argv[3], JSON.stringify(D.casos.map(([l, hoy]) => { const r = __leer(D.E, l, hoy); return [r.filas, r.rechazos, r.sobran]; })));')
+            subprocess.run(['node', js, ent, sal], check=True)
+            otros = json.load(open(sal))
+        for (l, hoy), o in zip(casos, otros):
+            m = [plano(x) for x in X.leer_entrada(esquema, l, hoy)]
+            filas += len(m[0])
+            for x in m[1]:
+                k = max((k for k, t in X.MOTIVOS.items() if re.fullmatch('.*'.join(re.escape(z) for z in re.split(r'\{\d\}', t)), x['m'], re.S)), key=lambda k: len(X.MOTIVOS[k]))
+                motivos[k] = motivos.get(k, 0) + 1
+            if m != o:
+                difieren.append((l, m, o))
+            # lo que el lector entrega tiene que cumplir la declaración: así las propiedades prueban lo mismo que llega
+            if not X.carga_valida(esquema, X.leer_entrada(esquema, l, hoy)[0], hoy):
+                difieren.append((l, 'la carga no cumple su declaración', m[0]))
+    return {'archivos': cuantos // 2 * 2, 'filas': filas, 'motivos': motivos, 'difieren': difieren}
 
 
 if __name__ == '__main__':

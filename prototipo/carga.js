@@ -5,11 +5,13 @@ const E = Xyn.entradas, nombres = Object.keys(E), $ = (id) => document.getElemen
 const nuevo = (etiqueta, texto, clase) => { const x = document.createElement(etiqueta); if (texto !== undefined) x.textContent = texto; if (clase) x.className = clase; return x; };
 let actual = nombres[0];
 const titulo = (n) => n.replace(/^leer_/, '').replace(/_/g, ' ');
+const de = (c, n) => c.fecha ? new Date((n - c.fecha.cero) * 864e5).toISOString().slice(0, 10) : n;
 const pide = (c) => {
   const p = [];
   if (c.numero) p.push(c.unidad ? `número, en ${c.unidad}` : 'número');
+  else if (c.fecha) p.push(c.fecha.pasada ? 'fecha, hasta hoy' : 'fecha');
   else p.push(c.valores ? 'uno de: ' + c.valores.join(', ') : 'texto');
-  if (c.minimo !== null) p.push(`entre ${c.minimo} y ${c.maximo}`);
+  if (c.minimo !== null) p.push(`entre ${de(c, c.minimo)} y ${de(c, c.maximo)}`);
   if (c.unica) p.push('no se repite');
   p.push(c.falta || c.vacia ? 'puede ir vacía' : 'no puede faltar');
   return p.join('; ');
@@ -27,10 +29,13 @@ for (const n of nombres) {
   b.addEventListener('click', () => { actual = n; mostrar(); }); $('cargaTablas').append(b);
 }
 function cargar(texto, ignora) {
+  // esos renglones los pone esta página con lo que elige la persona: uno que ya viene en el archivo no decide por ella
+  if (/^\uFEFF?(?:decimal|fechas|ignora)=/.test(texto)) return decir('El archivo empieza con una instrucción para este lector («' + texto.split(/[\r\n]/)[0].slice(0, 40) + '»). Quita ese renglón y elige aquí el decimal y el orden de las fechas.');
   const lineas = texto.split(/\r\n|\n|\r/), dec = $('cargaDecimal').value;
   if (dec) lineas.unshift('decimal=' + dec);
+  if ($('cargaFechas')?.value) lineas.unshift('fechas=' + $('cargaFechas').value);
   if (ignora) lineas.unshift('ignora=' + ignora.join('\t'));
-  const { esquema, leer } = E[actual], r = leer(lineas), [nr, nc, nv, nm] = esquema.rechazo;
+  const { esquema, leer } = E[actual], r = leer(lineas, esquema.hoy ? modelo[esquema.hoy] : undefined), [nr, nc, nv, nm] = esquema.rechazo;
   enviar({ c: esquema.caso, a: [r.filas, r.rechazos] });
   const mal = new Set(r.rechazos.map((x) => x[nr])).size, out = $('cargaResultado'); out.textContent = '';
   out.append(nuevo('p', r.filas.length ? `Entraron ${r.filas.length} de ${r.filas.length + mal} renglones.` : 'No se cargó nada. La tabla que había sigue ahí.', r.filas.length && !mal ? 'bien' : 'mal'));
@@ -63,7 +68,7 @@ $('cargaArchivo').addEventListener('change', async (e) => {
   $('cargaTexto').value = t; cargar(t);
 });
 $('cargaEjemplo').addEventListener('click', () => {
-  $('cargaTexto').value = document.getElementById('ejemplo_' + actual)?.textContent.trim() ?? ''; $('cargaDecimal').value = '';
+  $('cargaTexto').value = document.getElementById('ejemplo_' + actual)?.textContent.trim() ?? ''; $('cargaDecimal').value = ''; if ($('cargaFechas')) $('cargaFechas').value = '';
   cargar($('cargaTexto').value);
 });
 $('cargaInicio').addEventListener('click', () => { modelo = A.inicio(); fallo = null; figuras = A.dibujar(modelo); guardar(); pintar(); mostrar(); });

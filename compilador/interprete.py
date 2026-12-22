@@ -178,7 +178,8 @@ class Interprete:
         if nombre in self.ctor_args:
             return Ctor(nombre, args)
         if nombre in self.entradas:
-            filas, rechazos, _ = leer_entrada(self.entradas[nombre], list(args[0]))
+            *hoy, renglones = args
+            filas, rechazos, _ = leer_entrada(self.entradas[nombre], list(renglones), *hoy)
             return Ctor(self.entradas[nombre]['caso'], [filas, rechazos])
         if nombre == 'aplanar':
             return [x for sub in args[0] for x in sub]

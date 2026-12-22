@@ -85,6 +85,7 @@ class Generador:
         self.decl = decl
         # los casos del evento que entrega una entrada: solo se prueban cargas que el lector podría dar
         self.cargas = {e['caso']: e for e in entradas_de(decl).values()}
+        self.hoy = None                    # el día en que empieza el reloj: las cargas al azar no traen conteos de después
         self.it = None
         self.ultimo = []
         # En un caso «pequeño» todos los números salen de 0 a 10: así dos cálculos distintos coinciden
@@ -105,7 +106,9 @@ class Generador:
                         for x in v.args: juntar(x)
                     elif isinstance(v, Res):
                         juntar(v.valor)
-                juntar(Interprete(decl, []).llamar(inicio[0] if isinstance(inicio, tuple) else inicio, []))
+                m0 = Interprete(decl, []).llamar(inicio[0] if isinstance(inicio, tuple) else inicio, [])
+                self.hoy = next((m0[e['hoy']] for e in self.cargas.values() if e['hoy']), None)
+                juntar(m0)
                 self.dominio = tuple(sorted(vistos))
             except Exception:
                 self.dominio = ()
@@ -161,6 +164,11 @@ class Generador:
                     fila[cn] = FALTA
                 elif c['vacia'] and r.random() < 0.2:
                     fila[cn] = ''
+                elif c['fecha']:
+                    h = self.hoy if self.hoy is not None else 0.0
+                    x = h - r.randint(0, 14) if r.random() < 0.8 else h - r.randint(0, 400)
+                    x = x if c['fecha']['pasada'] else x + r.randint(0, 14)
+                    fila[cn] = x if c['minimo'] is None else float(min(max(x, c['minimo']), c['maximo']))
                 elif c['numero']:
                     if c['minimo'] is None:
                         x = self.valor(('Flotante',))
@@ -172,7 +180,7 @@ class Generador:
                     fila[cn] = r.choice(c['valores'])
                 else:
                     fila[cn] = ' '.join(self.valor(tipos[cn]).split()) or 'x'
-            if carga_valida(e, filas + [fila]):
+            if carga_valida(e, filas + [fila], self.hoy):
                 filas.append({cn: fila[cn] for cn in e['campos']})
         nr, nc, nv, nm = e['rechazo']
         rechazos = [{nr: float(r.randint(2, 60)), nc: r.choice(e['columnas'])['columnas'][0], nv: self.valor(('Texto',)), nm: MOTIVOS['no_numero']}
@@ -291,7 +299,7 @@ class Generador:
             for i, x in enumerate(v.args):
                 out += [Ctor(v.nombre, v.args[:i] + (y,) + v.args[i + 1:]) for y in self.mas_simples(x, a[i])]
             if v.nombre in self.cargas:
-                out = [x for x in out if x.nombre != v.nombre or carga_valida(self.cargas[v.nombre], x.args[0])]
+                out = [x for x in out if x.nombre != v.nombre or carga_valida(self.cargas[v.nombre], x.args[0], self.hoy)]
             return out
         return []
 

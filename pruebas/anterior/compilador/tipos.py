@@ -5,7 +5,7 @@ from decimal import Decimal, getcontext
 
 # lo que esta etapa recibe de las otras (fase 6: cada etapa dice qué usa de las demás)
 from .diagnosticos import AVISOS, AVISOS_SUAVES, Diagnostico
-from .entrada import analizar_entradas
+from .entrada import analizar_entradas, trae_conteo
 from .lexico import ErrorCompilacion, Linea
 from .origen import analizar_origenes, desarmar_vigencia, vigencias_de
 from .referencias import analizar_referencias
@@ -154,7 +154,9 @@ class Verificador:
         for d in decl:
             if d[0] == 'entrada' and d[1] not in self.fns:
                 ev = next((dict(x[1]).get('evento') for x in decl if x[0] == 'anfitrion'), None)
-                self.fns[d[1]] = ('fn', d[1], (('renglones', ('Lista', TXT)),), ev or COMODIN, (), None, None, ('bloque', ()), d[-1])
+                # si trae la fecha de un conteo, recibe también el reloj: nadie cuenta mañana
+                con_hoy = trae_conteo(decl, d)
+                self.fns[d[1]] = ('fn', d[1], ((('hoy', FLO),) if con_hoy else ()) + (('renglones', ('Lista', TXT)),), ev or COMODIN, (), None, None, ('bloque', ()), d[-1])
         self.registros = {d[1]: dict(d[2]) for d in decl if d[0] == 'registro'}
         self.vig = vigencias_de(decl)
         # campos que pueden faltar: «seguridad: Flotante pz o falta»
@@ -447,8 +449,26 @@ class Verificador:
             ramas = cuerpo[2]
         else:
             ramas = ((('nombre', '_'), cuerpo),)
+        # cargar un archivo no hace pasar los días: el reloj de quien carga se queda donde estaba
+        def adelanta(e, vistos):
+            if not isinstance(e, tuple):
+                return False
+            if e[:1] in (('rec',), ('con',)):
+                reg = e[1] if e[0] == 'rec' else self.reg_de.get(id(e))
+                for cn, v in e[2]:
+                    if (reg, cn) in relojes and v[:1] != ('campo',):
+                        return True
+            if e[:1] == ('llamada',) and isinstance(e[1], str) and e[1] in self.fns and e[1] not in vistos and e[1] != inicio:
+                vistos.add(e[1])
+                if adelanta(self.fns[e[1]][7], vistos):
+                    return True
+            return any(adelanta(x, vistos) for x in e)
+        de_archivo = {d[2]: d for d in decl if d[0] == 'entrada'}
         for pat, rama in ramas:
             usa = marcas(rama, set())
+            for ev in sorted(nombres_pat(pat) & set(de_archivo)):
+                if adelanta(rama, set()):
+                    self.err(f[-1], f'el evento «{ev}» llega de un archivo y mueve el reloj: un archivo no adelanta el reloj, eso lo hace otro evento')
             for ev in sorted(nombres_pat(pat)):
                 for m in sorted(usa):
                     if ev not in permitidos[m]:

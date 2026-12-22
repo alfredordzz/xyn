@@ -1,0 +1,1579 @@
+# registro: produccion
+# numeros: flotante
+#
+# Carga de tarimas a camiones. Decide qué tarimas van en qué camión, cuánto pesa cada
+# camión y si ya puede salir. Todos los datos son inventados.
+# Las reglas (R1 a R12) son las de especificacion.md; las decisiones, en notas.md.
+
+unidad kg, dias, mxn
+unidad libras = 0.45359237 kg
+
+fecha 1 es "2026-12-21"
+
+constante PRIMER_DIA: Flotante fecha = 1
+constante VIGENCIA_PESADA: Flotante dias = 7
+# Una refrigerada cambia de peso más rápido. Es más corta que la otra: se revisa además de ella.
+constante VIGENCIA_REFRIGERADA: Flotante dias = 2
+constante VIGENCIA_TARIFA: Flotante dias = 30
+constante PESO_MINIMO: Flotante kg = 1
+constante PESO_MAXIMO: Flotante kg = 2000
+
+# ---------------------------------------------------------------- Los datos
+
+tipo Camion = { clave: Texto, destino: Texto, capacidad: Flotante kg, posiciones: Flotante }
+
+# Lo que trae un renglón del archivo de tarimas.
+tipo TarimaLeida = { clave: Texto, destino: Texto, tipo: Texto, declarado: Flotante kg reportado o falta }
+
+tipo Pesada = { tarima: Texto, kg: Flotante kg medido vale VIGENCIA_PESADA dias desde pesada, pesada: Flotante fecha }
+
+# Una tarima que no ha salido. `camion` es "" si no tiene; `pesadas` trae la pesada que manda, o nada.
+tipo Tarima = {
+    clave: Texto,
+    destino: Texto,
+    tipo: Texto,
+    declarado: Flotante kg reportado o falta,
+    camion: Texto,
+    pesadas: Lista[Pesada]
+}
+
+# Lo último que se cotizó para un destino. Sin costo: todavía no hay tarifa. Sin mínimo: no se cobra uno.
+tipo Tarifa = { destino: Texto, costo: Flotante mxn/kg reportado o falta, minimo: Flotante mxn reportado o falta, cotizada: Flotante fecha }
+
+# Un camión que ya salió, con lo que pesaba y costaba ese día. No se vuelve a calcular.
+tipo Llevada = { clave: Texto, destino: Texto, tipo: Texto, kg: Flotante kg medido }
+tipo Salida = { camion: Texto, lleva: Lista[Llevada], kg: Flotante kg medido, costo: Flotante mxn reportado, dia: Flotante fecha }
+
+# El rechazo como lo da el lector, y como se guarda: con su tabla, y sin renglón si no se pudo ubicar.
+tipo Rechazo = { renglon: Flotante, columna: Texto, valor: Texto, motivo: Texto }
+tipo Fuera = { tabla: Texto, renglon: Flotante o falta, columna: Texto, valor: Texto, motivo: Texto }
+
+# Lo que alguien va tecleando para pesar a mano: enteros, el punto y un decimal.
+tipo Punto =
+    | SinPunto
+    | ConPunto
+    | ConDecimal
+tipo Captura = { kg: Flotante kg medido, punto: Punto }
+
+tipo Foto = {
+    hoy: Flotante fecha reloj,
+    tarimas: Lista[Tarima],
+    tarifas: Lista[Tarifa],
+    salidas: Lista[Salida],
+    fuera: Lista[Fuera],
+    ignoradas: Lista[Texto]
+}
+
+tipo Mundo = {
+    hoy: Flotante fecha reloj,
+    tarimas: Lista[Tarima],
+    tarifas: Lista[Tarifa],
+    salidas: Lista[Salida],
+    fuera: Lista[Fuera],
+    ignoradas: Lista[Texto],
+    aviso: Texto vencido,
+    fotos: Lista[Foto],
+    elegida: Texto,
+    captura: Captura,
+    pagina: Flotante,
+    pagina_fuera: Flotante
+}
+
+tipo Evento =
+    | Asignar(Texto, Texto)
+    | Quitar(Texto)
+    | Pesar(Texto, Flotante kg)
+    | Despachar(Texto)
+    | AvanzarDia
+    | Deshacer
+    | Reiniciar
+    | CargarTarimas(Lista[TarimaLeida], Lista[Rechazo])
+    | CargarPesadas(Lista[Pesada], Lista[Rechazo])
+    | CargarPesadasLb(Lista[Pesada], Lista[Rechazo])
+    | TarifasLeidas(Lista[Tarifa], Lista[Rechazo])
+    | CargarTarifas(Lista[Tarifa], Lista[Fuera])
+    | Elegir(Texto)
+    | Tecla(Flotante)
+    | TeclaPunto
+    | BorrarCaptura
+    | VerPagina(Flotante)
+    | VerFuera(Flotante)
+
+tipo Origen =
+    | DeBascula
+    | DeVencida
+    | DeDeclarado
+    | SinDato
+
+tipo EstadoTarifa =
+    | TarifaVigente(Flotante mxn/kg reportado, Flotante mxn reportado)
+    | TarifaPasada
+    | NoHayTarifa
+
+tipo Motivo =
+    | Vacio
+    | SinPesar
+    | PesadaVencida
+    | Sobrepeso
+    | SinTarifa
+    | TarifaVencida
+
+tipo VistaTarima = { tarima: Texto, destino: Texto, tipo: Texto, camion: Texto, peso: Lista[Flotante kg vencido], de: Texto vencido, despachada: Bool }
+tipo VistaCamion = { camion: Texto, despachado: Bool, posiciones: Flotante, peso: Lista[Flotante kg vencido], costo: Lista[Flotante mxn vencido], motivos: Lista[Texto vencido] }
+tipo VistaRechazo = { tabla: Texto, renglon: Flotante }
+tipo Resumen = {
+    dia: Flotante fecha,
+    tarimas: Lista[VistaTarima],
+    camiones: Lista[VistaCamion],
+    rechazos: Lista[VistaRechazo],
+    ignoradas: Lista[Texto],
+    aviso: Texto vencido
+}
+
+fn camiones() -> Lista[Camion]
+    efectos: ninguno
+=
+    [
+        Camion { clave: "C1", destino: "Laredo", capacidad: 9000 kg, posiciones: 12 },
+        Camion { clave: "C2", destino: "Saltillo", capacidad: 3500 kg, posiciones: 6 },
+        Camion { clave: "C3", destino: "Laredo", capacidad: 3500 kg, posiciones: 4 },
+    ]
+
+fn inicio() -> Mundo
+    efectos: ninguno
+=
+    Mundo {
+        hoy: PRIMER_DIA, tarimas: [], tarifas: [], salidas: [], fuera: [], ignoradas: [],
+        aviso: "", fotos: [], elegida: "", captura: captura_vacia(), pagina: 0, pagina_fuera: 0
+    }
+
+fn captura_vacia() -> Captura
+    efectos: ninguno
+=
+    Captura { kg: 0 kg, punto: SinPunto }
+
+# ---------------------------------------------------------------- Consultas
+
+fn camion_de(clave: Texto) -> Lista[Camion]
+    efectos: ninguno
+=
+    [c para c en camiones() si misma_clave(c.clave, clave)]
+
+fn tarima_de(m: Mundo, clave: Texto) -> Lista[Tarima]
+    efectos: ninguno
+=
+    [t para t en m.tarimas si misma_clave(t.clave, clave)]
+
+fn salida_de(m: Mundo, camion: Texto) -> Lista[Salida]
+    efectos: ninguno
+=
+    [s para s en m.salidas si s.camion == camion]
+
+fn llevadas(m: Mundo) -> Lista[Llevada]
+    efectos: ninguno
+=
+    aplanar([s.lleva para s en m.salidas])
+
+fn ya_salio(m: Mundo, clave: Texto) -> Bool
+    efectos: ninguno
+=
+    alguna([misma_clave(l.clave, clave) para l en llevadas(m)])
+
+# Las tarimas que ya salieron con esa clave, escritas como las conoce la herramienta.
+fn claves_salidas(m: Mundo, clave: Texto) -> Lista[Texto]
+    efectos: ninguno
+=
+    [l.clave para l en llevadas(m) si misma_clave(l.clave, clave)]
+
+fn ignorada(m: Mundo, clave: Texto) -> Lista[Texto]
+    efectos: ninguno
+=
+    si largo(tarima_de(m, clave)) > 0
+        []
+    sino si ya_salio(m, clave)
+        claves_salidas(m, clave)
+    sino
+        [clave]
+
+fn carga_de(m: Mundo, camion: Texto) -> Lista[Tarima]
+    efectos: ninguno
+=
+    [t para t en m.tarimas si t.camion == camion]
+
+# El destino como lo escriben los camiones, si alguno va para allá; si no, como llegó.
+fn destino_limpio(d: Texto) -> Texto
+    efectos: ninguno
+=
+    segun [c.destino para c en camiones() si misma_clave(c.destino, d)]
+        [] -> d
+        [x, ...resto] -> x
+
+# ---------------------------------------------------------------- R1 y R2: peso de una tarima
+
+fn origen_peso(m: Mundo, t: Tarima) -> Origen
+    efectos: ninguno
+=
+    si largo(t.pesadas) > 0
+        si largo(peso_vigente(m, t)) > 0 entonces DeBascula sino DeVencida
+    sino
+        si t.declarado es Falta entonces SinDato sino DeDeclarado
+
+# El peso para planear: una lista con el número, o vacía si no se sabe.
+fn peso_plan(t: Tarima) -> Lista[Flotante kg vencido por kg]
+    efectos: ninguno
+=
+    segun t.pesadas
+        [p, ...resto] -> [p.kg aunque vencido]
+        [] ->
+            segun t.declarado
+                Hay(k) -> [k]
+                Falta -> []
+
+# Solo la pesada vigente: lo único con lo que un camión puede salir.
+fn peso_vigente(m: Mundo, t: Tarima) -> Lista[Flotante kg medido]
+    efectos: ninguno
+=
+    segun t.pesadas
+        [] -> []
+        [p, ...resto] ->
+            segun p.kg al m.hoy
+                Vigente(k) -> si aguanta(t, m.hoy - p.pesada) entonces [k] sino []
+                Vencido(..) -> []
+
+# Los días que lleva una pesada, ¿los aguanta el tipo de tarima? Solo la seca llega a los 7.
+fn aguanta(t: Tarima, edad: Flotante dias) -> Bool
+    efectos: ninguno
+=
+    si t.tipo == "seca" entonces edad <= VIGENCIA_PESADA sino edad <= VIGENCIA_REFRIGERADA
+
+# Manda la pesada con la fecha más nueva; del mismo día, la última que llegó.
+fn con_pesada(t: Tarima, p: Pesada) -> Tarima
+    efectos: ninguno
+=
+    segun t.pesadas
+        [] -> t con { pesadas: [p] }
+        [vieja, ...resto] -> si p.pesada >= vieja.pesada entonces t con { pesadas: [p] } sino t
+
+# ---------------------------------------------------------------- R3 a R7: el camión
+
+# La suma se redondea a la milmillonésima de kg para quitar la basura de los flotantes. A la
+# millonésima no alcanza: con pesadas en libras, eso ya movía un centavo del costo. Y
+# sin eso, tres pesadas que suman 3500 justos podrían dar sobrepeso.
+fn peso_camion(m: Mundo, c: Camion) -> Lista[Flotante kg vencido por kg]
+    efectos: ninguno
+=
+    pesos = [peso_plan(t) para t en carga_de(m, c.clave)]
+    si alguna([largo(p) == 0 para p en pesos])
+        []
+    sino
+        [redondear(suma(aplanar(pesos)), 9)]
+
+fn estado_tarifa(m: Mundo, destino: Texto) -> EstadoTarifa
+    efectos: ninguno
+=
+    segun [t para t en m.tarifas si misma_clave(t.destino, destino)]
+        [] -> NoHayTarifa
+        [t, ...resto] ->
+            segun t.costo
+                Falta -> NoHayTarifa
+                Hay(costo) -> si m.hoy - t.cotizada <= VIGENCIA_TARIFA entonces TarifaVigente(costo, minimo_de(t)) sino TarifaPasada
+
+# Sin mínimo es lo mismo que un mínimo de 0: el mayor de los dos es el peso por el costo.
+fn minimo_de(t: Tarifa) -> Flotante mxn reportado
+    efectos: ninguno
+=
+    segun t.minimo
+        Hay(x) -> x
+        Falta -> 0 mxn
+
+# A centavos, la mitad hacia arriba. Primero se quita la basura del producto: 1001 * 0.005 es 5.005 justo.
+fn a_centavos(x: Flotante mxn) -> Flotante mxn
+    efectos: ninguno
+=
+    redondear(redondear(x * 100, 6), 0) / 100
+
+fn costo_camion(m: Mundo, c: Camion) -> Lista[Flotante mxn vencido por kg]
+    efectos: ninguno
+=
+    segun estado_tarifa(m, c.destino)
+        TarifaVigente(costo, minimo) ->
+            si largo(carga_de(m, c.clave)) == 0 entonces [0 mxn] sino [a_centavos(max(p * costo, minimo)) para p en peso_camion(m, c)]
+        TarifaPasada | NoHayTarifa -> []
+
+fn motivos(m: Mundo, c: Camion) -> Lista[Motivo]
+    efectos: ninguno
+=
+    lleva = carga_de(m, c.clave)
+    origenes = [origen_peso(m, t) para t en lleva]
+    tarifa = estado_tarifa(m, c.destino)
+    aplanar([
+        (si largo(lleva) == 0 entonces [Vacio] sino []),
+        (si alguna([d es DeDeclarado | SinDato para d en origenes]) entonces [SinPesar] sino []),
+        (si alguna([d es DeVencida para d en origenes]) entonces [PesadaVencida] sino []),
+        (si alguna([p > c.capacidad para p en peso_camion(m, c)]) entonces [Sobrepeso] sino []),
+        (si tarifa es NoHayTarifa entonces [SinTarifa] sino []),
+        (si tarifa es TarifaPasada entonces [TarifaVencida] sino []),
+    ])
+
+fn clave_motivo(x: Motivo) -> Texto
+    efectos: ninguno
+=
+    segun x
+        Vacio -> "VACIO"
+        SinPesar -> "SIN_PESAR"
+        PesadaVencida -> "PESADA_VENCIDA"
+        Sobrepeso -> "SOBREPESO"
+        SinTarifa -> "SIN_TARIFA"
+        TarifaVencida -> "TARIFA_VENCIDA"
+
+fn frase_motivo(x: Motivo) -> Texto
+    efectos: ninguno
+=
+    segun x
+        Vacio -> "no lleva tarimas"
+        SinPesar -> "lleva tarimas sin pesar"
+        PesadaVencida -> "lleva pesadas vencidas"
+        Sobrepeso -> "pasa de su capacidad"
+        SinTarifa -> "su destino no tiene tarifa"
+        TarifaVencida -> "la tarifa ya venció"
+
+# ---------------------------------------------------------------- Cambios, avisos y deshacer
+
+fn foto(m: Mundo) -> Foto
+    efectos: ninguno
+=
+    Foto { hoy: m.hoy, tarimas: m.tarimas, tarifas: m.tarifas, salidas: m.salidas, fuera: m.fuera, ignoradas: m.ignoradas }
+
+# Todo cambio que sí se hizo pasa por aquí: guarda cómo estaba y borra el aviso.
+fn hecho(antes: Mundo, despues: Mundo) -> Mundo
+    efectos: ninguno
+=
+    despues con { aviso: "", fotos: [foto(antes)] ++ antes.fotos }
+
+fn rechazar(m: Mundo, por_que: Texto) -> Mundo
+    efectos: ninguno
+=
+    m con { aviso: por_que }
+
+fn sin_tarima(m: Mundo, clave: Texto) -> Texto
+    efectos: ninguno
+=
+    si ya_salio(m, clave)
+        "La tarima " ++ clave ++ " ya salió: no se mueve ni se vuelve a pesar."
+    sino
+        "La tarima " ++ clave ++ " no está en la lista."
+
+fn cambiar_tarima(m: Mundo, nueva: Tarima) -> Mundo
+    efectos: ninguno
+=
+    m con { tarimas: [si t.clave == nueva.clave entonces nueva sino t para t en m.tarimas] }
+
+fn asignar(m: Mundo, clave: Texto, camion: Texto) -> Mundo
+    efectos: ninguno
+=
+    segun tarima_de(m, clave)
+        [] -> rechazar(m, sin_tarima(m, clave))
+        [t, ...resto] ->
+            segun camion_de(camion)
+                [] -> rechazar(m, "No hay un camión " ++ camion ++ ".")
+                [c, ...otros] ->
+                    si largo(salida_de(m, c.clave)) > 0
+                        rechazar(m, "El camión " ++ c.clave ++ " ya salió.")
+                    sino si no misma_clave(c.destino, t.destino)
+                        rechazar(m, "La tarima " ++ t.clave ++ " va a " ++ t.destino ++ " y el camión " ++ c.clave ++ " va a " ++ c.destino ++ ".")
+                    sino si t.camion == c.clave
+                        rechazar(m, "La tarima " ++ t.clave ++ " ya está en el camión " ++ c.clave ++ ".")
+                    sino si largo(carga_de(m, c.clave)) >= c.posiciones
+                        rechazar(m, "El camión " ++ c.clave ++ " ya no tiene posiciones libres.")
+                    sino
+                        hecho(m, cambiar_tarima(m, t con { camion: c.clave }))
+
+fn quitar(m: Mundo, clave: Texto) -> Mundo
+    efectos: ninguno
+=
+    segun tarima_de(m, clave)
+        [] -> rechazar(m, sin_tarima(m, clave))
+        [t, ...resto] ->
+            si t.camion == ""
+                rechazar(m, "La tarima " ++ t.clave ++ " no está en ningún camión.")
+            sino
+                hecho(m, cambiar_tarima(m, t con { camion: "" }))
+
+fn pesar(m: Mundo, clave: Texto, kilos: Flotante kg) -> Mundo
+    efectos: cuenta
+=
+    segun tarima_de(m, clave)
+        [] -> rechazar(m, sin_tarima(m, clave))
+        [t, ...resto] ->
+            si kilos >= PESO_MINIMO y kilos <= PESO_MAXIMO
+                p = Pesada { tarima: t.clave, kg: kilos como medido, pesada: m.hoy }
+                hecho(m, cambiar_tarima(m, con_pesada(t, p)) con { captura: captura_vacia() })
+            sino
+                rechazar(m, "Una tarima pesa entre 1 y 2000 kg; esa pesada no se guardó.")
+
+# La salida se arma solo con pesadas vigentes. Si por un error faltara alguna, no sale.
+fn despachar(m: Mundo, camion: Texto) -> Mundo
+    efectos: ninguno
+=
+    segun camion_de(camion)
+        [] -> rechazar(m, "No hay un camión " ++ camion ++ ".")
+        [c, ...resto] ->
+            por_que = motivos(m, c)
+            si largo(salida_de(m, c.clave)) > 0
+                rechazar(m, "El camión " ++ c.clave ++ " ya salió.")
+            sino si largo(por_que) > 0
+                rechazar(m, "El camión " ++ c.clave ++ " no puede salir: " ++ juntar([frase_motivo(x) para x en por_que], ", ") ++ ".")
+            sino
+                sacar(m, c)
+
+fn sacar(m: Mundo, c: Camion) -> Mundo
+    efectos: ninguno
+=
+    lleva = carga_de(m, c.clave)
+    van = aplanar([[Llevada { clave: t.clave, destino: t.destino, tipo: t.tipo, kg: k } para k en peso_vigente(m, t)] para t en lleva])
+    kilos = redondear(suma([l.kg para l en van]), 9)
+    segun estado_tarifa(m, c.destino)
+        TarifaVigente(costo, minimo) ->
+            si largo(van) == largo(lleva) y kilos <= c.capacidad
+                s = Salida { camion: c.clave, lleva: van, kg: kilos, costo: a_centavos(max(kilos * costo, minimo)), dia: m.hoy }
+                hecho(m, m con { salidas: m.salidas ++ [s], tarimas: [t para t en m.tarimas si t.camion != c.clave] })
+            sino
+                rechazar(m, "El camión " ++ c.clave ++ " no puede salir: falta una pesada vigente o pasa de su capacidad.")
+        TarifaPasada | NoHayTarifa -> rechazar(m, "El camión " ++ c.clave ++ " no puede salir: no hay tarifa vigente.")
+
+fn deshacer(m: Mundo) -> Mundo
+    efectos: regresa
+=
+    segun m.fotos
+        [] -> rechazar(m, "No hay nada que deshacer.")
+        [f, ...resto] ->
+            m con {
+                hoy: f.hoy como regreso, tarimas: f.tarimas, tarifas: f.tarifas, salidas: f.salidas,
+                fuera: f.fuera, ignoradas: f.ignoradas, aviso: "", fotos: resto, captura: captura_vacia()
+            }
+
+# Reiniciar también se puede deshacer: borrar todo por error no debe perder el día.
+fn reiniciar(m: Mundo) -> Mundo
+    efectos: regresa
+=
+    si foto(m) == foto(inicio())
+        inicio() con { fotos: m.fotos }
+    sino
+        hecho(m, inicio())
+
+# ---------------------------------------------------------------- Cargas
+
+fn fuera_de(tabla: Texto, rs: Lista[Rechazo]) -> Lista[Fuera]
+    efectos: ninguno
+=
+    [Fuera { tabla: tabla, renglon: r.renglon, columna: r.columna, valor: r.valor, motivo: r.motivo } para r en rs]
+
+# De un archivo del que no entró nada queda lo que había, y se dice por qué.
+fn nada_entro(m: Mundo, tabla: Texto, fs: Lista[Fuera]) -> Mundo
+    efectos: ninguno
+=
+    m con {
+        aviso: "Del archivo de " ++ (si tabla == "pesadas_lb" entonces "pesadas en libras" sino tabla) ++ " no entró ningún renglón: queda lo que había.",
+        fuera: fs, ignoradas: [], pagina_fuera: 0
+    }
+
+# R10. La tarima que sigue conserva su pesada, y su camión si va al mismo destino.
+fn tarima_nueva(m: Mundo, l: TarimaLeida) -> Tarima
+    efectos: ninguno
+=
+    destino = destino_limpio(l.destino)
+    segun tarima_de(m, l.clave)
+        [] -> Tarima { clave: l.clave, destino: destino, tipo: l.tipo, declarado: l.declarado, camion: "", pesadas: [] }
+        [t, ...resto] ->
+            Tarima {
+                clave: l.clave, destino: destino, tipo: l.tipo, declarado: l.declarado,
+                camion: si misma_clave(t.destino, destino) entonces t.camion sino "",
+                pesadas: t.pesadas
+            }
+
+fn cargar_tarimas(m: Mundo, ls: Lista[TarimaLeida], fs: Lista[Fuera]) -> Mundo
+    efectos: ninguno
+=
+    si largo(ls) == 0
+        nada_entro(m, "tarimas", fs)
+    sino
+        hecho(m, m con {
+            tarimas: [tarima_nueva(m, l) para l en ls si no ya_salio(m, l.clave)],
+            fuera: fs, ignoradas: aplanar([claves_salidas(m, l.clave) para l en ls]),
+            pagina: 0, pagina_fuera: 0
+        })
+
+fn pesada_en(ps: Lista[Pesada], t: Tarima) -> Tarima
+    efectos: ninguno
+=
+    segun [p para p en ps si misma_clave(p.tarima, t.clave)]
+        [] -> t
+        [p, ...resto] -> con_pesada(t, p)
+
+# El lector ya rechaza lo que es de después de hoy. Se vuelve a revisar con el reloj de la
+# herramienta, por si a quien leyó el archivo le dieron otro día.
+fn cargar_pesadas(m: Mundo, tabla: Texto, leidas: Lista[Pesada], fs: Lista[Fuera]) -> Mundo
+    efectos: ninguno
+=
+    ps = [p para p en leidas si p.pesada <= m.hoy]
+    todos = fs ++ [futura(tabla, "Fecha", p.tarima) para p en leidas si p.pesada > m.hoy]
+    si largo(ps) == 0
+        nada_entro(m, tabla, todos)
+    sino
+        hecho(m, m con {
+            tarimas: [pesada_en(ps, t) para t en m.tarimas],
+            fuera: todos, ignoradas: aplanar([ignorada(m, p.tarima) para p en ps]),
+            pagina_fuera: 0
+        })
+
+fn futura(tabla: Texto, columna: Texto, clave: Texto) -> Fuera
+    efectos: ninguno
+=
+    Fuera { tabla: tabla, renglon: Falta, columna: columna, valor: clave, motivo: "tiene fecha de después de hoy" }
+
+# R5. Solo cambian los destinos que trae; una cotización más vieja no cambia la que ya se tiene.
+fn cargar_tarifas(m: Mundo, leidas: Lista[Tarifa], fs: Lista[Fuera]) -> Mundo
+    efectos: ninguno
+=
+    ts = [t para t en leidas si t.cotizada <= m.hoy]
+    todos = fs ++ [futura("tarifas", "Cotizada", t.destino) para t en leidas si t.cotizada > m.hoy]
+    si largo(ts) == 0
+        nada_entro(m, "tarifas", todos)
+    sino
+        entran = [t para t en ts si no alguna([misma_clave(v.destino, t.destino) y v.cotizada > t.cotizada para v en m.tarifas])]
+        quedan = [v para v en m.tarifas si no alguna([misma_clave(v.destino, t.destino) para t en entran])]
+        hecho(m, m con { tarifas: quedan ++ entran, fuera: todos, ignoradas: [], pagina_fuera: 0 })
+
+# --- La lectura de tarifas con el día de hoy.
+# Una `entrada` solo rechaza fechas futuras en columnas «como medido», y un costo que puede
+# faltar no lo es. Esta función agrega ese rechazo y busca su renglón: es el último que, al
+# dejarlo en blanco, hace que el destino ya no aparezca.
+fn trae_destino(e: Evento, destino: Texto) -> Bool
+    efectos: ninguno
+=
+    alguna([alguna([t.destino == destino para t en ts]) para TarifasLeidas(ts, _) en [e]])
+
+fn renglon_de(renglones: Lista[Texto], destino: Texto) -> Lista[Flotante]
+    efectos: ninguno
+=
+    de_la_pagina = largo([r para r en renglones si empieza_con(r, "decimal=") o empieza_con(r, "fechas=") o empieza_con(r, "ignora=")])
+    ks = [k + 1 - de_la_pagina para r, k en renglones
+          si no trae_destino(leer_tarifas_sin_hoy([si j == k entonces "" sino x para x, j en renglones]), destino)]
+    ultimos(ks, 1)
+
+fn futura_ubicada(renglones: Lista[Texto], destino: Texto) -> Fuera
+    efectos: ninguno
+=
+    f = futura("tarifas", "Cotizada", destino)
+    segun renglon_de(renglones, destino)
+        [] -> f
+        [k, ...resto] -> f con { renglon: k }
+
+fn leer_tarifas(hoy: Flotante fecha, renglones: Lista[Texto]) -> Evento
+    efectos: ninguno
+=
+    leido = leer_tarifas_sin_hoy(renglones)
+    ts = aplanar([ts para TarifasLeidas(ts, _) en [leido]])
+    rs = aplanar([rs para TarifasLeidas(_, rs) en [leido]])
+    CargarTarifas(
+        [t para t en ts si t.cotizada <= hoy],
+        fuera_de("tarifas", rs) ++ [futura_ubicada(renglones, t.destino) para t en ts si t.cotizada > hoy])
+
+entrada leer_tarimas: CargarTarimas
+    clave: "Tarima" unica
+    destino: "Destino"
+    tipo: "Tipo" es "seca" | "refrigerada"
+    declarado: "Peso", "Peso kg", "Peso en kg", "Peso (kgs)" en kg entre 1 kg y 2000 kg
+
+entrada leer_pesadas: CargarPesadas
+    tarima: "Tarima" unica
+    kg: "Peso", "Peso kg", "Peso en kg", "Peso (kgs)" en kg entre 1 kg y 2000 kg como medido
+    pesada: "Fecha" en fecha
+
+# La báscula de libras. Los límites son 1 y 2000 kg, escritos en la unidad de la columna
+# y redondeados hacia adentro, para que al convertir nunca quede fuera de ellos.
+entrada leer_pesadas_lb: CargarPesadasLb
+    tarima: "Tarima" unica
+    kg: "Peso", "Peso (lb)", "Peso (lbs)", "Peso [lb]", "Peso (libra)", "Peso lb", "Peso en lb", "Peso en libras", "Peso libras" en libras entre 2.20462262184878 libras y 4409.2452436975 libras como medido
+    pesada: "Fecha" en fecha
+
+entrada leer_tarifas_sin_hoy: TarifasLeidas
+    destino: "Destino" unica
+    costo: "Costo", "Costo (pesos/kg)", "Costo (pesos por kg)" en mxn/kg entre 0 mxn/kg y 100 mxn/kg
+    minimo: "Minimo", "Mínimo", "Minimo (pesos)", "Mínimo (pesos)" en mxn entre 0 mxn y 50000 mxn
+    cotizada: "Cotizada" en fecha
+
+# ---------------------------------------------------------------- Actualizar
+
+fn actualizar(m: Mundo, e: Evento) -> Mundo
+    efectos: cuenta, regresa
+=
+    segun e
+        Asignar(tarima, camion) -> asignar(m, tarima, camion)
+        Quitar(tarima) -> quitar(m, tarima)
+        Pesar(tarima, kilos) -> pesar(m, tarima, kilos)
+        Despachar(camion) -> despachar(m, camion)
+        AvanzarDia -> hecho(m, m con { hoy: m.hoy + 1 })
+        Deshacer -> deshacer(m)
+        Reiniciar -> reiniciar(m)
+        CargarTarimas(ls, rs) -> cargar_tarimas(m, ls, fuera_de("tarimas", rs))
+        CargarPesadas(ps, rs) -> cargar_pesadas(m, "pesadas", ps, fuera_de("pesadas", rs))
+        CargarPesadasLb(ps, rs) -> cargar_pesadas(m, "pesadas_lb", ps, fuera_de("pesadas_lb", rs))
+        TarifasLeidas(ts, rs) -> cargar_tarifas(m, ts, fuera_de("tarifas", rs))
+        CargarTarifas(ts, fs) -> cargar_tarifas(m, ts, fs)
+        Elegir(clave) -> m con { elegida: clave, captura: captura_vacia() }
+        Tecla(d) -> m con { captura: teclear(m.captura, d) }
+        TeclaPunto -> si m.captura.punto es SinPunto entonces m con { captura: m.captura con { punto: ConPunto } } sino m
+        BorrarCaptura -> m con { captura: captura_vacia() }
+        VerPagina(k) -> m con { pagina: k }
+        VerFuera(k) -> m con { pagina_fuera: k }
+
+fn teclear(c: Captura, d: Flotante) -> Captura
+    efectos: ninguno
+=
+    si no alguna([d == k para k en rango(10)])
+        c
+    sino
+        segun c.punto
+            SinPunto -> si c.kg < 1000 kg entonces c con { kg: c.kg * 10 + d * 1 } sino c
+            ConPunto -> Captura { kg: c.kg + d / 10, punto: ConDecimal }
+            ConDecimal -> c
+
+# ---------------------------------------------------------------- Resumen
+
+fn texto_origen(x: Origen) -> Texto
+    efectos: ninguno
+=
+    segun x
+        DeBascula -> "bascula"
+        DeVencida -> "vencida"
+        DeDeclarado -> "declarado"
+        SinDato -> "falta"
+
+fn vistas_tarimas(m: Mundo) -> Lista[VistaTarima]
+    efectos: ninguno
+=
+    [VistaTarima { tarima: t.clave, destino: t.destino, tipo: t.tipo, camion: t.camion, peso: peso_plan(t),
+                   de: texto_origen(origen_peso(m, t)), despachada: falso } para t en m.tarimas] ++
+    aplanar([[VistaTarima { tarima: l.clave, destino: l.destino, tipo: l.tipo, camion: s.camion, peso: [l.kg],
+                            de: "bascula", despachada: verdadero } para l en s.lleva] para s en m.salidas])
+
+fn vista_camion(m: Mundo, c: Camion) -> VistaCamion
+    efectos: ninguno
+=
+    segun salida_de(m, c.clave)
+        [s, ...resto] ->
+            VistaCamion { camion: c.clave, despachado: verdadero, posiciones: largo(s.lleva), peso: [s.kg], costo: [s.costo], motivos: [] }
+        [] ->
+            VistaCamion {
+                camion: c.clave, despachado: falso, posiciones: largo(carga_de(m, c.clave)),
+                peso: peso_camion(m, c), costo: costo_camion(m, c),
+                motivos: [clave_motivo(x) para x en motivos(m, c)]
+            }
+
+fn vista_rechazo(f: Fuera) -> Lista[VistaRechazo]
+    efectos: ninguno
+=
+    segun f.renglon
+        Hay(k) -> [VistaRechazo { tabla: f.tabla, renglon: k }]
+        Falta -> []
+
+fn resumen(m: Mundo) -> Resumen
+    efectos: ninguno
+=
+    Resumen {
+        dia: m.hoy, tarimas: vistas_tarimas(m), camiones: [vista_camion(m, c) para c en camiones()],
+        rechazos: aplanar([vista_rechazo(f) para f en m.fuera]), ignoradas: m.ignoradas, aviso: m.aviso
+    }
+
+# ---------------------------------------------------------------- Pantalla
+
+constante ANCHO: Flotante = 1240
+constante ALTO: Flotante = 900
+constante POR_PAGINA: Flotante = 16
+constante FUERA_POR_PAGINA: Flotante = 5
+constante DERECHA: Flotante = 700
+
+constante FONDO: Texto = "#f6f5f1"
+constante TINTA: Texto = "#1f2933"
+constante GRIS: Texto = "#667380"
+constante BLANCO: Texto = "#ffffff"
+constante AZUL: Texto = "#2f5d8a"
+constante ROJO: Texto = "#a8322a"
+constante VERDE: Texto = "#2c6e49"
+constante CLARO: Texto = "#dbe5ee"
+
+fn boton(x: Flotante, y: Flotante, ancho: Flotante, rotulo: Texto, e: Evento) -> Lista[Figura]
+    efectos: ninguno
+=
+    [
+        Caja(x, y, ancho, 26, 5, CLARO),
+        Letrero(x + ancho / 2, y + 18, rotulo, 13, AZUL),
+        Zona(x, y, ancho, 26, e),
+    ]
+
+fn paginas(cuantos: Flotante, por_hoja: Flotante) -> Flotante
+    efectos: ninguno
+=
+    max(1, techo(cuantos / por_hoja))
+
+fn dicho_origen(de: Texto) -> Texto
+    efectos: ninguno
+=
+    segun de
+        "bascula" -> "báscula"
+        "vencida" -> "PESADA VENCIDA"
+        "declarado" -> "declarado, SIN PESAR"
+        _ -> "SIN PESO"
+
+# Al gramo: una pesada en libras trae más decimales de los que se leen de un vistazo.
+fn texto_peso(ps: Lista[Flotante kg vencido por peso]) -> Texto
+    efectos: ninguno
+=
+    segun ps
+        [] -> "no se sabe"
+        [p, ...resto] -> texto(redondear(p, 3)) ++ " kg"
+
+fn texto_costo(cs: Lista[Flotante mxn vencido por costo]) -> Texto
+    efectos: ninguno
+=
+    segun cs
+        [] -> "no se sabe"
+        [c, ...resto] -> "$" ++ texto(c)
+
+fn renglon_tarima(m: Mundo, v: VistaTarima, y: Flotante) -> Lista[Figura]
+    efectos: ninguno
+=
+    color = si v.despachada entonces GRIS sino si v.de == "bascula" entonces TINTA sino ROJO
+    donde = si v.despachada entonces v.camion ++ ", ya salió" sino si v.camion == "" entonces "sin camión" sino v.camion
+    marca = si v.tarima == m.elegida entonces [Rect(16, y - 16, 670, 24, CLARO)] sino []
+    marca ++ [
+        Etiqueta(20, y, v.tarima, 14, 600, color),
+        Etiqueta(120, y, v.destino, 14, 400, color),
+        Etiqueta(205, y, v.tipo, 14, 400, color),
+        Etiqueta(292, y, donde, 14, 400, color),
+        Etiqueta(382, y, texto_peso(v.peso) ++ " · " ++ (si v.despachada entonces "con el que salió" sino dicho_origen(v.de)), 13, 400, color),
+    ] ++ (si v.despachada entonces [] sino boton(616, y - 18, 66, "Elegir", Elegir(v.tarima)))
+
+fn dibujar_tarimas(m: Mundo) -> Lista[Figura]
+    efectos: ninguno
+=
+    vistas = vistas_tarimas(m)
+    hojas = paginas(largo(vistas), POR_PAGINA)
+    k = acotar(m.pagina, 0, hojas - 1)
+    [
+        Etiqueta(20, 100, "Tarimas: " ++ texto(largo(vistas)) ++ " · hoja " ++ texto(k + 1) ++ " de " ++ texto(hojas), 16, 700, TINTA),
+    ] ++
+    (si k > 0 entonces boton(480, 82, 95, "Anteriores", VerPagina(k - 1)) sino []) ++
+    (si k < hojas - 1 entonces boton(585, 82, 97, "Siguientes", VerPagina(k + 1)) sino []) ++
+    aplanar([renglon_tarima(m, v, 130 + (j - k * POR_PAGINA) * 28)
+             para v, j en vistas si j >= k * POR_PAGINA y j < (k + 1) * POR_PAGINA])
+
+fn texto_tarifa(m: Mundo, destino: Texto) -> Texto
+    efectos: ninguno
+=
+    segun estado_tarifa(m, destino)
+        TarifaVigente(costo, minimo) ->
+            "tarifa " ++ texto(costo) ++ " pesos por kg" ++ (si minimo > 0 entonces ", mínimo $" ++ texto(minimo) sino "")
+        TarifaPasada -> "tarifa VENCIDA"
+        NoHayTarifa -> "SIN TARIFA"
+
+# Avisa si el peso del camión se apoya en algo que la báscula no respalda hoy.
+fn dudas_peso(m: Mundo, c: Camion) -> Texto
+    efectos: ninguno
+=
+    origenes = [origen_peso(m, t) para t en carga_de(m, c.clave)]
+    con_declarado = alguna([d es DeDeclarado para d en origenes])
+    con_vencida = alguna([d es DeVencida para d en origenes])
+    si con_declarado y con_vencida
+        " (con declarados y pesadas vencidas)"
+    sino si con_declarado
+        " (con pesos declarados)"
+    sino si con_vencida
+        " (con pesadas vencidas)"
+    sino
+        ""
+
+fn dibujar_camion(m: Mundo, c: Camion, y: Flotante) -> Lista[Figura]
+    efectos: ninguno
+=
+    v = vista_camion(m, c)
+    titulo = c.clave ++ " · " ++ c.destino ++ " · " ++ texto(v.posiciones) ++ " de " ++ texto(c.posiciones) ++ " posiciones"
+    por_que = motivos(m, c)
+    base = [
+        Caja(DERECHA, y, 520, 130, 6, BLANCO),
+        Etiqueta(DERECHA + 14, y + 24, titulo, 16, 700, TINTA),
+    ]
+    segun salida_de(m, c.clave)
+        [s, ...resto] ->
+            base ++ [
+                Etiqueta(DERECHA + 14, y + 48, "Pesó " ++ texto(redondear(s.kg, 3)) ++ " kg de " ++ texto(c.capacidad) ++ " kg", 14, 400, TINTA),
+                Etiqueta(DERECHA + 14, y + 70, "Costó $" ++ texto(s.costo), 14, 400, TINTA),
+                Etiqueta(DERECHA + 14, y + 94, "YA SALIÓ el día " ++ texto(s.dia), 14, 700, VERDE),
+            ]
+        [] ->
+            base ++ [
+                Etiqueta(DERECHA + 14, y + 48, "Peso: " ++ texto_peso(v.peso) ++ dudas_peso(m, c) ++ " · capacidad " ++ texto(c.capacidad) ++ " kg", 13, 400, TINTA),
+                Etiqueta(DERECHA + 14, y + 70, "Costo: " ++ texto_costo(v.costo) ++ " · " ++ texto_tarifa(m, c.destino), 14, 400, TINTA),
+                Etiqueta(DERECHA + 14, y + 94,
+                         (si largo(por_que) == 0 entonces "PUEDE SALIR" sino "NO SALE: " ++ juntar([frase_motivo(x) para x en primeros(por_que, 2)], ", ")),
+                         13, 700, (si largo(por_que) == 0 entonces VERDE sino ROJO)),
+                Etiqueta(DERECHA + 14, y + 114, juntar([frase_motivo(x) para x, k en por_que si k >= 2], ", "), 13, 700, ROJO),
+            ] ++ boton(DERECHA + 410, y + 8, 98, "Despachar", Despachar(c.clave))
+
+fn dibujar_elegida(m: Mundo) -> Lista[Figura]
+    efectos: ninguno
+=
+    segun tarima_de(m, m.elegida)
+        [] -> [Etiqueta(20, 620, "Elige una tarima para asignarla, quitarla o pesarla.", 14, 400, GRIS)]
+        [t, ...resto] ->
+            punto = si m.captura.punto es ConPunto entonces "." sino ""
+            [
+                Etiqueta(20, 620, "Tarima " ++ t.clave ++ " (" ++ t.destino ++ ")", 15, 700, TINTA),
+                Etiqueta(20, 700, "Lo que marca la báscula: " ++ texto(m.captura.kg) ++ punto ++ " kg", 14, 400, TINTA),
+            ] ++
+            aplanar([boton(20 + j * 110, 634, 100, "A " ++ c.clave, Asignar(t.clave, c.clave)) para c, j en camiones()]) ++
+            boton(350, 634, 130, "Quitar del camión", Quitar(t.clave)) ++
+            aplanar([boton(20 + d * 38, 714, 34, texto(d), Tecla(d)) para d en rango(10)]) ++
+            boton(400, 714, 34, ".", TeclaPunto) ++
+            boton(442, 714, 70, "Borrar", BorrarCaptura) ++
+            boton(520, 714, 130, "Guardar pesada", Pesar(t.clave, m.captura.kg))
+
+fn texto_fuera(f: Fuera) -> Texto
+    efectos: ninguno
+=
+    donde = segun f.renglon
+        Hay(k) -> "renglón " ++ texto(k)
+        Falta -> "un renglón"
+    f.tabla ++ ", " ++ donde ++ ", " ++ f.columna ++ " «" ++ f.valor ++ "»: " ++ f.motivo
+
+fn dibujar_fuera(m: Mundo) -> Lista[Figura]
+    efectos: ninguno
+=
+    hojas = paginas(largo(m.fuera), FUERA_POR_PAGINA)
+    k = acotar(m.pagina_fuera, 0, hojas - 1)
+    si largo(m.fuera) == 0
+        []
+    sino
+        [
+            Etiqueta(20, 776, "NO ENTRARON en la última carga: " ++ texto(largo(m.fuera)) ++ " · hoja " ++ texto(k + 1) ++ " de " ++ texto(hojas), 14, 700, ROJO),
+        ] ++
+        (si k > 0 entonces boton(480, 758, 85, "Anteriores", VerFuera(k - 1)) sino []) ++
+        (si k < hojas - 1 entonces boton(572, 758, 85, "Siguientes", VerFuera(k + 1)) sino []) ++
+        [Etiqueta(20, 800 + (j - k * FUERA_POR_PAGINA) * 20, texto_fuera(f), 12, 400, TINTA)
+         para f, j en m.fuera si j >= k * FUERA_POR_PAGINA y j < (k + 1) * FUERA_POR_PAGINA]
+
+# Las ignoradas van de seis en seis, y si no caben todas se dice cuántas faltan.
+fn dibujar_ignoradas(m: Mundo) -> Lista[Figura]
+    efectos: ninguno
+=
+    n = largo(m.ignoradas)
+    si n == 0
+        []
+    sino
+        [Etiqueta(DERECHA, 520, "Tarimas IGNORADAS en la última carga: " ++ texto(n), 14, 700, ROJO)] ++
+        [Etiqueta(DERECHA, 542 + j * 20,
+                  juntar([x para x, k en m.ignoradas si k >= j * 6 y k < (j + 1) * 6], ", "), 12, 400, TINTA) para j en rango(min(techo(n / 6), 9))] ++
+        (si n > 54 entonces [Etiqueta(DERECHA, 726, "y " ++ texto(n - 54) ++ " más", 12, 700, ROJO)] sino [])
+
+fn dibujar(m: Mundo) -> Lista[Figura]
+    efectos: ninguno
+=
+    [
+        Rect(0, 0, ANCHO, ALTO, FONDO),
+        Etiqueta(20, 34, "Carga de tarimas · día " ++ texto(m.hoy), 20, 700, TINTA),
+        Etiqueta(20, 62, m.aviso, 14, 700, ROJO),
+    ] ++
+    boton(900, 14, 100, "Avanzar día", AvanzarDia) ++
+    boton(1010, 14, 100, "Deshacer", Deshacer) ++
+    boton(1120, 14, 100, "Reiniciar", Reiniciar) ++
+    dibujar_tarimas(m) ++
+    aplanar([dibujar_camion(m, c, 80 + j * 140) para c, j en camiones()]) ++
+    dibujar_elegida(m) ++ dibujar_fuera(m) ++ dibujar_ignoradas(m)
+
+anfitrion
+    modelo: Mundo
+    evento: Evento
+    inicio: inicio
+    actualizar: actualizar
+    dibujar: dibujar
+    cuenta: Pesar, CargarPesadas, CargarPesadasLb
+    regresa: Deshacer, Reiniciar
+
+# ================================================================ Propiedades
+#
+# Las funciones o_ son solo de prueba. La referencia se calcula aparte, con los registros
+# del modelo y números escritos a mano, sin las funciones que se prueban.
+
+fn correr(m: Mundo, es: Lista[Evento]) -> Mundo
+    efectos: ninguno
+=
+    segun es
+        [] -> m
+        [e, ...resto] -> correr(actualizar(m, e), resto)
+
+fn o_tarimas() -> Lista[Texto]
+    efectos: ninguno
+=
+    ["Tarima,Destino,Peso,Tipo", "T-1,Laredo,1000,seca", "T-2,Laredo,800,seca", "T-3,Laredo,,seca", "T-4,Saltillo,1200,seca", "T-5,Saltillo,900.5,seca", "T-6,Laredo,2000,seca"]
+
+fn o_pesadas() -> Lista[Texto]
+    efectos: ninguno
+=
+    ["Tarima;Peso;Fecha", "T-1;1010,5;2026-12-21", "T-2;790;2026-12-20", "T-4;1195;2026-12-21"]
+
+fn o_tarifas() -> Lista[Texto]
+    efectos: ninguno
+=
+    ["Destino,Costo,Cotizada,Minimo", "Laredo,2.35,2026-12-21,", "Saltillo,1.1,2026-12-01,"]
+
+# Cargada, con T-1 y T-2 en C1, T-4 en C2 y lo demás sin camión. Día 1.
+fn o_escena() -> Mundo
+    efectos: ninguno
+=
+    correr(inicio(), [leer_tarimas(o_tarimas()), leer_pesadas(1, o_pesadas()), leer_tarifas(1, o_tarifas()),
+                      Asignar("T-1", "C1"), Asignar("T-2", "C1"), Asignar("T-4", "C2")])
+
+# Un recorrido a partir de la escena, con acciones que sí llegan lejos intercaladas.
+fn o_paso(k: Flotante) -> Evento
+    efectos: ninguno
+=
+    segun k
+        0 -> AvanzarDia
+        1 -> Asignar("T-3", "C1")
+        2 -> Asignar("T-3", "C3")
+        3 -> Asignar("T-5", "C2")
+        4 -> Asignar("T-6", "C1")
+        5 -> Asignar("T-6", "C3")
+        6 -> Pesar("T-3", 640.25)
+        7 -> Pesar("T-6", 1999)
+        8 -> Pesar("T-5", 905)
+        9 -> Pesar("T-1", 1100)
+        10 -> Pesar("T-2", 0.5)
+        11 -> Despachar("C1")
+        12 -> Despachar("C2")
+        13 -> Despachar("C3")
+        14 -> Quitar("T-2")
+        15 -> Quitar("T-4")
+        16 -> Deshacer
+        17 -> leer_tarimas(["Tarima,Destino,Peso,Tipo", "T-1,Saltillo,1000,seca", "T-2,Laredo,810,seca", "T-3,Laredo,650,refrigerada", "T-4,Saltillo,,seca", "T-7,Laredo,300,refrigerada"])
+        18 -> leer_pesadas(1, ["Tarima,Peso,Fecha", "T-1,1300,2026-12-10", "T-3,655,2026-12-21", "T-9,100,2026-12-21"])
+        19 -> leer_tarifas(1, ["Destino,Costo,Cotizada,Minimo", "Laredo,3,2026-12-21,5000", "Saltillo,,2026-12-20,900"])
+        20 -> Asignar("T-7", "C3")
+        21 -> Asignar("T-1", "C2")
+        22 -> Reiniciar
+        23 -> leer_tarimas(o_tarimas())
+        24 -> leer_tarimas(["Tarima,Destino,Tipo"])
+        25 -> Asignar("T-2", "C3")
+        26 -> leer_pesadas_lb(1, ["Tarima,Peso,Fecha", "T-3,1500,2026-12-21", "T-7,700.5,2026-12-21", "T-1,2000,2026-12-19"])
+        27 -> leer_tarimas(["Tarima,Destino,Peso,Tipo", "T-1,Laredo,1000,refrigerada", "T-2,Laredo,800,seca", "T-3,Laredo,,refrigerada", "T-4,Saltillo,1200,refrigerada", "T-6,Laredo,2000,seca"])
+        28 -> leer_tarifas(1, ["Destino,Costo,Cotizada,Minimo", "Laredo,2,2026-12-21,3000.55", "Saltillo,1,2026-12-21,50000"])
+        _ -> AvanzarDia
+
+fn o_vivir(ks: Lista[Flotante]) -> Mundo
+    efectos: ninguno
+=
+    correr(o_escena(), [o_paso(abs(piso(k)) - piso(abs(piso(k)) / 30) * 30) para k en ks])
+
+fn o_aplicar(m: Mundo, k: Flotante) -> Mundo
+    efectos: ninguno
+=
+    actualizar(m, o_paso(k))
+
+fn o_camion(m: Mundo, clave: Texto) -> Lista[VistaCamion]
+    efectos: ninguno
+=
+    [v para v en resumen(m).camiones si v.camion == clave]
+
+fn o_tarima(m: Mundo, clave: Texto) -> Lista[VistaTarima]
+    efectos: ninguno
+=
+    [v para v en resumen(m).tarimas si v.tarima == clave]
+
+fn o_motivos(m: Mundo, clave: Texto) -> Lista[Texto]
+    efectos: ninguno
+=
+    aplanar([v.motivos para v en o_camion(m, clave)])
+
+fn o_rechazos(m: Mundo) -> Lista[Flotante]
+    efectos: ninguno
+=
+    [r.renglon para r en resumen(m).rechazos]
+
+fn o_capacidad(clave: Texto) -> Flotante
+    efectos: ninguno
+=
+    si clave == "C1" entonces 9000 sino 3500
+
+fn o_lugares(clave: Texto) -> Flotante
+    efectos: ninguno
+=
+    segun clave
+        "C1" -> 12
+        "C2" -> 6
+        _ -> 4
+
+fn o_destino(clave: Texto) -> Texto
+    efectos: ninguno
+=
+    si clave == "C2" entonces "Saltillo" sino "Laredo"
+
+fn o_dias(m: Mundo, n: Flotante) -> Mundo
+    efectos: ninguno
+=
+    correr(m, [AvanzarDia para k en rango(n)])
+
+# Quita lo que no es negocio: el aviso, la historia y lo que se ve en pantalla.
+fn o_negocio(m: Mundo) -> Foto
+    efectos: ninguno
+=
+    Foto { hoy: m.hoy, tarimas: m.tarimas, tarifas: m.tarifas, salidas: m.salidas, fuera: m.fuera, ignoradas: m.ignoradas }
+
+# --- Los datos fijos y el inicio
+
+propiedad "los tres camiones son los de la especificación"
+    [c.clave para c en camiones()] == ["C1", "C2", "C3"] y
+    [c.destino para c en camiones()] == ["Laredo", "Saltillo", "Laredo"] y
+    [c.capacidad para c en camiones()] == [9000 kg, 3500 kg, 3500 kg] y
+    [c.posiciones para c en camiones()] == [12, 6, 4]
+
+propiedad "el inicio es el día 1, sin tarimas, pesadas ni tarifas"
+    r = resumen(inicio())
+    r.dia == 1 y r.tarimas == [] y r.rechazos == [] y r.ignoradas == [] y r.aviso == "" y
+    [v.peso para v en r.camiones] == [[0 kg], [0 kg], [0 kg]] y
+    [v.costo para v en r.camiones] == [[], [], []] y
+    todas([v.motivos == ["VACIO", "SIN_TARIFA"] para v en r.camiones])
+
+# --- Los archivos
+
+propiedad "las columnas van en cualquier orden, con coma, punto y coma o tabulador"
+    a = actualizar(inicio(), leer_tarimas(["Tarima,Destino,Peso,Tipo", "A-1,Laredo,500,seca"]))
+    b = actualizar(inicio(), leer_tarimas(["Peso;Tarima;Destino;Tipo", "500,0;A-1;LAREDO;seca"]))
+    c = actualizar(inicio(), leer_tarimas(["Destino	Peso (kg)	Tarima	Tipo", " laredo 	500	A-1	seca"]))
+    resumen(a) == resumen(b) y resumen(b) == resumen(c) y largo(resumen(a).tarimas) == 1
+
+propiedad "renglones malos de tarimas: ambiguo, fuera de límites, error de Excel y repetidos; los demás entran"
+    m = actualizar(inicio(), leer_tarimas([
+        "Tarima;Destino;Peso;Tipo", "A-1;Laredo;1.250;seca", "A-2;Laredo;0,9;seca", "A-3;Laredo;2000,1;seca", "A-4;Laredo;#N/A;seca",
+        "A-5;Laredo;10;seca", "a-5;Laredo;10;seca", "A-6;Laredo;1;seca", "A-7;Laredo;2000;seca", ";Laredo;5;seca", "A-8;;5;seca", "A-9;Laredo;;seca"]))
+    o_rechazos(m) == [2, 3, 4, 5, 6, 7, 10, 11] y
+    [t.tarima para t en resumen(m).tarimas] == ["A-6", "A-7", "A-9"] y
+    [t.peso para t en resumen(m).tarimas] == [[1 kg], [2000 kg], []]
+
+propiedad "pesadas: fecha de dos lecturas, de mañana, que no existe o vacía no entra; la de hoy sí"
+    m = correr(inicio(), [leer_tarimas(o_tarimas()), leer_pesadas(1, [
+        "Tarima,Peso,Fecha", "T-1,500,05/12/2026", "T-2,500,2026-12-22", "T-3,500,31/11/2026", "T-4,500,", "T-5,,21/12/2026", "T-6,500,21/12/2026"])])
+    o_rechazos(m) == [2, 3, 4, 5, 6] y
+    [t.de para t en resumen(m).tarimas] == ["declarado", "declarado", "falta", "declarado", "declarado", "bascula"]
+
+propiedad "tarifas: la de mañana no entra y se dice su renglón, también con renglones en blanco"
+    m = actualizar(inicio(), leer_tarifas(1, [
+        "Destino,Costo,Cotizada,Minimo", "", "Saltillo,3,2026-12-22,", "Laredo,2,2026-12-21,", ",,", "Otro,100.5,2026-12-21,", "Lejos,1,2027-01-15,"]))
+    (alguna([r == 3 para r en o_rechazos(m)]) y alguna([r == 6 para r en o_rechazos(m)]) y alguna([r == 7 para r en o_rechazos(m)])) y
+    largo(o_rechazos(m)) == 3 y [t.destino para t en m.tarifas] == ["Laredo"]
+
+propiedad "una tarifa de mañana tampoco entra por el camino de la página, y la pantalla lo dice"
+    m = actualizar(inicio(), leer_tarifas_sin_hoy(["Destino,Costo,Cotizada,Minimo", "Laredo,2,2026-12-22,", "Saltillo,2,2026-12-21,"]))
+    [t.destino para t en m.tarifas] == ["Saltillo"] y largo(m.fuera) == 1 y
+    alguna([incluye(t, "«Laredo»: tiene fecha de después de hoy") para t en textos_en(dibujar(m))])
+
+propiedad "si se leyó con otro día, el reloj de la herramienta manda"
+    m = correr(o_escena(), [leer_pesadas(9, ["Tarima,Peso,Fecha", "T-3,500,2026-12-25"]), leer_tarifas(9, ["Destino,Costo,Cotizada,Minimo", "Laredo,9,2026-12-25,"])])
+    o_negocio(m) con { fuera: [], ignoradas: [] } == o_negocio(o_escena()) con { fuera: [], ignoradas: [] }
+
+propiedad "falta una columna, sobra una, u otra unidad en el encabezado: no entra nada y se dice con el renglón 1"
+    para todo k: Flotante entre 0 y 11
+        antes = o_escena()
+        e = segun piso(k)
+            0 -> leer_tarimas(["Tarima,Peso", "A-1,500"])
+            1 -> leer_tarimas(["Tarima,Destino,Peso (lb),Tipo", "A-1,Laredo,500,seca"])
+            2 -> leer_pesadas(1, ["Tarima,Peso", "T-1,500"])
+            3 -> leer_pesadas(1, ["Tarima,Peso (t),Fecha", "T-1,1,2026-12-21"])
+            4 -> leer_tarifas(1, ["Destino,Cotizada,Minimo", "Laredo,2026-12-21,"])
+            5 -> leer_tarifas(1, ["Destino,Costo (USD/kg),Cotizada,Minimo", "Laredo,2,2026-12-21,"])
+            6 -> leer_tarimas(["Tarima,Destino,Peso", "A-1,Laredo,500"])
+            7 -> leer_tarifas(1, ["Destino,Costo,Cotizada", "Laredo,2,2026-12-21"])
+            8 -> leer_tarifas(1, ["Destino,Costo,Cotizada,Minimo (USD)", "Laredo,2,2026-12-21,10"])
+            9 -> leer_pesadas(1, ["Tarima,Peso (lb),Fecha", "T-1,1000,2026-12-21"])
+            10 -> leer_pesadas_lb(1, ["Tarima,Peso (kg),Fecha", "T-1,1000,2026-12-21"])
+            _ -> leer_tarimas(["Tarima,Destino,Peso,Tara,Tipo", "A-1,Laredo,500,20,seca"])
+        m = actualizar(antes, e)
+        largo(o_rechazos(m)) >= 1 y todas([r == 1 para r en o_rechazos(m)]) y m.aviso != "" y
+        m.tarimas == antes.tarimas y m.tarifas == antes.tarifas y m.fotos == antes.fotos
+
+propiedad "ningún archivo mete un dato fuera de los límites ni con fecha de después de hoy"
+    para todo r: Recorrido
+        m = correr(inicio(), r)
+        todas([t.clave != "" y t.destino != "" para t en m.tarimas]) y
+        todas([p >= 1 y p <= 2000 para p en aplanar([v.peso para v en resumen(m).tarimas])]) y
+        todas([p.pesada <= m.hoy para p en aplanar([t.pesadas para t en m.tarimas])]) y
+        todas([t.cotizada <= m.hoy para t en m.tarifas]) y
+        largo([1 para a en m.tarimas para b en m.tarimas si misma_clave(a.clave, b.clave)]) == largo(m.tarimas) y
+        largo([1 para a en m.tarifas para b en m.tarifas si misma_clave(a.destino, b.destino)]) == largo(m.tarifas)
+
+propiedad "ancla: cómo se guarda un renglón que no entró, y uno con fecha futura sin renglón"
+    fuera_de("pesadas", [Rechazo { renglon: 4, columna: "Peso", valor: "x", motivo: "no es un número" }]) ==
+        [Fuera { tabla: "pesadas", renglon: 4, columna: "Peso", valor: "x", motivo: "no es un número" }] y
+    futura("tarifas", "Cotizada", "Laredo") ==
+        Fuera { tabla: "tarifas", renglon: Falta, columna: "Cotizada", valor: "Laredo", motivo: "tiene fecha de después de hoy" }
+
+propiedad "ancla: lo que el resumen dice de C1 y de sus tarimas en la escena, antes y después de salir"
+    m = o_escena()
+    d = actualizar(m, Despachar("C1"))
+    c1 = Camion { clave: "C1", destino: "Laredo", capacidad: 9000 kg, posiciones: 12 }
+    todas([
+        vista_camion(m, c1) == VistaCamion { camion: "C1", despachado: falso, posiciones: 2, peso: [1800.5 kg], costo: [4231.18 mxn], motivos: [] },
+        vista_camion(d, c1) == VistaCamion { camion: "C1", despachado: verdadero, posiciones: 2, peso: [1800.5 kg], costo: [4231.18 mxn], motivos: [] },
+        vistas_tarimas(d) == [
+            VistaTarima { tarima: "T-3", destino: "Laredo", tipo: "seca", camion: "", peso: [], de: "falta", despachada: falso },
+            VistaTarima { tarima: "T-4", destino: "Saltillo", tipo: "seca", camion: "C2", peso: [1195 kg], de: "bascula", despachada: falso },
+            VistaTarima { tarima: "T-5", destino: "Saltillo", tipo: "seca", camion: "", peso: [900.5 kg], de: "declarado", despachada: falso },
+            VistaTarima { tarima: "T-6", destino: "Laredo", tipo: "seca", camion: "", peso: [2000 kg], de: "declarado", despachada: falso },
+            VistaTarima { tarima: "T-1", destino: "Laredo", tipo: "seca", camion: "C1", peso: [1010.5 kg], de: "bascula", despachada: verdadero },
+            VistaTarima { tarima: "T-2", destino: "Laredo", tipo: "seca", camion: "C1", peso: [790 kg], de: "bascula", despachada: verdadero },
+        ],
+    ])
+
+# --- R1 y R2
+
+propiedad "R1: pesada el día 1 sirve el día 8 y ya no el 9; el peso se sigue usando y se dice vencida"
+    a = o_dias(o_escena(), 7)
+    b = o_dias(o_escena(), 8)
+    ([t.de para t en o_tarima(a, "T-1")] == ["bascula"] y [t.de para t en o_tarima(a, "T-2")] == ["vencida"]) y
+    [t.de para t en o_tarima(b, "T-1")] == ["vencida"] y [t.peso para t en o_tarima(b, "T-1")] == [[1010.5 kg]]
+
+propiedad "R1: una pesada más vieja no cambia la que se tiene; una del mismo día o más nueva sí"
+    para todo d1: Flotante entre 0 y 9, d2: Flotante entre 0 y 9
+        base = o_dias(actualizar(inicio(), leer_tarimas(o_tarimas())), 9)
+        fecha = ["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25", "2026-12-26", "2026-12-27", "2026-12-28", "2026-12-29", "2026-12-30"]
+        f1 = juntar(ultimos(primeros(fecha, piso(d1) + 1), 1), "")
+        f2 = juntar(ultimos(primeros(fecha, piso(d2) + 1), 1), "")
+        m = correr(base, [leer_pesadas(10, ["Tarima,Peso,Fecha", "T-1,111," ++ f1]), leer_pesadas(10, ["Tarima,Peso,Fecha", "T-1,222," ++ f2])])
+        manda = max(piso(d1), piso(d2)) + 1
+        [t.peso para t en o_tarima(m, "T-1")] == [[si piso(d2) >= piso(d1) entonces 222 kg sino 111 kg]] y
+        [t.de para t en o_tarima(m, "T-1")] == [si 10 - manda <= 7 entonces "bascula" sino "vencida"]
+
+propiedad "R2: báscula, declarado o no se sabe, a mano"
+    m = o_escena()
+    [t.de para t en resumen(m).tarimas] == ["bascula", "bascula", "falta", "bascula", "declarado", "declarado"] y
+    [t.peso para t en resumen(m).tarimas] == [[1010.5 kg], [790 kg], [], [1195 kg], [900.5 kg], [2000 kg]]
+
+propiedad "R2: lo que dice cada tarima coincide con sus datos en cualquier momento"
+    para todo ks: Lista[Flotante]
+        m = o_vivir(ks)
+        todas([segun_ref(m, t) para t en m.tarimas])
+
+fn segun_ref(m: Mundo, t: Tarima) -> Bool
+    efectos: ninguno
+=
+    v = o_tarima(m, t.clave)
+    segun t.pesadas
+        [p, ...resto] ->
+            dice = si m.hoy - p.pesada > (si t.tipo == "refrigerada" entonces 2 sino 7) entonces "vencida" sino "bascula"
+            [x.de para x en v] == [dice] y [x.peso para x en v] == [[p.kg aunque vencido]]
+        [] ->
+            segun t.declarado
+                Hay(k) -> [x.de para x en v] == ["declarado"] y [x.peso para x en v] == [[k]]
+                Falta -> [x.de para x en v] == ["falta"] y [x.peso para x en v] == [[]]
+
+# --- R3 y R4
+
+propiedad "R3: C1 pesa 1010.5 + 790 = 1800.5; con T-3 no se sabe; vacío pesa 0"
+    m = o_escena()
+    [v.peso para v en o_camion(m, "C1")] == [[1800.5 kg]] y [v.peso para v en o_camion(m, "C3")] == [[0 kg]] y
+    [v.peso para v en o_camion(actualizar(m, Asignar("T-3", "C1")), "C1")] == [[]]
+
+propiedad "R3: el peso de un camión abierto es la suma de lo que se ve en sus tarimas, o no se sabe"
+    para todo ks: Lista[Flotante]
+        r = resumen(o_vivir(ks))
+        todas([(si alguna([t.peso == [] para t en r.tarimas si t.camion == c.camion])
+                entonces c.peso == []
+                sino largo(c.peso) == 1 y todas([casi_igual(p, suma(aplanar([t.peso para t en r.tarimas si t.camion == c.camion]))) para p en c.peso]))
+               para c en r.camiones])
+
+propiedad "R4: en ningún momento un camión lleva tarimas de otro destino ni más de las que caben"
+    para todo r: Recorrido, ks: Lista[Flotante]
+        todas([
+            todas([t.camion == "" o t.destino == o_destino(t.camion) para t en resumen(m).tarimas]) y
+            todas([c.posiciones <= o_lugares(c.camion) y
+                   c.posiciones == largo([t para t en resumen(m).tarimas si t.camion == c.camion]) para c en resumen(m).camiones])
+            para m en [correr(inicio(), r), correr(o_escena(), r), o_vivir(ks)]])
+
+propiedad "R4: la quinta tarima no cabe en C3, y cambiar de camión la saca del otro"
+    m = correr(inicio(), [
+        leer_tarimas(["Tarima,Destino,Peso,Tipo", "A,Laredo,2000,seca", "B,Laredo,2000,seca", "C,Laredo,2000,seca", "D,Laredo,2000,seca", "E,Laredo,2000,seca"]),
+        Asignar("A", "C3"), Asignar("B", "C3"), Asignar("C", "C3"), Asignar("D", "C3")])
+    llena = actualizar(m, Asignar("E", "C3"))
+    movida = correr(m, [Asignar("A", "C1"), Asignar("E", "C3")])
+    m.aviso == "" y llena == m con { aviso: "El camión C3 ya no tiene posiciones libres." } y
+    [c.posiciones para c en resumen(movida).camiones] == [1, 0, 4] y movida.aviso == ""
+
+propiedad "R4: otro destino, tarima o camión que no existe, o el mismo camión: se rechaza y se dice"
+    para todo k: Flotante entre 0 y 5
+        m = o_escena()
+        e = segun piso(k)
+            0 -> Asignar("T-3", "C2")
+            1 -> Asignar("T-99", "C1")
+            2 -> Asignar("T-3", "C9")
+            3 -> Asignar("T-1", "C1")
+            4 -> Quitar("T-3")
+            _ -> Quitar("T-99")
+        d = actualizar(m, e)
+        d.aviso != "" y d == m con { aviso: d.aviso }
+
+propiedad "quitar saca la tarima de su camión y nada más"
+    m = o_escena()
+    d = actualizar(m, Quitar("T-1"))
+    [c.posiciones para c en resumen(d).camiones] == [1, 1, 0] y
+    d.tarimas == [si t.clave == "T-1" entonces t con { camion: "" } sino t para t en m.tarimas]
+
+# --- R5 y R6
+
+propiedad "R5: cotizada el día 1 sirve hasta el 31; la de Saltillo, del día -19, hasta el 11"
+    [largo([x para x en o_motivos(o_dias(o_escena(), d), "C1") si x == "TARIFA_VENCIDA"]) para d en [29, 30, 31]] == [0, 0, 1] y
+    [largo([x para x en o_motivos(o_dias(o_escena(), d), "C2") si x == "TARIFA_VENCIDA"]) para d en [9, 10, 11]] == [0, 0, 1]
+
+propiedad "R5: un archivo cambia solo los destinos que trae; más vieja no cambia, del mismo día sí"
+    m = o_escena()
+    mismo = actualizar(m, leer_tarifas(1, ["Destino,Costo,Cotizada,Minimo", "LAREDO,4,2026-12-21,"]))
+    vieja = actualizar(m, leer_tarifas(1, ["Destino,Costo,Cotizada,Minimo", "Laredo,4,2026-12-20,", "Saltillo,2,2026-12-02,"]))
+    [c.costo para c en resumen(mismo).camiones] == [[7202 mxn], [1314.5 mxn], [0 mxn]] y
+    [c.costo para c en resumen(vieja).camiones] == [[4231.18 mxn], [2390 mxn], [0 mxn]]
+
+propiedad "R5: la más nueva sin costo deja al destino sin tarifa, y una vieja no la revive"
+    m = actualizar(o_escena(), leer_tarifas(1, ["Destino,Costo,Cotizada,Minimo", "Saltillo,,2026-12-20,"]))
+    d = actualizar(m, leer_tarifas(1, ["Destino,Costo,Cotizada,Minimo", "Saltillo,5,2026-12-19,"]))
+    o_motivos(m, "C2") == ["SIN_TARIFA"] y o_motivos(d, "C2") == ["SIN_TARIFA"] y
+    [v.costo para v en o_camion(d, "C2")] == [[]] y
+    [v.motivos para v en o_camion(o_dias(m, 40), "C3")] == [["VACIO", "TARIFA_VENCIDA"]]
+
+propiedad "R6: 1800.5 * 2.35 = 4231.175, a centavos 4231.18; 1195 * 1.1 = 1314.5"
+    [v.costo para v en resumen(o_escena()).camiones] == [[4231.18 mxn], [1314.5 mxn], [0 mxn]]
+
+propiedad "R6: medio centavo sube: 1001 * 0.005 = 5.005 da 5.01; una tarifa de 0 cuesta 0, no se desconoce"
+    con_costo = correr(inicio(), [leer_tarimas(["Tarima,Destino,Peso,Tipo", "A,Laredo,1001,seca"]), Asignar("A", "C1"), leer_tarifas(1, ["Destino;Costo;Cotizada;Minimo", "Laredo;0,0050;2026-12-21;"])])
+    gratis = actualizar(con_costo, leer_tarifas(1, ["Destino,Costo,Cotizada,Minimo", "Laredo,0,2026-12-21,"]))
+    [v.costo para v en o_camion(con_costo, "C1")] == [[5.01 mxn]] y [v.costo para v en o_camion(gratis, "C1")] == [[0 mxn]]
+
+propiedad "R6: hay costo solo si se sabe el peso y la tarifa está vigente"
+    para todo ks: Lista[Flotante]
+        m = o_vivir(ks)
+        todas([(largo(c.costo) == 1) == (c.despachado o (largo(c.peso) == 1 y o_tarifa_sirve(m, o_destino(c.camion)))) para c en resumen(m).camiones])
+
+fn o_tarifa_sirve(m: Mundo, destino: Texto) -> Bool
+    efectos: ninguno
+=
+    alguna([t.costo es Hay y m.hoy <= t.cotizada + 30 para t en m.tarifas si t.destino == destino])
+
+# --- R7
+
+propiedad "R7: los motivos son exactamente los de la tabla, calculados aparte con lo que se ve"
+    para todo ks: Lista[Flotante], r: Recorrido
+        todas([todas([o_motivos_bien(m, c) para c en resumen(m).camiones]) para m en [o_vivir(ks), correr(o_vivir(ks), r)]])
+
+fn o_motivos_bien(m: Mundo, c: VistaCamion) -> Bool
+    efectos: ninguno
+=
+    des = [t.de para t en resumen(m).tarimas si t.camion == c.camion]
+    hay_costo = alguna([t.costo es Hay para t en m.tarifas si misma_clave(t.destino, o_destino(c.camion))])
+    vencio = alguna([t.costo es Hay y m.hoy > t.cotizada + 30 para t en m.tarifas si misma_clave(t.destino, o_destino(c.camion))])
+    si c.despachado
+        c.motivos == []
+    sino
+        todas([alguna([x == clave para x en c.motivos]) == toca para clave, toca en
+               ["VACIO", "SIN_PESAR", "PESADA_VENCIDA", "SOBREPESO", "SIN_TARIFA", "TARIFA_VENCIDA"],
+               [des == [],
+                alguna([d == "declarado" o d == "falta" para d en des]),
+                alguna([d == "vencida" para d en des]),
+                alguna([p > o_capacidad(c.camion) para p en c.peso]),
+                no hay_costo,
+                vencio]]) y largo(c.motivos) <= 6
+
+propiedad "R7: 3500 kg justos en C3 salen, y un gramo más no; tres pesadas con decimales que suman 3500 también salen"
+    base = correr(inicio(), [
+        leer_tarimas(["Tarima,Destino,Peso,Tipo", "A,Laredo,,seca", "B,Laredo,,seca", "C,Laredo,,seca"]),
+        leer_tarifas(1, o_tarifas()), Asignar("A", "C3"), Asignar("B", "C3")])
+    justo = correr(base, [Pesar("A", 2000), Pesar("B", 1500)])
+    pasado = correr(base, [Pesar("A", 2000), Pesar("B", 1500.001)])
+    decimales = correr(base, [Asignar("C", "C3"), Pesar("A", 1200.1), Pesar("B", 1200.2), Pesar("C", 1099.7)])
+    o_motivos(justo, "C3") == [] y o_motivos(pasado, "C3") == ["SOBREPESO"] y o_motivos(decimales, "C3") == [] y
+    [largo(actualizar(m, Despachar("C3")).salidas) para m en [justo, pasado, decimales]] == [1, 0, 1]
+
+propiedad "R7: el sobrepeso no impide asignar, pero sí salir; y se dicen todos los motivos juntos"
+    m = correr(o_escena(), [Asignar("T-6", "C3"), Asignar("T-1", "C3"), Asignar("T-2", "C3")])
+    d = o_dias(m, 40)
+    m.aviso == "" y o_motivos(m, "C3") == ["SIN_PESAR", "SOBREPESO"] y
+    o_motivos(d, "C3") == ["SIN_PESAR", "PESADA_VENCIDA", "SOBREPESO", "TARIFA_VENCIDA"] y
+    actualizar(d, Despachar("C3")) == d con { aviso: "El camión C3 no puede salir: lleva tarimas sin pesar, lleva pesadas vencidas, pasa de su capacidad, la tarifa ya venció." }
+
+propiedad "R7: un camión sale si y solo si no tenía motivos ni había salido"
+    para todo ks: Lista[Flotante], k: Flotante entre 1 y 3
+        m = o_vivir(ks)
+        camion = "C" ++ texto(piso(k))
+        d = actualizar(m, Despachar(camion))
+        podia = todas([c.motivos == [] y no c.despachado para c en o_camion(m, camion)])
+        (d.aviso == "") == podia y (podia o d == m con { aviso: d.aviso }) y
+        todas([c.despachado == (podia o a.despachado) para c, a en o_camion(d, camion), o_camion(m, camion)])
+
+propiedad "R7: todo lo que salió llevaba solo pesadas de 7 días o menos, 2 si es refrigerada, y cabía"
+    para todo r: Recorrido, ks: Lista[Flotante], k: Flotante entre 1 y 3
+        m = correr(o_vivir(ks), r)
+        d = actualizar(m, Despachar("C" ++ texto(piso(k))))
+        nuevas = ultimos(d.salidas, largo(d.salidas) - largo(m.salidas))
+        todas([largo(s.lleva) >= 1 y s.kg <= o_capacidad(s.camion) y casi_igual(s.kg, suma([l.kg para l en s.lleva])) y
+               todas([alguna([alguna([m.hoy - p.pesada <= (si t.tipo == "refrigerada" entonces 2 sino 7) y (p.kg aunque vencido) == l.kg para p en t.pesadas])
+                              para t en m.tarimas si t.clave == l.clave y t.camion == s.camion]) para l en s.lleva])
+               para s en nuevas])
+
+# --- R8
+
+propiedad "R8: lo que salió no lo cambia nada, salvo deshacer y reiniciar"
+    para todo ks: Lista[Flotante], e: Evento
+        m = correr(o_escena(), [Despachar("C1"), Despachar("C2")])
+        fin = correr(m, [o_paso(k) para k en ks si k >= 0 y k < 30 y k != 16 y k != 22] ++ (si e es Deshacer | Reiniciar entonces [] sino [e]))
+        primeros(fin.salidas, 2) == m.salidas y largo(m.salidas) == 2 y
+        primeros([c.peso para c en resumen(fin).camiones], 2) == [[1800.5 kg], [1195 kg]] y
+        primeros([c.costo para c en resumen(fin).camiones], 2) == [[4231.18 mxn], [1314.5 mxn]] y
+        [t.despachada para t en o_tarima(fin, "T-1")] == [verdadero] y [t.peso para t en o_tarima(fin, "T-1")] == [[1010.5 kg]] y
+        [t.de para t en o_tarima(fin, "T-1")] == ["bascula"]
+
+propiedad "R8: una tarima que salió no se mueve, no se quita, no se pesa, y su camión no recibe ni sale otra vez"
+    para todo k: Flotante entre 0 y 4
+        m = actualizar(o_escena(), Despachar("C1"))
+        e = segun piso(k)
+            0 -> Asignar("T-1", "C3")
+            1 -> Quitar("T-1")
+            2 -> Pesar("T-1", 500)
+            3 -> Asignar("T-3", "C1")
+            _ -> Despachar("C1")
+        d = actualizar(m, e)
+        incluye(d.aviso, "ya salió") y d == m con { aviso: d.aviso }
+
+# --- R9
+
+propiedad "R9: pesar entre 1 y 2000 queda con fecha de hoy; fuera de eso se rechaza"
+    para todo kilos: Flotante, n: Flotante entre 0 y 12
+        m = o_dias(o_escena(), piso(n))
+        d = actualizar(m, Pesar("T-1", kilos))
+        si kilos >= 1 y kilos <= 2000
+            d.aviso == "" y [t.peso para t en o_tarima(d, "T-1")] == [[kilos]] y [t.de para t en o_tarima(d, "T-1")] == ["bascula"] y
+            aplanar([[p.pesada para p en t.pesadas] para t en d.tarimas si t.clave == "T-1"]) == [m.hoy]
+        sino
+            d.aviso != "" y d == m con { aviso: d.aviso }
+
+propiedad "R9: en la frontera, 1 y 2000 sí; 0.99, 2000.01 y 0 dividido entre 0 no"
+    m = o_escena()
+    [actualizar(m, Pesar("T-3", k)).aviso == "" para k en [1, 2000, 0.99, 2000.01, 0 / 0]] == [verdadero, verdadero, falso, falso, falso]
+
+propiedad "R9: teclear 1, 2, 3, punto, 5 arma 123.5, y elegir otra tarima borra lo tecleado"
+    m = correr(o_escena(), [Elegir("T-3"), Tecla(1), Tecla(2), Tecla(3), TeclaPunto, Tecla(5), Tecla(9)])
+    m.captura.kg == 123.5 y alguna([z == Pesar("T-3", 123.5) para z en zonas_en(dibujar(m))]) y
+    actualizar(m, Elegir("T-6")).captura.kg == 0
+
+# --- R10 y R11
+
+propiedad "R10: siguen con su camión y su pesada; la que no viene sale; la que cambió de destino baja del camión"
+    m = actualizar(o_escena(), leer_tarimas(["Tarima,Destino,Peso,Tipo", "T-1,Laredo,1,seca", "T-4,Laredo,,seca", "T-8,Saltillo,70,seca"]))
+    [t.tarima para t en resumen(m).tarimas] == ["T-1", "T-4", "T-8"] y
+    [t.camion para t en resumen(m).tarimas] == ["C1", "", ""] y
+    [t.peso para t en resumen(m).tarimas] == [[1010.5 kg], [1195 kg], [70 kg]] y
+    [c.posiciones para c en resumen(m).camiones] == [1, 0, 0]
+
+propiedad "R10: una que se fue y regresa llega sin pesar"
+    m = correr(o_escena(), [leer_tarimas(["Tarima,Destino,Peso,Tipo", "T-2,Laredo,1,seca"]), leer_tarimas(o_tarimas())])
+    [t.de para t en resumen(m).tarimas] == ["declarado", "bascula", "falta", "declarado", "declarado", "declarado"] y
+    [t.camion para t en resumen(m).tarimas] == ["", "C1", "", "", "", ""]
+
+propiedad "R10: la despachada se ignora y se dice, aunque el archivo la mande a otro lado"
+    m = correr(o_escena(), [Despachar("C1"), leer_tarimas(["Tarima,Destino,Peso,Tipo", "t-1,Saltillo,5,seca", "T-3,Laredo,60,seca"])])
+    m.ignoradas == ["T-1"] y [t.tarima para t en resumen(m).tarimas] == ["T-3", "T-1", "T-2"] y
+    [t.peso para t en o_tarima(m, "T-1")] == [[1010.5 kg]]
+
+propiedad "R11: pesadas de tarimas desconocidas o despachadas se ignoran, y se dice cuáles"
+    m = correr(o_escena(), [Despachar("C1"), leer_pesadas(1, ["Tarima,Peso,Fecha", "T-1,5,2026-12-21", "Z-9,5,2026-12-21", "T-3,640,2026-12-21"])])
+    m.ignoradas == ["T-1", "Z-9"] y [t.peso para t en o_tarima(m, "T-1")] == [[1010.5 kg]] y
+    [t.peso para t en o_tarima(m, "T-3")] == [[640 kg]] y largo(o_tarima(m, "Z-9")) == 0
+
+# --- R12 y los avisos
+
+propiedad "R12: deshacer regresa exactamente a como estaba, si la acción se hizo"
+    para todo ks: Lista[Flotante], k: Flotante entre 0 y 29
+        m = o_vivir(ks)
+        d = o_aplicar(m, piso(k))
+        piso(k) == 16 o d.aviso != "" o d.fotos == m.fotos o
+        (o_negocio(actualizar(d, Deshacer)) == o_negocio(m) y actualizar(d, Deshacer).fotos == m.fotos)
+
+propiedad "R12: deshacer se repite hasta el inicio, y ahí ya no hay nada que deshacer"
+    para todo ks: Lista[Flotante], r: Recorrido
+        m = correr(o_vivir(ks), r)
+        d = correr(m, [Deshacer para f en m.fotos])
+        fin = actualizar(d, Deshacer)
+        o_negocio(d) con { fuera: [], ignoradas: [] } == o_negocio(inicio()) y fin.aviso == "No hay nada que deshacer." y fin == d con { aviso: fin.aviso }
+
+propiedad "R12: una acción rechazada no es un cambio: deshacer regresa la anterior"
+    m = correr(o_escena(), [Asignar("T-3", "C2"), Pesar("T-1", 0), leer_tarimas(["Tarima"]), Deshacer])
+    o_negocio(m) == o_negocio(actualizar(o_escena(), Quitar("T-4"))) con { fuera: [] } y m.aviso == ""
+
+propiedad "R12: reiniciar vuelve al inicio desde donde sea, y se puede deshacer"
+    para todo ks: Lista[Flotante]
+        m = o_vivir(ks)
+        d = actualizar(m, Reiniciar)
+        resumen(d) == resumen(inicio()) y (o_negocio(m) == o_negocio(inicio()) o o_negocio(actualizar(d, Deshacer)) == o_negocio(m))
+
+propiedad "R12: avanzar suma un día y no toca lo demás, sin tope"
+    para todo n: Flotante entre 0 y 60
+        m = o_dias(o_escena(), piso(n))
+        d = actualizar(m, AvanzarDia)
+        d.hoy == piso(n) + 2 y o_negocio(d) con { hoy: m.hoy } == o_negocio(m)
+
+propiedad "una acción que no se puede no cambia el negocio y deja aviso; la que sí se hace guarda una foto y lo borra"
+    para todo ks: Lista[Flotante], e: Evento
+        m = o_vivir(ks)
+        d = actualizar(m, e)
+        ver = e es Elegir(..) | Tecla(..) | TeclaPunto | BorrarCaptura | VerPagina(..) | VerFuera(..)
+        si ver
+            o_negocio(d) == o_negocio(m) y d.aviso == m.aviso y d.fotos == m.fotos
+        sino si d.aviso != ""
+            o_negocio(d) con { fuera: m.fuera, ignoradas: m.ignoradas } == o_negocio(m) y d.fotos == m.fotos
+        sino
+            e es Deshacer | Reiniciar o largo(d.fotos) == largo(m.fotos) + 1
+
+# --- El cambio de reglas: báscula en libras (C1), refrigeradas (C2) y cobro mínimo (C3)
+
+propiedad "C1: una libra son 0.45359237 kg, escrito a mano"
+    (1 libras como kg) == 0.45359237 kg
+
+propiedad "C1: 1000 libras se ven como 453.59237 kg, y los límites son 1 y 2000 kg, no libras"
+    m = correr(inicio(), [leer_tarimas(o_tarimas()), leer_pesadas_lb(1, [
+        "Fecha;Tarima;Peso (lb)", "2026-12-21;T-1;1000", "2026-12-21;T-2;2,2046", "2026-12-21;T-3;2,2047",
+        "2026-12-21;T-4;4409,2452", "2026-12-21;T-5;4409,2453", "2026-12-22;T-6;1000"])])
+    o_rechazos(m) == [3, 6, 7] y todas([x.tabla == "pesadas_lb" para x en resumen(m).rechazos]) y
+    [t.de para t en resumen(m).tarimas] == ["bascula", "declarado", "bascula", "bascula", "declarado", "declarado"] y
+    todas([casi_igual(p, k) para p, k en aplanar([t.peso para t en resumen(m).tarimas]), [453.59237, 800, 1.000035098139, 1999.999980179524, 900.5, 2000]])
+
+propiedad "C1: las dos básculas compiten igual: manda la más nueva, y del mismo día la última"
+    kilos = ["Tarima,Peso,Fecha", "T-3,600,2026-12-20", "T-6,700,2026-12-21"]
+    libras = ["Tarima,Peso,Fecha", "T-3,1000,2026-12-21", "T-6,1000,2026-12-21"]
+    base = actualizar(inicio(), leer_tarimas(o_tarimas()))
+    a = correr(base, [leer_pesadas(1, kilos), leer_pesadas_lb(1, libras)])
+    b = correr(base, [leer_pesadas_lb(1, libras), leer_pesadas(1, kilos)])
+    todas([casi_igual(p, k) para p, k en aplanar([t.peso para t en o_tarima(a, "T-3") ++ o_tarima(a, "T-6") ++ o_tarima(b, "T-3") ++ o_tarima(b, "T-6")]),
+           [453.59237, 453.59237, 453.59237, 700]])
+
+propiedad "C1: también se dicen las ignoradas, y de un archivo del que no entra nada queda lo que había"
+    m = actualizar(o_escena(), Despachar("C1"))
+    a = actualizar(m, leer_pesadas_lb(1, ["Tarima,Peso,Fecha", "T-1,900,2026-12-21", "Z-9,900,2026-12-21"]))
+    b = actualizar(m, leer_pesadas_lb(1, ["Tarima,Peso,Fecha", "T-3,1,2026-12-21"]))
+    a.ignoradas == ["T-1", "Z-9"] y a.tarimas == m.tarimas y a.salidas == m.salidas y
+    b.aviso == "Del archivo de pesadas en libras no entró ningún renglón: queda lo que había." y b.tarimas == m.tarimas y b.fotos == m.fotos
+
+fn o_frias() -> Lista[Texto]
+    efectos: ninguno
+=
+    ["Tarima,Destino,Peso,Tipo", "T-1,Laredo,1000,Refrigerada", "T-2,Laredo,800,SECA", "T-3,Laredo,,hielo", "T-4,Saltillo,1200,"]
+
+propiedad "C2: el tipo se lee sin contar mayúsculas; uno desconocido o vacío no entra"
+    m = actualizar(inicio(), leer_tarimas(o_frias()))
+    o_rechazos(m) == [4, 5] y [t.tipo para t en resumen(m).tarimas] == ["refrigerada", "seca"]
+
+propiedad "C2: refrigerada pesada el día 1 sirve el 3 y ya no el 4; la seca sigue hasta el 8"
+    m = correr(inicio(), [leer_tarimas(o_frias()), leer_tarifas(1, o_tarifas()), Pesar("T-1", 900), Pesar("T-2", 800), Asignar("T-1", "C1"), Asignar("T-2", "C3")])
+    [[t.de para t en resumen(o_dias(m, d)).tarimas] para d en [2, 3, 7, 8]] ==
+        [["bascula", "bascula"], ["vencida", "bascula"], ["vencida", "bascula"], ["vencida", "vencida"]] y
+    [o_motivos(o_dias(m, d), "C1") para d en [2, 3]] == [[], ["PESADA_VENCIDA"]] y
+    [largo(actualizar(o_dias(m, d), Despachar("C1")).salidas) para d en [2, 3]] == [1, 0] y
+    [t.peso para t en o_tarima(o_dias(m, 3), "T-1")] == [[900 kg]]
+
+propiedad "C2: si cambia de tipo, su pesada vale lo que diga el tipo nuevo, en los dos sentidos"
+    seca = o_dias(o_escena(), 4)
+    fria = actualizar(seca, leer_tarimas(["Tarima,Destino,Peso,Tipo", "T-1,Laredo,1000,refrigerada"]))
+    otra = actualizar(fria, leer_tarimas(["Tarima,Destino,Peso,Tipo", "T-1,Laredo,1000,seca"]))
+    aplanar([[t.de para t en o_tarima(m, "T-1")] para m en [seca, fria, otra]]) == ["bascula", "vencida", "bascula"] y
+    [t.camion para t en o_tarima(fria, "T-1")] == ["C1"] y [t.peso para t en o_tarima(fria, "T-1")] == [[1010.5 kg]]
+
+propiedad "C2: la que ya salió conserva su tipo y su peso aunque pasen los días"
+    m = correr(inicio(), [leer_tarimas(o_frias()), leer_tarifas(1, o_tarifas()), Pesar("T-1", 900), Asignar("T-1", "C1"), Despachar("C1")])
+    resumen(o_dias(m, 9)).tarimas == resumen(m).tarimas y [t.tipo para t en o_tarima(m, "T-1")] == ["refrigerada"] y m.aviso == ""
+
+propiedad "C3: 1800.5 * 2.35 = 4231.18; con mínimo 5000 cuesta 5000, con 4000 no cambia, y vacío cuesta 0"
+    con_5000 = actualizar(o_escena(), leer_tarifas(1, ["Destino,Costo,Cotizada,Minimo", "Laredo,2.35,2026-12-21,5000"]))
+    con_4000 = actualizar(o_escena(), leer_tarifas(1, ["Destino,Costo,Cotizada,Minimo", "Laredo,2.35,2026-12-21,4000"]))
+    [v.costo para v en resumen(con_5000).camiones] == [[5000 mxn], [1314.5 mxn], [0 mxn]] y
+    [v.costo para v en resumen(con_4000).camiones] == [[4231.18 mxn], [1314.5 mxn], [0 mxn]] y
+    [s.costo para s en actualizar(con_5000, Despachar("C1")).salidas] == [5000 mxn]
+
+propiedad "C3: el mínimo no inventa un costo: sin peso, sin costo por kg o vencida, no se sabe"
+    m = actualizar(o_escena(), leer_tarifas(1, ["Destino,Costo,Cotizada,Minimo", "Laredo,2.35,2026-12-21,5000", "Saltillo,,2026-12-21,900"]))
+    sin_peso = actualizar(m, Asignar("T-3", "C1"))
+    [v.costo para v en resumen(sin_peso).camiones] == [[], [], [0 mxn]] y
+    [v.costo para v en resumen(o_dias(m, 30)).camiones] == [[5000 mxn], [], [0 mxn]] y
+    [v.costo para v en resumen(o_dias(m, 31)).camiones] == [[], [], []] y o_motivos(m, "C2") == ["SIN_TARIFA"]
+
+propiedad "C3: una cotización nueva sin mínimo lo quita; una más vieja no lo toca"
+    m = actualizar(o_escena(), leer_tarifas(1, ["Destino,Costo,Cotizada,Minimo", "Laredo,2.35,2026-12-20,9000"]))
+    n = actualizar(inicio(), leer_tarifas(1, ["Destino,Costo,Cotizada,Minimo", "Laredo,2,2026-12-20,9000"]))
+    d = actualizar(n, leer_tarifas(1, ["Destino,Costo,Cotizada,Minimo", "Laredo,2,2026-12-21,"]))
+    m.tarifas == o_escena().tarifas y [t.minimo es Falta para t en n.tarifas ++ d.tarifas] == [falso, verdadero]
+
+propiedad "C3: el mínimo va de 0 a 50000; fuera de eso o ilegible no entra el renglón"
+    m = actualizar(inicio(), leer_tarifas(1, ["Destino;Costo;Cotizada;Minimo", "A;1;2026-12-21;0", "B;1;2026-12-21;50000", "C;1;2026-12-21;50000,01",
+                                              "D;1;2026-12-21;-1", "E;1;2026-12-21;1.500", "F;1;2026-12-21;#N/A", "G;1;2026-12-21;"]))
+    o_rechazos(m) == [4, 5, 6, 7] y [t.destino para t en m.tarifas] == ["A", "B", "G"]
+
+propiedad "C3: el costo de un camión abierto es el mayor entre peso por costo y mínimo, calculado aparte"
+    para todo ks: Lista[Flotante]
+        m = o_vivir(ks)
+        todas([todas([todas([abs(x - (si c.posiciones == 0 entonces 0 sino o_cobro(t, p))) <= 0.00501 para p en c.peso]) para x en c.costo])
+               para c en resumen(m).camiones para t en m.tarifas si t.destino == o_destino(c.camion) y no c.despachado])
+
+fn o_cobro(t: Tarifa, p: Flotante) -> Flotante
+    efectos: ninguno
+=
+    por_kg = segun t.costo
+        Hay(c) -> c * p
+        Falta -> 0 - 1
+    segun t.minimo
+        Hay(x) -> si x > por_kg entonces x sino por_kg
+        Falta -> por_kg
+
+propiedad "C1: el redondeo del peso no mueve el centavo: 1598.3514 lb a 8.285 son 6006.62499684, que es 6006.62"
+    m = correr(inicio(), [leer_tarimas(o_tarimas()), leer_pesadas_lb(1, ["Tarima,Peso,Fecha", "T-1,1598.3514,2026-12-21"]), Asignar("T-1", "C3"),
+                          leer_tarifas(1, ["Destino,Costo,Cotizada,Minimo", "Laredo,8.2850,2026-12-21,"])])
+    [v.costo para v en o_camion(m, "C3")] == [[6006.62 mxn]] y [s.costo para s en actualizar(m, Despachar("C3")).salidas] == [6006.62 mxn]
+
+# --- La pantalla
+
+propiedad "la pantalla dice el aviso, el día y las ignoradas"
+    para todo ks: Lista[Flotante]
+        m = o_vivir(ks)
+        ts = textos_en(dibujar(m))
+        alguna([t == m.aviso para t en ts]) y alguna([t == "Carga de tarimas · día " ++ texto(m.hoy) para t en ts]) y
+        todas([alguna([incluye(t, "IGNORADAS en la última carga: " ++ texto(largo(m.ignoradas))) para t en ts]) y alguna([incluye(", " ++ t ++ ", ", ", " ++ x ++ ", ") para t en ts]) para x en m.ignoradas])
+
+propiedad "la pantalla dice PUEDE SALIR solo en camiones sin motivos, y lo que no se sabe se dice"
+    para todo ks: Lista[Flotante]
+        m = o_vivir(ks)
+        r = resumen(m)
+        ts = textos_en(dibujar(m))
+        largo([t para t en ts si t == "PUEDE SALIR"]) == largo([c para c en r.camiones si c.motivos == [] y no c.despachado]) y
+        largo([t para t en ts si empieza_con(t, "Peso: no se sabe")]) == largo([c para c en r.camiones si c.peso == []]) y
+        largo([t para t en ts si empieza_con(t, "Costo: no se sabe")]) == largo([c para c en r.camiones si c.costo == []])
+
+propiedad "la pantalla dice todos los motivos de cada camión que no sale, a mano"
+    ts = textos_en(dibujar(o_dias(correr(o_escena(), [Asignar("T-6", "C3"), Asignar("T-1", "C3"), Asignar("T-2", "C3")]), 40)))
+    alguna([t == "NO SALE: lleva tarimas sin pesar, lleva pesadas vencidas" para t en ts]) y
+    alguna([t == "pasa de su capacidad, la tarifa ya venció" para t en ts]) y
+    alguna([t == "Peso: 3800.5 kg (con declarados y pesadas vencidas) · capacidad 3500 kg" para t en ts])
+
+propiedad "la pantalla dice el tipo de cada tarima, el mínimo de la tarifa y las libras ya en kg"
+    m = correr(inicio(), [leer_tarimas(o_frias()), leer_pesadas_lb(1, ["Tarima,Peso,Fecha", "T-1,1000,2026-12-21"]),
+                          leer_tarifas(1, ["Destino,Costo,Cotizada,Minimo", "Laredo,2,2026-12-21,1500"]), Asignar("T-1", "C1")])
+    ts = textos_en(dibujar(m))
+    todas([alguna([t == x para t en ts]) para x en ["refrigerada", "seca", "453.592 kg · báscula", "Costo: $1500 · tarifa 2 pesos por kg, mínimo $1500"]])
+
+propiedad "pasando las hojas se ven todas las tarimas y todos los renglones que no entraron"
+    muchas = ["Tarima,Destino,Peso,Tipo"] ++ ["K-" ++ texto(k) ++ ",Laredo," ++ (si k < 40 entonces "50" sino "x") ++ ",seca" para k en rango(52)]
+    m = actualizar(inicio(), leer_tarimas(muchas))
+    ts = aplanar([textos_en(dibujar(m con { pagina: p, pagina_fuera: p })) para p en rango(3)])
+    todas([alguna([t == "K-" ++ texto(k) para t en ts]) para k en rango(40)]) y
+    todas([alguna([incluye(t, "renglón " ++ texto(k + 42) ++ ",") para t en ts]) para k en rango(12)])

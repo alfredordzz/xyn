@@ -1,0 +1,330 @@
+[
+ {
+  "nombre": "publicado",
+  "entrada": {
+   "inventario_inicial": 0,
+   "demanda": [
+    90,
+    120,
+    80,
+    70
+   ],
+   "costo_preparar": [
+    500,
+    500,
+    500,
+    500
+   ],
+   "costo_mantener": 2,
+   "capacidad": null
+  },
+  "salida": {
+   "factible": true,
+   "costo_minimo": 1380,
+   "primer_periodo_sin_cubrir": null
+  },
+  "grave": false,
+  "tolerancia": 0.01
+ },
+ {
+  "nombre": "la capacidad no alcanza en el periodo 2",
+  "entrada": {
+   "inventario_inicial": 0,
+   "demanda": [
+    90,
+    120,
+    80,
+    70
+   ],
+   "costo_preparar": [
+    500,
+    500,
+    500,
+    500
+   ],
+   "costo_mantener": 2,
+   "capacidad": 100
+  },
+  "salida": {
+   "factible": false,
+   "costo_minimo": null,
+   "primer_periodo_sin_cubrir": 2
+  },
+  "grave": true,
+  "tolerancia": 0.01
+ },
+ {
+  "nombre": "capacidad que obliga a repartir",
+  "entrada": {
+   "inventario_inicial": 0,
+   "demanda": [
+    90,
+    120,
+    80,
+    70
+   ],
+   "costo_preparar": [
+    500,
+    500,
+    500,
+    500
+   ],
+   "costo_mantener": 2,
+   "capacidad": 130
+  },
+  "salida": {
+   "factible": true,
+   "costo_minimo": 1700,
+   "primer_periodo_sin_cubrir": null
+  },
+  "grave": true,
+  "tolerancia": 0.01
+ },
+ {
+  "nombre": "la capacidad total alcanza pero no a tiempo",
+  "entrada": {
+   "inventario_inicial": 0,
+   "demanda": [
+    90,
+    120,
+    80,
+    30
+   ],
+   "costo_preparar": [
+    500,
+    500,
+    500,
+    500
+   ],
+   "costo_mantener": 2,
+   "capacidad": 80
+  },
+  "salida": {
+   "factible": false,
+   "costo_minimo": null,
+   "primer_periodo_sin_cubrir": 1
+  },
+  "grave": true,
+  "tolerancia": 0.01
+ },
+ {
+  "nombre": "preparar caro solo al principio",
+  "entrada": {
+   "inventario_inicial": 0,
+   "demanda": [
+    90,
+    120,
+    80,
+    70
+   ],
+   "costo_preparar": [
+    900,
+    100,
+    500,
+    100
+   ],
+   "costo_mantener": 2,
+   "capacidad": null
+  },
+  "salida": {
+   "factible": true,
+   "costo_minimo": 1260,
+   "primer_periodo_sin_cubrir": null
+  },
+  "grave": false,
+  "tolerancia": 0.01
+ },
+ {
+  "nombre": "inventario inicial cubre parte",
+  "entrada": {
+   "inventario_inicial": 150,
+   "demanda": [
+    90,
+    120,
+    80,
+    70
+   ],
+   "costo_preparar": [
+    500,
+    500,
+    500,
+    500
+   ],
+   "costo_mantener": 2,
+   "capacidad": null
+  },
+  "salida": {
+   "factible": true,
+   "costo_minimo": 1060,
+   "primer_periodo_sin_cubrir": null
+  },
+  "grave": false,
+  "tolerancia": 0.01
+ },
+ {
+  "nombre": "mantener no cuesta",
+  "entrada": {
+   "inventario_inicial": 0,
+   "demanda": [
+    90,
+    120,
+    80,
+    70
+   ],
+   "costo_preparar": [
+    500,
+    500,
+    500,
+    500
+   ],
+   "costo_mantener": 0,
+   "capacidad": null
+  },
+  "salida": {
+   "factible": true,
+   "costo_minimo": 500,
+   "primer_periodo_sin_cubrir": null
+  },
+  "grave": false,
+  "tolerancia": 0.01
+ },
+ {
+  "nombre": "preparar no cuesta",
+  "entrada": {
+   "inventario_inicial": 0,
+   "demanda": [
+    90,
+    120,
+    80,
+    70
+   ],
+   "costo_preparar": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "costo_mantener": 2,
+   "capacidad": null
+  },
+  "salida": {
+   "factible": true,
+   "costo_minimo": 0,
+   "primer_periodo_sin_cubrir": null
+  },
+  "grave": false,
+  "tolerancia": 0.01
+ },
+ {
+  "nombre": "sin demanda",
+  "entrada": {
+   "inventario_inicial": 0,
+   "demanda": [
+    0,
+    0,
+    0
+   ],
+   "costo_preparar": [
+    500,
+    500,
+    500
+   ],
+   "costo_mantener": 2,
+   "capacidad": null
+  },
+  "salida": {
+   "factible": true,
+   "costo_minimo": 0,
+   "primer_periodo_sin_cubrir": null
+  },
+  "grave": false,
+  "tolerancia": 0.01
+ },
+ {
+  "nombre": "sin capacidad",
+  "entrada": {
+   "inventario_inicial": 0,
+   "demanda": [
+    0,
+    5,
+    0
+   ],
+   "costo_preparar": [
+    500,
+    500,
+    500
+   ],
+   "costo_mantener": 2,
+   "capacidad": 0
+  },
+  "salida": {
+   "factible": false,
+   "costo_minimo": null,
+   "primer_periodo_sin_cubrir": 2
+  },
+  "grave": true,
+  "tolerancia": 0.01
+ },
+ {
+  "nombre": "ocho periodos con capacidad",
+  "entrada": {
+   "inventario_inicial": 20,
+   "demanda": [
+    30,
+    0,
+    60,
+    45,
+    10,
+    80,
+    25,
+    40
+   ],
+   "costo_preparar": [
+    120,
+    120,
+    80,
+    150,
+    60,
+    200,
+    90,
+    110
+   ],
+   "costo_mantener": 1.5,
+   "capacidad": 70
+  },
+  "salida": {
+   "factible": true,
+   "costo_minimo": 710.0,
+   "primer_periodo_sin_cubrir": null
+  },
+  "grave": true,
+  "tolerancia": 0.01
+ },
+ {
+  "nombre": "capacidad justa",
+  "entrada": {
+   "inventario_inicial": 0,
+   "demanda": [
+    90,
+    120,
+    80,
+    70
+   ],
+   "costo_preparar": [
+    500,
+    500,
+    500,
+    500
+   ],
+   "costo_mantener": 2,
+   "capacidad": 105
+  },
+  "salida": {
+   "factible": true,
+   "costo_minimo": 2030,
+   "primer_periodo_sin_cubrir": null
+  },
+  "grave": true,
+  "tolerancia": 0.01
+ }
+]

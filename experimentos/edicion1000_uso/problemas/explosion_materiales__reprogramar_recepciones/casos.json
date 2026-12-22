@@ -1,0 +1,522 @@
+[
+ {
+  "nombre": "publicado",
+  "entrada": {
+   "inventario_inicial": 20,
+   "requerimientos": [
+    15,
+    20,
+    50,
+    10,
+    30,
+    30,
+    30,
+    30
+   ],
+   "ordenes": [
+    {
+     "semana": 1,
+     "cantidad": 10
+    },
+    {
+     "semana": 2,
+     "cantidad": 10
+    },
+    {
+     "semana": 4,
+     "cantidad": 100
+    }
+   ]
+  },
+  "salida": {
+   "recepciones_ajustadas": [
+    0,
+    20,
+    100,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "inventario_cierre": [
+    5,
+    5,
+    55,
+    45,
+    15,
+    0,
+    0,
+    0
+   ],
+   "netos": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    15,
+    30,
+    30
+   ],
+   "acciones": [
+    {
+     "accion": "aplazar",
+     "semana_nueva": 2
+    },
+    {
+     "accion": "dejar",
+     "semana_nueva": 2
+    },
+    {
+     "accion": "adelantar",
+     "semana_nueva": 3
+    }
+   ]
+  },
+  "grave": true,
+  "tolerancia": 0
+ },
+ {
+  "nombre": "sin ordenes abiertas",
+  "entrada": {
+   "inventario_inicial": 20,
+   "requerimientos": [
+    15,
+    20,
+    50,
+    10,
+    30,
+    30,
+    30,
+    30
+   ],
+   "ordenes": []
+  },
+  "salida": {
+   "recepciones_ajustadas": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "inventario_cierre": [
+    5,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "netos": [
+    0,
+    15,
+    50,
+    10,
+    30,
+    30,
+    30,
+    30
+   ],
+   "acciones": []
+  },
+  "grave": true,
+  "tolerancia": 0
+ },
+ {
+  "nombre": "sobran ordenes y se cancelan",
+  "entrada": {
+   "inventario_inicial": 200,
+   "requerimientos": [
+    15,
+    20,
+    50,
+    10,
+    30,
+    30,
+    30,
+    30
+   ],
+   "ordenes": [
+    {
+     "semana": 1,
+     "cantidad": 10
+    },
+    {
+     "semana": 2,
+     "cantidad": 10
+    },
+    {
+     "semana": 4,
+     "cantidad": 100
+    }
+   ]
+  },
+  "salida": {
+   "recepciones_ajustadas": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    20
+   ],
+   "inventario_cierre": [
+    185,
+    165,
+    115,
+    105,
+    75,
+    45,
+    15,
+    5
+   ],
+   "netos": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "acciones": [
+    {
+     "accion": "aplazar",
+     "semana_nueva": 8
+    },
+    {
+     "accion": "aplazar",
+     "semana_nueva": 8
+    },
+    {
+     "accion": "cancelar",
+     "semana_nueva": null
+    }
+   ]
+  },
+  "grave": true,
+  "tolerancia": 0
+ },
+ {
+  "nombre": "demanda en cero",
+  "entrada": {
+   "inventario_inicial": 0,
+   "requerimientos": [
+    0,
+    0,
+    0
+   ],
+   "ordenes": [
+    {
+     "semana": 2,
+     "cantidad": 50
+    }
+   ]
+  },
+  "salida": {
+   "recepciones_ajustadas": [
+    0,
+    0,
+    0
+   ],
+   "inventario_cierre": [
+    0,
+    0,
+    0
+   ],
+   "netos": [
+    0,
+    0,
+    0
+   ],
+   "acciones": [
+    {
+     "accion": "cancelar",
+     "semana_nueva": null
+    }
+   ]
+  },
+  "grave": false,
+  "tolerancia": 0
+ },
+ {
+  "nombre": "ordenes en desorden y con empate",
+  "entrada": {
+   "inventario_inicial": 0,
+   "requerimientos": [
+    10,
+    10,
+    10,
+    10
+   ],
+   "ordenes": [
+    {
+     "semana": 3,
+     "cantidad": 15
+    },
+    {
+     "semana": 2,
+     "cantidad": 10
+    },
+    {
+     "semana": 3,
+     "cantidad": 5
+    },
+    {
+     "semana": 2,
+     "cantidad": 4
+    }
+   ]
+  },
+  "salida": {
+   "recepciones_ajustadas": [
+    10,
+    19,
+    5,
+    0
+   ],
+   "inventario_cierre": [
+    0,
+    9,
+    4,
+    0
+   ],
+   "netos": [
+    0,
+    0,
+    0,
+    6
+   ],
+   "acciones": [
+    {
+     "accion": "adelantar",
+     "semana_nueva": 2
+    },
+    {
+     "accion": "adelantar",
+     "semana_nueva": 1
+    },
+    {
+     "accion": "dejar",
+     "semana_nueva": 3
+    },
+    {
+     "accion": "dejar",
+     "semana_nueva": 2
+    }
+   ]
+  },
+  "grave": false,
+  "tolerancia": 0
+ },
+ {
+  "nombre": "cubre exacto y no trae la siguiente",
+  "entrada": {
+   "inventario_inicial": 15,
+   "requerimientos": [
+    15,
+    20,
+    5
+   ],
+   "ordenes": [
+    {
+     "semana": 1,
+     "cantidad": 20
+    },
+    {
+     "semana": 2,
+     "cantidad": 5
+    }
+   ]
+  },
+  "salida": {
+   "recepciones_ajustadas": [
+    0,
+    20,
+    5
+   ],
+   "inventario_cierre": [
+    0,
+    0,
+    0
+   ],
+   "netos": [
+    0,
+    0,
+    0
+   ],
+   "acciones": [
+    {
+     "accion": "aplazar",
+     "semana_nueva": 2
+    },
+    {
+     "accion": "aplazar",
+     "semana_nueva": 3
+    }
+   ]
+  },
+  "grave": false,
+  "tolerancia": 0
+ },
+ {
+  "nombre": "una semana se lleva todas y aun falta",
+  "entrada": {
+   "inventario_inicial": 5,
+   "requerimientos": [
+    0,
+    90,
+    10
+   ],
+   "ordenes": [
+    {
+     "semana": 1,
+     "cantidad": 20
+    },
+    {
+     "semana": 3,
+     "cantidad": 30
+    },
+    {
+     "semana": 7,
+     "cantidad": 10
+    }
+   ]
+  },
+  "salida": {
+   "recepciones_ajustadas": [
+    0,
+    60,
+    0
+   ],
+   "inventario_cierre": [
+    5,
+    0,
+    0
+   ],
+   "netos": [
+    0,
+    25,
+    10
+   ],
+   "acciones": [
+    {
+     "accion": "aplazar",
+     "semana_nueva": 2
+    },
+    {
+     "accion": "adelantar",
+     "semana_nueva": 2
+    },
+    {
+     "accion": "adelantar",
+     "semana_nueva": 2
+    }
+   ]
+  },
+  "grave": true,
+  "tolerancia": 0
+ },
+ {
+  "nombre": "orden fuera del horizonte se adelanta",
+  "entrada": {
+   "inventario_inicial": 10,
+   "requerimientos": [
+    5,
+    5,
+    40
+   ],
+   "ordenes": [
+    {
+     "semana": 9,
+     "cantidad": 60
+    }
+   ]
+  },
+  "salida": {
+   "recepciones_ajustadas": [
+    0,
+    0,
+    60
+   ],
+   "inventario_cierre": [
+    5,
+    0,
+    20
+   ],
+   "netos": [
+    0,
+    0,
+    0
+   ],
+   "acciones": [
+    {
+     "accion": "adelantar",
+     "semana_nueva": 3
+    }
+   ]
+  },
+  "grave": true,
+  "tolerancia": 0
+ },
+ {
+  "nombre": "falta desde la semana 1",
+  "entrada": {
+   "inventario_inicial": 0,
+   "requerimientos": [
+    25,
+    0,
+    10
+   ],
+   "ordenes": [
+    {
+     "semana": 4,
+     "cantidad": 20
+    },
+    {
+     "semana": 5,
+     "cantidad": 20
+    }
+   ]
+  },
+  "salida": {
+   "recepciones_ajustadas": [
+    40,
+    0,
+    0
+   ],
+   "inventario_cierre": [
+    15,
+    15,
+    5
+   ],
+   "netos": [
+    0,
+    0,
+    0
+   ],
+   "acciones": [
+    {
+     "accion": "adelantar",
+     "semana_nueva": 1
+    },
+    {
+     "accion": "adelantar",
+     "semana_nueva": 1
+    }
+   ]
+  },
+  "grave": true,
+  "tolerancia": 0
+ }
+]

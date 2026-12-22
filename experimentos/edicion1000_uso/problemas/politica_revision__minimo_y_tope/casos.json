@@ -1,0 +1,146 @@
+[
+ {
+  "nombre": "publicado",
+  "entrada": {
+   "demanda_media": 6,
+   "costo_sobrante": 1,
+   "costo_faltante": 4,
+   "costo_pedido": 5
+  },
+  "salida": {
+   "minimo": 4,
+   "tope": 10,
+   "costo_promedio": 8.034111561471642
+  },
+  "grave": false,
+  "tolerancia": 1e-05
+ },
+ {
+  "nombre": "pedir no cuesta",
+  "entrada": {
+   "demanda_media": 6,
+   "costo_sobrante": 1,
+   "costo_faltante": 4,
+   "costo_pedido": 0
+  },
+  "salida": {
+   "minimo": 7,
+   "tope": 8,
+   "costo_promedio": 3.570106945770944
+  },
+  "grave": false,
+  "tolerancia": 1e-05
+ },
+ {
+  "nombre": "pedir cuesta mucho",
+  "entrada": {
+   "demanda_media": 6,
+   "costo_sobrante": 1,
+   "costo_faltante": 4,
+   "costo_pedido": 60
+  },
+  "salida": {
+   "minimo": -1,
+   "tope": 27,
+   "costo_promedio": 24.387099876772307
+  },
+  "grave": false,
+  "tolerancia": 1e-05
+ },
+ {
+  "nombre": "faltar cuesta mucho",
+  "entrada": {
+   "demanda_media": 6,
+   "costo_sobrante": 1,
+   "costo_faltante": 40,
+   "costo_pedido": 5
+  },
+  "salida": {
+   "minimo": 8,
+   "tope": 12,
+   "costo_promedio": 11.191791305732206
+  },
+  "grave": true,
+  "tolerancia": 1e-05
+ },
+ {
+  "nombre": "faltar cuesta menos que guardar",
+  "entrada": {
+   "demanda_media": 6,
+   "costo_sobrante": 4,
+   "costo_faltante": 1,
+   "costo_pedido": 5
+  },
+  "salida": {
+   "minimo": -2,
+   "tope": 5,
+   "costo_promedio": 7.392160728430461
+  },
+  "grave": true,
+  "tolerancia": 1e-05
+ },
+ {
+  "nombre": "demanda muy baja",
+  "entrada": {
+   "demanda_media": 0.5,
+   "costo_sobrante": 1,
+   "costo_faltante": 9,
+   "costo_pedido": 3
+  },
+  "salida": {
+   "minimo": 0,
+   "tope": 2,
+   "costo_promedio": 2.2872436591450263
+  },
+  "grave": true,
+  "tolerancia": 1e-05
+ },
+ {
+  "nombre": "demanda alta",
+  "entrada": {
+   "demanda_media": 15,
+   "costo_sobrante": 0.5,
+   "costo_faltante": 6,
+   "costo_pedido": 20
+  },
+  "salida": {
+   "minimo": 12,
+   "tope": 37,
+   "costo_promedio": 17.637831720905925
+  },
+  "grave": true,
+  "tolerancia": 1e-05
+ },
+ {
+  "nombre": "minimo negativo",
+  "entrada": {
+   "demanda_media": 1,
+   "costo_sobrante": 3,
+   "costo_faltante": 1,
+   "costo_pedido": 12
+  },
+  "salida": {
+   "minimo": -4,
+   "tope": 1,
+   "costo_promedio": 4.408107271946825
+  },
+  "grave": true,
+  "tolerancia": 1e-05
+ },
+ {
+  "nombre": "media con decimales",
+  "entrada": {
+   "demanda_media": 3.7,
+   "costo_sobrante": 0.8,
+   "costo_faltante": 5,
+   "costo_pedido": 10
+  },
+  "salida": {
+   "minimo": 2,
+   "tope": 11,
+   "costo_promedio": 7.897635794599698
+  },
+  "grave": false,
+  "tolerancia": 1e-05
+ }
+]

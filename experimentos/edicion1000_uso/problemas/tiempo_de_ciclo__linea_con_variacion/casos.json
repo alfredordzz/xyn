@@ -1,0 +1,281 @@
+[
+ {
+  "nombre": "publicado",
+  "entrada": {
+   "minutos_entre_entradas": 12,
+   "variacion_entradas": 0,
+   "estaciones": [
+    {
+     "minutos": 11,
+     "variacion": 0.5
+    },
+    {
+     "minutos": 11,
+     "variacion": 0.5
+    }
+   ]
+  },
+  "salida": {
+   "estable": true,
+   "saturada": null,
+   "esperas": [
+    15.13,
+    27.84
+   ],
+   "tiempo_total": 64.97,
+   "piezas_en_fila": [
+    1.26,
+    2.32
+   ],
+   "piezas_en_linea": 5.413266782407405
+  },
+  "grave": false,
+  "tolerancia": 0.02
+ },
+ {
+  "nombre": "la segunda estacion no aguanta",
+  "entrada": {
+   "minutos_entre_entradas": 12,
+   "variacion_entradas": 0,
+   "estaciones": [
+    {
+     "minutos": 11,
+     "variacion": 0.5
+    },
+    {
+     "minutos": 12.5,
+     "variacion": 0.5
+    },
+    {
+     "minutos": 13,
+     "variacion": 1
+    }
+   ]
+  },
+  "salida": {
+   "estable": false,
+   "saturada": 2,
+   "esperas": null,
+   "tiempo_total": null,
+   "piezas_en_fila": null,
+   "piezas_en_linea": null
+  },
+  "grave": true,
+  "tolerancia": 0.0001
+ },
+ {
+  "nombre": "uso exacto de uno",
+  "entrada": {
+   "minutos_entre_entradas": 12,
+   "variacion_entradas": 0.3,
+   "estaciones": [
+    {
+     "minutos": 12,
+     "variacion": 0
+    }
+   ]
+  },
+  "salida": {
+   "estable": false,
+   "saturada": 1,
+   "esperas": null,
+   "tiempo_total": null,
+   "piezas_en_fila": null,
+   "piezas_en_linea": null
+  },
+  "grave": true,
+  "tolerancia": 0.0001
+ },
+ {
+  "nombre": "sin variacion no hay filas",
+  "entrada": {
+   "minutos_entre_entradas": 12,
+   "variacion_entradas": 0,
+   "estaciones": [
+    {
+     "minutos": 11,
+     "variacion": 0
+    },
+    {
+     "minutos": 9,
+     "variacion": 0
+    }
+   ]
+  },
+  "salida": {
+   "estable": true,
+   "saturada": null,
+   "esperas": [
+    0.0,
+    0.0
+   ],
+   "tiempo_total": 20.0,
+   "piezas_en_fila": [
+    0.0,
+    0.0
+   ],
+   "piezas_en_linea": 1.6666666666666667
+  },
+  "grave": false,
+  "tolerancia": 0.0001
+ },
+ {
+  "nombre": "tres estaciones distintas",
+  "entrada": {
+   "minutos_entre_entradas": 10,
+   "variacion_entradas": 1,
+   "estaciones": [
+    {
+     "minutos": 8,
+     "variacion": 1
+    },
+    {
+     "minutos": 9.5,
+     "variacion": 0.3
+    },
+    {
+     "minutos": 5,
+     "variacion": 2
+    }
+   ]
+  },
+  "salida": {
+   "estable": true,
+   "saturada": null,
+   "esperas": [
+    32.00000000000001,
+    98.37249999999992,
+    10.4468125
+   ],
+   "tiempo_total": 163.3193124999999,
+   "piezas_en_fila": [
+    3.2000000000000006,
+    9.837249999999992,
+    1.04468125
+   ],
+   "piezas_en_linea": 16.33193124999999
+  },
+  "grave": true,
+  "tolerancia": 0.0001
+ },
+ {
+  "nombre": "una estacion",
+  "entrada": {
+   "minutos_entre_entradas": 20,
+   "variacion_entradas": 0.8,
+   "estaciones": [
+    {
+     "minutos": 15,
+     "variacion": 1.2
+    }
+   ]
+  },
+  "salida": {
+   "estable": true,
+   "saturada": null,
+   "esperas": [
+    46.800000000000004
+   ],
+   "tiempo_total": 61.800000000000004,
+   "piezas_en_fila": [
+    2.3400000000000003
+   ],
+   "piezas_en_linea": 3.0900000000000003
+  },
+  "grave": false,
+  "tolerancia": 0.0001
+ },
+ {
+  "nombre": "muy cerca del limite",
+  "entrada": {
+   "minutos_entre_entradas": 10,
+   "variacion_entradas": 1,
+   "estaciones": [
+    {
+     "minutos": 9.9,
+     "variacion": 1
+    }
+   ]
+  },
+  "salida": {
+   "estable": true,
+   "saturada": null,
+   "esperas": [
+    980.0999999999992
+   ],
+   "tiempo_total": 989.9999999999992,
+   "piezas_en_fila": [
+    98.00999999999992
+   ],
+   "piezas_en_linea": 98.99999999999991
+  },
+  "grave": true,
+  "tolerancia": 0.0001
+ },
+ {
+  "nombre": "entradas irregulares y proceso parejo",
+  "entrada": {
+   "minutos_entre_entradas": 10,
+   "variacion_entradas": 1.5,
+   "estaciones": [
+    {
+     "minutos": 7,
+     "variacion": 0
+    },
+    {
+     "minutos": 7,
+     "variacion": 0
+    }
+   ]
+  },
+  "salida": {
+   "estable": true,
+   "saturada": null,
+   "esperas": [
+    18.374999999999996,
+    9.371249999999998
+   ],
+   "tiempo_total": 41.74624999999999,
+   "piezas_en_fila": [
+    1.8374999999999997,
+    0.9371249999999998
+   ],
+   "piezas_en_linea": 4.174624999999999
+  },
+  "grave": false,
+  "tolerancia": 0.0001
+ },
+ {
+  "nombre": "primera estacion casi sin uso deja pasar la variacion",
+  "entrada": {
+   "minutos_entre_entradas": 60,
+   "variacion_entradas": 2,
+   "estaciones": [
+    {
+     "minutos": 1,
+     "variacion": 0
+    },
+    {
+     "minutos": 50,
+     "variacion": 0.5
+    }
+   ]
+  },
+  "salida": {
+   "estable": true,
+   "saturada": null,
+   "esperas": [
+    0.03389830508474576,
+    531.1111111111113
+   ],
+   "tiempo_total": 582.1450094161961,
+   "piezas_en_fila": [
+    0.0005649717514124294,
+    8.851851851851855
+   ],
+   "piezas_en_linea": 9.702416823603269
+  },
+  "grave": true,
+  "tolerancia": 0.0001
+ }
+]

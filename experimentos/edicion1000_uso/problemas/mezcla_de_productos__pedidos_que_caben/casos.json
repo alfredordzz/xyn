@@ -1,0 +1,596 @@
+[
+ {
+  "nombre": "publicado",
+  "entrada": {
+   "horas_disponibles": 850,
+   "pedidos": [
+    {
+     "margen": 360,
+     "horas": 7,
+     "obligatorio": false
+    },
+    {
+     "margen": 83,
+     "horas": 0,
+     "obligatorio": false
+    },
+    {
+     "margen": 59,
+     "horas": 30,
+     "obligatorio": false
+    },
+    {
+     "margen": 130,
+     "horas": 22,
+     "obligatorio": false
+    },
+    {
+     "margen": 431,
+     "horas": 80,
+     "obligatorio": false
+    },
+    {
+     "margen": 67,
+     "horas": 94,
+     "obligatorio": false
+    },
+    {
+     "margen": 230,
+     "horas": 11,
+     "obligatorio": false
+    },
+    {
+     "margen": 52,
+     "horas": 81,
+     "obligatorio": false
+    },
+    {
+     "margen": 93,
+     "horas": 70,
+     "obligatorio": false
+    },
+    {
+     "margen": 125,
+     "horas": 64,
+     "obligatorio": false
+    },
+    {
+     "margen": 670,
+     "horas": 59,
+     "obligatorio": false
+    },
+    {
+     "margen": 892,
+     "horas": 18,
+     "obligatorio": false
+    },
+    {
+     "margen": 600,
+     "horas": 0,
+     "obligatorio": false
+    },
+    {
+     "margen": 38,
+     "horas": 36,
+     "obligatorio": false
+    },
+    {
+     "margen": 48,
+     "horas": 3,
+     "obligatorio": false
+    },
+    {
+     "margen": 147,
+     "horas": 8,
+     "obligatorio": false
+    },
+    {
+     "margen": 78,
+     "horas": 15,
+     "obligatorio": false
+    },
+    {
+     "margen": 256,
+     "horas": 42,
+     "obligatorio": false
+    },
+    {
+     "margen": 63,
+     "horas": 9,
+     "obligatorio": false
+    },
+    {
+     "margen": 17,
+     "horas": 0,
+     "obligatorio": false
+    },
+    {
+     "margen": 120,
+     "horas": 42,
+     "obligatorio": false
+    },
+    {
+     "margen": 164,
+     "horas": 47,
+     "obligatorio": false
+    },
+    {
+     "margen": 432,
+     "horas": 52,
+     "obligatorio": false
+    },
+    {
+     "margen": 35,
+     "horas": 32,
+     "obligatorio": false
+    },
+    {
+     "margen": 92,
+     "horas": 26,
+     "obligatorio": false
+    },
+    {
+     "margen": 110,
+     "horas": 48,
+     "obligatorio": false
+    },
+    {
+     "margen": 22,
+     "horas": 55,
+     "obligatorio": false
+    },
+    {
+     "margen": 42,
+     "horas": 6,
+     "obligatorio": false
+    },
+    {
+     "margen": 50,
+     "horas": 29,
+     "obligatorio": false
+    },
+    {
+     "margen": 323,
+     "horas": 84,
+     "obligatorio": false
+    },
+    {
+     "margen": 514,
+     "horas": 2,
+     "obligatorio": false
+    },
+    {
+     "margen": 28,
+     "horas": 4,
+     "obligatorio": false
+    },
+    {
+     "margen": 87,
+     "horas": 18,
+     "obligatorio": false
+    },
+    {
+     "margen": 73,
+     "horas": 56,
+     "obligatorio": false
+    },
+    {
+     "margen": 78,
+     "horas": 7,
+     "obligatorio": false
+    },
+    {
+     "margen": 15,
+     "horas": 29,
+     "obligatorio": false
+    },
+    {
+     "margen": 26,
+     "horas": 93,
+     "obligatorio": false
+    },
+    {
+     "margen": 78,
+     "horas": 44,
+     "obligatorio": false
+    },
+    {
+     "margen": 210,
+     "horas": 71,
+     "obligatorio": false
+    },
+    {
+     "margen": 36,
+     "horas": 3,
+     "obligatorio": false
+    },
+    {
+     "margen": 85,
+     "horas": 86,
+     "obligatorio": false
+    },
+    {
+     "margen": 189,
+     "horas": 66,
+     "obligatorio": false
+    },
+    {
+     "margen": 274,
+     "horas": 31,
+     "obligatorio": false
+    },
+    {
+     "margen": 43,
+     "horas": 65,
+     "obligatorio": false
+    },
+    {
+     "margen": 33,
+     "horas": 0,
+     "obligatorio": false
+    },
+    {
+     "margen": 10,
+     "horas": 79,
+     "obligatorio": false
+    },
+    {
+     "margen": 19,
+     "horas": 20,
+     "obligatorio": false
+    },
+    {
+     "margen": 389,
+     "horas": 65,
+     "obligatorio": false
+    },
+    {
+     "margen": 276,
+     "horas": 52,
+     "obligatorio": false
+    },
+    {
+     "margen": 312,
+     "horas": 13,
+     "obligatorio": false
+    }
+   ]
+  },
+  "salida": {
+   "factible": true,
+   "margen_maximo": 7534,
+   "horas_usadas": 850
+  },
+  "grave": false,
+  "tolerancia": 0
+ },
+ {
+  "nombre": "el de mejor margen por hora estorba",
+  "entrada": {
+   "horas_disponibles": 10,
+   "pedidos": [
+    {
+     "margen": 66,
+     "horas": 6,
+     "obligatorio": false
+    },
+    {
+     "margen": 50,
+     "horas": 5,
+     "obligatorio": false
+    },
+    {
+     "margen": 49,
+     "horas": 5,
+     "obligatorio": false
+    }
+   ]
+  },
+  "salida": {
+   "factible": true,
+   "margen_maximo": 99,
+   "horas_usadas": 10
+  },
+  "grave": false,
+  "tolerancia": 0
+ },
+ {
+  "nombre": "obligatorio con perdida",
+  "entrada": {
+   "horas_disponibles": 10,
+   "pedidos": [
+    {
+     "margen": -20,
+     "horas": 4,
+     "obligatorio": true
+    },
+    {
+     "margen": 50,
+     "horas": 5,
+     "obligatorio": false
+    },
+    {
+     "margen": 70,
+     "horas": 7,
+     "obligatorio": false
+    },
+    {
+     "margen": 30,
+     "horas": 1,
+     "obligatorio": false
+    }
+   ]
+  },
+  "salida": {
+   "factible": true,
+   "margen_maximo": 60,
+   "horas_usadas": 10
+  },
+  "grave": true,
+  "tolerancia": 0
+ },
+ {
+  "nombre": "obligatorios no caben",
+  "entrada": {
+   "horas_disponibles": 10,
+   "pedidos": [
+    {
+     "margen": 90,
+     "horas": 6,
+     "obligatorio": true
+    },
+    {
+     "margen": 80,
+     "horas": 5,
+     "obligatorio": true
+    },
+    {
+     "margen": 5,
+     "horas": 1,
+     "obligatorio": false
+    }
+   ]
+  },
+  "salida": {
+   "factible": false,
+   "margen_maximo": null,
+   "horas_usadas": null
+  },
+  "grave": true,
+  "tolerancia": 0
+ },
+ {
+  "nombre": "sin horas",
+  "entrada": {
+   "horas_disponibles": 0,
+   "pedidos": [
+    {
+     "margen": 90,
+     "horas": 6,
+     "obligatorio": false
+    },
+    {
+     "margen": 12,
+     "horas": 0,
+     "obligatorio": false
+    }
+   ]
+  },
+  "salida": {
+   "factible": true,
+   "margen_maximo": 12,
+   "horas_usadas": 0
+  },
+  "grave": true,
+  "tolerancia": 0
+ },
+ {
+  "nombre": "sin pedidos",
+  "entrada": {
+   "horas_disponibles": 40,
+   "pedidos": []
+  },
+  "salida": {
+   "factible": true,
+   "margen_maximo": 0,
+   "horas_usadas": 0
+  },
+  "grave": false,
+  "tolerancia": 0
+ },
+ {
+  "nombre": "mismo margen con menos horas",
+  "entrada": {
+   "horas_disponibles": 12,
+   "pedidos": [
+    {
+     "margen": 40,
+     "horas": 12,
+     "obligatorio": false
+    },
+    {
+     "margen": 25,
+     "horas": 5,
+     "obligatorio": false
+    },
+    {
+     "margen": 15,
+     "horas": 4,
+     "obligatorio": false
+    }
+   ]
+  },
+  "salida": {
+   "factible": true,
+   "margen_maximo": 40,
+   "horas_usadas": 9
+  },
+  "grave": false,
+  "tolerancia": 0
+ },
+ {
+  "nombre": "todos pierden y ninguno es obligatorio",
+  "entrada": {
+   "horas_disponibles": 12,
+   "pedidos": [
+    {
+     "margen": -4,
+     "horas": 2,
+     "obligatorio": false
+    },
+    {
+     "margen": -1,
+     "horas": 3,
+     "obligatorio": false
+    }
+   ]
+  },
+  "salida": {
+   "factible": true,
+   "margen_maximo": 0,
+   "horas_usadas": 0
+  },
+  "grave": true,
+  "tolerancia": 0
+ },
+ {
+  "nombre": "obligatorio que ocupa todo",
+  "entrada": {
+   "horas_disponibles": 8,
+   "pedidos": [
+    {
+     "margen": 10,
+     "horas": 8,
+     "obligatorio": true
+    },
+    {
+     "margen": 500,
+     "horas": 1,
+     "obligatorio": false
+    }
+   ]
+  },
+  "salida": {
+   "factible": true,
+   "margen_maximo": 10,
+   "horas_usadas": 8
+  },
+  "grave": true,
+  "tolerancia": 0
+ },
+ {
+  "nombre": "con obligatorios entre 20 pedidos",
+  "entrada": {
+   "horas_disponibles": 300,
+   "pedidos": [
+    {
+     "margen": 67,
+     "horas": 94,
+     "obligatorio": false
+    },
+    {
+     "margen": 230,
+     "horas": 11,
+     "obligatorio": true
+    },
+    {
+     "margen": 52,
+     "horas": 81,
+     "obligatorio": false
+    },
+    {
+     "margen": 93,
+     "horas": 70,
+     "obligatorio": false
+    },
+    {
+     "margen": 125,
+     "horas": 64,
+     "obligatorio": false
+    },
+    {
+     "margen": 670,
+     "horas": 59,
+     "obligatorio": false
+    },
+    {
+     "margen": 892,
+     "horas": 18,
+     "obligatorio": false
+    },
+    {
+     "margen": 600,
+     "horas": 0,
+     "obligatorio": true
+    },
+    {
+     "margen": 38,
+     "horas": 36,
+     "obligatorio": false
+    },
+    {
+     "margen": 48,
+     "horas": 3,
+     "obligatorio": false
+    },
+    {
+     "margen": 147,
+     "horas": 8,
+     "obligatorio": false
+    },
+    {
+     "margen": 78,
+     "horas": 15,
+     "obligatorio": false
+    },
+    {
+     "margen": 256,
+     "horas": 42,
+     "obligatorio": false
+    },
+    {
+     "margen": 63,
+     "horas": 9,
+     "obligatorio": false
+    },
+    {
+     "margen": 17,
+     "horas": 0,
+     "obligatorio": false
+    },
+    {
+     "margen": 120,
+     "horas": 42,
+     "obligatorio": false
+    },
+    {
+     "margen": 164,
+     "horas": 47,
+     "obligatorio": true
+    },
+    {
+     "margen": 432,
+     "horas": 52,
+     "obligatorio": false
+    },
+    {
+     "margen": 35,
+     "horas": 32,
+     "obligatorio": false
+    },
+    {
+     "margen": 92,
+     "horas": 26,
+     "obligatorio": false
+    }
+   ]
+  },
+  "salida": {
+   "factible": true,
+   "margen_maximo": 3689,
+   "horas_usadas": 290
+  },
+  "grave": true,
+  "tolerancia": 0
+ }
+]

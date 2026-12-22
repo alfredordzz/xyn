@@ -1,0 +1,462 @@
+[
+ {
+  "nombre": "publicado",
+  "entrada": {
+   "inventario_inicial": 64,
+   "lote": 70,
+   "lotes_maximos": null,
+   "pronostico": [
+    30,
+    30,
+    30,
+    30,
+    40,
+    40,
+    40,
+    40
+   ],
+   "pedidos": [
+    33,
+    20,
+    10,
+    4,
+    2,
+    0,
+    0,
+    0
+   ]
+  },
+  "salida": {
+   "programado": [
+    0,
+    0,
+    70,
+    0,
+    70,
+    0,
+    70,
+    70
+   ],
+   "inventario_proyectado": [
+    31,
+    1,
+    41,
+    11,
+    41,
+    1,
+    31,
+    61
+   ],
+   "atp": [
+    11,
+    null,
+    56,
+    null,
+    68,
+    null,
+    70,
+    70
+   ],
+   "sobrevendido": false
+  },
+  "grave": false,
+  "tolerancia": 0
+ },
+ {
+  "nombre": "un pedido grande se come lo anterior",
+  "entrada": {
+   "inventario_inicial": 64,
+   "lote": 70,
+   "lotes_maximos": null,
+   "pronostico": [
+    30,
+    30,
+    30,
+    30,
+    130,
+    40,
+    40,
+    40
+   ],
+   "pedidos": [
+    10,
+    5,
+    5,
+    5,
+    120,
+    2,
+    0,
+    0
+   ]
+  },
+  "salida": {
+   "programado": [
+    0,
+    0,
+    70,
+    0,
+    140,
+    70,
+    0,
+    70
+   ],
+   "inventario_proyectado": [
+    34,
+    4,
+    44,
+    14,
+    24,
+    54,
+    14,
+    44
+   ],
+   "atp": [
+    49,
+    null,
+    60,
+    null,
+    20,
+    68,
+    null,
+    70
+   ],
+   "sobrevendido": false
+  },
+  "grave": true,
+  "tolerancia": 0
+ },
+ {
+  "nombre": "pedidos lejanos dejan negativo el tramo",
+  "entrada": {
+   "inventario_inicial": 10,
+   "lote": 50,
+   "lotes_maximos": null,
+   "pronostico": [
+    20,
+    20,
+    20,
+    20
+   ],
+   "pedidos": [
+    5,
+    5,
+    5,
+    5
+   ]
+  },
+  "salida": {
+   "programado": [
+    50,
+    0,
+    0,
+    50
+   ],
+   "inventario_proyectado": [
+    40,
+    20,
+    0,
+    30
+   ],
+   "atp": [
+    45,
+    null,
+    null,
+    45
+   ],
+   "sobrevendido": false
+  },
+  "grave": false,
+  "tolerancia": 0
+ },
+ {
+  "nombre": "sobrevendido por el tope de lotes",
+  "entrada": {
+   "inventario_inicial": 30,
+   "lote": 30,
+   "lotes_maximos": 1,
+   "pronostico": [
+    20,
+    20,
+    20,
+    20
+   ],
+   "pedidos": [
+    25,
+    50,
+    45,
+    0
+   ]
+  },
+  "salida": {
+   "programado": [
+    0,
+    30,
+    30,
+    30
+   ],
+   "inventario_proyectado": [
+    5,
+    -15,
+    -30,
+    -20
+   ],
+   "atp": [
+    -30,
+    0,
+    0,
+    30
+   ],
+   "sobrevendido": true
+  },
+  "grave": true,
+  "tolerancia": 0
+ },
+ {
+  "nombre": "varios lotes en la misma semana",
+  "entrada": {
+   "inventario_inicial": 0,
+   "lote": 20,
+   "lotes_maximos": null,
+   "pronostico": [
+    90,
+    10,
+    30
+   ],
+   "pedidos": [
+    70,
+    0,
+    45
+   ]
+  },
+  "salida": {
+   "programado": [
+    100,
+    0,
+    60
+   ],
+   "inventario_proyectado": [
+    10,
+    0,
+    15
+   ],
+   "atp": [
+    30,
+    null,
+    15
+   ],
+   "sobrevendido": false
+  },
+  "grave": false,
+  "tolerancia": 0
+ },
+ {
+  "nombre": "sin pronostico ni pedidos",
+  "entrada": {
+   "inventario_inicial": 15,
+   "lote": 20,
+   "lotes_maximos": null,
+   "pronostico": [
+    0,
+    0,
+    0
+   ],
+   "pedidos": [
+    0,
+    0,
+    0
+   ]
+  },
+  "salida": {
+   "programado": [
+    0,
+    0,
+    0
+   ],
+   "inventario_proyectado": [
+    15,
+    15,
+    15
+   ],
+   "atp": [
+    15,
+    null,
+    null
+   ],
+   "sobrevendido": false
+  },
+  "grave": false,
+  "tolerancia": 0
+ },
+ {
+  "nombre": "saldo cero no produce",
+  "entrada": {
+   "inventario_inicial": 40,
+   "lote": 25,
+   "lotes_maximos": null,
+   "pronostico": [
+    20,
+    20,
+    1
+   ],
+   "pedidos": [
+    0,
+    20,
+    0
+   ]
+  },
+  "salida": {
+   "programado": [
+    0,
+    0,
+    25
+   ],
+   "inventario_proyectado": [
+    20,
+    0,
+    24
+   ],
+   "atp": [
+    20,
+    null,
+    25
+   ],
+   "sobrevendido": false
+  },
+  "grave": true,
+  "tolerancia": 0
+ },
+ {
+  "nombre": "el inventario cubre todo",
+  "entrada": {
+   "inventario_inicial": 500,
+   "lote": 70,
+   "lotes_maximos": null,
+   "pronostico": [
+    30,
+    30,
+    30,
+    30,
+    30
+   ],
+   "pedidos": [
+    33,
+    20,
+    10,
+    4,
+    2
+   ]
+  },
+  "salida": {
+   "programado": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "inventario_proyectado": [
+    467,
+    437,
+    407,
+    377,
+    347
+   ],
+   "atp": [
+    431,
+    null,
+    null,
+    null,
+    null
+   ],
+   "sobrevendido": false
+  },
+  "grave": false,
+  "tolerancia": 0
+ },
+ {
+  "nombre": "un tramo negativo se cubre con dos anteriores",
+  "entrada": {
+   "inventario_inicial": 30,
+   "lote": 40,
+   "lotes_maximos": null,
+   "pronostico": [
+    40,
+    40,
+    10,
+    40
+   ],
+   "pedidos": [
+    5,
+    10,
+    45,
+    42
+   ]
+  },
+  "salida": {
+   "programado": [
+    40,
+    40,
+    40,
+    40
+   ],
+   "inventario_proyectado": [
+    30,
+    30,
+    25,
+    23
+   ],
+   "atp": [
+    65,
+    23,
+    0,
+    0
+   ],
+   "sobrevendido": false
+  },
+  "grave": true,
+  "tolerancia": 0
+ },
+ {
+  "nombre": "todo es pedido en firme",
+  "entrada": {
+   "inventario_inicial": 20,
+   "lote": 35,
+   "lotes_maximos": null,
+   "pronostico": [
+    10,
+    10,
+    10,
+    10
+   ],
+   "pedidos": [
+    30,
+    30,
+    30,
+    30
+   ]
+  },
+  "salida": {
+   "programado": [
+    35,
+    35,
+    0,
+    35
+   ],
+   "inventario_proyectado": [
+    25,
+    30,
+    0,
+    5
+   ],
+   "atp": [
+    0,
+    0,
+    null,
+    5
+   ],
+   "sobrevendido": false
+  },
+  "grave": true,
+  "tolerancia": 0
+ }
+]

@@ -12,13 +12,21 @@ Etapa 1, léxico: palabras clave en español, alemán e inglés, errores y token
 - **Entrega a otras etapas:** `CABECERA`, `CONTEXTUALES`, `ContratoRoto`, `EMPIEZA_OPERANDO`, `ErrorCompilacion`, `FALTA`, `LOCALES`, `Linea`, `NOMBRE_IDIOMA`, `Pos`, `XynError`, `leer_cabecera`, `leer_registro`, `tokenizar`
 - **Al paquete:** `CANON`, `idioma_de`
 
+## mensajes
+
+Mensajes: lo que dice el compilador, en el idioma del programa.
+
+- **Recibe:** de `lexico`: `CONTEXTUALES`, `LOCALES`
+- **Entrega a otras etapas:** `traducir_mensaje`
+- **Al paquete:** `MENSAJES`, `traducir_mensaje`, `traducir_valor`
+
 ## diagnosticos
 
 Diagnósticos: cada error con un código, su renglón del programa y una explicación.
 
-- **Recibe:** nada de otras etapas.
+- **Recibe:** de `mensajes`: `traducir_mensaje`
 - **Entrega a otras etapas:** `AVISOS`, `AVISOS_SUAVES`, `Diagnostico`
-- **Al paquete:** `CODIGOS`, `diagnosticos`, `explicar`
+- **Al paquete:** `CODIGOS`, `CODIGOS_EN`, `diagnosticos`, `explicar`
 
 ## unidades
 
@@ -74,7 +82,7 @@ Propiedades: casos al azar, recorridos y encogimiento.
 
 - **Recibe:** de `lexico`: `ContratoRoto`, `FALTA`, `XynError`; de `tipos`: `nombre_tipo`; de `interprete`: `Ctor`, `Interprete`, `Res`, `fmt`
 - **Entrega a otras etapas:** nada.
-- **Al paquete:** `Generador`, `buscar`, `encoger`, `encoger_recorrido_roto`, `fmt_tipado`, `pasa`, `probar_propiedades`
+- **Al paquete:** `Generador`, `buscar`, `encoger`, `encoger_recorrido_roto`, `fmt_tipado`, `motivo_de`, `pasa`, `probar_propiedades`
 
 ## herramientas
 

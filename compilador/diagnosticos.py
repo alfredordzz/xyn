@@ -6,8 +6,11 @@ y sabe explicar cada código con la sección de la guía que lo cuenta.
 """
 import re
 
+# lo que esta etapa recibe de las otras (fase 6: cada etapa dice qué usa de las demás)
+from .mensajes import traducir_mensaje
+
 # su interfaz: lo que entrega a otras etapas y al paquete (ver INTERFACES.md)
-__all__ = ['AVISOS', 'AVISOS_SUAVES', 'CODIGOS', 'Diagnostico', 'diagnosticos', 'explicar']
+__all__ = ['AVISOS', 'AVISOS_SUAVES', 'CODIGOS', 'CODIGOS_EN', 'Diagnostico', 'diagnosticos', 'explicar']
 
 # código, familia, cómo reconocerlo en el mensaje, título, explicación, sección de la guía
 CODIGOS = [
@@ -98,6 +101,31 @@ CODIGOS = [
 ]
 
 
+# los mismos códigos en inglés: título, explicación, sección de la guía en inglés
+CODIGOS_EN = {
+    'XS01': ('The text cannot be read as Xyn', 'The program does not have the form Xyn expects: a word, a parenthesis or a line is missing or left over. The message says what was expected.', 'Expressions over several lines'),
+    'XE03': ('The tool calls update', 'Inside the tool each event arrives only once and through the host. Calling update with another event would bypass the permissions of «counts» and «rewinds».', 'Counting and going back a day'),
+    'XE02': ('An event uses a permission the host does not give it', 'The host block says which events may count (counts:) and which may go back a day (rewinds:). If the branch of another event reaches one of those effects, it does not compile. Give it the permission openly, or remove the call from that branch.', 'Counting and going back a day'),
+    'XE01': ('Undeclared effects', 'Each function declares its effects, and those of the functions it calls. «as measured» is the effect counts and «as rewind» the effect rewinds.', 'Functions'),
+    'XU02': ('A unit reaches the screen the wrong way', 'A figure does not take numbers with a unit (work out a proportion), and the unit written next to a number has to be its own.', 'Units of measure'),
+    'XD01': ('A value that may be missing', 'A field marked «or missing» may be unknown. Write «Missing» in its place, and to use it open it with «match x.field» and its two cases, Known(q) and Missing. «Missing» is not a zero: it does not go into a calculation, a list or a function.', 'Missing values'),
+    'XU04': ('A number written without its unit', 'A number written for a field with a unit carries its unit («delivery: 5 days»), so that it is plain whether it is days or weeks. Zero and dates do not need it.', 'Units of measure'),
+    'XU06': ('A conversion with no property', 'The compiler does not know whether a factor is the right one. Each conversion is compared, in a fixed property, with the fact written by hand: (1 h as s) == 3600 s.', 'Units of measure'),
+    'XU05': ('A unit put on by force', 'Multiplying by «1 pcs/motors» does not change the number, it only hides that a value was missing; and what depends on the material (pieces per pallet, pieces per motor) is a value of each material, not a conversion.', 'Units of measure'),
+    'XU03': ('A conversion that cannot be done', 'A conversion is declared once, with a factor greater than zero (unit min = 60 s), and is used with «as». The number has to be in a unit that converts to the target one; dates are not converted.', 'Units of measure'),
+    'XV03': ('A value dated in the future', 'A value is counted or calculated today: in a change, its date is the clock of the model (or the constant of «at»); in the initial data, it is not later than the day the clock starts.', 'Values that expire'),
+    'XP01': ('A property that tests itself', 'If the reference of a property uses a function that the tested code also uses inside, an error in that function comes out the same on both sides. That function needs its anchor: an equality that fixes its value against something written by hand.', 'A property does not test itself'),
+    'XV05': ('An expired value that does not say of what', 'In a tool, a function that returns or receives expired values says which field they may come from: «-> Float h expired by standard». That way another expired value does not get in unnoticed.', 'Values that expire'),
+    'XV04': ('An expired value of another field', 'A result or a parameter «expired by standard» only accepts expired values of that field. If another one arrives, either open it with «match ... at» and use the Current branch, or add it to the mark: «expired by standard or pieces».', 'Values that expire'),
+    'XV01': ('A value that expires is opened the wrong way', 'A value with a lifetime is opened with «match x.c at TODAY» (or «at m.today»), with its two cases, or read openly with «though expired». The clock only moves forward.', 'Values that expire'),
+    'XV02': ('A new date without a new value', 'Renewing the date of a value that expires needs the new value that was calculated or counted on it.', 'Values that expire'),
+    'XF01': ('A date used as a duration, or the other way round', 'A date plus days is a date; a date minus another is days. Two dates are not added, a date is not scaled, and a date and days are not compared. If the program measures time in another unit, like hours, read that unit where it says days: the hour of the clock minus the hour of a count is hours.', 'Dates and durations'),
+    'XU01': ('Units that do not match', 'Adding, subtracting, comparing, storing and passing to a function need the same unit. Multiplying and dividing combine units.', 'Units of measure'),
+    'XO01': ('A number with a less firm origin than the one asked for', 'Measured (it was counted) is firmer than reported (someone said so), assumed (it was estimated) and expired. A marked field, parameter or result accepts up to its mark.', 'Where a number comes from'),
+    'XC01': ('An incomplete match', 'A match handles every possible case, and none is left over.', 'Match: complete cases'),
+    'XT01': ('Types that do not match', 'A value is not of the type expected in that place.', 'Basic types'),
+}
+
 # códigos que son avisos: no cambian ningún valor; en una herramienta bloquean igual que un error
 AVISOS = {'XU04', 'XU06', 'XV05', 'XP01'}
 AVISOS_SUAVES = {'XP01'}     # se dicen y no bloquean, ni en una herramienta
@@ -111,8 +139,11 @@ class Diagnostico:
                 self.codigo, self.familia, self.titulo, self.seccion = codigo, familia, titulo, seccion
                 break
 
-    def texto(self, fuente=None):
-        cab = f'línea {self.linea} · {self.codigo}{" · aviso" if self.codigo in AVISOS else ""} · {self.mensaje}'
+    def texto(self, fuente=None, idioma='es'):
+        # el código se reconoce por el mensaje en español; al mostrarlo sale en el idioma del programa
+        mensaje = traducir_mensaje(self.mensaje, idioma)
+        renglon, aviso = ('line', 'warning') if idioma == 'en' else ('línea', 'aviso')
+        cab = f'{renglon} {self.linea} · {self.codigo}{" · " + aviso if self.codigo in AVISOS else ""} · {mensaje}'
         if not fuente or not self.linea:
             return cab
         renglones = fuente.split('\n')
@@ -125,7 +156,7 @@ class Diagnostico:
             out.append(' ' * 6 + ' | ' + ' ' * self.columnas[0] + '^' * (self.columnas[1] - self.columnas[0]))
             return '\n'.join(out)
         # si no, marca debajo del primer nombre entre «» del mensaje que aparece en el renglón
-        for nombre in re.findall(r'«([^»]+)»', self.mensaje):
+        for nombre in re.findall(r'«([^»]+)»', mensaje):
             i = r.find(nombre)
             if nombre.strip() and i >= 0:
                 out.append(' ' * 6 + ' | ' + ' ' * i + '^' * len(nombre))
@@ -146,8 +177,14 @@ def diagnosticos(error):
     return out
 
 
-def explicar(codigo):
-    for c, familia, _, titulo, explicacion, seccion in CODIGOS:
-        if c == codigo.upper():
-            return f'{c} · {titulo}\n\n{explicacion}\n\nEn la guía: «{seccion}».'
-    return f'No hay un código {codigo}. Los códigos son: ' + ', '.join(c for c, *_ in CODIGOS)
+def explicar(codigo, idioma='es'):
+    c = codigo.upper()
+    if idioma == 'en' and c in CODIGOS_EN:
+        titulo, explicacion, seccion = CODIGOS_EN[c]
+        return f'{c} · {titulo}\n\n{explicacion}\n\nIn the guide: «{seccion}».'
+    if idioma == 'en':
+        return f'There is no code {codigo}. The codes are: ' + ', '.join(CODIGOS_EN)
+    for k, familia, _, titulo, explicacion, seccion in CODIGOS:
+        if k == c:
+            return f'{k} · {titulo}\n\n{explicacion}\n\nEn la guía: «{seccion}».'
+    return f'No hay un código {codigo}. Los códigos son: ' + ', '.join(k for k, *_ in CODIGOS)

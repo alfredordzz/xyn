@@ -9,7 +9,7 @@ from .lexico import ContratoRoto, FALTA, XynError
 from .tipos import nombre_tipo
 
 # su interfaz: lo que entrega a otras etapas y al paquete (ver INTERFACES.md)
-__all__ = ['Generador', 'buscar', 'encoger', 'encoger_recorrido_roto', 'fmt_tipado', 'pasa', 'probar_propiedades']
+__all__ = ['Generador', 'buscar', 'encoger', 'encoger_recorrido_roto', 'fmt_tipado', 'pasa', 'probar_propiedades', 'motivo_de']
 
 
 # ---------------------------------------------------------------- propiedades
@@ -210,8 +210,10 @@ class Generador:
         if t[0] == 'Rango':
             a, b = self.limites(t)
             conv = (lambda x: float(x)) if isinstance(v, float) else (lambda x: Decimal(repr(x)))
-            cands = [a] + [float(k) for k in range(int(a), int(a) + 4) if a <= k <= b] + ([float(int(v))] if a <= int(v) <= b else [])
-            return [conv(c) for c in dict.fromkeys(cands) if abs(c - a) < abs(float(v) - a)]
+            # hacia el cero si cabe en el rango; si no, hacia el límite de abajo
+            p = 0.0 if a <= 0 <= b else a
+            cands = [p] + [float(k) for k in range(int(p), int(p) + 4) if a <= k <= b] + ([float(int(v))] if a <= int(v) <= b else [])
+            return [conv(c) for c in dict.fromkeys(cands) if abs(c - p) < abs(float(v) - p)]
         if t[0] == 'Recorrido':
             # un recorrido se simplifica quitando clics; cada clic se queda como está
             out = []
@@ -350,7 +352,10 @@ def probar_propiedades(decl, casos=1000, semilla=2026):
                 break
             if not pasa(it, e, env):
                 falla = encoger(it, e, env, dict(vars_), gen)
+                motivo = motivo_de(it, e, falla)
                 falla = {v: fmt_tipado(falla[v], t, gen) if t[0] not in ('Decimal', 'Flotante', 'N', 'Rango') else falla[v] for v, t in vars_}
+                if motivo:
+                    falla['motivo'] = motivo
                 break
         out.append((texto, i + 1 if falla is not None else (casos if vars_ else 1), falla))
     return out
@@ -388,6 +393,17 @@ def pasa(it, e, env):
         return False
     except RecursionError:
         return False
+
+
+def motivo_de(it, e, env):
+    """Si la propiedad falla porque se rompe un contrato, cuál; si solo es falsa, None."""
+    try:
+        it.ev(e, dict(env))
+    except ContratoRoto as x:
+        return str(x)
+    except RecursionError:
+        return 'una función se llama a sí misma sin terminar'
+    return None
 
 
 def encoger(it, e, env, tipos, gen, intentos=400):

@@ -30,7 +30,7 @@ def empaquetar(decl):
     info = {'tipos': disp, 'mensajes': mensajes, 'anfitrion': {k: anf[k] for k in ('inicio', 'actualizar', 'dibujar')},
             'modelo': xyn_wasm.nombre_de(act[2][0][1]), 'evento': xyn_wasm.nombre_de(act[2][1][1]),
             'firmas': {'dibujar': xyn_wasm.nombre_de(fns[anf['dibujar']][3])},
-            'constantes': {c: it.consts[c] for c in ('ANCHO', 'ALTO')}}
+            'constantes': {c: it.consts[c if c in it.consts else i] for c, i in (('ANCHO', 'WIDTH'), ('ALTO', 'HEIGHT'))}}
     p = subprocess.run(['node', os.path.join(RAIZ, 'wasm', 'ensamblar.js')], input=wat.encode(), capture_output=True)
     if p.returncode:
         raise SystemExit(p.stderr.decode()[-800:])

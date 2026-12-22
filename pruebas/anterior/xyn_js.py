@@ -1,4 +1,4 @@
-"""Traductor de Xyn a JavaScript. Sustituye, en este prototipo, a la compilación a WebAssembly.
+"""Traductor de Xyn a JavaScript. La compilación a WebAssembly está en xyn_wasm.py; las dos dan lo mismo.
 
 Los números de Xyn se vuelven números de JavaScript (doble precisión), los casos de un
 tipo suma se vuelven textos, los registros se vuelven objetos y los contratos se
@@ -271,7 +271,9 @@ class JS:
                 ps.append(f'{{ texto: {json.dumps(texto, ensure_ascii=False)}, f: ({args}) => {self.e(cuerpo, env)} }}')
             out.append('const __propiedades = [' + ',\n'.join(ps) + '];')
         exporta = ', '.join(f'{f}: f_{f}' for f in self.fns)
-        consts = ', '.join(f'{c}: C_{c}' for c in self.consts)
+        # el tamaño del lienzo: ANCHO y ALTO, o WIDTH y HEIGHT en un programa en inglés; la página lee los primeros
+        tam = [f'{e}: C_{i}' for e, i in (('ANCHO', 'WIDTH'), ('ALTO', 'HEIGHT')) if self.anfitrion and i in self.consts and e not in self.consts]
+        consts = ', '.join([f'{c}: C_{c}' for c in self.consts] + tam)
         fr = ''
         if self.anfitrion:
             a = self.anfitrion

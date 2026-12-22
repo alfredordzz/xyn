@@ -308,7 +308,7 @@ def analizar_origenes(decl, vig, reg_de=None):
                                 errores.append((e[-1] if isinstance(e[-1], int) else 0,
                                                 f'«con» pone en «{vig[cn][2]}», la fecha de «{cn}», un día escrito: en un cambio, la fecha de un dato que vence '
                                                 f'es el día de hoy, el reloj del modelo («{vig[cn][2]}: m.hoy»); un día escrito solo vale en los datos iniciales'))
-                        if not fija and not escrito and not estimado and not solo_pruebas[0] and not (cv[:1] == ('como',) and cv[2] == 'medido'):
+                        if revisar and not fija and not escrito and not estimado and not solo_pruebas[0] and not (cv[:1] == ('como',) and cv[2] == 'medido'):
                             errores.append((e[-1] if isinstance(e[-1], int) else 0,
                                             f'{"«con»" if k == "con" else "un registro nuevo"} pone fecha nueva a «{cn}» con un valor que no se acaba de contar: '
                                             f'una fecha nueva necesita un conteo nuevo, escrito «... como medido» donde se cuenta; si «{cn}» es una estimación '
@@ -453,9 +453,12 @@ def analizar_origenes(decl, vig, reg_de=None):
                 vistos.add(x); pend += list(llamadas(fns[x][7], set()))
         return vistos
     de_pruebas = alcanza(llamadas(tuple(d for d in decl if d[0] in ('propiedad', 'busqueda')), set()))
-    raices = llamadas(tuple(d for d in decl if d[0] not in ('propiedad', 'busqueda', 'fn')), set()) | (set(fns) - de_pruebas)
+    # las marcas de la firma nombran a su función, y eso no es usarla. Pero en un archivo sin página, a una regla
+    # tampoco la usa nadie más que las propiedades: ahí, la que lleva marcas en su firma se revisa
+    firmas = ('unidad_fn', 'origen_fn', 'vencido_por') if any(d[0] == 'anfitrion' for d in decl) else ()
+    raices = llamadas(tuple(d for d in decl if d[0] not in ('propiedad', 'busqueda', 'fn') + firmas), set()) | (set(fns) - de_pruebas)
     prop_only = de_pruebas - alcanza(raices)
-    llamadas_todas = llamadas(tuple(f[7] for f in fns.values()) + tuple(d for d in decl if d[0] != 'fn'), set())
+    llamadas_todas = llamadas(tuple(f[7] for f in fns.values()) + tuple(d for d in decl if d[0] not in ('fn', 'unidad_fn', 'origen_fn', 'vencido_por')), set())
     # en los datos iniciales, nada se contó ni se calculó después del primer día: si el modelo empieza
     # con el reloj en un día escrito, ninguna fecha escrita de un dato que vence puede pasarlo
     valores_const = {d[1]: d[3] for d in decl if d[0] == 'const'}

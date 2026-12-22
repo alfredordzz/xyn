@@ -565,7 +565,8 @@ class Verificador:
             if op in ('+', '-', '*', '/'):
                 for t in (ta, tb):
                     if not self.numerico(t):
-                        pista = ' (es un Resultado: usa ? o segun)' if t and t[0] == 'Resultado' else ''
+                        pista = (' (es un Resultado: usa ? o segun)' if t and t[0] == 'Resultado'
+                                 else ' (los textos se unen con ++)' if op == '+' and t == TXT else '')
                         self.err(n, f'la operación {op} necesita un número y recibió {nombre_tipo(t)}{pista}')
                 self.mezcla(ta, tb, op, n)
                 return (ta if ta not in (None, COMODIN) and self.numerico(ta) else tb if tb not in (None, COMODIN) else self.NUM), ef

@@ -4,11 +4,12 @@ import os, re, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'prototipo'))
 import xyn
 fuente = open(sys.argv[1]).read()
-expuestas = xyn.leer_pruebas(fuente)
+loc = xyn.idioma_de(sys.argv[1]); en = loc == 'en'
+expuestas = xyn.leer_pruebas(fuente, loc)
 if expuestas is None:
     sys.exit('la herramienta no declara «# pruebas:»')
 lineas = fuente.split('\n')
-d = xyn.P(xyn.tokenizar(fuente, 'es')).programa()
+d = xyn.P(xyn.tokenizar(fuente, loc)).programa()
 fns = {x[1]: x for x in d if x[0] == 'fn'}
 tipos = {x[1]: x for x in d if x[0] in ('registro', 'tipo')}
 def nombres(t):
@@ -32,9 +33,9 @@ def bloque_desde(n):
     if out[-1].strip() != '}' and '{' in out[0] and '}' not in ''.join(out):
         pass
     return out
-num = next((l for l in lineas[:10] if l.startswith('# numeros')), '')
-print('# Interfaz de pruebas\n')
-print('Las pruebas se pegan al final de la herramienta, sin sus propiedades. Solo pueden usar esto.' + (f' El archivo es `{num[2:]}`.' if num else '') + '\n')
+num = next((l for l in lineas[:10] if l.startswith('# ' + xyn.CABECERA[loc]['numeros'])), '')
+print('# Test interface\n' if en else '# Interfaz de pruebas\n')
+print('The tests are attached at the end of the tool, without its properties. They can only use this.' + (f' The file is `{num[2:]}`.' if num else '') + '\n' if en else 'Las pruebas se pegan al final de la herramienta, sin sus propiedades. Solo pueden usar esto.' + (f' El archivo es `{num[2:]}`.' if num else '') + '\n')
 print('```')
 for t in vis:
     print('\n'.join(bloque_desde(tipos[t][3] if tipos[t][0] == 'tipo' else tipos[t][-1])))

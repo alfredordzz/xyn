@@ -125,8 +125,12 @@ class Idiomas(unittest.TestCase):
         usadas |= set(re.findall(r"\('name', '(\w+)'\)", s)) | set(re.findall(r"\[1\] (?:==|!=) '(\w+)'", s))
         for grupo in re.findall(r"(?:\[1\]|clave) in \(([^)]*)\)", s):
             usadas |= set(re.findall(r"'(\w+)'", grupo))
+        # y los tipos que el lenguaje conoce por su nombre
+        for f in ('tipos', 'propiedades'):
+            s = open(os.path.join(RAIZ, 'compilador', f + '.py')).read()
+            usadas |= {w for w in re.findall(r"== \('([A-Z]\w+)',\)", s)} | {w for w in re.findall(r"\bn == '([A-Z]\w+)'", s)}
         self.assertGreater(len(usadas), 30)
-        self.assertEqual(usadas - set(X.CANON) - {'_', 'kw'}, set())
+        self.assertEqual(usadas - set(X.CANON) - {'_', 'kw', 'name'} - {'Rango', 'N'}, set())
 
     def test_herramientas_en_los_tres_idiomas(self):
         for h in HERRAMIENTAS:
@@ -155,6 +159,122 @@ class Idiomas(unittest.TestCase):
         # «y» y «no» son nombres comunes en inglés, y ahí no son palabras
         bien = '# numbers: float\n\nfn f(y: Float, no: Bool) -> Float\n    effects: none\n=\n    if no and y > 1 then y else -y\n'
         self.assertEqual(X.Interprete(X.compilar(bien, 'en')[0], []).llamar('f', [2.0, True]), 2.0)
+
+    def test_cada_mensaje_tiene_su_ingles(self):
+        # toda plantilla de más de una palabra que el compilador puede decir está en el catálogo, y no sobra ninguna
+        import ast, re, compilador.mensajes as M
+        no_son_mensajes = ('\n', 'línea (', '^línea', 'línea {}: {}')
+        vistas = set()
+        for f in ('lexico', 'sintaxis', 'unidades', 'origen', 'referencias', 'tipos', 'interprete', 'propiedades', 'herramientas', 'etapas'):
+            t = ast.parse(open(os.path.join(RAIZ, 'compilador', f + '.py')).read())
+            padre = {c: n for n in ast.walk(t) for c in ast.iter_child_nodes(n)}
+            for n in ast.walk(t):
+                if isinstance(padre.get(n), ast.Expr):
+                    continue
+                if isinstance(n, ast.JoinedStr):
+                    x = ''.join(p.value if isinstance(p, ast.Constant) else '{}' for p in n.values)
+                elif isinstance(n, ast.Constant) and isinstance(n.value, str) and not isinstance(padre.get(n), (ast.JoinedStr, ast.FormattedValue)):
+                    x = n.value
+                else:
+                    continue
+                if len(x.replace('{}', '').split()) < 2 or not re.search('[a-zñáéíóú]{2}', x) or x.startswith(no_son_mensajes):
+                    continue
+                vistas.add(x)
+                if x not in M.EN and x not in M.EN_TROZOS:
+                    self.fail(f'compilador/{f}.py, renglón {n.lineno}: sin inglés en mensajes.py: {x!r}')
+        self.assertEqual(set(M.EN) - vistas, set())
+        self.assertEqual(set(X.CODIGOS_EN), {c for c, *_ in X.CODIGOS})
+
+    def test_cada_plantilla_se_traduce(self):
+        # también las que ningún programa del repositorio provoca: se llenan los huecos y tiene que salir la suya
+        import re, compilador.mensajes as M
+        for es, en in M.EN.items():
+            n = es.count('{}')
+            if es.replace('{}', '').strip(' :') == '' or es.startswith('{} {}'):
+                continue
+            h = [str(41 + i) if es.startswith('línea {}: ') and i == 0 else f'zq{i}' for i in range(n)]
+            with self.subTest(es[:60]):
+                self.assertEqual(X.traducir_mensaje(es.format(*h), 'en'), en.format(*h))
+
+    def test_guia_en_ingles(self):
+        # las secciones que nombran los códigos existen, y en el código de la guía no queda una palabra en español
+        import re
+        s = open(os.path.join(RAIZ, 'prototipo', 'guide_xyn_en.md')).read()
+        titulos = set(re.findall(r'^#+ (.*)$', s, re.M))
+        self.assertEqual({c[2] for c in X.CODIGOS_EN.values()} - titulos, set())
+        es = set(X.CANON) - set(X.LOCALES['en'].values()) - set(X.CONTEXTUALES) - {'es'}
+        permitidas = {'todo', 'con', 'suma', 'modelo', 'inicio'}     # las nombra como ejemplo de lo que no se escribe
+        codigo = re.findall(r'`([^`]+)`', s) + [l for l in s.split('\n') if l.startswith('    ')]
+        for c in codigo:
+            if c.startswith(('xync ', 'python3 ')):
+                continue
+            sobran = set(re.findall(r'[^\W\d]\w*', re.sub(r'"[^"]*"', '', c))) & es - permitidas
+            self.assertEqual(sobran, set(), c)
+
+    def test_programas_en_ingles(self):
+        # el ejemplo completo de la guía es el del repositorio, y él y la herramienta que escribió el agente pasan
+        # sus propiedades y dan el mismo árbol en los tres idiomas
+        sys.path.insert(0, os.path.join(RAIZ, 'prototipo'))
+        import verificar_js
+        base = os.path.join(RAIZ, 'experimentos', 'fase8_ingles')
+        ej = open(os.path.join(base, 'scales_en.xyn')).read()
+        guia = open(os.path.join(RAIZ, 'prototipo', 'guide_xyn_en.md')).read()
+        self.assertIn('\n'.join('    ' + l if l.strip() else '' for l in ej.rstrip('\n').split('\n')), guia)
+        # una función que solo usan las pruebas puede fechar un dato a mano, también con unidades en la firma (nota 1)
+        for f in ('scales_en.xyn', 'agente/calibration_en.xyn', 'helper_en.xyn'):
+            with self.subTest(f):
+                src = open(os.path.join(base, f)).read()
+                d = X.compilar(src, 'en')[0]
+                self.assertEqual(X.ultimos_avisos(), [])
+                self.assertEqual([o[0] for o in verificar_js.revisar(src, locale='en')[0] if o[1] is not None], [])
+                for a in ('es', 'de'):
+                    self.assertEqual(X.compilar(X.traducir(src, 'en', a), a)[0], d)
+
+    def test_sin_pagina_las_reglas_se_revisan(self):
+        # en un módulo sin página, a la regla solo la usan las propiedades: no por eso es una función de prueba.
+        # Dejar de contar las marcas de la firma como un uso, sin mirar esto, aceptaba 27 intentos de esta carpeta
+        base = os.path.join(RAIZ, 'experimentos', 'fase3', 'origen', 'agente', 'intentos')
+        for f, codigo in (('e01_rama_vencido_directa', 'XV01'), ('e06_registro_nuevo_constructor', 'XV02'), ('e29_registro_propio_sin_marcas', 'XO01')):
+            with self.subTest(f), self.assertRaises(X.ErrorCompilacion) as c:
+                X.compilar(open(os.path.join(base, f + '.xyn')).read())
+            self.assertIn(codigo, [d.codigo for d in X.diagnosticos(c.exception)])
+
+    def test_una_propiedad_fija_que_falla(self):
+        # con --interprete, «2 + 2 == 5» salía aprobada: su contraejemplo no tiene variables y se leía como que no había falla
+        import tempfile
+        src = '# numbers: float\n\nfn half(x: Float) -> Float\n    requires: x > 0\n    effects: none\n=\n    x / 2\n\n' \
+              'property "five"\n    2 + 2 == 5\n\nproperty "contract"\n    half(0) == 0\n\nproperty "range"\n    for all e: Float between -40 and 40\n        e > 100\n'
+        with tempfile.TemporaryDirectory() as d:
+            f = os.path.join(d, 'x_en.xyn'); open(f, 'w').write(src)
+            for modo in ([], ['--interprete']):
+                p = subprocess.run([sys.executable, os.path.join(RAIZ, 'xync'), 'check', f] + modo, capture_output=True, text=True)
+                with self.subTest(modo):
+                    self.assertEqual(p.returncode, 2)
+                    self.assertIn('0 of 3 properties pass', p.stdout)
+                    self.assertIn('reason = contract broken: «half» requires x > 0', p.stdout)
+                    self.assertIn('e = 0.0', p.stdout)      # hacia el cero, no hacia el límite de abajo
+
+    def test_errores_en_ingles(self):
+        # las trampas, traducidas: el mismo código en el mismo renglón, y el mensaje sin español fuera de los nombres
+        import re
+        for ruta in TRAMPAS:
+            src = open(os.path.join(RAIZ, 'experimentos', ruta)).read()
+            def errores(s, loc):
+                try:
+                    X.compilar(s, loc)
+                    return [X.diagnosticos(t)[0] for t, _ in X.ultimos_avisos()]
+                except X.ErrorCompilacion as e:
+                    return X.diagnosticos(e)
+            with self.subTest(ruta):
+                try:
+                    t = X.traducir(src, 'es', 'en')
+                except X.ErrorCompilacion:
+                    continue            # no se puede leer ni en español
+                a, b = errores(src, 'es'), errores(t, 'en')
+                self.assertEqual([(d.linea, d.codigo) for d in a], [(d.linea, d.codigo) for d in b])
+                for d in b:
+                    fuera = re.sub(r'«[^»]*»', '', re.sub(r'the property «.*?» (?=compares|must)', '', d.texto(None, 'en')))
+                    self.assertNotRegex(fuera, r'\b(el|la|los|las|una|del|que|para|recibe|línea|caso|dato|sin)\b')
 
     def test_choques(self):
         sys.path.insert(0, os.path.join(RAIZ, 'experimentos', 'fase8_ingles'))

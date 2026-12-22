@@ -1170,7 +1170,7 @@ fn chequeo_no_roba(m: Mundo, od: Orden, accion: Accion) -> Wahrheit
 # Material a la mano
 
 eigenschaft "lo que le falta a una orden es la suma de lo que le falta a cada renglón, después de lo que toman las órdenes pendientes anteriores"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         [faltante(m, od) für od in m.ordenes] == [esperado_faltante(m, od) für od in m.ordenes]
 
@@ -1190,59 +1190,59 @@ eigenschaft "las órdenes de la próxima semana toman material después de todas
         q <= 0 oder d < 1 oder d > 5 oder (faltante(m, semana) == 0 und faltante(m, proxima) == q)
 
 eigenschaft "las órdenes embarcadas ya no toman material de las existencias"
-    für alle r: Recorrido, x: Orden
+    für alle r: Klickweg, x: Orden
         m = correr(mundo_inicial(), r)
         m2 = m mit { ordenes: m.ordenes ++ [x mit { folio: "EMB-X", embarcada: wahr }] }
         [faltante(m2, od) für od in m.ordenes] == [faltante(m, od) für od in m.ordenes]
 
 eigenschaft "una orden posterior no le quita material a las anteriores"
-    für alle r: Recorrido, x: Orden
+    für alle r: Klickweg, x: Orden
         m = correr(mundo_inicial(), r)
         m2 = m mit { ordenes: m.ordenes ++ [x mit { folio: "TARDE-X", dia: 6, secuencia: 100000, embarcada: falsch }] }
         [faltante(m2, od) für od in m.ordenes wenn od.secuencia < 100000] == [faltante(m, od) für od in m.ordenes wenn od.secuencia < 100000]
 
 eigenschaft "la primera orden de la semana toma primero lo que hay a la mano"
-    für alle r: Recorrido, rg: Renglon
+    für alle r: Klickweg, rg: Renglon
         m = correr(mundo_inicial(), r)
         primera = orden_libre("PRIMERA-X", rg.sku, rg.cantidad, 1, -100000)
         m2 = m mit { ordenes: [primera] ++ m.ordenes }
         rg.cantidad < 0 oder (faltante(m2, primera) == max(0, rg.cantidad - hay(m, rg.sku)) und todos([faltante(m2, od) >= faltante(m, od) für od in m.ordenes]))
 
 eigenschaft "embarcar o embarcar parcial no cambia lo que les falta a las demás órdenes pendientes"
-    für alle r: Recorrido, a: Accion
+    für alle r: Klickweg, a: Accion
         m = correr(mundo_inicial(), r)
         a != Embarcar und a != EmbarcarParcial oder todos([chequeo_no_roba(m, od, a) für od in m.ordenes])
 
 # Estado de una orden
 
 eigenschaft "una orden embarcada siempre está en estado Embarcada"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         todos([estado(m, od) == Embarcada für od in m.ordenes wenn od.embarcada])
 
 eigenschaft "si a una orden pendiente le falta material, su estado es FaltaMaterial con las piezas que faltan, antes que firmas y aprobaciones"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         todos([estado(m, od) == FaltaMaterial(esperado_faltante(m, od)) für od in m.ordenes wenn nicht od.embarcada und esperado_faltante(m, od) > 0])
 
 eigenschaft "una orden aérea con material y sin las tres firmas del PFA espera las firmas que le faltan"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         todos([estado(m, od) == FaltaPfa(firmas_que_faltan(od)) für od in m.ordenes wenn nicht od.embarcada und esperado_faltante(m, od) == 0 und firmas_que_faltan(od) > 0])
 
 eigenschaft "el PFA solo se pide en embarques aéreos"
-    für alle r: Recorrido, x: Orden
+    für alle r: Klickweg, x: Orden
         m = correr(mundo_inicial(), r)
         todos([nicht alguno([estado(m, od) == FaltaPfa(n) für n in [1, 2, 3]]) für od in m.ordenes ++ [x] wenn od.modo != Aereo])
 
 eigenschaft "con material y PFA completo, primero se pide la aprobación del cliente y después la comercial"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         sin_bloqueo = [od für od in m.ordenes wenn nicht od.embarcada und esperado_faltante(m, od) == 0 und firmas_completas(od)]
         todos([estado(m, od) == FaltaAprobacion("cliente") für od in sin_bloqueo wenn nicht od.ok_cliente]) und todos([estado(m, od) == FaltaAprobacion("comercial") für od in sin_bloqueo wenn od.ok_cliente und nicht od.ok_comercial])
 
 eigenschaft "una orden está lista si y solo si está pendiente, tiene todo su material, sus firmas y las dos aprobaciones"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         [estado(m, od) == Liste für od in m.ordenes] == [puede_salir(m, od) für od in m.ordenes]
 
@@ -1254,7 +1254,7 @@ eigenschaft "una orden armada al azar está lista solo si cumple todas las condi
 # Tarimas y capacidad
 
 eigenschaft "las tarimas de una orden son la suma por renglón, redondeada hacia arriba con las piezas por tarima de su material"
-    für alle r: Recorrido, x: Orden
+    für alle r: Klickweg, x: Orden
         m = correr(mundo_inicial(), r)
         [tarimas(m, od) für od in m.ordenes ++ [x]] == [esperadas_tarimas(m, od) für od in m.ordenes ++ [x]]
 
@@ -1263,24 +1263,24 @@ eigenschaft "SO-4103 al inicio ocupa 6 tarimas: 4 de KT-115 y 2 de CP-400"
         todos([tarimas(mundo_inicial(), od) == 6 für od in con_folio(mundo_inicial(), "SO-4103")]) und länge(con_folio(mundo_inicial(), "SO-4103")) == 1
 
 eigenschaft "las tarimas del día solo cuentan las órdenes pendientes de ese día"
-    für alle r: Recorrido, d: Gleitkomma
+    für alle r: Klickweg, d: Gleitkomma
         m = correr(mundo_inicial(), r)
         tarimas_del_dia(m, d) == summe([esperadas_tarimas(m, od) für od in m.ordenes wenn od.dia == d und nicht od.embarcada])
 
 eigenschaft "las órdenes de la próxima semana no cuentan en las tarimas de lunes a viernes"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         summe([tarimas_del_dia(m, d) für d in [1, 2, 3, 4, 5]]) == summe([esperadas_tarimas(m, od) für od in m.ordenes wenn od.dia <= 5 und nicht od.embarcada])
 
 eigenschaft "la barra del día se pinta roja solo si pasa de 20 tarimas"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         todos([alguno([f == Kasten(COL_X + (d - 1) * COL_PASO + 12, TABLERO_Y + 52, (COL_ANCHO - 24) * min(1, tarimas_del_dia(m, d) / 20), 5, 2, ROJO) für f in columna(m, d)]) == (tarimas_del_dia(m, d) > 20) für d in [1, 2, 3, 4, 5]])
 
 # Acciones sobre una orden
 
 eigenschaft "+ y − de día mueven la orden un día, entre lunes y la próxima semana (día 6)"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         todos([chequeo_mover(m, od, DiaMas, 1) und chequeo_mover(m, od, DiaMenos, -1) für od in m.ordenes])
 
@@ -1292,122 +1292,122 @@ eigenschaft "un viernes pasa a la próxima semana y de ahí regresa al viernes"
         [od.dia für od in con_folio(m, "SO-4109")] == [6] und solo_aviso(m, m2) und [od.dia für od in con_folio(m3, "SO-4109")] == [5] und nombre_dia(6) == "Próxima semana"
 
 eigenschaft "los botones de cantidad cambian 10 piezas del primer renglón, sin bajar de cero, y no tocan lo demás"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         todos([chequeo_cantidad(m, od, CantidadMas, 10) und chequeo_cantidad(m, od, CantidadMenos, -10) für od in m.ordenes])
 
 eigenschaft "cambiar el modo sigue el ciclo terrestre, aéreo, marítimo y borra las firmas del PFA"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         todos([chequeo_modo(m, od) für od in m.ordenes])
 
 eigenschaft "cada aprobación y cada firma del PFA se marca y desmarca sola, sin tocar lo demás"
-    für alle r: Recorrido, a: Accion
+    für alle r: Klickweg, a: Accion
         m = correr(mundo_inicial(), r)
         todos([chequeo_alternar(m, od, a) für od in m.ordenes])
 
 eigenschaft "embarcar solo procede con una orden lista: la marca embarcada y descuenta cada renglón de las existencias"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         todos([chequeo_embarcar(m, od) für od in m.ordenes])
 
 eigenschaft "una orden embarcada ya no se puede cambiar con ninguna acción"
-    für alle r: Recorrido, a: Accion
+    für alle r: Klickweg, a: Accion
         m = correr(mundo_inicial(), r)
         todos([chequeo_embarcada_fija(m, od, a) für od in m.ordenes])
 
 eigenschaft "una acción sobre una orden no cambia las demás órdenes"
-    für alle r: Recorrido, a: Accion
+    für alle r: Klickweg, a: Accion
         m = correr(mundo_inicial(), r)
         todos([chequeo_otras_intactas(m, od, a) für od in m.ordenes])
 
 eigenschaft "editar un folio que no existe o que está repetido no cambia nada"
-    für alle r: Recorrido, folio: Text, a: Accion
+    für alle r: Klickweg, folio: Text, a: Accion
         m = correr(mundo_inicial(), r)
         länge(con_folio(m, folio)) == 1 oder aktualisieren(m, Editar(folio, a)) == m
 
 # Bitácora, deshacer y demás eventos
 
 eigenschaft "toda acción o se rechaza con un solo aviso sin cambiar nada, o queda en la bitácora con número consecutivo y una foto del estado anterior"
-    für alle r: Recorrido, a: Accion
+    für alle r: Klickweg, a: Accion
         m = correr(mundo_inicial(), r)
         todos([chequeo_bitacora(m, od, a) für od in m.ordenes])
 
 eigenschaft "deshacer regresa las órdenes y las existencias de antes del último cambio y lo anota en la bitácora"
-    für alle r: Recorrido, a: Accion
+    für alle r: Klickweg, a: Accion
         m = correr(mundo_inicial(), r)
         todos([chequeo_deshacer(m, od, a) für od in m.ordenes])
 
 eigenschaft "deshacer sin cambios guardados solo avisa"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r) mit { fotos: [] }
         d = aktualisieren(m, Deshacer)
         d == m mit { aviso: ["no hay cambios que deshacer"] }
 
 eigenschaft "si no se reinicia, deshacer todos los cambios regresa al plan inicial"
-    für alle r: Recorrido
+    für alle r: Klickweg
         pasos = [ev für ev in r wenn ev != Reiniciar]
         m = deshacer_todo(correr(mundo_inicial(), pasos))
         m.ordenes == mundo_inicial().ordenes und m.existencias == mundo_inicial().existencias
 
 eigenschaft "reiniciar regresa al plan inicial"
-    für alle r: Recorrido
+    für alle r: Klickweg
         aktualisieren(correr(mundo_inicial(), r), Reiniciar) == mundo_inicial()
 
 eigenschaft "cerrar el aviso solo borra el aviso"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         aktualisieren(m, CerrarAviso) == m mit { aviso: [] }
 
 eigenschaft "seleccionar solo cambia la orden seleccionada y borra el aviso"
-    für alle r: Recorrido, folio: Text
+    für alle r: Klickweg, folio: Text
         m = correr(mundo_inicial(), r)
         aktualisieren(m, Seleccionar(folio)) == m mit { seleccion: folio, aviso: [] }
 
 # Embarque parcial
 
 eigenschaft "el embarque parcial solo aplica a una orden pendiente, aprobada, con faltante y con algo disponible; si no, solo avisa"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         todos([chequeo_parcial_rechazado(m, od) für od in m.ordenes])
 
 eigenschaft "el aviso del embarque parcial dice por qué no procede"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         todos([chequeo_aviso_parcial(m, od) für od in m.ordenes])
 
 eigenschaft "el embarque parcial embarca de cada renglón lo disponible para la orden, sin pasar de lo que pide"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         todos([chequeo_parcial_sale(m, od) für od in m.ordenes])
 
 eigenschaft "lo que falta queda en una orden -R pendiente, con los mismos datos, secuencia a la mitad hacia el siguiente entero y solo los renglones con cantidad"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         todos([chequeo_parcial_queda(m, od) für od in m.ordenes])
 
 eigenschaft "en un embarque parcial lo que sale más lo que queda es lo que pedía la orden"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         todos([chequeo_parcial_conserva(m, od) für od in m.ordenes])
 
 eigenschaft "el embarque parcial descuenta de las existencias solo lo que salió y no las deja negativas"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         todos([chequeo_parcial_existencias(m, od) für od in m.ordenes])
 
 eigenschaft "el embarque parcial queda en la bitácora con lo que salió y lo que quedó"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         todos([chequeo_parcial_bitacora(m, od) für od in m.ordenes])
 
 eigenschaft "la orden -R queda pendiente por falta de material"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         todos([chequeo_parcial_deja_pendiente(m, od) für od in m.ordenes])
 
 eigenschaft "deshacer revierte por completo un embarque parcial"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         todos([chequeo_deshacer(m, od, EmbarcarParcial) für od in m.ordenes])
 
@@ -1425,7 +1425,7 @@ eigenschaft "los días se llaman de lunes a viernes, y el 6 es la próxima seman
         [nombre_dia(d) für d in [1, 2, 3, 4, 5, 6]] == ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Próxima semana"]
 
 eigenschaft "la tarjeta muestra el primer material, +N si hay más renglones, el total de piezas y el modo"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         todos([aparece(zeichnen(m), texto_material(od) ++ " · " ++ text(piezas(od)) ++ " pz · " ++ modo_corto(od.modo)) für od in m.ordenes wenn od.dia <= 5 und unica(m, od)])
 
@@ -1434,26 +1434,26 @@ eigenschaft "al inicio la tarjeta de SO-4103 dice KT-115 +1 · 700 pz · Terr."
         aparece(zeichnen(mundo_inicial()), "KT-115 +1 · 700 pz · Terr.")
 
 eigenschaft "cada orden tiene una sola zona para seleccionarla: su tarjeta de lunes a viernes, o su ficha en la sección de la próxima semana"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         figs = zeichnen(m)
         seccion = proxima_semana(m)
         todos([zonas_de(figs, Seleccionar(od.folio)) == länge(con_folio(m, od.folio)) und (zonas_de(seccion, Seleccionar(od.folio)) > 0) == alguno([x.dia == 6 für x in con_folio(m, od.folio)]) für od in m.ordenes])
 
 eigenschaft "la sección Próxima semana aparece solo si hay órdenes en el día 6"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         n = länge([od für od in m.ordenes wenn od.dia == 6])
         aparece(zeichnen(m), "Próxima semana: " ++ text(n)) == (n > 0) und (länge(proxima_semana(m)) == 0) == (n == 0)
 
 eigenschaft "el panel muestra el total de piezas y ofrece Embarcar y Embarque parcial"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         figs = zeichnen(m)
         länge(con_folio(m, m.seleccion)) != 1 oder todos([aparece(figs, text(piezas(od)) ++ " pz") und zonas_de(figs, Editar(od.folio, Embarcar)) == 1 und zonas_de(figs, Editar(od.folio, EmbarcarParcial)) == 1 für od in con_folio(m, m.seleccion)])
 
 eigenschaft "el encabezado cuenta las órdenes listas, bloqueadas, embarcadas y las tarimas pendientes"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         pendientes = [od für od in m.ordenes wenn nicht od.embarcada]
         listas = länge([od für od in pendientes wenn puede_salir(m, od)])
@@ -1470,7 +1470,7 @@ eigenschaft "los datos de ejemplo: cada orden con un renglón, salvo SO-4103 con
 
 # ---------------------------------------------------------------- reglas corregidas en la edición 4
 eigenschaft "a una orden nunca le falta más de lo que pide"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         todos([faltante(m, od) <= piezas(od) für od in m.ordenes])
 
@@ -1488,7 +1488,7 @@ eigenschaft "embarcar nunca deja existencias negativas, ni con el mismo material
         a < 0 oder b < 0 oder q < 0 oder todos([ex.a_mano >= 0 für ex in despues.existencias])
 
 eigenschaft "dos órdenes pendientes del mismo día nunca empatan en secuencia"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         pend = [od für od in m.ordenes wenn nicht od.embarcada]
         todos([länge([y für y in pend wenn y.dia == x.dia und y.secuencia == x.secuencia]) == 1 für x in pend])

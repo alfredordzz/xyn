@@ -1,4 +1,4 @@
-# Guía de Xyn · forma estable · edición 9.57
+# Guía de Xyn · forma estable · edición 9.58
 
 Xyn es un lenguaje experimental. Sus programas se revisan antes de correr: el verificador comprueba tipos, efectos, casos completos y contratos, unidades, el origen de cada dato y su vigencia, y prueba las propiedades con miles de casos al azar. Esta guía describe la **forma estable** del lenguaje: todo lo que necesitas para escribir una herramienta, y nada que pueda cambiar sin aviso.
 
@@ -197,7 +197,7 @@ De lo que se evalúa primero a lo que se evalúa al final:
 3. `*` y `/`.
 4. `+` y `-`.
 5. `++` (unir textos).
-6. Comparaciones: `==`, `!=`, `<`, `<=`, `>`, `>=`.
+6. Comparaciones: `==`, `!=`, `<`, `<=`, `>`, `>=`, y `es` con todos sus casos: `no e es Deshacer | Reiniciar` es `no (e es Deshacer | Reiniciar)`.
 7. `no`.
 8. `y`.
 9. `o`.
@@ -212,7 +212,7 @@ Una constante siempre lleva su tipo, y su unidad si la tiene: `constante VIGENCI
 
 ## Propiedades
 
-Una propiedad es una afirmación que el verificador prueba con 1000 combinaciones de valores al azar. Si encuentra una combinación que la rompe, la simplifica (listas más cortas, números más chicos, casos más simples) y reporta el contraejemplo más simple que encontró, escrito como valor de Xyn.
+Una propiedad es una afirmación que el verificador prueba con 300 combinaciones de valores al azar (`--casos 1000` prueba más). Si encuentra una combinación que la rompe, la simplifica (listas más cortas, números más chicos, casos más simples) y reporta el contraejemplo más simple que encontró, escrito como valor de Xyn.
 
     propiedad "un envío sin peso siempre es un error"
         para todo k: Decimal
@@ -243,7 +243,7 @@ Si la propiedad falla, el contraejemplo es la lista más corta de clics que toda
 
 - En una revisión, el verificador arma los recorridos una vez y los comparte entre todas las propiedades: el caso 1 de cada propiedad usa el mismo recorrido, el caso 2 el siguiente, y así. Además recuerda lo que ya calculó cada función sin efectos, porque con los mismos valores da lo mismo. Por eso una revisión con decenas de propiedades sobre recorridos tarda alrededor de un minuto, y no hace falta partir el archivo.
 - En un módulo con `# numeros: flotante`, el verificador puede revisar las propiedades sobre el JavaScript que corre en la página, en vez del intérprete: traduce el módulo con sus propiedades y las corre en el navegador de línea de comandos. Una revisión que tarda un minuto en el intérprete tarda unos segundos así. Cuando una propiedad falla, el verificador repite ese caso en el intérprete: si el intérprete también falla, simplifica el contraejemplo como siempre; si no, avisa que el intérprete y el JavaScript no coinciden, porque eso es un error del traductor y no del programa.
-- Las propiedades arman datos de prueba a mano: en ellas no se revisan el origen, los números sin unidad (XU04) ni los unos con unidad (XU05). En las funciones que solo usan las propiedades tampoco se revisa el origen.
+- Las propiedades arman datos de prueba a mano: en ellas no se revisan el origen, los números sin unidad (XU04) ni los unos con unidad (XU05). En las funciones que solo usan las propiedades tampoco se revisa el origen; en un archivo sin página (`anfitrion`), donde a las reglas no las usa nadie más que las propiedades, la función que lleva marcas en su firma sí se revisa.
 - `cuando` lleva cualquier condición, también llamadas a funciones. Un `Recorrido` es una lista: se le puede unir otra con `++` (`r ++ [Deshacer]`).
 - Con `Flotante`, una frontera se compara con tolerancia: `x <= tol o casi_igual(x, tol)`. Para un ancla, `==` sirve si la cuenta da exacta; si hay redondeo, `casi_igual`, que también ancla, uno por uno dentro de `todas([...])`.
 - Una propiedad sin variables es un caso fijo: se escribe sin `para todo` y se revisa una sola vez. Sirve para un caso armado a mano, en el que importa un detalle:
@@ -316,7 +316,7 @@ La marca va después del tipo (y de la unidad), en un campo, en un parámetro, e
 - Marca los campos que vienen de fuera y los resultados con los que alguien decide (una cantidad a pedir, un estado): un número que nadie marca ni pasa a una función marcada no se revisa.
 - Un registro no lleva origen propio: lo llevan sus campos. Elegir un registro, o cambiarle un campo, con un dato reportado no vuelve reportado el registro ni el modelo; el dato queda en el campo marcado que lo recibe.
 - Un estado que es un tipo con casos no lleva marca él mismo: se marcan los números de los datos de sus casos (`| Completa(Flotante mm medido, Flotante mm reportado)`), y eso es lo que se revisa. Los textos, las figuras y los sí o no tampoco se marcan.
-- Las propiedades y las funciones que solo usan las pruebas pueden armar registros con cualquier dato.
+- Las propiedades y las funciones que solo usan las pruebas pueden armar registros con cualquier dato (en un archivo sin página, solo si su firma no lleva marcas).
 
 ### Datos que vencen
 
@@ -368,6 +368,7 @@ Un dato puede no saberse: nadie capturó el stock de seguridad de una parte nuev
           Falta -> 0 pz
 
   `Hay(s)` da el valor, con su unidad y su origen; `Falta` no da nada. Si una rama no usa el valor, `Hay(_)`.
+- Cuando el dato llega, se pone como cualquier otro: `p con { seguridad: 12 pz }`.
 - Decidir qué hacer cuando falta es parte del programa, a la vista: planear con cero y decirlo en la pantalla, no planear esa parte, pedir el dato. Escribe una propiedad que lo compruebe.
 - Para solo preguntar, `p.seguridad es Falta` (o `es Hay`) da un `Bool`.
 - Copiar el campo tal cual a otro campo que puede faltar lo conserva: `Parte { ..., seguridad: p.seguridad }`. Fuera de eso, el dato no sale del campo sin abrirlo: para llevar la decisión a otras funciones, conviértela en un tipo propio con casos, como `| Util(Flotante) | SinHoras`, y que cada lugar decida con su `segun`.
@@ -415,7 +416,7 @@ Poner un dato nuevo con fecha nueva es decir que se acaba de contar, y regresar 
 
 Las propiedades de una herramienta las suele escribir quien la escribe, y pueden compartir sus errores: si la herramienta y la propiedad usan la misma idea equivocada, la propiedad pasa. Por eso una herramienta puede recibir pruebas que escribe otro, sin ver su código.
 
-La herramienta declara en su cabecera qué funciones pueden usar esas pruebas:
+La herramienta declara en su cabecera, si quiere recibir pruebas así, qué funciones pueden usar (la línea es opcional; solo se lee al pegar las pruebas):
 
     # pruebas: materiales_base, proveedores_base, normalizar, hallazgos_de, indice_de
 
@@ -439,7 +440,7 @@ Las palabras reservadas van en minúsculas: `Tipo` es otro nombre. Algunas palab
 
 ## Xyn en otros idiomas
 
-Xyn se escribe en español, alemán o inglés. Cambian las palabras del lenguaje; el programa es el mismo árbol, con el mismo significado. El idioma sale del nombre del archivo: `mrp_en.xyn` está en inglés, `mrp_de.xyn` en alemán, y sin sufijo, en español.
+Xyn se escribe en español, alemán o inglés, y hay una guía en inglés (`prototipo/guide_xyn_en.md`). Los errores de un programa en inglés salen en inglés; en alemán, todavía en español. Cambian las palabras del lenguaje; el programa es el mismo árbol, con el mismo significado. El idioma sale del nombre del archivo: `mrp_en.xyn` está en inglés, `mrp_de.xyn` en alemán, y sin sufijo, en español.
 
     fn a_pedir(ub: Ubicacion, p: Float cont assumed) -> Float cont assumed
         effects: none
@@ -601,6 +602,8 @@ Un módulo con interfaz declara su frontera con el anfitrión: un modelo, un tip
 `actualizar` declara juntos los efectos de todos sus eventos: si un evento cuenta y otro regresa el día, `efectos: cuenta, regresa` (y `recalcula` si alguno recalcula). El anfitrión dice qué evento puede llegar a cada uno.
 
 `dibujar` devuelve una `Lista[Figura]`. Las figuras son `Rect(x, y, ancho, alto, color)`, `Circulo(x, y, radio, color)`, `Linea(x1, y1, x2, y2, grosor, color)`, `Letrero(x, y, texto, tamaño, color)` (texto centrado), `Etiqueta(x, y, texto, tamaño, peso, color)` (texto a la izquierda), `Caja(x, y, ancho, alto, radio, color)` y `Zona(x, y, ancho, alto, evento)`. Los colores son textos con su código, como `"#2f5d8a"`; mejor en constantes. Una `Zona` no se ve: lleva un valor del tipo de evento del módulo, y cuando el usuario hace clic sobre ella el anfitrión llama a `actualizar` con ese valor. Así, todo lo que el usuario puede hacer es un caso de `Evento`, y el `segun` de `actualizar` debe cubrirlos todos.
+
+El tamaño de la pantalla lo dan dos constantes del módulo, `ANCHO` y `ALTO`. No se desplaza: lo que se dibuja fuera no se ve. Las figuras se pintan en orden, la última encima, y donde dos zonas se enciman el clic es de la de arriba. La `y` de un `Letrero` o una `Etiqueta` es la línea donde se apoyan las letras, y el lenguaje no mide lo ancho de un texto: deja espacio.
 
 Para revisar lo que se ve sin recorrer las siete figuras: `textos_en(figuras)` da los textos de los letreros y etiquetas, en orden, y `zonas_en(figuras)` da los eventos de las zonas donde se puede hacer clic. Por ejemplo, una propiedad puede afirmar que `largo([z para z en zonas_en(dibujar(m)) si z == Seleccionar(o.folio)]) >= 1`.
 

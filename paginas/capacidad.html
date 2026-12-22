@@ -2033,7 +2033,7 @@ eigenschaft "120 pz a 5 min/pz son 10 h, y con eficiencia 0.8 son 12.5 h"
     fast_gleich(horas_de(120 pz, 5 min/pz, 1), 10 h) und fast_gleich(horas_de(120 pz, 5 min/pz, 0.8), 12.5 h)
 
 eigenschaft "la carga es la suma de (firmes + pronóstico) por tiempo estándar, en horas y entre la eficiencia"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         jede([fast_gleich(carga(m, c, d), o_carga(m, c, d, wahr))
                für c in celdas() für d in dias_horizonte()])
@@ -2045,7 +2045,7 @@ eigenschaft "la carga de una celda solo cuenta los productos que pasan por ella"
     fast_gleich(t, referencia)
 
 eigenschaft "la utilización es carga entre capacidad donde hay horas, y no se calcula donde faltan"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         jede([o_uso_ok(m, c, d) für c in celdas() für d in dias_horizonte()])
 
@@ -2057,7 +2057,7 @@ eigenschaft "las fronteras exactas del color"
     color_de(0.85) == VERDE und color_de(0.86) == AMARILLO und color_de(1) == AMARILLO und color_de(1.01) == ROJO und color_de(0) == VERDE
 
 eigenschaft "cada casilla de hoy en adelante se pinta con el color de su utilización, o de sin dato si faltan las horas"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         figs = zeichnen(m)
         jede([irgendeine([f == Kasten(x_dia(k) + 3, y_fila(i), COL - 6, FILA - 8, 6, o_color_casilla(m, c, d)) für f in figs])
@@ -2066,30 +2066,30 @@ eigenschaft "cada casilla de hoy en adelante se pinta con el color de su utiliza
 # --- Pronóstico y estudios vencidos
 
 eigenschaft "la vigencia del pronóstico coincide con la regla escrita a mano"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         jede([o_pron_al_dice_vencido(m, pr) == nicht o_pron_vigente(m, pr) für pr in m.pronostico])
 
 eigenschaft "la vigencia de los estudios coincide con la regla escrita a mano"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         jede([o_estudio_al_dice_vencido(m, op) == nicht o_estudio_vigente(m, op) für op in m.operaciones])
 
 eigenschaft "un pronóstico vencido no entra a la carga"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         jede([fast_gleich(carga(m, c, d), o_carga(m, c, d, falsch))
                für c in celdas() für d in dias_horizonte()
                wenn irgendeine([pron_vencido_dia(m, p, d) für p in productos()])])
 
 eigenschaft "con el pronóstico vencido, la herramienta lo dice"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         figs = zeichnen(m)
         pron_vencido(m) == o_algun_texto_incluye(figs, "Pronóstico VENCIDO")
 
 eigenschaft "el detalle de un día con pronóstico vencido dice que no entra"
-    für alle r: Recorrido, c: Celda, k: Gleitkomma zwischen 0 und 9
+    für alle r: Klickweg, c: Celda, k: Gleitkomma zwischen 0 und 9
         d = PRIMER_DIA + k * UN_DIA
         m = aktualisieren(correr(mundo_inicial(), r), Casilla(c, d))
         figs = zeichnen(m)
@@ -2097,7 +2097,7 @@ eigenschaft "el detalle de un día con pronóstico vencido dice que no entra"
         abgelaufen == o_algun_texto_incluye(figs, "pronóstico VENCIDO, no entra")
 
 eigenschaft "el detalle dice de dónde viene cada número"
-    für alle r: Recorrido, c: Celda, k: Gleitkomma zwischen 0 und 9
+    für alle r: Klickweg, c: Celda, k: Gleitkomma zwischen 0 und 9
         d = PRIMER_DIA + k * UN_DIA
         m = aktualisieren(correr(mundo_inicial(), r), Casilla(c, d))
         figs = zeichnen(m)
@@ -2109,13 +2109,13 @@ eigenschaft "el detalle dice de dónde viene cada número"
         o_algun_texto_incluye(figs, "supuesta") und o_algun_texto_incluye(figs, "estudio")
 
 eigenschaft "una celda con un estudio vencido se marca RE-ESTUDIAR"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         jede([re_estudiar(m, c) == irgendeine([nicht o_estudio_vigente(m, op) für op in m.operaciones wenn op.celda == c])
                für c in celdas()])
 
 eigenschaft "la marca RE-ESTUDIAR aparece en la pantalla tantas veces como celdas marcadas"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         marcadas = länge([c für c in celdas() wenn irgendeine([nicht o_estudio_vigente(m, op) für op in m.operaciones wenn op.celda == c])])
         länge([t für t in texte_in(zeichnen(m)) wenn t == "RE-ESTUDIAR"]) == marcadas
@@ -2128,23 +2128,23 @@ eigenschaft "el estudio vencido se sigue usando con su tiempo viejo"
 # --- Reloj, deshacer y reiniciar
 
 eigenschaft "el reloj solo avanza, salvo con Deshacer o Reiniciar"
-    für alle r: Recorrido, e: Evento falls nicht (e ist Deshacer | Reiniciar)
+    für alle r: Klickweg, e: Evento falls nicht (e ist Deshacer | Reiniciar)
         m = correr(mundo_inicial(), r)
         aktualisieren(m, e).hoy >= m.hoy
 
 eigenschaft "Avanzar día suma exactamente un día, hasta el último día del horizonte"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         n = aktualisieren(m, AvanzarDia)
         wenn m.hoy < ULTIMO_DIA dann n.hoy == m.hoy + 1 sonst n.hoy == m.hoy
 
 eigenschaft "el reloj nunca sale del horizonte"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         m.hoy >= PRIMER_DIA und m.hoy <= ULTIMO_DIA
 
 eigenschaft "solo avanzar, recalcular y registrar mueven el reloj hacia adelante; elegir no cambia los datos"
-    für alle r: Recorrido, c: Celda, d: Gleitkomma zwischen 1 und 10, p: Text
+    für alle r: Klickweg, c: Celda, d: Gleitkomma zwischen 1 und 10, p: Text
         m = correr(mundo_inicial(), r)
         a = aktualisieren(m, Casilla(c, d))
         b = aktualisieren(m, ElegirOp(p, c))
@@ -2152,7 +2152,7 @@ eigenschaft "solo avanzar, recalcular y registrar mueven el reloj hacia adelante
         b.hoy == m.hoy und b.operaciones == m.operaciones und b.pronostico == m.pronostico und b.historial == m.historial
 
 eigenschaft "Deshacer vuelve al estado anterior, con su día"
-    für alle r: Recorrido, e: Evento
+    für alle r: Klickweg, e: Evento
         m = correr(mundo_inicial(), r)
         n = aktualisieren(m, e)
         u = aktualisieren(n, Deshacer)
@@ -2160,7 +2160,7 @@ eigenschaft "Deshacer vuelve al estado anterior, con su día"
         (u.hoy == m.hoy und u.operaciones == m.operaciones und u.pronostico == m.pronostico und u.historial == m.historial)
 
 eigenschaft "cada cambio de datos guarda una foto para Deshacer"
-    für alle r: Recorrido, e: Evento falls e ist AvanzarDia | Recalcular | RegistrarEstudio
+    für alle r: Klickweg, e: Evento falls e ist AvanzarDia | Recalcular | RegistrarEstudio
         m = correr(mundo_inicial(), r)
         n = aktualisieren(m, e)
         cambio = n.hoy != m.hoy oder n.operaciones != m.operaciones oder n.pronostico != m.pronostico
@@ -2171,34 +2171,34 @@ eigenschaft "Deshacer sin historial no cambia nada"
     aktualisieren(m, Deshacer) == m
 
 eigenschaft "Reiniciar vuelve al inicio desde cualquier estado"
-    für alle r: Recorrido
+    für alle r: Klickweg
         aktualisieren(correr(mundo_inicial(), r), Reiniciar) == mundo_inicial()
 
 # --- Solo Recalcular renueva el pronóstico, solo Registrar estudio renueva un estudio
 
 eigenschaft "ningún evento salvo Recalcular cambia el pronóstico, y Deshacer o Reiniciar nunca lo hacen más nuevo"
-    für alle r: Recorrido, e: Evento falls nicht (e ist Recalcular)
+    für alle r: Klickweg, e: Evento falls nicht (e ist Recalcular)
         m = correr(mundo_inicial(), r)
         n = aktualisieren(m, e)
         (e ist Deshacer | Reiniciar oder n.pronostico == m.pronostico) und
         jede([a.calculado <= b.calculado für a, b in n.pronostico, m.pronostico])
 
 eigenschaft "ningún evento salvo Registrar estudio cambia un estudio, y Deshacer o Reiniciar nunca lo hacen más nuevo"
-    für alle r: Recorrido, e: Evento falls nicht (e ist RegistrarEstudio)
+    für alle r: Klickweg, e: Evento falls nicht (e ist RegistrarEstudio)
         m = correr(mundo_inicial(), r)
         n = aktualisieren(m, e)
         (e ist Deshacer | Reiniciar oder n.operaciones == m.operaciones) und
         jede([a.estudiado <= b.estudiado für a, b in n.operaciones, m.operaciones])
 
 eigenschaft "Recalcular renueva todo el pronóstico con fecha de hoy y la tabla"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         n = aktualisieren(m, Recalcular)
         nicht pron_vencido(n) und länge(n.pronostico) == 30 und
         jede([pr.calculado == m.hoy und fast_gleich(pr.piezas obwohl abgelaufen, tabla_pron(pr.producto, pr.dia)) für pr in n.pronostico])
 
 eigenschaft "Registrar estudio renueva solo la operación seleccionada, con el valor de la tabla y fecha de hoy"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         jede([
             o_registro_correcto(m, aktualisieren(aktualisieren(m, ElegirOp(op.producto, op.celda)), RegistrarEstudio), op)
@@ -2206,7 +2206,7 @@ eigenschaft "Registrar estudio renueva solo la operación seleccionada, con el v
         ])
 
 eigenschaft "Registrar estudio sin una operación válida elegida no cambia nada"
-    für alle r: Recorrido, p: Text, c: Celda
+    für alle r: Klickweg, p: Text, c: Celda
         m = aktualisieren(correr(mundo_inicial(), r), ElegirOp(p, c))
         existe = irgendeine([op.producto == p und op.celda == c für op in m.operaciones])
         existe oder aktualisieren(m, RegistrarEstudio) == m
@@ -2214,7 +2214,7 @@ eigenschaft "Registrar estudio sin una operación válida elegida no cambia nada
 # --- Pantalla
 
 eigenschaft "todo lo que se puede hacer está en la pantalla"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         figs = zeichnen(m)
         o_hay_zona(figs, AvanzarDia) und o_hay_zona(figs, Recalcular) und o_hay_zona(figs, RegistrarEstudio) und
@@ -2223,31 +2223,31 @@ eigenschaft "todo lo que se puede hacer está en la pantalla"
         jede([o_hay_zona(figs, ElegirOp(op.producto, op.celda)) für op in m.operaciones])
 
 eigenschaft "el encabezado dice el día de hoy"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         o_hay_texto(zeichnen(m), "Hoy: día " ++ text(m.hoy))
 
 eigenschaft "el indicador de sobrecargas cuenta las casillas de hoy en adelante arriba de 1"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         n = länge([1 für c in celdas() für d in dias_horizonte()
                    wenn d >= m.hoy und o_tiene_horas(c) und o_util_casilla(m, c, d) > 1])
         o_hay_texto(zeichnen(m), "Sobrecargas: " ++ text(n))
 
 eigenschaft "el indicador de celdas sin horas cuenta las celdas cuyo reporte no llegó"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         n = länge([c für c in celdas() wenn nicht o_tiene_horas(c)])
         o_hay_texto(zeichnen(m), "Celdas sin horas: " ++ text(n))
 
 eigenschaft "el indicador de estudios vencidos cuenta los estudios vencidos"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         n = länge([op für op in m.operaciones wenn nicht o_estudio_vigente(m, op)])
         o_hay_texto(zeichnen(m), "Estudios vencidos: " ++ text(n))
 
 eigenschaft "todas las figuras caben en la pantalla de 1300 por 880"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         jede([o_cabe(f) für f in zeichnen(m)])
 
@@ -2292,14 +2292,14 @@ eigenschaft "con cuatro días sin recalcular, el pronóstico vencido no entra a 
            für c in celdas()])
 
 eigenschaft "cada casilla tiene una sola caja de color, y su número dice lo mismo que el color"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         jede([länge([col für Kasten(_, _, _, _, _, col) in figuras_casilla(m, c, i, d, k) wenn col == VERDE oder col == AMARILLO oder col == ROJO oder col == GRIS oder col == SIN_DATO]) == 1 und
                o_hay_texto(figuras_casilla(m, c, i, d, k), texto_uso(uso(m, c, d)))
                für c, i in celdas() für d, k in dias_horizonte()])
 
 eigenschaft "el detalle dice la utilización como la casilla, el estudio vencido donde lo está y las piezas firmes"
-    für alle r: Recorrido, c: Celda, k: Gleitkomma zwischen 0 und 9
+    für alle r: Klickweg, c: Celda, k: Gleitkomma zwischen 0 und 9
         d = PRIMER_DIA + k * UN_DIA
         m = aktualisieren(correr(mundo_inicial(), r), Casilla(c, d))
         ts = textos_detalle(m)
@@ -2310,7 +2310,7 @@ eigenschaft "el detalle dice la utilización como la casilla, el estudio vencido
         jede([irgendeine([enthält(t, op.producto ++ ": firme " ++ text(o_firmes(op.producto, d)) ++ " pz") für t in ts]) für op in ops])
 
 eigenschaft "el panel de estudios dice VENCIDO justo en los estudios vencidos"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         jede([o_hay_texto(figuras_op(m, op, j), "VENCIDO") == nicht o_estudio_vigente(m, op) für op, j in m.operaciones])
 
@@ -2329,7 +2329,7 @@ eigenschaft "no reportar horas no es reportar cero: sin reporte no se calcula; c
         nicht sobrecargada(uso_con(q * 1 h, [])) und sobrecargada(uso_con(q * 1 h, [0 h]))
 
 eigenschaft "una celda sin horas sale de color sin dato, dice «sin horas» en cada casilla futura, no cuenta como sobrecarga y su carga sigue a la vista"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         figs = zeichnen(m)
         jede([irgendeine([f == Kasten(x_dia(k) + 3, y_fila(i), COL - 6, FILA - 8, 6, "#b9a7e0") für f in figs]) und
@@ -2339,7 +2339,7 @@ eigenschaft "una celda sin horas sale de color sin dato, dice «sin horas» en c
                für c, i in celdas() für d, k in dias_horizonte() wenn d >= m.hoy und nicht o_tiene_horas(c)])
 
 eigenschaft "la fila de una celda sin horas lo dice en lugar de un número"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         jede([o_algun_texto_incluye(figuras_fila(m, c, i), "horas SIN DATO") == nicht o_tiene_horas(c) für c, i in celdas()])
 
@@ -3175,7 +3175,7 @@ property "120 pz a 5 min/pz son 10 h, y con eficiencia 0.8 son 12.5 h"
     almost_equal(horas_de(120 pz, 5 min/pz, 1), 10 h) and almost_equal(horas_de(120 pz, 5 min/pz, 0.8), 12.5 h)
 
 property "la carga es la suma de (firmes + pronóstico) por tiempo estándar, en horas y entre la eficiencia"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         every([almost_equal(carga(m, c, d), o_carga(m, c, d, true))
                for c in celdas() for d in dias_horizonte()])
@@ -3187,7 +3187,7 @@ property "la carga de una celda solo cuenta los productos que pasan por ella"
     almost_equal(t, referencia)
 
 property "la utilización es carga entre capacidad donde hay horas, y no se calcula donde faltan"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         every([o_uso_ok(m, c, d) for c in celdas() for d in dias_horizonte()])
 
@@ -3199,7 +3199,7 @@ property "las fronteras exactas del color"
     color_de(0.85) == VERDE and color_de(0.86) == AMARILLO and color_de(1) == AMARILLO and color_de(1.01) == ROJO and color_de(0) == VERDE
 
 property "cada casilla de hoy en adelante se pinta con el color de su utilización, o de sin dato si faltan las horas"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         figs = draw(m)
         every([any([f == Box(x_dia(k) + 3, y_fila(i), COL - 6, FILA - 8, 6, o_color_casilla(m, c, d)) for f in figs])
@@ -3208,30 +3208,30 @@ property "cada casilla de hoy en adelante se pinta con el color de su utilizaci�
 # --- Pronóstico y estudios vencidos
 
 property "la vigencia del pronóstico coincide con la regla escrita a mano"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         every([o_pron_al_dice_vencido(m, pr) == not o_pron_vigente(m, pr) for pr in m.pronostico])
 
 property "la vigencia de los estudios coincide con la regla escrita a mano"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         every([o_estudio_al_dice_vencido(m, op) == not o_estudio_vigente(m, op) for op in m.operaciones])
 
 property "un pronóstico vencido no entra a la carga"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         every([almost_equal(carga(m, c, d), o_carga(m, c, d, false))
                for c in celdas() for d in dias_horizonte()
                if any([pron_vencido_dia(m, p, d) for p in productos()])])
 
 property "con el pronóstico vencido, la herramienta lo dice"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         figs = draw(m)
         pron_vencido(m) == o_algun_texto_incluye(figs, "Pronóstico VENCIDO")
 
 property "el detalle de un día con pronóstico vencido dice que no entra"
-    for all r: Recorrido, c: Celda, k: Float between 0 and 9
+    for all r: Path, c: Celda, k: Float between 0 and 9
         d = PRIMER_DIA + k * UN_DIA
         m = update(correr(mundo_inicial(), r), Casilla(c, d))
         figs = draw(m)
@@ -3239,7 +3239,7 @@ property "el detalle de un día con pronóstico vencido dice que no entra"
         expired == o_algun_texto_incluye(figs, "pronóstico VENCIDO, no entra")
 
 property "el detalle dice de dónde viene cada número"
-    for all r: Recorrido, c: Celda, k: Float between 0 and 9
+    for all r: Path, c: Celda, k: Float between 0 and 9
         d = PRIMER_DIA + k * UN_DIA
         m = update(correr(mundo_inicial(), r), Casilla(c, d))
         figs = draw(m)
@@ -3251,13 +3251,13 @@ property "el detalle dice de dónde viene cada número"
         o_algun_texto_incluye(figs, "supuesta") and o_algun_texto_incluye(figs, "estudio")
 
 property "una celda con un estudio vencido se marca RE-ESTUDIAR"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         every([re_estudiar(m, c) == any([not o_estudio_vigente(m, op) for op in m.operaciones if op.celda == c])
                for c in celdas()])
 
 property "la marca RE-ESTUDIAR aparece en la pantalla tantas veces como celdas marcadas"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         marcadas = length([c for c in celdas() if any([not o_estudio_vigente(m, op) for op in m.operaciones if op.celda == c])])
         length([t for t in texts_in(draw(m)) if t == "RE-ESTUDIAR"]) == marcadas
@@ -3270,23 +3270,23 @@ property "el estudio vencido se sigue usando con su tiempo viejo"
 # --- Reloj, deshacer y reiniciar
 
 property "el reloj solo avanza, salvo con Deshacer o Reiniciar"
-    for all r: Recorrido, e: Evento when not (e is Deshacer | Reiniciar)
+    for all r: Path, e: Evento when not (e is Deshacer | Reiniciar)
         m = correr(mundo_inicial(), r)
         update(m, e).hoy >= m.hoy
 
 property "Avanzar día suma exactamente un día, hasta el último día del horizonte"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         n = update(m, AvanzarDia)
         if m.hoy < ULTIMO_DIA then n.hoy == m.hoy + 1 else n.hoy == m.hoy
 
 property "el reloj nunca sale del horizonte"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         m.hoy >= PRIMER_DIA and m.hoy <= ULTIMO_DIA
 
 property "solo avanzar, recalcular y registrar mueven el reloj hacia adelante; elegir no cambia los datos"
-    for all r: Recorrido, c: Celda, d: Float between 1 and 10, p: Text
+    for all r: Path, c: Celda, d: Float between 1 and 10, p: Text
         m = correr(mundo_inicial(), r)
         a = update(m, Casilla(c, d))
         b = update(m, ElegirOp(p, c))
@@ -3294,7 +3294,7 @@ property "solo avanzar, recalcular y registrar mueven el reloj hacia adelante; e
         b.hoy == m.hoy and b.operaciones == m.operaciones and b.pronostico == m.pronostico and b.historial == m.historial
 
 property "Deshacer vuelve al estado anterior, con su día"
-    for all r: Recorrido, e: Evento
+    for all r: Path, e: Evento
         m = correr(mundo_inicial(), r)
         n = update(m, e)
         u = update(n, Deshacer)
@@ -3302,7 +3302,7 @@ property "Deshacer vuelve al estado anterior, con su día"
         (u.hoy == m.hoy and u.operaciones == m.operaciones and u.pronostico == m.pronostico and u.historial == m.historial)
 
 property "cada cambio de datos guarda una foto para Deshacer"
-    for all r: Recorrido, e: Evento when e is AvanzarDia | Recalcular | RegistrarEstudio
+    for all r: Path, e: Evento when e is AvanzarDia | Recalcular | RegistrarEstudio
         m = correr(mundo_inicial(), r)
         n = update(m, e)
         cambio = n.hoy != m.hoy or n.operaciones != m.operaciones or n.pronostico != m.pronostico
@@ -3313,34 +3313,34 @@ property "Deshacer sin historial no cambia nada"
     update(m, Deshacer) == m
 
 property "Reiniciar vuelve al inicio desde cualquier estado"
-    for all r: Recorrido
+    for all r: Path
         update(correr(mundo_inicial(), r), Reiniciar) == mundo_inicial()
 
 # --- Solo Recalcular renueva el pronóstico, solo Registrar estudio renueva un estudio
 
 property "ningún evento salvo Recalcular cambia el pronóstico, y Deshacer o Reiniciar nunca lo hacen más nuevo"
-    for all r: Recorrido, e: Evento when not (e is Recalcular)
+    for all r: Path, e: Evento when not (e is Recalcular)
         m = correr(mundo_inicial(), r)
         n = update(m, e)
         (e is Deshacer | Reiniciar or n.pronostico == m.pronostico) and
         every([a.calculado <= b.calculado for a, b in n.pronostico, m.pronostico])
 
 property "ningún evento salvo Registrar estudio cambia un estudio, y Deshacer o Reiniciar nunca lo hacen más nuevo"
-    for all r: Recorrido, e: Evento when not (e is RegistrarEstudio)
+    for all r: Path, e: Evento when not (e is RegistrarEstudio)
         m = correr(mundo_inicial(), r)
         n = update(m, e)
         (e is Deshacer | Reiniciar or n.operaciones == m.operaciones) and
         every([a.estudiado <= b.estudiado for a, b in n.operaciones, m.operaciones])
 
 property "Recalcular renueva todo el pronóstico con fecha de hoy y la tabla"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         n = update(m, Recalcular)
         not pron_vencido(n) and length(n.pronostico) == 30 and
         every([pr.calculado == m.hoy and almost_equal(pr.piezas though expired, tabla_pron(pr.producto, pr.dia)) for pr in n.pronostico])
 
 property "Registrar estudio renueva solo la operación seleccionada, con el valor de la tabla y fecha de hoy"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         every([
             o_registro_correcto(m, update(update(m, ElegirOp(op.producto, op.celda)), RegistrarEstudio), op)
@@ -3348,7 +3348,7 @@ property "Registrar estudio renueva solo la operación seleccionada, con el valo
         ])
 
 property "Registrar estudio sin una operación válida elegida no cambia nada"
-    for all r: Recorrido, p: Text, c: Celda
+    for all r: Path, p: Text, c: Celda
         m = update(correr(mundo_inicial(), r), ElegirOp(p, c))
         existe = any([op.producto == p and op.celda == c for op in m.operaciones])
         existe or update(m, RegistrarEstudio) == m
@@ -3356,7 +3356,7 @@ property "Registrar estudio sin una operación válida elegida no cambia nada"
 # --- Pantalla
 
 property "todo lo que se puede hacer está en la pantalla"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         figs = draw(m)
         o_hay_zona(figs, AvanzarDia) and o_hay_zona(figs, Recalcular) and o_hay_zona(figs, RegistrarEstudio) and
@@ -3365,31 +3365,31 @@ property "todo lo que se puede hacer está en la pantalla"
         every([o_hay_zona(figs, ElegirOp(op.producto, op.celda)) for op in m.operaciones])
 
 property "el encabezado dice el día de hoy"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         o_hay_texto(draw(m), "Hoy: día " ++ text(m.hoy))
 
 property "el indicador de sobrecargas cuenta las casillas de hoy en adelante arriba de 1"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         n = length([1 for c in celdas() for d in dias_horizonte()
                    if d >= m.hoy and o_tiene_horas(c) and o_util_casilla(m, c, d) > 1])
         o_hay_texto(draw(m), "Sobrecargas: " ++ text(n))
 
 property "el indicador de celdas sin horas cuenta las celdas cuyo reporte no llegó"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         n = length([c for c in celdas() if not o_tiene_horas(c)])
         o_hay_texto(draw(m), "Celdas sin horas: " ++ text(n))
 
 property "el indicador de estudios vencidos cuenta los estudios vencidos"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         n = length([op for op in m.operaciones if not o_estudio_vigente(m, op)])
         o_hay_texto(draw(m), "Estudios vencidos: " ++ text(n))
 
 property "todas las figuras caben en la pantalla de 1300 por 880"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         every([o_cabe(f) for f in draw(m)])
 
@@ -3434,14 +3434,14 @@ property "con cuatro días sin recalcular, el pronóstico vencido no entra a la 
            for c in celdas()])
 
 property "cada casilla tiene una sola caja de color, y su número dice lo mismo que el color"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         every([length([col for Box(_, _, _, _, _, col) in figuras_casilla(m, c, i, d, k) if col == VERDE or col == AMARILLO or col == ROJO or col == GRIS or col == SIN_DATO]) == 1 and
                o_hay_texto(figuras_casilla(m, c, i, d, k), texto_uso(uso(m, c, d)))
                for c, i in celdas() for d, k in dias_horizonte()])
 
 property "el detalle dice la utilización como la casilla, el estudio vencido donde lo está y las piezas firmes"
-    for all r: Recorrido, c: Celda, k: Float between 0 and 9
+    for all r: Path, c: Celda, k: Float between 0 and 9
         d = PRIMER_DIA + k * UN_DIA
         m = update(correr(mundo_inicial(), r), Casilla(c, d))
         ts = textos_detalle(m)
@@ -3452,7 +3452,7 @@ property "el detalle dice la utilización como la casilla, el estudio vencido do
         every([any([contains(t, op.producto ++ ": firme " ++ text(o_firmes(op.producto, d)) ++ " pz") for t in ts]) for op in ops])
 
 property "el panel de estudios dice VENCIDO justo en los estudios vencidos"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         every([o_hay_texto(figuras_op(m, op, j), "VENCIDO") == not o_estudio_vigente(m, op) for op, j in m.operaciones])
 
@@ -3471,7 +3471,7 @@ property "no reportar horas no es reportar cero: sin reporte no se calcula; con 
         not sobrecargada(uso_con(q * 1 h, [])) and sobrecargada(uso_con(q * 1 h, [0 h]))
 
 property "una celda sin horas sale de color sin dato, dice «sin horas» en cada casilla futura, no cuenta como sobrecarga y su carga sigue a la vista"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         figs = draw(m)
         every([any([f == Box(x_dia(k) + 3, y_fila(i), COL - 6, FILA - 8, 6, "#b9a7e0") for f in figs]) and
@@ -3481,7 +3481,7 @@ property "una celda sin horas sale de color sin dato, dice «sin horas» en cada
                for c, i in celdas() for d, k in dias_horizonte() if d >= m.hoy and not o_tiene_horas(c)])
 
 property "la fila de una celda sin horas lo dice en lugar de un número"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         every([o_algun_texto_incluye(figuras_fila(m, c, i), "horas SIN DATO") == not o_tiene_horas(c) for c, i in celdas()])
 
@@ -3974,7 +3974,7 @@ function f_o_cabe(v_f) {
   try { __r = (() => { const __t17 = v_f; if ((__t17 && __t17.c === "Rect" && true && true && true && true && true)) { const v_x = __t17.a[0]; const v_y = __t17.a[1]; const v_an = __t17.a[2]; const v_alto = __t17.a[3]; return ((((v_x >= 0) && (v_y >= 0)) && ((v_x + v_an) <= C_ANCHO)) && ((v_y + v_alto) <= C_ALTO)); } if ((__t17 && __t17.c === "Caja" && true && true && true && true && true && true)) { const v_x = __t17.a[0]; const v_y = __t17.a[1]; const v_an = __t17.a[2]; const v_alto = __t17.a[3]; return ((((v_x >= 0) && (v_y >= 0)) && ((v_x + v_an) <= C_ANCHO)) && ((v_y + v_alto) <= C_ALTO)); } if ((__t17 && __t17.c === "Zona" && true && true && true && true && true)) { const v_x = __t17.a[0]; const v_y = __t17.a[1]; const v_an = __t17.a[2]; const v_alto = __t17.a[3]; return ((((v_x >= 0) && (v_y >= 0)) && ((v_x + v_an) <= C_ANCHO)) && ((v_y + v_alto) <= C_ALTO)); } if ((__t17 && __t17.c === "Etiqueta" && true && true && true && true && true && true)) { const v_x = __t17.a[0]; const v_y = __t17.a[1]; return ((((v_x >= 0) && (v_y >= 0)) && (v_x <= C_ANCHO)) && (v_y <= C_ALTO)); } if ((__t17 && __t17.c === "Letrero" && true && true && true && true && true)) { const v_x = __t17.a[0]; const v_y = __t17.a[1]; return ((((v_x >= 0) && (v_y >= 0)) && (v_x <= C_ANCHO)) && (v_y <= C_ALTO)); } if ((__t17 && __t17.c === "Circulo" && true && true && true && true)) { const v_x = __t17.a[0]; const v_y = __t17.a[1]; const v_radio = __t17.a[2]; return (((((v_x - v_radio) >= 0) && ((v_y - v_radio) >= 0)) && ((v_x + v_radio) <= C_ANCHO)) && ((v_y + v_radio) <= C_ALTO)); } if ((__t17 && __t17.c === "Linea" && true && true && true && true && true && true)) { const v_x1 = __t17.a[0]; const v_y1 = __t17.a[1]; const v_x2 = __t17.a[2]; const v_y2 = __t17.a[3]; return ((((Math.min(v_x1, v_x2) >= 0) && (Math.min(v_y1, v_y2) >= 0)) && (Math.max(v_x1, v_x2) <= C_ANCHO)) && (Math.max(v_y1, v_y2) <= C_ALTO)); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { o_pron: f_o_pron, horas_de: f_horas_de, pron_vencido_dia: f_pron_vencido_dia, carga_producto: f_carga_producto, o_estudio_al_dice_vencido: f_o_estudio_al_dice_vencido, o_pron_vigente: f_o_pron_vigente, linea_producto: f_linea_producto, pron_valor: f_pron_valor, color_uso: f_color_uso, dibujar: f_dibujar, registrar_estudio: f_registrar_estudio, actualizar: f_actualizar, o_ef: f_o_ef, o_horas: f_o_horas, deshacer: f_deshacer, o_hay_zona: f_o_hay_zona, o_color_casilla: f_o_color_casilla, o_reporto: f_o_reporto, avanzar: f_avanzar, celdas_datos: f_celdas_datos, horas_reportadas: f_horas_reportadas, y_fila: f_y_fila, texto_capacidad: f_texto_capacidad, texto_uso: f_texto_uso, firmes: f_firmes, correr: f_correr, celdas_sin_horas: f_celdas_sin_horas, o_cabe: f_o_cabe, renovar: f_renovar, ordenes: f_ordenes, o_carga: f_o_carga, dias_horizonte: f_dias_horizonte, o_algun_texto_incluye: f_o_algun_texto_incluye, x_dia: f_x_dia, figuras_fila: f_figuras_fila, factor_semana: f_factor_semana, color_casilla: f_color_casilla, carga: f_carga, figuras_casilla: f_figuras_casilla, re_estudiar: f_re_estudiar, texto_pron: f_texto_pron, productos: f_productos, tiene_horas: f_tiene_horas, ordenes_de: f_ordenes_de, recalcular: f_recalcular, pron_vencido: f_pron_vencido, o_firmes: f_o_firmes, pronosticadas: f_pronosticadas, celdas: f_celdas, estudio_vencido: f_estudio_vencido, o_renovada_bien: f_o_renovada_bien, es_seleccionada: f_es_seleccionada, color_de: f_color_de, o_util_casilla: f_o_util_casilla, boton: f_boton, eficiencia: f_eficiencia, uso_con: f_uso_con, nombre_celda: f_nombre_celda, tabla_estudios: f_tabla_estudios, o_cap: f_o_cap, tabla_pron: f_tabla_pron, estudios_vencidos: f_estudios_vencidos, o_tiene_horas: f_o_tiene_horas, texto_util: f_texto_util, operaciones_iniciales: f_operaciones_iniciales, sobrecargada: f_sobrecargada, figuras_op: f_figuras_op, util_de: f_util_de, sobrecargas: f_sobrecargas, base_pron: f_base_pron, o_color: f_o_color, mundo_inicial: f_mundo_inicial, capacidad: f_capacidad, o_pron_al_dice_vencido: f_o_pron_al_dice_vencido, o_es_op: f_o_es_op, o_registro_correcto: f_o_registro_correcto, uso: f_uso, o_uso_ok: f_o_uso_ok, o_estudio_vigente: f_o_estudio_vigente, o_hay_texto: f_o_hay_texto, textos_detalle: f_textos_detalle, guardar: f_guardar, constantes: { UN_DIA: C_UN_DIA, LIM_VERDE: C_LIM_VERDE, BOTON: C_BOTON, VIG_PRON: C_VIG_PRON, ALTO_BOTON: C_ALTO_BOTON, ROJO: C_ROJO, X_DIAS: C_X_DIAS, ULTIMO_DIA: C_ULTIMO_DIA, LIM_AMARILLO: C_LIM_AMARILLO, ALTO: C_ALTO, Y_ENCAB: C_Y_ENCAB, PASO_OP: C_PASO_OP, GRIS: C_GRIS, VERDE: C_VERDE, X_BOTON: C_X_BOTON, SUAVE: C_SUAVE, RESALTE: C_RESALTE, Y_OPS: C_Y_OPS, MARCA: C_MARCA, X_OPS: C_X_OPS, BLANCO: C_BLANCO, Y_PANEL: C_Y_PANEL, VIG_ESTUDIO: C_VIG_ESTUDIO, FONDO: C_FONDO, COL: C_COL, BOTON_APAGADO: C_BOTON_APAGADO, Y_BOTONES: C_Y_BOTONES, ANCHO: C_ANCHO, AMARILLO: C_AMARILLO, TINTA: C_TINTA, ANCHO_BOTON: C_ANCHO_BOTON, Y_FILAS: C_Y_FILAS, FILA: C_FILA, PRIMER_DIA: C_PRIMER_DIA, SIN_DATO: C_SIN_DATO, PANEL: C_PANEL, PASO_BOTON: C_PASO_BOTON, PRON_CALCULADO: C_PRON_CALCULADO, X_TABLA: C_X_TABLA }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
+const Xyn = { actualizar: f_actualizar, util_de: f_util_de, color_de: f_color_de, guardar: f_guardar, o_estudio_vigente: f_o_estudio_vigente, o_color_casilla: f_o_color_casilla, dibujar: f_dibujar, o_horas: f_o_horas, horas_de: f_horas_de, texto_util: f_texto_util, o_color: f_o_color, capacidad: f_capacidad, y_fila: f_y_fila, o_uso_ok: f_o_uso_ok, figuras_casilla: f_figuras_casilla, color_casilla: f_color_casilla, es_seleccionada: f_es_seleccionada, o_estudio_al_dice_vencido: f_o_estudio_al_dice_vencido, deshacer: f_deshacer, texto_pron: f_texto_pron, o_registro_correcto: f_o_registro_correcto, correr: f_correr, tiene_horas: f_tiene_horas, estudios_vencidos: f_estudios_vencidos, o_pron_vigente: f_o_pron_vigente, ordenes: f_ordenes, o_cabe: f_o_cabe, o_tiene_horas: f_o_tiene_horas, avanzar: f_avanzar, o_hay_zona: f_o_hay_zona, textos_detalle: f_textos_detalle, ordenes_de: f_ordenes_de, carga: f_carga, texto_uso: f_texto_uso, factor_semana: f_factor_semana, boton: f_boton, pron_valor: f_pron_valor, o_reporto: f_o_reporto, registrar_estudio: f_registrar_estudio, sobrecargada: f_sobrecargada, o_util_casilla: f_o_util_casilla, celdas_sin_horas: f_celdas_sin_horas, o_algun_texto_incluye: f_o_algun_texto_incluye, celdas_datos: f_celdas_datos, x_dia: f_x_dia, uso_con: f_uso_con, figuras_op: f_figuras_op, mundo_inicial: f_mundo_inicial, o_pron_al_dice_vencido: f_o_pron_al_dice_vencido, carga_producto: f_carga_producto, base_pron: f_base_pron, firmes: f_firmes, renovar: f_renovar, nombre_celda: f_nombre_celda, o_es_op: f_o_es_op, celdas: f_celdas, pron_vencido_dia: f_pron_vencido_dia, tabla_pron: f_tabla_pron, tabla_estudios: f_tabla_estudios, estudio_vencido: f_estudio_vencido, o_carga: f_o_carga, o_renovada_bien: f_o_renovada_bien, color_uso: f_color_uso, recalcular: f_recalcular, o_ef: f_o_ef, pron_vencido: f_pron_vencido, eficiencia: f_eficiencia, o_cap: f_o_cap, sobrecargas: f_sobrecargas, linea_producto: f_linea_producto, horas_reportadas: f_horas_reportadas, productos: f_productos, dias_horizonte: f_dias_horizonte, o_firmes: f_o_firmes, o_hay_texto: f_o_hay_texto, o_pron: f_o_pron, re_estudiar: f_re_estudiar, uso: f_uso, figuras_fila: f_figuras_fila, operaciones_iniciales: f_operaciones_iniciales, texto_capacidad: f_texto_capacidad, pronosticadas: f_pronosticadas, constantes: { VIG_ESTUDIO: C_VIG_ESTUDIO, PRIMER_DIA: C_PRIMER_DIA, BOTON_APAGADO: C_BOTON_APAGADO, ALTO: C_ALTO, X_OPS: C_X_OPS, Y_PANEL: C_Y_PANEL, MARCA: C_MARCA, SIN_DATO: C_SIN_DATO, BLANCO: C_BLANCO, X_BOTON: C_X_BOTON, Y_FILAS: C_Y_FILAS, GRIS: C_GRIS, ULTIMO_DIA: C_ULTIMO_DIA, RESALTE: C_RESALTE, PRON_CALCULADO: C_PRON_CALCULADO, ALTO_BOTON: C_ALTO_BOTON, ANCHO_BOTON: C_ANCHO_BOTON, Y_ENCAB: C_Y_ENCAB, UN_DIA: C_UN_DIA, FILA: C_FILA, VIG_PRON: C_VIG_PRON, FONDO: C_FONDO, ROJO: C_ROJO, X_TABLA: C_X_TABLA, LIM_VERDE: C_LIM_VERDE, COL: C_COL, VERDE: C_VERDE, SUAVE: C_SUAVE, X_DIAS: C_X_DIAS, LIM_AMARILLO: C_LIM_AMARILLO, PASO_OP: C_PASO_OP, ANCHO: C_ANCHO, Y_BOTONES: C_Y_BOTONES, PANEL: C_PANEL, AMARILLO: C_AMARILLO, TINTA: C_TINTA, Y_OPS: C_Y_OPS, PASO_BOTON: C_PASO_BOTON, BOTON: C_BOTON }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
 <script id="fuenteHo" type="text/plain">// Anfitrión genérico para módulos de Xyn con interfaz. No sabe nada de embarques:
 // pinta las figuras que devuelve dibujar, entrega como evento el valor que lleva la Zona donde se hizo clic
 // y guarda el modelo en el navegador para que los cambios sobrevivan a una recarga.
@@ -4484,7 +4484,7 @@ function f_o_cabe(v_f) {
   try { __r = (() => { const __t17 = v_f; if ((__t17 && __t17.c === "Rect" && true && true && true && true && true)) { const v_x = __t17.a[0]; const v_y = __t17.a[1]; const v_an = __t17.a[2]; const v_alto = __t17.a[3]; return ((((v_x >= 0) && (v_y >= 0)) && ((v_x + v_an) <= C_ANCHO)) && ((v_y + v_alto) <= C_ALTO)); } if ((__t17 && __t17.c === "Caja" && true && true && true && true && true && true)) { const v_x = __t17.a[0]; const v_y = __t17.a[1]; const v_an = __t17.a[2]; const v_alto = __t17.a[3]; return ((((v_x >= 0) && (v_y >= 0)) && ((v_x + v_an) <= C_ANCHO)) && ((v_y + v_alto) <= C_ALTO)); } if ((__t17 && __t17.c === "Zona" && true && true && true && true && true)) { const v_x = __t17.a[0]; const v_y = __t17.a[1]; const v_an = __t17.a[2]; const v_alto = __t17.a[3]; return ((((v_x >= 0) && (v_y >= 0)) && ((v_x + v_an) <= C_ANCHO)) && ((v_y + v_alto) <= C_ALTO)); } if ((__t17 && __t17.c === "Etiqueta" && true && true && true && true && true && true)) { const v_x = __t17.a[0]; const v_y = __t17.a[1]; return ((((v_x >= 0) && (v_y >= 0)) && (v_x <= C_ANCHO)) && (v_y <= C_ALTO)); } if ((__t17 && __t17.c === "Letrero" && true && true && true && true && true)) { const v_x = __t17.a[0]; const v_y = __t17.a[1]; return ((((v_x >= 0) && (v_y >= 0)) && (v_x <= C_ANCHO)) && (v_y <= C_ALTO)); } if ((__t17 && __t17.c === "Circulo" && true && true && true && true)) { const v_x = __t17.a[0]; const v_y = __t17.a[1]; const v_radio = __t17.a[2]; return (((((v_x - v_radio) >= 0) && ((v_y - v_radio) >= 0)) && ((v_x + v_radio) <= C_ANCHO)) && ((v_y + v_radio) <= C_ALTO)); } if ((__t17 && __t17.c === "Linea" && true && true && true && true && true && true)) { const v_x1 = __t17.a[0]; const v_y1 = __t17.a[1]; const v_x2 = __t17.a[2]; const v_y2 = __t17.a[3]; return ((((Math.min(v_x1, v_x2) >= 0) && (Math.min(v_y1, v_y2) >= 0)) && (Math.max(v_x1, v_x2) <= C_ANCHO)) && (Math.max(v_y1, v_y2) <= C_ALTO)); } throw new Error("segun sin caso"); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { o_pron: f_o_pron, horas_de: f_horas_de, pron_vencido_dia: f_pron_vencido_dia, carga_producto: f_carga_producto, o_estudio_al_dice_vencido: f_o_estudio_al_dice_vencido, o_pron_vigente: f_o_pron_vigente, linea_producto: f_linea_producto, pron_valor: f_pron_valor, color_uso: f_color_uso, dibujar: f_dibujar, registrar_estudio: f_registrar_estudio, actualizar: f_actualizar, o_ef: f_o_ef, o_horas: f_o_horas, deshacer: f_deshacer, o_hay_zona: f_o_hay_zona, o_color_casilla: f_o_color_casilla, o_reporto: f_o_reporto, avanzar: f_avanzar, celdas_datos: f_celdas_datos, horas_reportadas: f_horas_reportadas, y_fila: f_y_fila, texto_capacidad: f_texto_capacidad, texto_uso: f_texto_uso, firmes: f_firmes, correr: f_correr, celdas_sin_horas: f_celdas_sin_horas, o_cabe: f_o_cabe, renovar: f_renovar, ordenes: f_ordenes, o_carga: f_o_carga, dias_horizonte: f_dias_horizonte, o_algun_texto_incluye: f_o_algun_texto_incluye, x_dia: f_x_dia, figuras_fila: f_figuras_fila, factor_semana: f_factor_semana, color_casilla: f_color_casilla, carga: f_carga, figuras_casilla: f_figuras_casilla, re_estudiar: f_re_estudiar, texto_pron: f_texto_pron, productos: f_productos, tiene_horas: f_tiene_horas, ordenes_de: f_ordenes_de, recalcular: f_recalcular, pron_vencido: f_pron_vencido, o_firmes: f_o_firmes, pronosticadas: f_pronosticadas, celdas: f_celdas, estudio_vencido: f_estudio_vencido, o_renovada_bien: f_o_renovada_bien, es_seleccionada: f_es_seleccionada, color_de: f_color_de, o_util_casilla: f_o_util_casilla, boton: f_boton, eficiencia: f_eficiencia, uso_con: f_uso_con, nombre_celda: f_nombre_celda, tabla_estudios: f_tabla_estudios, o_cap: f_o_cap, tabla_pron: f_tabla_pron, estudios_vencidos: f_estudios_vencidos, o_tiene_horas: f_o_tiene_horas, texto_util: f_texto_util, operaciones_iniciales: f_operaciones_iniciales, sobrecargada: f_sobrecargada, figuras_op: f_figuras_op, util_de: f_util_de, sobrecargas: f_sobrecargas, base_pron: f_base_pron, o_color: f_o_color, mundo_inicial: f_mundo_inicial, capacidad: f_capacidad, o_pron_al_dice_vencido: f_o_pron_al_dice_vencido, o_es_op: f_o_es_op, o_registro_correcto: f_o_registro_correcto, uso: f_uso, o_uso_ok: f_o_uso_ok, o_estudio_vigente: f_o_estudio_vigente, o_hay_texto: f_o_hay_texto, textos_detalle: f_textos_detalle, guardar: f_guardar, constantes: { UN_DIA: C_UN_DIA, LIM_VERDE: C_LIM_VERDE, BOTON: C_BOTON, VIG_PRON: C_VIG_PRON, ALTO_BOTON: C_ALTO_BOTON, ROJO: C_ROJO, X_DIAS: C_X_DIAS, ULTIMO_DIA: C_ULTIMO_DIA, LIM_AMARILLO: C_LIM_AMARILLO, ALTO: C_ALTO, Y_ENCAB: C_Y_ENCAB, PASO_OP: C_PASO_OP, GRIS: C_GRIS, VERDE: C_VERDE, X_BOTON: C_X_BOTON, SUAVE: C_SUAVE, RESALTE: C_RESALTE, Y_OPS: C_Y_OPS, MARCA: C_MARCA, X_OPS: C_X_OPS, BLANCO: C_BLANCO, Y_PANEL: C_Y_PANEL, VIG_ESTUDIO: C_VIG_ESTUDIO, FONDO: C_FONDO, COL: C_COL, BOTON_APAGADO: C_BOTON_APAGADO, Y_BOTONES: C_Y_BOTONES, ANCHO: C_ANCHO, AMARILLO: C_AMARILLO, TINTA: C_TINTA, ANCHO_BOTON: C_ANCHO_BOTON, Y_FILAS: C_Y_FILAS, FILA: C_FILA, PRIMER_DIA: C_PRIMER_DIA, SIN_DATO: C_SIN_DATO, PANEL: C_PANEL, PASO_BOTON: C_PASO_BOTON, PRON_CALCULADO: C_PRON_CALCULADO, X_TABLA: C_X_TABLA }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
+const Xyn = { actualizar: f_actualizar, util_de: f_util_de, color_de: f_color_de, guardar: f_guardar, o_estudio_vigente: f_o_estudio_vigente, o_color_casilla: f_o_color_casilla, dibujar: f_dibujar, o_horas: f_o_horas, horas_de: f_horas_de, texto_util: f_texto_util, o_color: f_o_color, capacidad: f_capacidad, y_fila: f_y_fila, o_uso_ok: f_o_uso_ok, figuras_casilla: f_figuras_casilla, color_casilla: f_color_casilla, es_seleccionada: f_es_seleccionada, o_estudio_al_dice_vencido: f_o_estudio_al_dice_vencido, deshacer: f_deshacer, texto_pron: f_texto_pron, o_registro_correcto: f_o_registro_correcto, correr: f_correr, tiene_horas: f_tiene_horas, estudios_vencidos: f_estudios_vencidos, o_pron_vigente: f_o_pron_vigente, ordenes: f_ordenes, o_cabe: f_o_cabe, o_tiene_horas: f_o_tiene_horas, avanzar: f_avanzar, o_hay_zona: f_o_hay_zona, textos_detalle: f_textos_detalle, ordenes_de: f_ordenes_de, carga: f_carga, texto_uso: f_texto_uso, factor_semana: f_factor_semana, boton: f_boton, pron_valor: f_pron_valor, o_reporto: f_o_reporto, registrar_estudio: f_registrar_estudio, sobrecargada: f_sobrecargada, o_util_casilla: f_o_util_casilla, celdas_sin_horas: f_celdas_sin_horas, o_algun_texto_incluye: f_o_algun_texto_incluye, celdas_datos: f_celdas_datos, x_dia: f_x_dia, uso_con: f_uso_con, figuras_op: f_figuras_op, mundo_inicial: f_mundo_inicial, o_pron_al_dice_vencido: f_o_pron_al_dice_vencido, carga_producto: f_carga_producto, base_pron: f_base_pron, firmes: f_firmes, renovar: f_renovar, nombre_celda: f_nombre_celda, o_es_op: f_o_es_op, celdas: f_celdas, pron_vencido_dia: f_pron_vencido_dia, tabla_pron: f_tabla_pron, tabla_estudios: f_tabla_estudios, estudio_vencido: f_estudio_vencido, o_carga: f_o_carga, o_renovada_bien: f_o_renovada_bien, color_uso: f_color_uso, recalcular: f_recalcular, o_ef: f_o_ef, pron_vencido: f_pron_vencido, eficiencia: f_eficiencia, o_cap: f_o_cap, sobrecargas: f_sobrecargas, linea_producto: f_linea_producto, horas_reportadas: f_horas_reportadas, productos: f_productos, dias_horizonte: f_dias_horizonte, o_firmes: f_o_firmes, o_hay_texto: f_o_hay_texto, o_pron: f_o_pron, re_estudiar: f_re_estudiar, uso: f_uso, figuras_fila: f_figuras_fila, operaciones_iniciales: f_operaciones_iniciales, texto_capacidad: f_texto_capacidad, pronosticadas: f_pronosticadas, constantes: { VIG_ESTUDIO: C_VIG_ESTUDIO, PRIMER_DIA: C_PRIMER_DIA, BOTON_APAGADO: C_BOTON_APAGADO, ALTO: C_ALTO, X_OPS: C_X_OPS, Y_PANEL: C_Y_PANEL, MARCA: C_MARCA, SIN_DATO: C_SIN_DATO, BLANCO: C_BLANCO, X_BOTON: C_X_BOTON, Y_FILAS: C_Y_FILAS, GRIS: C_GRIS, ULTIMO_DIA: C_ULTIMO_DIA, RESALTE: C_RESALTE, PRON_CALCULADO: C_PRON_CALCULADO, ALTO_BOTON: C_ALTO_BOTON, ANCHO_BOTON: C_ANCHO_BOTON, Y_ENCAB: C_Y_ENCAB, UN_DIA: C_UN_DIA, FILA: C_FILA, VIG_PRON: C_VIG_PRON, FONDO: C_FONDO, ROJO: C_ROJO, X_TABLA: C_X_TABLA, LIM_VERDE: C_LIM_VERDE, COL: C_COL, VERDE: C_VERDE, SUAVE: C_SUAVE, X_DIAS: C_X_DIAS, LIM_AMARILLO: C_LIM_AMARILLO, PASO_OP: C_PASO_OP, ANCHO: C_ANCHO, Y_BOTONES: C_Y_BOTONES, PANEL: C_PANEL, AMARILLO: C_AMARILLO, TINTA: C_TINTA, Y_OPS: C_Y_OPS, PASO_BOTON: C_PASO_BOTON, BOTON: C_BOTON }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
 </script>
 <script>
 {

@@ -27,8 +27,12 @@ def u_mul(a, b, signo=1):
 
 FECHA = (('fecha', 1),)
 # cómo se escriben en un texto las unidades de siempre: «690 horas» junto a un número en minutos no compila
-NOMBRES_LARGOS = {'h': ('hora', 'horas', 'hr', 'hrs'), 'min': ('minuto', 'minutos'), 's': ('segundo', 'segundos', 'seg'),
-                  'pz': ('pieza', 'piezas'), 'dias': ('dia', 'dias'), 'kg': ('kilo', 'kilos', 'kilogramo', 'kilogramos'),
+# (en los tres idiomas: en el árbol la unidad «days» de un programa en inglés es «dias»)
+NOMBRES_LARGOS = {'h': ('hora', 'horas', 'hr', 'hrs', 'hour', 'hours', 'stunde', 'stunden'),
+                  'min': ('minuto', 'minutos', 'minute', 'minutes', 'minuten'),
+                  's': ('segundo', 'segundos', 'seg', 'second', 'seconds', 'sekunde', 'sekunden'),
+                  'pz': ('pieza', 'piezas'), 'pcs': ('piece', 'pieces'), 'dias': ('dia', 'dias', 'day', 'days', 'tag', 'tage'),
+                  'kg': ('kilo', 'kilos', 'kilogramo', 'kilogramos', 'kilogram', 'kilograms', 'kilogramm'),
                   'ud': ('unidad', 'unidades')}
 DIAS = (('dias', 1),)
 

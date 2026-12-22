@@ -868,95 +868,95 @@ fn mundos(m: Mundo, folio: Text) -> Liste[Mundo]
 # ---- propiedades: estado de una orden
 
 eigenschaft "una orden liberada siempre se ve como liberada"
-    für alle r: Recorrido, x: OrdenFab
+    für alle r: Klickweg, x: OrdenFab
         m = correr(mundo_inicial(), r)
         x.liberada == falsch oder estado(m, x) == Liberada
 
 eigenschaft "una orden retenida y no liberada se ve retenida aunque tenga componentes o falten"
-    für alle r: Recorrido, x: OrdenFab
+    für alle r: Klickweg, x: OrdenFab
         m = correr(mundo_inicial(), r)
         x.liberada oder x.retenida == falsch oder estado(m, x) == Retenida
 
 eigenschaft "una orden pendiente es sin lista exactamente cuando su producto no tiene lista de materiales"
-    für alle r: Recorrido, x: OrdenFab
+    für alle r: Klickweg, x: OrdenFab
         m = correr(mundo_inicial(), r)
         pendiente(x) == falsch oder ((estado(m, x) == SinLista) == (r_bom(m, x.producto) == []))
 
 eigenschaft "el estado de cada orden sale del reparto por día y prioridad con llegadas hasta su día"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         [x für x in m.ordenes wenn estado(m, x) != r_estado(m, x)] == []
 
 eigenschaft "el estado de cualquier orden con sentido coincide con el reparto"
-    für alle r: Recorrido, x: OrdenFab
+    für alle r: Klickweg, x: OrdenFab
         m = correr(mundo_inicial(), r)
         estado(m, encauzar(x)) == r_estado(m, encauzar(x))
 
 eigenschaft "lo que fehlt de cada parte es lo que no alcanza después de lo apartado por las anteriores, entre cero y lo que necesita"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         [x.folio für x in m.ordenes für u in r_bom(m, "MT-40") ++ r_bom(m, "MT-25") ++ r_bom(m, "CB-12") wenn fehlt(m, x, u.parte) != r_falta(m, x, u.parte) oder fehlt(m, x, u.parte) < 0 oder fehlt(m, x, u.parte) > max(0, r_necesita(m, x, u.parte))] == []
 
 eigenschaft "una orden lista se puede armar completa"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         [x für x in m.ordenes wenn estado(m, x) == Liste und armables(m, x) != x.cantidad] == []
 
 eigenschaft "a una orden con faltante no le alcanza para armarla completa"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         [x für x in m.ordenes wenn es_faltan(estado(m, x)) und armables(m, x) >= x.cantidad] == []
 
 eigenschaft "solo se cuentan piezas completas: lo armable lo limita la parte que menos alcanza"
-    für alle r: Recorrido, x: OrdenFab, q: Gleitkomma
+    für alle r: Klickweg, x: OrdenFab, q: Gleitkomma
         m0 = correr(mundo_inicial(), r)
         m = m0 mit { componentes: [c mit { a_mano: q } für c in m0.componentes] }
         y1 = encauzar(x) mit { liberada: falsch, retenida: falsch }
         q < 0 oder q > 100000 oder r_bom(m, y1.producto) == [] oder (armables(m, y1) == r_armables(m, y1) und armables(m, y1) == abrunden(armables(m, y1)))
 
 eigenschaft "las piezas armables nunca son negativas ni más que la orden"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         [x für x in m.ordenes wenn armables(m, x) < 0 oder armables(m, x) > x.cantidad] == []
 
 # ---- propiedades: reparto de componentes
 
 eigenschaft "una orden posterior no le quita componentes a una anterior"
-    für alle r: Recorrido, nueva: OrdenFab
+    für alle r: Klickweg, nueva: OrdenFab
         m = correr(mundo_inicial(), r)
         m2 = m mit { ordenes: m.ordenes ++ [encauzar(nueva) mit { folio: "NUEVA" }] }
         [x für x in m.ordenes wenn r_va_antes(x, encauzar(nueva)) und estado(m2, x) != estado(m, x)] == []
 
 eigenschaft "una orden anterior pendiente se lleva primero los componentes"
-    für alle r: Recorrido, folio: Text
+    für alle r: Klickweg, folio: Text
         m = correr(mundo_inicial(), r)
         gemäß ordenes_de(m, folio)
             [x] -> pendiente(x) == falsch oder x.cantidad <= 0 oder r_bom(m, x.producto) == [] oder es_faltan(estado(m mit { ordenes: m.ordenes ++ [x mit { folio: "PRIMERA", dia: 1, prioridad: -1000, cantidad: 1 + summe([r_disponible(m, u.parte, ULTIMO_DIA) für u in r_bom(m, x.producto)]) }] }, x))
             otro -> wahr
 
 eigenschaft "a igual día, la prioridad con número menor se sirve primero"
-    für alle r: Recorrido, folio: Text
+    für alle r: Klickweg, folio: Text
         m = correr(mundo_inicial(), r)
         gemäß ordenes_de(m, folio)
             [x] -> pendiente(x) == falsch oder x.cantidad <= 0 oder r_bom(m, x.producto) == [] oder (es_faltan(estado(m mit { ordenes: m.ordenes ++ [x mit { folio: "ANTES", prioridad: x.prioridad - 0.5, cantidad: 1 + summe([r_disponible(m, u.parte, ULTIMO_DIA) für u in r_bom(m, x.producto)]) }] }, x)) und estado(m mit { ordenes: m.ordenes ++ [x mit { folio: "DESPUES", prioridad: x.prioridad + 0.5, cantidad: 1 + summe([r_disponible(m, u.parte, ULTIMO_DIA) für u in r_bom(m, x.producto)]) }] }, x) == estado(m, x))
             otro -> wahr
 
 eigenschaft "las órdenes retenidas o liberadas no apartan componentes"
-    für alle r: Recorrido, folio: Text, liberada: Wahrheit
+    für alle r: Klickweg, folio: Text, liberada: Wahrheit
         m = correr(mundo_inicial(), r)
         gemäß ordenes_de(m, folio)
             [x] -> estado(m mit { ordenes: m.ordenes ++ [x mit { folio: "FUERA", dia: 1, prioridad: -1000, cantidad: 1000000, retenida: liberada == falsch, liberada: liberada }] }, x) == estado(m, x)
             otro -> wahr
 
 eigenschaft "una llegada posterior al día de la orden no cuenta para ella"
-    für alle r: Recorrido, folio: Text, parte: Text, q: Gleitkomma, k: Gleitkomma
+    für alle r: Klickweg, folio: Text, parte: Text, q: Gleitkomma, k: Gleitkomma
         m = correr(mundo_inicial(), r)
         gemäß ordenes_de(m, folio)
             [x] -> k <= 0 oder q < 0 oder estado(m mit { llegadas: m.llegadas ++ [Llegada { parte: parte, cantidad: q, dia: x.dia + k }] }, x) == estado(m, x)
             otro -> wahr
 
 eigenschaft "una llegada a tiempo y suficiente deja lista a una orden pendiente"
-    für alle r: Recorrido, folio: Text
+    für alle r: Klickweg, folio: Text
         m = correr(mundo_inicial(), r)
         gemäß ordenes_de(m, folio)
             [x] -> pendiente(x) == falsch oder r_bom(m, x.producto) == [] oder estado(m mit { llegadas: m.llegadas ++ [Llegada { parte: u.parte, cantidad: r_necesita(m, x, u.parte) + summe([r_necesita(m, z, u.parte) für z in m.ordenes]), dia: x.dia } für u in r_bom(m, x.producto)] }, x) == Liste
@@ -965,59 +965,59 @@ eigenschaft "una llegada a tiempo y suficiente deja lista a una orden pendiente"
 # ---- propiedades: liberar
 
 eigenschaft "solo se libera una orden lista de hoy o de antes, y se descuenta exactamente lo que necesita"
-    für alle r: Recorrido, folio: Text
+    für alle r: Klickweg, folio: Text
         m = correr(mundo_inicial(), r)
         [x für mm in mundos(m, folio) für x in mm.ordenes wenn chequeo_liberar(mm, x) == falsch] == []
 
 eigenschaft "no se libera una orden de un día futuro"
-    für alle r: Recorrido, folio: Text
+    für alle r: Klickweg, folio: Text
         m = correr(mundo_inicial(), r)
         gemäß ordenes_de(m, folio)
             [x] -> x.dia <= m.hoy oder ordenes_de(aktualisieren(m, Editar(folio, Liberar)), folio) == [x]
             otro -> wahr
 
 eigenschaft "liberar una orden no deja sin componentes a otra que estaba lista"
-    für alle r: Recorrido, folio: Text
+    für alle r: Klickweg, folio: Text
         m = correr(mundo_inicial(), r)
         siguen_listas(m, aktualisieren(m, Editar(folio, Liberar)))
 
 eigenschaft "lo que hay a la mano nunca queda negativo"
-    für alle r: Recorrido, folio: Text
+    für alle r: Klickweg, folio: Text
         m = correr(mundo_inicial(), r)
         despues = aktualisieren(m, Editar(folio, Liberar))
         [c für c in m.componentes ++ despues.componentes wenn c.a_mano < 0] == []
 
 eigenschaft "una orden liberada ya no se puede cambiar"
-    für alle r: Recorrido, folio: Text, accion: Accion
+    für alle r: Klickweg, folio: Text, accion: Accion
         m = correr(mundo_inicial(), r)
         [x für mm in mundos(m, folio) für x in mm.ordenes wenn x.liberada und alguna_accion_cambia(mm, x, accion) == falsch] == []
 
 # ---- propiedades: día, cantidad, prioridad y retención
 
 eigenschaft "cambiar de día mueve un día, sin salir de la semana ni regresar a antes de hoy, y la orden pasa al final de su nuevo día"
-    für alle r: Recorrido, folio: Text
+    für alle r: Klickweg, folio: Text
         m = correr(mundo_inicial(), r)
         [x für mm in mundos(m, folio) für x in mm.ordenes wenn (chequeo_mover(mm, x, DiaMenos, -1) und chequeo_mover(mm, x, DiaMas, 1)) == falsch] == []
 
 eigenschaft "la cantidad sube y baja de cinco en cinco y nunca baja de cinco"
-    für alle r: Recorrido, folio: Text
+    für alle r: Klickweg, folio: Text
         m = correr(mundo_inicial(), r)
         [x für mm in mundos(m, folio) für x in mm.ordenes wenn (chequeo_cantidad(mm, x, CantidadMas, x.cantidad + PASO_CANTIDAD) und chequeo_cantidad(mm, x, CantidadMenos, max(PASO_CANTIDAD, x.cantidad - PASO_CANTIDAD))) == falsch] == []
 
 eigenschaft "subir o bajar cambia de lugar con la orden no liberada más cercana del mismo día"
-    für alle r: Recorrido, folio: Text
+    für alle r: Klickweg, folio: Text
         m = correr(mundo_inicial(), r)
         [x für mm in mundos(m, folio) für x in mm.ordenes wenn (chequeo_prioridad(mm, x, Subir, wahr) und chequeo_prioridad(mm, x, Bajar, falsch)) == falsch] == []
 
 eigenschaft "retener quita o pone la retención sin tocar componentes"
-    für alle r: Recorrido, folio: Text
+    für alle r: Klickweg, folio: Text
         m = correr(mundo_inicial(), r)
         [x für mm in mundos(m, folio) für x in mm.ordenes wenn chequeo_retener(mm, x) == falsch] == []
 
 # ---- propiedades: avanzar el día
 
 eigenschaft "avanzar el día mete a la mano lo que llega hasta el nuevo día, también lo atrasado, sin pasar del viernes"
-    für alle r: Recorrido, extra: Llegada
+    für alle r: Klickweg, extra: Llegada
         m0 = correr(mundo_inicial(), r)
         partes = [c.parte für c in m0.componentes wenn c.parte == extra.parte]
         m = wenn partes == [] oder extra.cantidad < 0
@@ -1031,65 +1031,65 @@ eigenschaft "avanzar el día mete a la mano lo que llega hasta el nuevo día, ta
             d.hoy == m.hoy + 1 und d.ordenes == m.ordenes und d.llegadas == [l für l in m.llegadas wenn l.dia > d.hoy] und länge(d.componentes) == länge(m.componentes) und [c für c in m.componentes wenn r_a_mano(d, c.parte) != c.a_mano + summe([l.cantidad für l in m.llegadas wenn l.parte == c.parte und l.dia <= d.hoy])] == []
 
 eigenschaft "avanzar el día no pierde ni inventa componentes"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         d = aktualisieren(m, AvanzarDia)
         summe([c.a_mano für c in d.componentes]) + summe([l.cantidad für l in d.llegadas]) == summe([c.a_mano für c in m.componentes]) + summe([l.cantidad für l in m.llegadas])
 
 eigenschaft "avanzar el día no le quita la liberación posible a ninguna orden lista"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         siguen_listas(m, aktualisieren(m, AvanzarDia))
 
 # ---- propiedades: estado de la semana
 
 eigenschaft "hoy y el día de cada orden quedan entre lunes y viernes, y cada cantidad es de al menos cinco"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         m.hoy >= 1 und m.hoy <= ULTIMO_DIA und [x für x in m.ordenes wenn x.dia < 1 oder x.dia > ULTIMO_DIA oder x.cantidad < PASO_CANTIDAD] == []
 
 eigenschaft "dos órdenes del mismo día nunca comparten prioridad"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         [a.folio für a in m.ordenes für b in m.ordenes wenn a.folio != b.folio und a.dia == b.dia und a.prioridad == b.prioridad] == []
 
 eigenschaft "los folios de las órdenes no se repiten"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         [a.folio für a in m.ordenes für b in m.ordenes wenn a.folio == b.folio] == [a.folio für a in m.ordenes]
 
 # ---- propiedades: bitácora, deshacer y reiniciar
 
 eigenschaft "cada cambio queda en la bitácora con el número siguiente y se puede deshacer"
-    für alle r: Recorrido, e: Evento
+    für alle r: Klickweg, e: Evento
         m = correr(mundo_inicial(), r)
         d = aktualisieren(m, e)
         cambio_registrado = länge(d.fotos) == länge(m.fotos) + 1
         cambio_registrado == falsch oder (länge(d.cambios) == länge(m.cambios) + 1 und [c für c in d.cambios wenn c.numero < m.siguiente] == m.cambios und [c für c in letzte(d.cambios, 1) wenn c.numero != m.siguiente] == [] und d.siguiente == m.siguiente + 1 und sin_cambio(deshacer(d), m))
 
 eigenschaft "un aviso de error no cambia nada ni deja foto"
-    für alle r: Recorrido, e: Evento
+    für alle r: Klickweg, e: Evento
         m = correr(mundo_inicial(), r)
         d = aktualisieren(m, e)
         d.aviso == [] oder (sin_cambio(m, d) und d.fotos == m.fotos und länge(d.cambios) == länge(m.cambios))
 
 eigenschaft "los números de la bitácora van en aumento y no se repiten"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         [a für a in m.cambios für b in m.cambios wenn a.numero == b.numero] == m.cambios und [c für c in m.cambios wenn c.numero >= m.siguiente] == []
 
 eigenschaft "deshacer sin cambios avisa y no cambia nada"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         d = aktualisieren(m, Deshacer)
         m.fotos != [] oder (sin_cambio(m, d) und d.aviso != [])
 
 eigenschaft "reiniciar vuelve a los datos iniciales"
-    für alle r: Recorrido
+    für alle r: Klickweg
         aktualisieren(correr(mundo_inicial(), r), Reiniciar) == mundo_inicial()
 
 eigenschaft "seleccionar una orden solo cambia la selección"
-    für alle r: Recorrido, folio: Text
+    für alle r: Klickweg, folio: Text
         m = correr(mundo_inicial(), r)
         d = aktualisieren(m, Seleccionar(folio))
         d == m mit { seleccion: folio, aviso: [] }
@@ -1097,12 +1097,12 @@ eigenschaft "seleccionar una orden solo cambia la selección"
 
 # ---------------------------------------------------------------- reglas corregidas y lo que se muestra
 eigenschaft "una orden que se quedó atrás siempre se puede pasar al día siguiente"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         [x für x in m.ordenes wenn nicht x.liberada und x.dia < m.hoy und ordenes_de(aktualisieren(m, Editar(x.folio, DiaMas)), x.folio) == [x]] == []
 
 eigenschaft "bajar la cantidad en el mínimo avisa y no registra nada"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         [x für x in m.ordenes wenn nicht x.liberada und x.cantidad <= PASO_CANTIDAD und aktualisieren(m, Editar(x.folio, CantidadMenos)).cambios != m.cambios] == []
 
@@ -1113,7 +1113,7 @@ eigenschaft "una llegada de una parte que no está en la tabla no se pierde al a
         q <= 0 oder (r_a_mano(d, "ZZ-99") == q und d.llegadas == [])
 
 eigenschaft "los indicadores del encabezado cuentan cada orden pendiente en exactamente un lugar"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         ts = texte_in(zeichnen(m))
         pend = [x für x in m.ordenes wenn nicht x.liberada]
@@ -1136,7 +1136,7 @@ fn fondo_zona(f: Figur) -> Liste[Gleitkomma]
         Zone(a, b, w, h, ev) -> [b + h]
 
 eigenschaft "con más de cinco órdenes en un día, todas las tarjetas caben en la columna"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m0 = correr(mundo_inicial(), r)
         extra = [orden("OF-9" ++ text(k), "MT-25", 5, 2, 50 + k) für k in [1, 2, 3, 4, 5]]
         m = m0 mit { ordenes: m0.ordenes ++ extra }

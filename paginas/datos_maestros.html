@@ -2596,13 +2596,13 @@ eigenschaft "el dueño de un hallazgo de material es el del material, o «Sin du
 # ================================================================ la interfaz
 
 eigenschaft "las marcas de revisado no cambian el índice ni el total de hallazgos"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         ts = texte_in(encabezado(m))
         indice_de(m.materiales, m.proveedores) == 25 und junto(ts, "25.0%", "índice de calidad") und junto(ts, "19", "hallazgos")
 
 eigenschaft "el encabezado muestra el índice con un decimal y los pendientes de cada severidad"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         ps = r_pendientes(m)
         ts = texte_in(encabezado(m))
@@ -2613,7 +2613,7 @@ eigenschaft "el encabezado muestra el índice con un decimal y los pendientes de
          junto(ts, text(r_cuantos(ps, "Baja")), "pendientes Baja"))
 
 eigenschaft "el resumen muestra, para cada dueño, sus pendientes y cuántos de cada severidad"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         ps = r_pendientes(m)
         ts = texte_in(filtros(m))
@@ -2622,7 +2622,7 @@ eigenschaft "el resumen muestra, para cada dueño, sus pendientes y cuántos de 
                für d, suyos in duenos(), [[h für h in ps wenn h.dueno == d] für d in duenos()]])
 
 eigenschaft "la página muestra a lo más 14 renglones, todos pasan los filtros, en el orden de la lista"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         hs = elegibles(m)
         todos = [h für h in r_todos(m.materiales, m.proveedores) wenn r_pasa(m, h)]
@@ -2632,7 +2632,7 @@ eigenschaft "la página muestra a lo más 14 renglones, todos pasan los filtros,
          länge(hs) == min(14, max(0, esperado)))
 
 eigenschaft "recorrer todas las páginas muestra cada hallazgo que pasa los filtros una sola vez"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         n = paginas(m)
         vistos = abflachen([elegibles(m mit { pagina: p + 1 }) für p in bereich(n)])
@@ -2640,7 +2640,7 @@ eigenschaft "recorrer todas las páginas muestra cada hallazgo que pasa los filt
         r_mismos(vistos, todos) und r_ordenada(vistos)
 
 eigenschaft "la página siempre está entre 1 y el número de páginas, y el pie dice «página x de y»"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         n = aufrunden(länge([h für h in r_todos(m.materiales, m.proveedores) wenn r_pasa(m, h)]) / 14)
         y_total = max(n, 1)
@@ -2648,14 +2648,14 @@ eigenschaft "la página siempre está entre 1 y el número de páginas, y el pie
          irgendeine([t == "página " ++ text(m.pagina) ++ " de " ++ text(y_total) für t in texte_in(lista(m))]))
 
 eigenschaft "ocultar los revisados quita de la lista todos los marcados; mostrarlos los regresa"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         oculto = aktualisieren(m mit { ver_revisados: wahr }, CambiarVerRevisados)
         vistos = abflachen([elegibles(oculto mit { pagina: p + 1 }) für p in bereich(paginas(oculto))])
         nicht oculto.ver_revisados und jede([r_veces(h, m.revisados) == 0 für h in vistos])
 
 eigenschaft "marcar dos veces el mismo hallazgo lo deja como estaba; marcar solo cambia las marcas"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         una = aktualisieren(m, CambiarRevisado)
         dos = aktualisieren(una, CambiarRevisado)
@@ -2667,7 +2667,7 @@ eigenschaft "marcar dos veces el mismo hallazgo lo deja como estaba; marcar solo
             otro -> una == m mit { aviso: una.aviso } und länge(una.aviso) == 1
 
 eigenschaft "el panel del hallazgo elegido dice si está pendiente o revisado y muestra su registro y el del otro"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         ts = texte_in(panel(m))
         gemäß m.elegido
@@ -2679,7 +2679,7 @@ eigenschaft "el panel del hallazgo elegido dice si está pendiente o revisado y 
             otro -> irgendeine([t == "Elige un hallazgo de la lista" für t in ts])
 
 eigenschaft "siempre se puede filtrar por cada dueño y cada severidad, mostrar u ocultar los revisados y cambiar de página; marcar, solo con un hallazgo elegido"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         zs = zonen_in(zeichnen(m))
         eventos = [FiltrarDueno(d) für d in ["Todos"] ++ duenos()] ++
@@ -2689,13 +2689,13 @@ eigenschaft "siempre se puede filtrar por cada dueño y cada severidad, mostrar 
         jede([länge([z für z in zs wenn z == ev]) == 1 für ev in eventos]) und marcar == (wenn m.elegido == [] dann 0 sonst 1)
 
 eigenschaft "cada renglón dibuja su severidad con su color"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         cajas = [col für Kasten(_, _, w, _, _, col) in lista(m) wenn w == 64]
         cajas == [(wenn h.severidad == "Alta" dann "#c0392b" sonst wenn h.severidad == "Media" dann "#d68910" sonst "#2f6fb3") für h in elegibles(m)]
 
 eigenschaft "una acción que no cambia nada deja un aviso que se ve y se puede cerrar"
-    für alle r: Recorrido, e: Evento
+    für alle r: Klickweg, e: Evento
         m = correr(mundo_inicial(), r) mit { aviso: [] }
         d = aktualisieren(m, e)
         cerrar = aktualisieren(d, CerrarAviso) == d mit { aviso: [] }
@@ -2704,13 +2704,13 @@ eigenschaft "una acción que no cambia nada deja un aviso que se ve y se puede c
                   (länge(d.aviso) == 1 und jede([irgendeine([t == a für t in texte_in(zeichnen(d))]) für a in d.aviso])))
 
 eigenschaft "un aviso solo sale cuando la acción no cambia nada más"
-    für alle r: Recorrido, e: Evento
+    für alle r: Klickweg, e: Evento
         m = correr(mundo_inicial(), r)
         d = aktualisieren(m, e)
         d.aviso == [] oder d == m mit { aviso: d.aviso }
 
 eigenschaft "página siguiente en la última y anterior en la primera no cambian nada y avisan"
-    für alle r: Recorrido
+    für alle r: Klickweg
         m = correr(mundo_inicial(), r)
         ultima = m mit { pagina: paginas(m), aviso: [] }
         primera = m mit { pagina: 1, aviso: [] }
@@ -2719,7 +2719,7 @@ eigenschaft "página siguiente en la última y anterior en la primera no cambian
         sig == ultima mit { aviso: sig.aviso } und länge(sig.aviso) == 1 und ant == primera mit { aviso: ant.aviso } und länge(ant.aviso) == 1
 
 eigenschaft "filtrar cambia el filtro, vuelve a la página 1 y no toca marcas ni el elegido"
-    für alle r: Recorrido, d: Text, s: Text
+    für alle r: Klickweg, d: Text, s: Text
         m = correr(mundo_inicial(), r)
         md = aktualisieren(m, FiltrarDueno(d))
         msv = aktualisieren(m, FiltrarSeveridad(s))
@@ -3931,13 +3931,13 @@ property "el dueño de un hallazgo de material es el del material, o «Sin dueñ
 # ================================================================ la interfaz
 
 property "las marcas de revisado no cambian el índice ni el total de hallazgos"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         ts = texts_in(encabezado(m))
         indice_de(m.materiales, m.proveedores) == 25 and junto(ts, "25.0%", "índice de calidad") and junto(ts, "19", "hallazgos")
 
 property "el encabezado muestra el índice con un decimal y los pendientes de cada severidad"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         ps = r_pendientes(m)
         ts = texts_in(encabezado(m))
@@ -3948,7 +3948,7 @@ property "el encabezado muestra el índice con un decimal y los pendientes de ca
          junto(ts, text(r_cuantos(ps, "Baja")), "pendientes Baja"))
 
 property "el resumen muestra, para cada dueño, sus pendientes y cuántos de cada severidad"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         ps = r_pendientes(m)
         ts = texts_in(filtros(m))
@@ -3957,7 +3957,7 @@ property "el resumen muestra, para cada dueño, sus pendientes y cuántos de cad
                for d, suyos in duenos(), [[h for h in ps if h.dueno == d] for d in duenos()]])
 
 property "la página muestra a lo más 14 renglones, todos pasan los filtros, en el orden de la lista"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         hs = elegibles(m)
         todos = [h for h in r_todos(m.materiales, m.proveedores) if r_pasa(m, h)]
@@ -3967,7 +3967,7 @@ property "la página muestra a lo más 14 renglones, todos pasan los filtros, en
          length(hs) == min(14, max(0, esperado)))
 
 property "recorrer todas las páginas muestra cada hallazgo que pasa los filtros una sola vez"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         n = paginas(m)
         vistos = flatten([elegibles(m with { pagina: p + 1 }) for p in range(n)])
@@ -3975,7 +3975,7 @@ property "recorrer todas las páginas muestra cada hallazgo que pasa los filtros
         r_mismos(vistos, todos) and r_ordenada(vistos)
 
 property "la página siempre está entre 1 y el número de páginas, y el pie dice «página x de y»"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         n = ceil(length([h for h in r_todos(m.materiales, m.proveedores) if r_pasa(m, h)]) / 14)
         y_total = max(n, 1)
@@ -3983,14 +3983,14 @@ property "la página siempre está entre 1 y el número de páginas, y el pie di
          any([t == "página " ++ text(m.pagina) ++ " de " ++ text(y_total) for t in texts_in(lista(m))]))
 
 property "ocultar los revisados quita de la lista todos los marcados; mostrarlos los regresa"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         oculto = update(m with { ver_revisados: true }, CambiarVerRevisados)
         vistos = flatten([elegibles(oculto with { pagina: p + 1 }) for p in range(paginas(oculto))])
         not oculto.ver_revisados and every([r_veces(h, m.revisados) == 0 for h in vistos])
 
 property "marcar dos veces el mismo hallazgo lo deja como estaba; marcar solo cambia las marcas"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         una = update(m, CambiarRevisado)
         dos = update(una, CambiarRevisado)
@@ -4002,7 +4002,7 @@ property "marcar dos veces el mismo hallazgo lo deja como estaba; marcar solo ca
             otro -> una == m with { aviso: una.aviso } and length(una.aviso) == 1
 
 property "el panel del hallazgo elegido dice si está pendiente o revisado y muestra su registro y el del otro"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         ts = texts_in(panel(m))
         match m.elegido
@@ -4014,7 +4014,7 @@ property "el panel del hallazgo elegido dice si está pendiente o revisado y mue
             otro -> any([t == "Elige un hallazgo de la lista" for t in ts])
 
 property "siempre se puede filtrar por cada dueño y cada severidad, mostrar u ocultar los revisados y cambiar de página; marcar, solo con un hallazgo elegido"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         zs = zones_in(draw(m))
         eventos = [FiltrarDueno(d) for d in ["Todos"] ++ duenos()] ++
@@ -4024,13 +4024,13 @@ property "siempre se puede filtrar por cada dueño y cada severidad, mostrar u o
         every([length([z for z in zs if z == ev]) == 1 for ev in eventos]) and marcar == (if m.elegido == [] then 0 else 1)
 
 property "cada renglón dibuja su severidad con su color"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         cajas = [col for Box(_, _, w, _, _, col) in lista(m) if w == 64]
         cajas == [(if h.severidad == "Alta" then "#c0392b" else if h.severidad == "Media" then "#d68910" else "#2f6fb3") for h in elegibles(m)]
 
 property "una acción que no cambia nada deja un aviso que se ve y se puede cerrar"
-    for all r: Recorrido, e: Evento
+    for all r: Path, e: Evento
         m = correr(mundo_inicial(), r) with { aviso: [] }
         d = update(m, e)
         cerrar = update(d, CerrarAviso) == d with { aviso: [] }
@@ -4039,13 +4039,13 @@ property "una acción que no cambia nada deja un aviso que se ve y se puede cerr
                   (length(d.aviso) == 1 and every([any([t == a for t in texts_in(draw(d))]) for a in d.aviso])))
 
 property "un aviso solo sale cuando la acción no cambia nada más"
-    for all r: Recorrido, e: Evento
+    for all r: Path, e: Evento
         m = correr(mundo_inicial(), r)
         d = update(m, e)
         d.aviso == [] or d == m with { aviso: d.aviso }
 
 property "página siguiente en la última y anterior en la primera no cambian nada y avisan"
-    for all r: Recorrido
+    for all r: Path
         m = correr(mundo_inicial(), r)
         ultima = m with { pagina: paginas(m), aviso: [] }
         primera = m with { pagina: 1, aviso: [] }
@@ -4054,7 +4054,7 @@ property "página siguiente en la última y anterior en la primera no cambian na
         sig == ultima with { aviso: sig.aviso } and length(sig.aviso) == 1 and ant == primera with { aviso: ant.aviso } and length(ant.aviso) == 1
 
 property "filtrar cambia el filtro, vuelve a la página 1 y no toca marcas ni el elegido"
-    for all r: Recorrido, d: Text, s: Text
+    for all r: Path, d: Text, s: Text
         m = correr(mundo_inicial(), r)
         md = update(m, FiltrarDueno(d))
         msv = update(m, FiltrarSeveridad(s))
@@ -4649,7 +4649,7 @@ function f_r_mundo(v_ms, v_ps) {
   try { __r = ({...f_mundo_inicial(), materiales: v_ms, proveedores: v_ps}); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { severidades: f_severidades, regla5: f_regla5, un_decimal: f_un_decimal, texto_conteo: f_texto_conteo, boton: f_boton, r_dueno: f_r_dueno, cerca: f_cerca, con_hallazgo: f_con_hallazgo, r_ordenada: f_r_ordenada, ajustar: f_ajustar, r_otras: f_r_otras, regla7: f_regla7, r_indice: f_r_indice, mundo_inicial: f_mundo_inicial, ficha: f_ficha, duenos: f_duenos, texto_precio: f_texto_precio, nombre_regla: f_nombre_regla, paginas: f_paginas, dibujar: f_dibujar, r_normalizado: f_r_normalizado, hallazgos_de: f_hallazgos_de, contar: f_contar, mat: f_mat, r_esta: f_r_esta, avisos: f_avisos, r_si: f_r_si, normalizar: f_normalizar, regla3: f_regla3, indice_de: f_indice_de, revisado: f_revisado, r_veces: f_r_veces, correr: f_correr, detalle: f_detalle, proveedores_base: f_proveedores_base, r_sev: f_r_sev, r_en_orden: f_r_en_orden, r_palabras: f_r_palabras, visibles: f_visibles, dueno_de: f_dueno_de, r_codigos: f_r_codigos, unidad_valida: f_unidad_valida, filtrar_sev: f_filtrar_sev, r_campo: f_r_campo, citado: f_citado, resumen: f_resumen, indice: f_indice, bloqueado: f_bloqueado, r_tocado: f_r_tocado, r_cuantos: f_r_cuantos, r_repetidos: f_r_repetidos, renglones: f_renglones, filtros: f_filtros, junto: f_junto, r_mismos: f_r_mismos, color_sev: f_color_sev, fila_resumen: f_fila_resumen, elegibles: f_elegibles, regla2: f_regla2, filtrar_dueno: f_filtrar_dueno, texto_entrega: f_texto_entrega, r_vacios: f_r_vacios, revisiones: f_revisiones, hallazgos_m: f_hallazgos_m, actualizar: f_actualizar, materiales_base: f_materiales_base, panel_hallazgo: f_panel_hallazgo, opcion: f_opcion, r_de_regla: f_r_de_regla, regla6: f_regla6, r_todos: f_r_todos, rango_campo: f_rango_campo, regla1: f_regla1, panel: f_panel, avisar: f_avisar, lista: f_lista, r_seguro: f_r_seguro, r_mundo: f_r_mundo, hallazgo: f_hallazgo, r_h: f_r_h, pasa: f_pasa, indicador: f_indicador, hallazgos: f_hallazgos, encabezado: f_encabezado, pendientes: f_pendientes, r_un_decimal: f_r_un_decimal, cambiar_revisado: f_cambiar_revisado, regla4: f_regla4, ficha_proveedor: f_ficha_proveedor, r_pares: f_r_pares, existe: f_existe, rango_severidad: f_rango_severidad, r_pendientes: f_r_pendientes, ficha_material: f_ficha_material, r_pasa: f_r_pasa, posible_duplicado: f_posible_duplicado, elegir: f_elegir, renglon: f_renglon, texto_filtros: f_texto_filtros, duplicado_seguro: f_duplicado_seguro, constantes: { PANEL_Y: C_PANEL_Y, COLOR_MEDIA: C_COLOR_MEDIA, RENGLON_ALTO: C_RENGLON_ALTO, LISTA_ANCHO: C_LISTA_ANCHO, LISTA_X: C_LISTA_X, ENTREGA_FALTA: C_ENTREGA_FALTA, TINTA: C_TINTA, DETALLE_ANCHO: C_DETALLE_ANCHO, PRECIO_FALTA: C_PRECIO_FALTA, COLOR_ALTA: C_COLOR_ALTA, FILTROS_ANCHO: C_FILTROS_ANCHO, BLANCO: C_BLANCO, OSCURO: C_OSCURO, FILTROS_X: C_FILTROS_X, ANCHO: C_ANCHO, CIEN_PCT: C_CIEN_PCT, RENGLON_Y: C_RENGLON_Y, VERDE: C_VERDE, ACENTO: C_ACENTO, POR_PAGINA: C_POR_PAGINA, BOTON: C_BOTON, COLOR_BAJA: C_COLOR_BAJA, GRIS_CLARO: C_GRIS_CLARO, DETALLE_X: C_DETALLE_X, ROJO_SUAVE: C_ROJO_SUAVE, GRIS: C_GRIS, FONDO: C_FONDO, ALTO: C_ALTO, ELEGIDO: C_ELEGIDO }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
+const Xyn = { fila_resumen: f_fila_resumen, r_mismos: f_r_mismos, proveedores_base: f_proveedores_base, r_indice: f_r_indice, elegibles: f_elegibles, r_dueno: f_r_dueno, r_pendientes: f_r_pendientes, hallazgo: f_hallazgo, pasa: f_pasa, rango_severidad: f_rango_severidad, r_pares: f_r_pares, indice_de: f_indice_de, texto_conteo: f_texto_conteo, r_si: f_r_si, renglon: f_renglon, hallazgos_m: f_hallazgos_m, opcion: f_opcion, dueno_de: f_dueno_de, r_vacios: f_r_vacios, regla5: f_regla5, elegir: f_elegir, texto_filtros: f_texto_filtros, texto_precio: f_texto_precio, existe: f_existe, ficha: f_ficha, bloqueado: f_bloqueado, con_hallazgo: f_con_hallazgo, contar: f_contar, normalizar: f_normalizar, r_veces: f_r_veces, r_de_regla: f_r_de_regla, hallazgos: f_hallazgos, paginas: f_paginas, mat: f_mat, regla3: f_regla3, r_cuantos: f_r_cuantos, mundo_inicial: f_mundo_inicial, materiales_base: f_materiales_base, r_otras: f_r_otras, avisos: f_avisos, r_seguro: f_r_seguro, indice: f_indice, un_decimal: f_un_decimal, regla2: f_regla2, r_campo: f_r_campo, hallazgos_de: f_hallazgos_de, r_tocado: f_r_tocado, unidad_valida: f_unidad_valida, r_palabras: f_r_palabras, r_h: f_r_h, r_pasa: f_r_pasa, dibujar: f_dibujar, pendientes: f_pendientes, encabezado: f_encabezado, revisado: f_revisado, lista: f_lista, r_codigos: f_r_codigos, r_normalizado: f_r_normalizado, r_sev: f_r_sev, texto_entrega: f_texto_entrega, posible_duplicado: f_posible_duplicado, filtros: f_filtros, junto: f_junto, regla1: f_regla1, ajustar: f_ajustar, severidades: f_severidades, renglones: f_renglones, panel: f_panel, regla7: f_regla7, r_ordenada: f_r_ordenada, regla6: f_regla6, citado: f_citado, ficha_material: f_ficha_material, actualizar: f_actualizar, r_mundo: f_r_mundo, r_todos: f_r_todos, resumen: f_resumen, filtrar_dueno: f_filtrar_dueno, rango_campo: f_rango_campo, filtrar_sev: f_filtrar_sev, correr: f_correr, panel_hallazgo: f_panel_hallazgo, duenos: f_duenos, revisiones: f_revisiones, color_sev: f_color_sev, ficha_proveedor: f_ficha_proveedor, avisar: f_avisar, indicador: f_indicador, boton: f_boton, r_esta: f_r_esta, cambiar_revisado: f_cambiar_revisado, visibles: f_visibles, regla4: f_regla4, duplicado_seguro: f_duplicado_seguro, nombre_regla: f_nombre_regla, cerca: f_cerca, r_en_orden: f_r_en_orden, detalle: f_detalle, r_un_decimal: f_r_un_decimal, r_repetidos: f_r_repetidos, constantes: { ANCHO: C_ANCHO, ALTO: C_ALTO, POR_PAGINA: C_POR_PAGINA, DETALLE_X: C_DETALLE_X, FONDO: C_FONDO, RENGLON_Y: C_RENGLON_Y, BLANCO: C_BLANCO, OSCURO: C_OSCURO, CIEN_PCT: C_CIEN_PCT, PRECIO_FALTA: C_PRECIO_FALTA, ENTREGA_FALTA: C_ENTREGA_FALTA, LISTA_ANCHO: C_LISTA_ANCHO, VERDE: C_VERDE, BOTON: C_BOTON, COLOR_BAJA: C_COLOR_BAJA, PANEL_Y: C_PANEL_Y, FILTROS_ANCHO: C_FILTROS_ANCHO, FILTROS_X: C_FILTROS_X, LISTA_X: C_LISTA_X, ELEGIDO: C_ELEGIDO, GRIS: C_GRIS, TINTA: C_TINTA, COLOR_ALTA: C_COLOR_ALTA, DETALLE_ANCHO: C_DETALLE_ANCHO, RENGLON_ALTO: C_RENGLON_ALTO, GRIS_CLARO: C_GRIS_CLARO, ROJO_SUAVE: C_ROJO_SUAVE, COLOR_MEDIA: C_COLOR_MEDIA, ACENTO: C_ACENTO }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
 <script id="fuenteHo" type="text/plain">// Anfitrión genérico para módulos de Xyn con interfaz. No sabe nada de embarques:
 // pinta las figuras que devuelve dibujar, entrega como evento el valor que lleva la Zona donde se hizo clic
 // y guarda el modelo en el navegador para que los cambios sobrevivan a una recarga.
@@ -5242,7 +5242,7 @@ function f_r_mundo(v_ms, v_ps) {
   try { __r = ({...f_mundo_inicial(), materiales: v_ms, proveedores: v_ps}); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { severidades: f_severidades, regla5: f_regla5, un_decimal: f_un_decimal, texto_conteo: f_texto_conteo, boton: f_boton, r_dueno: f_r_dueno, cerca: f_cerca, con_hallazgo: f_con_hallazgo, r_ordenada: f_r_ordenada, ajustar: f_ajustar, r_otras: f_r_otras, regla7: f_regla7, r_indice: f_r_indice, mundo_inicial: f_mundo_inicial, ficha: f_ficha, duenos: f_duenos, texto_precio: f_texto_precio, nombre_regla: f_nombre_regla, paginas: f_paginas, dibujar: f_dibujar, r_normalizado: f_r_normalizado, hallazgos_de: f_hallazgos_de, contar: f_contar, mat: f_mat, r_esta: f_r_esta, avisos: f_avisos, r_si: f_r_si, normalizar: f_normalizar, regla3: f_regla3, indice_de: f_indice_de, revisado: f_revisado, r_veces: f_r_veces, correr: f_correr, detalle: f_detalle, proveedores_base: f_proveedores_base, r_sev: f_r_sev, r_en_orden: f_r_en_orden, r_palabras: f_r_palabras, visibles: f_visibles, dueno_de: f_dueno_de, r_codigos: f_r_codigos, unidad_valida: f_unidad_valida, filtrar_sev: f_filtrar_sev, r_campo: f_r_campo, citado: f_citado, resumen: f_resumen, indice: f_indice, bloqueado: f_bloqueado, r_tocado: f_r_tocado, r_cuantos: f_r_cuantos, r_repetidos: f_r_repetidos, renglones: f_renglones, filtros: f_filtros, junto: f_junto, r_mismos: f_r_mismos, color_sev: f_color_sev, fila_resumen: f_fila_resumen, elegibles: f_elegibles, regla2: f_regla2, filtrar_dueno: f_filtrar_dueno, texto_entrega: f_texto_entrega, r_vacios: f_r_vacios, revisiones: f_revisiones, hallazgos_m: f_hallazgos_m, actualizar: f_actualizar, materiales_base: f_materiales_base, panel_hallazgo: f_panel_hallazgo, opcion: f_opcion, r_de_regla: f_r_de_regla, regla6: f_regla6, r_todos: f_r_todos, rango_campo: f_rango_campo, regla1: f_regla1, panel: f_panel, avisar: f_avisar, lista: f_lista, r_seguro: f_r_seguro, r_mundo: f_r_mundo, hallazgo: f_hallazgo, r_h: f_r_h, pasa: f_pasa, indicador: f_indicador, hallazgos: f_hallazgos, encabezado: f_encabezado, pendientes: f_pendientes, r_un_decimal: f_r_un_decimal, cambiar_revisado: f_cambiar_revisado, regla4: f_regla4, ficha_proveedor: f_ficha_proveedor, r_pares: f_r_pares, existe: f_existe, rango_severidad: f_rango_severidad, r_pendientes: f_r_pendientes, ficha_material: f_ficha_material, r_pasa: f_r_pasa, posible_duplicado: f_posible_duplicado, elegir: f_elegir, renglon: f_renglon, texto_filtros: f_texto_filtros, duplicado_seguro: f_duplicado_seguro, constantes: { PANEL_Y: C_PANEL_Y, COLOR_MEDIA: C_COLOR_MEDIA, RENGLON_ALTO: C_RENGLON_ALTO, LISTA_ANCHO: C_LISTA_ANCHO, LISTA_X: C_LISTA_X, ENTREGA_FALTA: C_ENTREGA_FALTA, TINTA: C_TINTA, DETALLE_ANCHO: C_DETALLE_ANCHO, PRECIO_FALTA: C_PRECIO_FALTA, COLOR_ALTA: C_COLOR_ALTA, FILTROS_ANCHO: C_FILTROS_ANCHO, BLANCO: C_BLANCO, OSCURO: C_OSCURO, FILTROS_X: C_FILTROS_X, ANCHO: C_ANCHO, CIEN_PCT: C_CIEN_PCT, RENGLON_Y: C_RENGLON_Y, VERDE: C_VERDE, ACENTO: C_ACENTO, POR_PAGINA: C_POR_PAGINA, BOTON: C_BOTON, COLOR_BAJA: C_COLOR_BAJA, GRIS_CLARO: C_GRIS_CLARO, DETALLE_X: C_DETALLE_X, ROJO_SUAVE: C_ROJO_SUAVE, GRIS: C_GRIS, FONDO: C_FONDO, ALTO: C_ALTO, ELEGIDO: C_ELEGIDO }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
+const Xyn = { fila_resumen: f_fila_resumen, r_mismos: f_r_mismos, proveedores_base: f_proveedores_base, r_indice: f_r_indice, elegibles: f_elegibles, r_dueno: f_r_dueno, r_pendientes: f_r_pendientes, hallazgo: f_hallazgo, pasa: f_pasa, rango_severidad: f_rango_severidad, r_pares: f_r_pares, indice_de: f_indice_de, texto_conteo: f_texto_conteo, r_si: f_r_si, renglon: f_renglon, hallazgos_m: f_hallazgos_m, opcion: f_opcion, dueno_de: f_dueno_de, r_vacios: f_r_vacios, regla5: f_regla5, elegir: f_elegir, texto_filtros: f_texto_filtros, texto_precio: f_texto_precio, existe: f_existe, ficha: f_ficha, bloqueado: f_bloqueado, con_hallazgo: f_con_hallazgo, contar: f_contar, normalizar: f_normalizar, r_veces: f_r_veces, r_de_regla: f_r_de_regla, hallazgos: f_hallazgos, paginas: f_paginas, mat: f_mat, regla3: f_regla3, r_cuantos: f_r_cuantos, mundo_inicial: f_mundo_inicial, materiales_base: f_materiales_base, r_otras: f_r_otras, avisos: f_avisos, r_seguro: f_r_seguro, indice: f_indice, un_decimal: f_un_decimal, regla2: f_regla2, r_campo: f_r_campo, hallazgos_de: f_hallazgos_de, r_tocado: f_r_tocado, unidad_valida: f_unidad_valida, r_palabras: f_r_palabras, r_h: f_r_h, r_pasa: f_r_pasa, dibujar: f_dibujar, pendientes: f_pendientes, encabezado: f_encabezado, revisado: f_revisado, lista: f_lista, r_codigos: f_r_codigos, r_normalizado: f_r_normalizado, r_sev: f_r_sev, texto_entrega: f_texto_entrega, posible_duplicado: f_posible_duplicado, filtros: f_filtros, junto: f_junto, regla1: f_regla1, ajustar: f_ajustar, severidades: f_severidades, renglones: f_renglones, panel: f_panel, regla7: f_regla7, r_ordenada: f_r_ordenada, regla6: f_regla6, citado: f_citado, ficha_material: f_ficha_material, actualizar: f_actualizar, r_mundo: f_r_mundo, r_todos: f_r_todos, resumen: f_resumen, filtrar_dueno: f_filtrar_dueno, rango_campo: f_rango_campo, filtrar_sev: f_filtrar_sev, correr: f_correr, panel_hallazgo: f_panel_hallazgo, duenos: f_duenos, revisiones: f_revisiones, color_sev: f_color_sev, ficha_proveedor: f_ficha_proveedor, avisar: f_avisar, indicador: f_indicador, boton: f_boton, r_esta: f_r_esta, cambiar_revisado: f_cambiar_revisado, visibles: f_visibles, regla4: f_regla4, duplicado_seguro: f_duplicado_seguro, nombre_regla: f_nombre_regla, cerca: f_cerca, r_en_orden: f_r_en_orden, detalle: f_detalle, r_un_decimal: f_r_un_decimal, r_repetidos: f_r_repetidos, constantes: { ANCHO: C_ANCHO, ALTO: C_ALTO, POR_PAGINA: C_POR_PAGINA, DETALLE_X: C_DETALLE_X, FONDO: C_FONDO, RENGLON_Y: C_RENGLON_Y, BLANCO: C_BLANCO, OSCURO: C_OSCURO, CIEN_PCT: C_CIEN_PCT, PRECIO_FALTA: C_PRECIO_FALTA, ENTREGA_FALTA: C_ENTREGA_FALTA, LISTA_ANCHO: C_LISTA_ANCHO, VERDE: C_VERDE, BOTON: C_BOTON, COLOR_BAJA: C_COLOR_BAJA, PANEL_Y: C_PANEL_Y, FILTROS_ANCHO: C_FILTROS_ANCHO, FILTROS_X: C_FILTROS_X, LISTA_X: C_LISTA_X, ELEGIDO: C_ELEGIDO, GRIS: C_GRIS, TINTA: C_TINTA, COLOR_ALTA: C_COLOR_ALTA, DETALLE_ANCHO: C_DETALLE_ANCHO, RENGLON_ALTO: C_RENGLON_ALTO, GRIS_CLARO: C_GRIS_CLARO, ROJO_SUAVE: C_ROJO_SUAVE, COLOR_MEDIA: C_COLOR_MEDIA, ACENTO: C_ACENTO }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
 </script>
 <script>
 {

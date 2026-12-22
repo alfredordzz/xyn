@@ -1,0 +1,735 @@
+# register: production
+# numbers: float
+# tests: initial_world, update, state_of, days_left, fit_in, total_of
+
+# Calibration of measuring instruments: which ones can release parts today.
+# All lengths are stored in mm; micrometers are shown in µm.
+
+unit days, µm
+unit mm = 1000 µm
+
+constant FIRST_DAY: Float date = 1
+constant LIFETIME: Float days = 90
+constant ONE_DAY: Float days = 1
+constant ONE_WEEK: Float days = 7
+constant ONE_MICRON: Float µm = 1
+
+constant GREEN: Text = "#2e7d4f"
+constant GRAY: Text = "#7a7f87"
+constant PURPLE: Text = "#7a4fa3"
+constant RED: Text = "#b8322a"
+constant INK: Text = "#1f2933"
+constant SOFT: Text = "#5b6570"
+constant PAPER: Text = "#f4f5f7"
+constant WHITE: Text = "#ffffff"
+constant BLUE: Text = "#2f5d8a"
+constant PALE: Text = "#c3c8cf"
+
+constant CARD_W: Float = 230
+constant CARD_H: Float = 110
+constant STEP_X: Float = 245
+constant STEP_Y: Float = 125
+constant LEFT: Float = 20
+constant CARDS_TOP: Float = 190
+
+type Kind =
+    | Caliper
+    | Micrometer
+    | Indicator
+
+type Cell =
+    | Turning
+    | Grinding
+    | FinalInspection
+
+# Lapsed is the state EXPIRED of the specification.
+type State =
+    | Fit
+    | Lapsed
+    | NoCertificate
+    | Withdraw
+
+type Instrument = {
+    key: Text,
+    kind: Kind,
+    cell: Cell,
+    tolerance: Float mm,
+    offset: Float mm measured valid LIFETIME days since calibrated,
+    calibrated: Float date,
+    uncertainty: Float mm reported or missing
+}
+
+type Snapshot = { today: Float date clock, instruments: List[Instrument] }
+
+type World = {
+    today: Float date clock,
+    instruments: List[Instrument],
+    selected: Text,
+    history: List[Snapshot]
+}
+
+type Event =
+    | Select(Text)
+    | Calibrate
+    | CertificateArrived
+    | NextDay
+    | NextWeek
+    | Undo
+    | Restart
+
+# What the laboratory answers; a key it does not know gets no number.
+type Reading =
+    | Reads(Float mm measured)
+    | NoReading
+
+type Certificate =
+    | Reports(Float mm reported)
+    | NoReport
+
+# ---------- data (made up) ----------
+
+fn initial_instruments() -> List[Instrument]
+    effects: none
+=
+    [
+        Instrument { key: "CAL-01", kind: Caliper, cell: Turning, tolerance: 0.020 mm, offset: 0.012 mm, calibrated: -19, uncertainty: 0.005 mm },
+        Instrument { key: "MIC-01", kind: Micrometer, cell: Turning, tolerance: 4 µm as mm, offset: 2 µm as mm, calibrated: -79, uncertainty: 1 µm as mm },
+        Instrument { key: "CAL-02", kind: Caliper, cell: Grinding, tolerance: 0.030 mm, offset: -0.024 mm, calibrated: -9, uncertainty: 0.009 mm },
+        Instrument { key: "MIC-02", kind: Micrometer, cell: Grinding, tolerance: 5 µm as mm, offset: -3 µm as mm, calibrated: -4, uncertainty: Missing },
+        Instrument { key: "IND-01", kind: Indicator, cell: Grinding, tolerance: 0.010 mm, offset: -0.007 mm, calibrated: -39, uncertainty: 0.003 mm },
+        Instrument { key: "IND-02", kind: Indicator, cell: FinalInspection, tolerance: 0.015 mm, offset: 0.004 mm, calibrated: -99, uncertainty: 0.002 mm },
+        Instrument { key: "CAL-03", kind: Caliper, cell: FinalInspection, tolerance: 0.020 mm, offset: 0.009 mm, calibrated: -59, uncertainty: 0.006 mm },
+        Instrument { key: "MIC-03", kind: Micrometer, cell: FinalInspection, tolerance: 3 µm as mm, offset: 1 µm as mm, calibrated: -29, uncertainty: 1 µm as mm },
+    ]
+
+fn initial_world() -> World
+    effects: none
+=
+    World { today: FIRST_DAY, instruments: initial_instruments(), selected: "CAL-01", history: [] }
+
+fn lab_reading(key: Text) -> Reading
+    effects: none
+=
+    match key
+        "CAL-01" -> Reads(0.014 mm)
+        "MIC-01" -> Reads(-3 µm as mm)
+        "CAL-02" -> Reads(0.018 mm)
+        "MIC-02" -> Reads(2 µm as mm)
+        "IND-01" -> Reads(0.008 mm)
+        "IND-02" -> Reads(-0.005 mm)
+        "CAL-03" -> Reads(0.010 mm)
+        "MIC-03" -> Reads(-2 µm as mm)
+        _ -> NoReading
+
+fn lab_certificate(key: Text) -> Certificate
+    effects: none
+=
+    match key
+        "CAL-01" -> Reports(0.004 mm)
+        "MIC-01" -> Reports(0.5 µm as mm)
+        "CAL-02" -> Reports(0.007 mm)
+        "MIC-02" -> Reports(1.5 µm as mm)
+        "IND-01" -> Reports(0.002 mm)
+        "IND-02" -> Reports(0.003 mm)
+        "CAL-03" -> Reports(0.005 mm)
+        "MIC-03" -> Reports(0.5 µm as mm)
+        _ -> NoReport
+
+# ---------- the rule ----------
+
+fn total_of(e: Float mm measured, u: Float mm reported) -> Float mm reported
+    effects: none
+=
+    abs(e) + u
+
+# The sum is a Float: 0.007 + 0.003 must still fit in 0.010.
+fn within(total: Float mm reported, tolerance: Float mm) -> Bool
+    effects: none
+=
+    total <= tolerance or almost_equal(total, tolerance)
+
+fn state_of(m: World, i: Instrument) -> State
+    effects: none
+=
+    match i.offset at m.today
+        Expired(..) -> Lapsed
+        Current(e) ->
+            match i.uncertainty
+                Missing -> NoCertificate
+                Known(u) -> if within(total_of(e, u), i.tolerance) then Fit else Withdraw
+
+fn days_left(m: World, i: Instrument) -> Float days
+    effects: none
+=
+    LIFETIME - (m.today - i.calibrated)
+
+fn fit_in(m: World, c: Cell) -> Float
+    effects: none
+=
+    length([i for i in m.instruments if i.cell == c and state_of(m, i) == Fit])
+
+# ---------- events ----------
+
+fn snapshot_of(m: World) -> Snapshot
+    effects: none
+=
+    Snapshot { today: m.today, instruments: m.instruments }
+
+fn calibrate(m: World, i: Instrument) -> Instrument
+    effects: counts
+=
+    match lab_reading(i.key)
+        Reads(e) -> i with { offset: e as measured, calibrated: m.today }
+        NoReading -> i
+
+fn certify(i: Instrument) -> Instrument
+    effects: none
+=
+    match lab_certificate(i.key)
+        Reports(u) -> i with { uncertainty: u }
+        NoReport -> i
+
+# A click that changes no data leaves no step to undo.
+fn store(m: World, changed: List[Instrument]) -> World
+    effects: none
+=
+    if changed == m.instruments
+        m
+    else
+        m with { instruments: changed, history: [snapshot_of(m)] ++ m.history }
+
+fn undo(m: World) -> World
+    effects: rewinds
+=
+    match m.history
+        [] -> m
+        [s, ...rest] -> m with { today: s.today as rewind, instruments: s.instruments, history: rest }
+
+fn update(m: World, ev: Event) -> World
+    effects: counts, rewinds
+=
+    match ev
+        Select(k) -> if any([i.key == k for i in m.instruments]) then m with { selected: k } else m
+        Calibrate -> store(m, [if i.key == m.selected then calibrate(m, i) else i for i in m.instruments])
+        CertificateArrived -> store(m, [if i.key == m.selected then certify(i) else i for i in m.instruments])
+        NextDay -> m with { today: m.today + ONE_DAY, history: [snapshot_of(m)] ++ m.history }
+        NextWeek -> m with { today: m.today + ONE_WEEK, history: [snapshot_of(m)] ++ m.history }
+        Undo -> undo(m)
+        Restart -> initial_world()
+
+# ---------- words ----------
+
+fn kind_name(k: Kind) -> Text
+    effects: none
+=
+    match k
+        Caliper -> "Caliper"
+        Micrometer -> "Micrometer"
+        Indicator -> "Indicator"
+
+fn cell_name(c: Cell) -> Text
+    effects: none
+=
+    match c
+        Turning -> "Turning"
+        Grinding -> "Grinding"
+        FinalInspection -> "Final inspection"
+
+fn state_name(s: State) -> Text
+    effects: none
+=
+    match s
+        Fit -> "FIT"
+        Lapsed -> "EXPIRED"
+        NoCertificate -> "NO CERTIFICATE"
+        Withdraw -> "WITHDRAW"
+
+fn state_color(s: State) -> Text
+    effects: none
+=
+    match s
+        Fit -> GREEN
+        Lapsed -> GRAY
+        NoCertificate -> PURPLE
+        Withdraw -> RED
+
+# Three fixed decimals, as on a drawing: 0.020 and not 0.02.
+fn three_decimals(v: Float mm) -> Text
+    effects: none
+=
+    microns = round(abs(v) as µm, 0) / ONE_MICRON
+    whole = floor(microns / 1000)
+    rest = microns - whole * 1000
+    zeros = if rest < 10 then "00" else if rest < 100 then "0" else ""
+    sign = if v < 0 and microns > 0 then "-" else ""
+    sign ++ text(whole) ++ "." ++ zeros ++ text(rest)
+
+fn size_text(v: Float mm, k: Kind) -> Text
+    effects: none
+=
+    match k
+        Micrometer -> text(round(v as µm, 1)) ++ " µm"
+        Caliper | Indicator -> three_decimals(v) ++ " mm"
+
+fn days_text(d: Float days) -> Text
+    effects: none
+=
+    n = d / ONE_DAY
+    if n == 1 then "1 day" else text(n) ++ " days"
+
+fn validity_text(m: World, i: Instrument) -> Text
+    effects: none
+=
+    left = days_left(m, i)
+    if left < 0
+        "expired " ++ days_text(-left) ++ " ago"
+    else
+        days_text(left) ++ " left"
+
+fn calculation_text(m: World, i: Instrument) -> Text
+    effects: none
+=
+    match i.offset at m.today
+        Expired(..) -> "No calculation: the calibration expired and its old error is not used"
+        Current(e) ->
+            match i.uncertainty
+                Missing ->
+                    "error " ++ size_text(abs(e), i.kind) ++ " + uncertainty not known, tolerance " ++
+                    size_text(i.tolerance, i.kind) ++ ": nothing can be decided"
+                Known(u) ->
+                    "error " ++ size_text(abs(e), i.kind) ++ " + uncertainty " ++ size_text(u, i.kind) ++
+                    " = " ++ size_text(total_of(e, u), i.kind) ++ ", tolerance " ++ size_text(i.tolerance, i.kind)
+
+fn error_source(m: World, i: Instrument) -> Text
+    effects: none
+=
+    match i.offset at m.today
+        Current(e) ->
+            "Error " ++ size_text(e, i.kind) ++ ": measured by the laboratory " ++
+            days_text(m.today - i.calibrated) ++ " ago"
+        Expired(_, age) ->
+            "Error expired: calibrated " ++ days_text(age) ++ " ago, valid for " ++ days_text(LIFETIME)
+
+fn uncertainty_source(i: Instrument) -> Text
+    effects: none
+=
+    match i.uncertainty
+        Known(u) -> "Uncertainty " ++ size_text(u, i.kind) ++ ": reported on the certificate"
+        Missing -> "Uncertainty missing: the certificate has not arrived"
+
+fn indicator_text(m: World, c: Cell) -> Text
+    effects: none
+=
+    text(fit_in(m, c)) ++ " of " ++ text(length([i for i in m.instruments if i.cell == c])) ++ " fit"
+
+# ---------- screen ----------
+
+fn button(x: Float, y: Float, w: Float, caption: Text, ev: Event) -> List[Figure]
+    effects: none
+=
+    [
+        Box(x, y, w, 32, 6, BLUE),
+        Sign(x + w / 2, y + 21, caption, 13, WHITE),
+        Zone(x, y, w, 32, ev),
+    ]
+
+# With nothing to undo, the button is pale and cannot be clicked.
+fn undo_button(m: World) -> List[Figure]
+    effects: none
+=
+    match m.history
+        [] -> [Box(800, 16, 90, 32, 6, PALE), Sign(845, 37, "Undo", 13, WHITE)]
+        [_, ...rest] -> button(800, 16, 90, "Undo", Undo)
+
+fn draw_cell(m: World, c: Cell, x: Float) -> List[Figure]
+    effects: none
+=
+    [
+        Box(x, 70, 312, 90, 8, PAPER),
+        Label(x + 16, 98, cell_name(c), 14, 400, SOFT),
+        Label(x + 16, 136, indicator_text(m, c), 24, 700, INK),
+    ]
+
+fn card(m: World, i: Instrument, k: Float) -> List[Figure]
+    effects: none
+=
+    row = floor(k / 4)
+    x = LEFT + (k - row * 4) * STEP_X
+    y = CARDS_TOP + row * STEP_Y
+    s = state_of(m, i)
+    [
+        Box(x - 3, y - 3, CARD_W + 6, CARD_H + 6, 10, if i.key == m.selected then BLUE else WHITE),
+        Box(x, y, CARD_W, CARD_H, 8, PAPER),
+        Rect(x, y + 8, 6, CARD_H - 16, state_color(s)),
+        Label(x + 18, y + 26, i.key, 16, 700, INK),
+        Label(x + 18, y + 46, cell_name(i.cell), 12, 400, SOFT),
+        Label(x + 18, y + 72, state_name(s), 15, 700, state_color(s)),
+        Label(x + 18, y + 96, validity_text(m, i), 12, 400, SOFT),
+        Zone(x, y, CARD_W, CARD_H, Select(i.key)),
+    ]
+
+fn detail(m: World, i: Instrument) -> List[Figure]
+    effects: none
+=
+    s = state_of(m, i)
+    [
+        Box(LEFT, 445, 965, 190, 8, PAPER),
+        Label(36, 475, i.key ++ " · " ++ kind_name(i.kind) ++ " · " ++ cell_name(i.cell), 17, 700, INK),
+        Label(36, 502, state_name(s) ++ ", " ++ validity_text(m, i), 15, 700, state_color(s)),
+        Label(36, 532, calculation_text(m, i), 14, 400, INK),
+        Label(36, 556, error_source(m, i), 13, 400, SOFT),
+        Label(36, 578, uncertainty_source(i), 13, 400, SOFT),
+    ] ++ button(36, 592, 130, "Calibrate", Calibrate) ++ button(178, 592, 170, "Certificate arrived", CertificateArrived)
+
+fn draw(m: World) -> List[Figure]
+    effects: none
+=
+    [
+        Label(LEFT, 38, "Calibration of instruments", 20, 700, INK),
+        Label(330, 38, "Day " ++ text((m.today - FIRST_DAY) / ONE_DAY + 1), 16, 700, BLUE),
+    ] ++
+    button(560, 16, 105, "Next day", NextDay) ++
+    button(675, 16, 115, "Next week", NextWeek) ++
+    undo_button(m) ++
+    button(900, 16, 85, "Restart", Restart) ++
+    draw_cell(m, Turning, 20) ++
+    draw_cell(m, Grinding, 346) ++
+    draw_cell(m, FinalInspection, 672) ++
+    flatten([card(m, i, k) for i, k in m.instruments]) ++
+    flatten([detail(m, i) for i in m.instruments if i.key == m.selected])
+
+host
+    model: World
+    event: Event
+    start: initial_world
+    update: update
+    draw: draw
+    counts: Calibrate
+    rewinds: Undo, Restart
+
+# ---------- helpers that only the properties use ----------
+
+fn o_run(m: World, steps: List[Event]) -> World
+    effects: none
+=
+    match steps
+        [] -> m
+        [ev, ...rest] -> o_run(update(m, ev), rest)
+
+fn o_after(steps: List[Event]) -> World
+    effects: none
+=
+    o_run(initial_world(), steps)
+
+fn o_state(m: World, key: Text) -> List[State]
+    effects: none
+=
+    [state_of(m, i) for i in m.instruments if i.key == key]
+
+# The rule again, written in µm and with an age in days, without the tool's functions.
+fn o_rule(age: Float, e: Float, known: Bool, u: Float, tolerance: Float) -> State
+    effects: none
+=
+    size = if e < 0 then 0 - e else e
+    if age > 90
+        Lapsed
+    else if not known
+        NoCertificate
+    else if size + u > tolerance
+        Withdraw
+    else
+        Fit
+
+fn o_one(tolerance: Float mm, e: Float mm, calibrated: Float date, u: Float mm) -> Instrument
+    effects: none
+=
+    Instrument { key: "T-01", kind: Caliper, cell: Turning, tolerance: tolerance, offset: e, calibrated: calibrated, uncertainty: u }
+
+fn o_shows(m: World, t: Text) -> Bool
+    effects: none
+=
+    any([shown == t for shown in texts_in(draw(m))])
+
+fn o_clickable(m: World, ev: Event) -> Bool
+    effects: none
+=
+    any([z == ev for z in zones_in(draw(m))])
+
+fn o_cell_word(c: Cell) -> Text
+    effects: none
+=
+    match c
+        Turning -> "Turning"
+        Grinding -> "Grinding"
+        FinalInspection -> "Final inspection"
+
+fn o_state_word(s: State) -> Text
+    effects: none
+=
+    match s
+        Fit -> "FIT"
+        Lapsed -> "EXPIRED"
+        NoCertificate -> "NO CERTIFICATE"
+        Withdraw -> "WITHDRAW"
+
+fn o_validity(age: Float days) -> Text
+    effects: none
+=
+    match 90 - age / ONE_DAY
+        1 -> "1 day left"
+        -1 -> "expired 1 day ago"
+        n -> if n < 0 then "expired " ++ text(0 - n) ++ " days ago" else text(n) ++ " days left"
+
+# Two different zones that share some area.
+fn o_overlap(a: Figure, b: Figure) -> Bool
+    effects: none
+=
+    pairs = [o_cross(x, y, w, h, b) for Zone(x, y, w, h, _) in [a] if a != b]
+    any(pairs)
+
+fn o_cross(x: Float, y: Float, w: Float, h: Float, b: Figure) -> Bool
+    effects: none
+=
+    any([x < x2 + w2 and x2 < x + w and y < y2 + h2 and y2 < y + h for Zone(x2, y2, w2, h2, _) in [b]])
+
+# ---------- properties: units, data and rule ----------
+
+property "a millimetre is 1000 microns, written by hand"
+    (1 mm as µm) == 1000 µm and almost_equal(4 µm as mm, 0.004 mm)
+
+property "initial states by hand: 12+5<=20, 2+1<=4, 24+9>30, no certificate, 7+3<=10, 100 days old, 9+6<=20, 1+1<=3"
+    m = initial_world()
+    [state_of(m, i) for i in m.instruments] == [Fit, Fit, Withdraw, NoCertificate, Fit, Lapsed, Fit, Fit]
+
+property "the initial data has what was asked: 8 keys, all different, 3 cells, 4 fit, 1 of each other state, 2 micrometers, one that expires within 14 days"
+    m = initial_world()
+    states = [state_of(m, i) for i in m.instruments]
+    every([
+        length(m.instruments) == 8,
+        every([length([j for j in m.instruments if j.key == i.key]) == 1 for i in m.instruments]),
+        every([any([i.cell == c for i in m.instruments]) for c in [Turning, Grinding, FinalInspection]]),
+        length([s for s in states if s == Fit]) >= 4,
+        any([s == Lapsed for s in states]),
+        any([s == NoCertificate for s in states]),
+        any([s == Withdraw for s in states]),
+        length([i for i in m.instruments if i.kind == Micrometer]) >= 2,
+        any([m.today - i.calibrated <= 90 and m.today - i.calibrated >= 76 for i in m.instruments]),
+    ])
+
+property "days left by hand: 90 less 20, 80, 10, 5, 40, 100, 60 and 30"
+    m = initial_world()
+    [days_left(m, i) for i in m.instruments] == [70 days, 10 days, 80 days, 85 days, 50 days, -10 days, 30 days, 60 days]
+
+property "the total takes the error without its sign: 0.024 + 0.009 = 0.033"
+    almost_equal(total_of(-0.024 mm, 0.009 mm), 0.033 mm) and almost_equal(total_of(0.024 mm, 0.009 mm), 0.033 mm)
+
+property "the state is that of the rule worked out in whole microns"
+    for all age: Float between 0 and 200, e: Float between -40 and 40, u: Float between 0 and 40, t: Float between 1 and 60, known: Bool
+        a = floor(age)
+        base = o_one(floor(t) / 1000, floor(e) / 1000, FIRST_DAY - a, floor(u) / 1000)
+        i = if known then base else base with { uncertainty: Missing }
+        state_of(initial_world(), i) == o_rule(a, floor(e), known, floor(u), floor(t))
+
+property "exactly at the tolerance is fit and one micron more is to withdraw"
+    for all e: Float between 0 and 500, u: Float between 0 and 500
+        a = floor(e)
+        b = floor(u)
+        at_limit = o_one((a + b) / 1000, a / 1000, FIRST_DAY, b / 1000)
+        over = o_one((a + b) / 1000, (a + 1) / 1000, FIRST_DAY, b / 1000)
+        state_of(initial_world(), at_limit) == Fit and state_of(initial_world(), over) == Withdraw
+
+property "without a certificate no instrument is fit or to withdraw, whatever its error"
+    for all i: Instrument, m: World
+        s = state_of(m, i with { uncertainty: Missing })
+        s == NoCertificate or s == Lapsed
+
+property "MIC-01 is still fit on its day 90 and expires on day 91"
+    ten = o_after([NextDay for k in range(10)])
+    eleven = update(ten, NextDay)
+    o_state(ten, "MIC-01") == [Fit] and o_state(eleven, "MIC-01") == [Lapsed]
+
+property "fit instruments per cell at the start, by hand: 2, 1 and 2"
+    m = initial_world()
+    [fit_in(m, Turning), fit_in(m, Grinding), fit_in(m, FinalInspection)] == [2, 1, 2]
+
+# ---------- properties: events ----------
+
+property "no event makes up, erases or changes an uncertainty except Certificate arrived, Undo and Restart"
+    for all r: Path, ev: Event when not (ev is CertificateArrived | Undo | Restart)
+        m = o_after(r)
+        d = update(m, ev)
+        length(d.instruments) == length(m.instruments) and
+        every([z == x with { offset: z.offset though expired, calibrated: z.calibrated }
+               for z, x in d.instruments, m.instruments])
+
+property "only Calibrate renews an error or its date, apart from Undo and Restart"
+    for all r: Path, ev: Event when not (ev is Calibrate | Undo | Restart)
+        m = o_after(r)
+        d = update(m, ev)
+        length(d.instruments) == length(m.instruments) and
+        every([z.calibrated == x.calibrated and (z.offset though expired) == (x.offset though expired)
+               for z, x in d.instruments, m.instruments])
+
+property "Calibrate dates the selected one today and leaves the others as they were"
+    for all r: Path
+        m = o_after(r)
+        d = update(m, Calibrate)
+        every([if x.key == m.selected then z.calibrated == m.today else z == x
+               for z, x in d.instruments, m.instruments])
+
+property "the new errors are those of the laboratory table, by hand, in µm"
+    m = initial_world()
+    news = [update(update(m, Select(i.key)), Calibrate) for i in m.instruments]
+    found = flatten([[z.offset though expired for z in d.instruments if z.key == d.selected] for d in news])
+    by_hand = [14 µm, -3 µm, 18 µm, 2 µm, 8 µm, -5 µm, 10 µm, -2 µm]
+    length(found) == 8 and every([almost_equal(f as µm, h) for f, h in found, by_hand])
+
+property "the certificates are those of the laboratory table, by hand: each shown in the detail"
+    m = initial_world()
+    by_hand = ["0.004 mm", "0.5 µm", "0.007 mm", "1.5 µm", "0.002 mm", "0.003 mm", "0.005 mm", "0.5 µm"]
+    every([o_shows(update(update(m, Select(i.key)), CertificateArrived), "Uncertainty " ++ t ++ ": reported on the certificate")
+           for i, t in m.instruments, by_hand])
+
+property "Certificate arrived gives the selected one an uncertainty and touches no other"
+    for all r: Path
+        m = o_after(r)
+        d = update(m, CertificateArrived)
+        every([if x.key == m.selected then z.uncertainty is Known else z == x
+               for z, x in d.instruments, m.instruments])
+
+property "states after the laboratory, by hand: IND-01 8+3>10 withdraw, IND-02 5+2<=15 fit, MIC-02 3+1.5<=5 fit"
+    every([
+        o_state(o_after([Select("IND-01"), Calibrate]), "IND-01") == [Withdraw],
+        o_state(o_after([Select("IND-02"), Calibrate]), "IND-02") == [Fit],
+        o_state(o_after([Select("MIC-02"), CertificateArrived]), "MIC-02") == [Fit],
+        o_state(o_after([Select("MIC-02"), Calibrate]), "MIC-02") == [NoCertificate],
+        o_state(o_after([Select("IND-02"), CertificateArrived]), "IND-02") == [Lapsed],
+    ])
+
+property "the clock only goes back with Undo or Restart"
+    for all r: Path, ev: Event when not (ev is Undo | Restart)
+        m = o_after(r)
+        update(m, ev).today >= m.today
+
+property "Next day moves 1 day, Next week 7 and nothing else moves the clock forward"
+    for all r: Path, ev: Event when not (ev is Undo | Restart)
+        m = o_after(r)
+        moved = update(m, ev).today - m.today
+        match ev
+            NextDay -> moved == 1 days
+            NextWeek -> moved == 7 days
+            Select(_) | Calibrate | CertificateArrived | Undo | Restart -> moved == 0 days
+
+property "Undo after any change of the data or the day gives back exactly what there was"
+    for all r: Path, ev: Event when not (ev is Undo | Restart)
+        m = o_after(r)
+        d = update(m, ev)
+        back = update(d, Undo)
+        (d.today == m.today and d.instruments == m.instruments) or
+        (back.today == m.today and back.instruments == m.instruments and back.history == m.history)
+
+property "Restart gives the initial data from anywhere"
+    for all r: Path
+        update(o_after(r), Restart) == initial_world()
+
+property "Select shows an instrument that exists, ignores any other key and changes no data"
+    for all r: Path, k: Text
+        m = o_after(r)
+        d = update(m, Select(k))
+        exists = any([i.key == k for i in m.instruments])
+        d == m with { selected: if exists then k else m.selected }
+
+# ---------- properties: screen ----------
+
+property "each card says its key, cell, state and validity, in that order"
+    for all r: Path
+        m = o_after(r)
+        every([
+            texts_in(card(m, i, k)) == [
+                i.key,
+                o_cell_word(i.cell),
+                o_state_word(state_of(m, i)),
+                o_validity(m.today - i.calibrated),
+            ]
+            for i, k in m.instruments])
+
+property "all the cards are on the screen, each with its zone"
+    for all r: Path
+        m = o_after(r)
+        every([o_shows(m, i.key) and length([z for z in zones_in(draw(m)) if z == Select(i.key)]) == 1 for i in m.instruments])
+
+property "the color of each state on its card: fit green, expired gray, no certificate purple, withdraw red"
+    m = initial_world()
+    colors = flatten([[c for Rect(_, _, _, _, c) in card(m, i, k)] for i, k in m.instruments])
+    colors == ["#2e7d4f", "#2e7d4f", "#b8322a", "#7a4fa3", "#2e7d4f", "#7a7f87", "#2e7d4f", "#2e7d4f"]
+
+property "the indicator of each cell counts the green cards of that cell"
+    for all r: Path
+        m = o_after(r)
+        cells = [Turning, Grinding, FinalInspection]
+        every([
+            o_shows(m, text(length([i for i, k in m.instruments
+                                    if i.cell == c and any([w == "FIT" for w in texts_in(card(m, i, k))])]))
+                       ++ " of " ++ text(length([i for i in m.instruments if i.cell == c])) ++ " fit")
+            for c in cells])
+
+property "the indicators at the start, by hand: 2 of 2, 1 of 3 and 2 of 3"
+    m = initial_world()
+    [t for t in texts_in(draw(m)) if ends_with(t, " fit")] == ["2 of 2 fit", "1 of 3 fit", "2 of 3 fit"]
+
+property "the detail of each initial instrument shows its calculation, written by hand"
+    m = initial_world()
+    by_hand = [
+        "error 0.012 mm + uncertainty 0.005 mm = 0.017 mm, tolerance 0.020 mm",
+        "error 2 µm + uncertainty 1 µm = 3 µm, tolerance 4 µm",
+        "error 0.024 mm + uncertainty 0.009 mm = 0.033 mm, tolerance 0.030 mm",
+        "error 3 µm + uncertainty not known, tolerance 5 µm: nothing can be decided",
+        "error 0.007 mm + uncertainty 0.003 mm = 0.010 mm, tolerance 0.010 mm",
+        "No calculation: the calibration expired and its old error is not used",
+        "error 0.009 mm + uncertainty 0.006 mm = 0.015 mm, tolerance 0.020 mm",
+        "error 1 µm + uncertainty 1 µm = 2 µm, tolerance 3 µm",
+    ]
+    every([o_shows(update(m, Select(i.key)), t) for i, t in m.instruments, by_hand])
+
+property "the detail says where each number comes from and what is expired or missing, by hand"
+    m = initial_world()
+    every([
+        o_shows(update(m, Select("CAL-02")), "Error -0.024 mm: measured by the laboratory 10 days ago"),
+        o_shows(update(m, Select("CAL-02")), "Uncertainty 0.009 mm: reported on the certificate"),
+        o_shows(update(m, Select("MIC-02")), "Error -3 µm: measured by the laboratory 5 days ago"),
+        o_shows(update(m, Select("MIC-02")), "Uncertainty missing: the certificate has not arrived"),
+        o_shows(update(m, Select("IND-02")), "Error expired: calibrated 100 days ago, valid for 90 days"),
+        o_shows(update(m, Select("IND-02")), "Uncertainty 0.002 mm: reported on the certificate"),
+    ])
+
+property "after any path the detail says so whenever the selected one is expired or has no certificate"
+    for all r: Path
+        m = o_after(r)
+        shown = texts_in(draw(m))
+        every([
+            any([starts_with(t, "Error expired") for t in shown]) == (m.today - i.calibrated > 90) and
+            any([starts_with(t, "Uncertainty missing") for t in shown]) == (i.uncertainty is Missing)
+            for i in m.instruments if i.key == m.selected])
+
+property "the screen says the day: 1 at the start, 9 after a week and a day"
+    o_shows(initial_world(), "Day 1") and o_shows(o_after([NextWeek, NextDay]), "Day 9")
+
+property "everything that can be done is on the screen, and Undo when there is something to undo"
+    for all r: Path
+        m = o_after(r)
+        every([o_clickable(m, ev) for ev in [Calibrate, CertificateArrived, NextDay, NextWeek, Restart]]) and
+        o_clickable(m, Undo) == (length(m.history) > 0) and
+        every([o_clickable(m, Select(i.key)) for i in m.instruments])
+
+property "no zone covers another and all fit in 1005 by 650"
+    for all r: Path
+        figures = draw(o_after(r))
+        every([x >= 0 and y >= 0 and x + w <= 1005 and y + h <= 650 for Zone(x, y, w, h, _) in figures]) and
+        length([a for a in figures for b in figures if o_overlap(a, b)]) == 0
+
+property "a length in mm always has three decimals, by hand"
+    [three_decimals(v) for v in [0.020 mm, 0.005 mm, -0.024 mm, 1.250 mm, 0 mm]] == ["0.020", "0.005", "-0.024", "1.250", "0.000"]
+
+property "the laboratory tables answer for every instrument and for no other key"
+    every([not (lab_reading(i.key) is NoReading) and not (lab_certificate(i.key) is NoReport) for i in initial_instruments()]) and
+    lab_reading("CAL-99") is NoReading and lab_certificate("CAL-99") is NoReport

@@ -1,0 +1,9347 @@
+[
+ {
+  "nombre": "columnas en otro orden",
+  "regla": "L1",
+  "grave": false,
+  "por_que": "Las columnas pueden venir en cualquier orden",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Peso,Tarima,Destino",
+     "812,T-1,Laredo"
+    ]
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Fecha,Tarima,Peso",
+     "2026-12-21,T-1,640"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1.peso": [
+    640
+   ],
+   "tarimas.T-1.de": "bascula"
+  }
+ },
+ {
+  "nombre": "punto y coma con coma decimal",
+  "regla": "L1",
+  "grave": false,
+  "por_que": "Separadas por punto y coma; Excel en español escribe 81,5",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima;Destino;Peso",
+     "T-1;Laredo;81,5"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1.peso": [
+    81.5
+   ],
+   "tarimas.T-1.de": "declarado"
+  }
+ },
+ {
+  "nombre": "tabulador con coma decimal",
+  "regla": "L1",
+  "grave": false,
+  "por_que": "Separadas por tabulador; 640,25 solo se lee de una manera",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima\tPeso\tFecha",
+     "T-1\t640,25\t21/12/2026"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1.peso": [
+    640.25
+   ],
+   "tarimas.T-1.de": "bascula"
+  }
+ },
+ {
+  "nombre": "coma decimal entre comillas",
+  "regla": "L1",
+  "grave": false,
+  "por_que": "Archivo separado por comas de Excel: la celda 81,5 va entre comillas",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,\"81,5\"",
+     "T-2,Laredo,90"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1.peso": [
+    81.5
+   ],
+   "tarimas.T-2.peso": [
+    90
+   ]
+  }
+ },
+ {
+  "nombre": "todo entre comillas",
+  "regla": "L1",
+  "grave": false,
+  "por_que": "Encabezado y celdas entre comillas siguen siendo las mismas columnas",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "\"Tarima\",\"Destino\",\"Peso\"",
+     "\"T-1\",\"Laredo\",\"800\""
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas": [
+    "T-1"
+   ],
+   "tarimas.T-1.peso": [
+    800
+   ]
+  }
+ },
+ {
+  "nombre": "marca invisible al inicio",
+  "regla": "L1",
+  "grave": false,
+  "por_que": "Los archivos salen de Excel: su CSV UTF-8 empieza con una marca invisible (BOM)",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "﻿Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas": [
+    "T-1"
+   ],
+   "rechazos": []
+  }
+ },
+ {
+  "nombre": "clave con ceros a la izquierda",
+  "regla": "L1",
+  "grave": false,
+  "por_que": "La clave es texto: 0012 no es 12",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "0012,Laredo,800"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas": [
+    "0012"
+   ],
+   "tarimas.0012.peso": [
+    800
+   ]
+  }
+ },
+ {
+  "nombre": "tarifa con coma decimal",
+  "regla": "L1",
+  "grave": false,
+  "por_que": "1,5 en archivo con punto y coma es 1.5: 800 x 1.5 = 1200",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino;Costo;Cotizada",
+     "Laredo;1,5;21/12/2026"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ]
+  ],
+  "espera": {
+   "camiones.C1.costo": [
+    1200
+   ]
+  }
+ },
+ {
+  "nombre": "renglones vacios al final",
+  "regla": "L1",
+  "grave": false,
+  "por_que": "Los renglones que Excel deja vacios no impiden que entren los demas",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800",
+     ",,",
+     ""
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas": [
+    "T-1"
+   ]
+  }
+ },
+ {
+  "nombre": "fecha 21/12 y fecha 12/21",
+  "regla": "L1",
+  "grave": false,
+  "por_que": "Computadoras en español y en inglés: 21/12/2026 y 12/21/2026 solo se leen de una manera",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800",
+     "T-2,Laredo,800"
+    ]
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso,Fecha",
+     "T-1,700,21/12/2026",
+     "T-2,710,12/21/2026"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1.peso": [
+    700
+   ],
+   "tarimas.T-2.peso": [
+    710
+   ],
+   "rechazos": []
+  }
+ },
+ {
+  "nombre": "peso 1.500 tiene dos lecturas",
+  "regla": "L2",
+  "grave": true,
+  "por_que": "1.500 es 1.5 o 1500 y las dos caben entre 1 y 2000: no se adivina",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,1.500",
+     "T-2,Laredo,800"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1": false,
+   "tarimas.T-2": true
+  }
+ },
+ {
+  "nombre": "peso 1,500 entre comillas",
+  "regla": "L2",
+  "grave": true,
+  "por_que": "1,500 es 1500 o 1.5: no se adivina",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso,Fecha",
+     "T-1,\"1,500\",2026-12-21"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1.peso": [
+    800
+   ],
+   "tarimas.T-1.de": "declarado"
+  }
+ },
+ {
+  "nombre": "peso 1,250 con punto y coma",
+  "regla": "L2",
+  "grave": true,
+  "por_que": "1,250 es 1.25 o 1250: no se adivina",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima;Destino;Peso",
+     "T-1;Laredo;1,250",
+     "T-2;Laredo;700"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1": false,
+   "tarimas.T-2": true
+  }
+ },
+ {
+  "nombre": "renglon del numero ambiguo",
+  "regla": "L2",
+  "grave": false,
+  "por_que": "El renglón ambiguo no entra y se dice cuál",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800",
+     "T-2,Laredo,1.500"
+    ]
+   ]
+  ],
+  "espera": {
+   "rechazos": [
+    3
+   ],
+   "tarimas": [
+    "T-1"
+   ]
+  }
+ },
+ {
+  "nombre": "miles y decimales juntos",
+  "regla": "L2",
+  "grave": false,
+  "por_que": "1,234.5 y 1.234,5 solo se leen de una manera: 1234.5",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,\"1,234.5\"",
+     "T-2,Laredo,\"1.234,5\""
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1.peso": [
+    1234.5
+   ],
+   "tarimas.T-2.peso": [
+    1234.5
+   ]
+  }
+ },
+ {
+  "nombre": "fecha 10/12 tiene dos lecturas",
+  "regla": "L2",
+  "grave": true,
+  "por_que": "10/12/2026 es 10 de diciembre o 12 de octubre, las dos ya pasaron: no se adivina",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso,Fecha",
+     "T-1,700,10/12/2026"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1.peso": [
+    800
+   ],
+   "tarimas.T-1.de": "declarado"
+  }
+ },
+ {
+  "nombre": "cotizada 08/12 tiene dos lecturas",
+  "regla": "L2",
+  "grave": true,
+  "por_que": "08/12/2026 es 8 de diciembre (vigente) o 12 de agosto (vencida): no se adivina",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,08/12/2026"
+    ]
+   ]
+  ],
+  "espera": {
+   "camiones.C1.costo": []
+  }
+ },
+ {
+  "nombre": "renglon de la fecha ambigua",
+  "regla": "L2",
+  "grave": false,
+  "por_que": "Solo el renglón de la fecha ambigua no entra",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800",
+     "T-2,Laredo,800"
+    ]
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso,Fecha",
+     "T-1,700,10/12/2026",
+     "T-2,700,2026-12-10"
+    ]
+   ]
+  ],
+  "espera": {
+   "rechazos": [
+    2
+   ],
+   "tarimas.T-1.de": "declarado",
+   "tarimas.T-2.peso": [
+    700
+   ]
+  }
+ },
+ {
+  "nombre": "fecha 12/12 da el mismo dia",
+  "regla": "L2",
+  "grave": false,
+  "por_que": "12/12/2026 da el 12 de diciembre en cualquier orden: no hay dos fechas. Tiene 9 días: vencida",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso,Fecha",
+     "T-1,700,12/12/2026"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1.peso": [
+    700
+   ],
+   "tarimas.T-1.de": "vencida"
+  }
+ },
+ {
+  "nombre": "limites del peso declarado",
+  "regla": "L3",
+  "grave": false,
+  "por_que": "Entre 1 y 2000 kg, con los extremos",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,1",
+     "T-2,Laredo,2000",
+     "T-3,Laredo,0.99",
+     "T-4,Laredo,2000.01"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas": [
+    "T-1",
+    "T-2"
+   ],
+   "rechazos": [
+    4,
+    5
+   ]
+  }
+ },
+ {
+  "nombre": "peso declarado cero",
+  "regla": "L3",
+  "grave": true,
+  "por_que": "0 está fuera de los límites; no es vacío ni un peso",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,0",
+     "T-2,Laredo,800"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1": false
+  }
+ },
+ {
+  "nombre": "pesada fuera de limites",
+  "regla": "L3",
+  "grave": true,
+  "por_que": "La pesada va entre 1 y 2000 kg",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800",
+     "T-2,Laredo,800",
+     "T-3,Laredo,800"
+    ]
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso,Fecha",
+     "T-1,2000.5,2026-12-21",
+     "T-2,-700,2026-12-21",
+     "T-3,0,2026-12-21"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1.de": "declarado",
+   "tarimas.T-2.de": "declarado",
+   "tarimas.T-3.de": "declarado"
+  }
+ },
+ {
+  "nombre": "errores de Excel en el peso",
+  "regla": "L3",
+  "grave": true,
+  "por_que": "Un error de Excel no entra; tampoco se vuelve peso desconocido ni cero",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,#N/A",
+     "T-2,Laredo,#¡VALOR!",
+     "T-3,Laredo,#DIV/0!",
+     "T-4,Laredo,800"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1": false,
+   "tarimas.T-2": false,
+   "tarimas.T-3": false,
+   "tarimas.T-4": true
+  }
+ },
+ {
+  "nombre": "error de Excel en destino y clave",
+  "regla": "L3",
+  "grave": false,
+  "por_que": "Un renglón con un error de Excel no entra, en la columna que sea",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,#N/A,800",
+     "#REF!,Laredo,800",
+     "T-3,Laredo,800"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas": [
+    "T-3"
+   ],
+   "rechazos": [
+    2,
+    3
+   ]
+  }
+ },
+ {
+  "nombre": "error de Excel en el costo",
+  "regla": "L3",
+  "grave": true,
+  "por_que": "Un costo con error no entra: queda la tarifa que había (800 x 1.5 = 1200)",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,#VALUE!,2026-12-21"
+    ]
+   ]
+  ],
+  "espera": {
+   "camiones.C1.costo": [
+    1200
+   ]
+  }
+ },
+ {
+  "nombre": "texto que parece numero",
+  "regla": "L3",
+  "grave": true,
+  "por_que": "No se puede leer: letra O, unidad en libras, dos valores",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,8OO",
+     "T-2,Laredo,800 lb",
+     "T-3,Laredo,700/800",
+     "T-4,Laredo,800"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1": false,
+   "tarimas.T-2": false,
+   "tarimas.T-3": false,
+   "tarimas.T-4": true
+  }
+ },
+ {
+  "nombre": "NaN no es un peso",
+  "regla": "L3",
+  "grave": true,
+  "por_que": "NaN no se puede leer como número",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso,Fecha",
+     "T-1,NaN,2026-12-21"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1.peso": [
+    800
+   ],
+   "tarimas.T-1.de": "declarado"
+  }
+ },
+ {
+  "nombre": "columnas recorridas por coma decimal",
+  "regla": "L3",
+  "grave": true,
+  "por_que": "812,5 sin comillas en archivo de comas deja una celda de más: no se puede saber el peso",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,812,5",
+     "T-2,Laredo,800"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1": false,
+   "tarimas.T-2": true
+  }
+ },
+ {
+  "nombre": "costo partido por la coma",
+  "regla": "L3",
+  "grave": true,
+  "por_que": "1,5 sin comillas deja una celda de más: el costo no es 1",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Cotizada,Destino,Costo",
+     "2026-12-21,Laredo,1,5",
+     "2026-12-21,Saltillo,2"
+    ]
+   ]
+  ],
+  "espera": {
+   "camiones.C1.costo": []
+  }
+ },
+ {
+  "nombre": "fechas que no existen",
+  "regla": "L3",
+  "grave": true,
+  "por_que": "30 de febrero y 31 de noviembre no se pueden leer",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800",
+     "T-2,Laredo,800"
+    ]
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso,Fecha",
+     "T-1,700,2026-02-30",
+     "T-2,700,31/11/2026"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1.de": "declarado",
+   "tarimas.T-2.de": "declarado"
+  }
+ },
+ {
+  "nombre": "pesada sin peso o sin fecha",
+  "regla": "L3",
+  "grave": true,
+  "por_que": "Solo el peso declarado y el costo pueden venir vacíos",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800",
+     "T-2,Laredo,800"
+    ]
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso,Fecha",
+     "T-1,,2026-12-21",
+     "T-2,700,"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1.peso": [
+    800
+   ],
+   "tarimas.T-1.de": "declarado",
+   "tarimas.T-2.peso": [
+    800
+   ],
+   "tarimas.T-2.de": "declarado"
+  }
+ },
+ {
+  "nombre": "renglon sin clave",
+  "regla": "L3",
+  "grave": false,
+  "por_que": "Sin clave no se sabe de qué tarima es; los demás renglones sí entran",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     ",Laredo,500",
+     "T-2,Laredo,800"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas": [
+    "T-2"
+   ],
+   "rechazos": [
+    2
+   ]
+  }
+ },
+ {
+  "nombre": "limites del costo",
+  "regla": "L3",
+  "grave": true,
+  "por_que": "El costo va entre 0 y 100: 100.01 y -1 no entran y quedan 1.5 y 3: 1200 y 2400",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800",
+     "T-2,Saltillo,800"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "Asignar",
+    "T-2",
+    "C2"
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21",
+     "Saltillo,3,2026-12-21"
+    ]
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,100.01,2026-12-21",
+     "Saltillo,-1,2026-12-21"
+    ]
+   ]
+  ],
+  "espera": {
+   "camiones.C1.costo": [
+    1200
+   ],
+   "camiones.C2.costo": [
+    2400
+   ]
+  }
+ },
+ {
+  "nombre": "costo justo de 100",
+  "regla": "L3",
+  "grave": false,
+  "por_que": "100 está dentro de los límites: 800 x 100 = 80000",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,100,2026-12-21"
+    ]
+   ]
+  ],
+  "espera": {
+   "rechazos": [],
+   "camiones.C1.costo": [
+    80000
+   ]
+  }
+ },
+ {
+  "nombre": "tarima repetida en el archivo",
+  "regla": "L4",
+  "grave": true,
+  "por_que": "No entra ninguno de los renglones repetidos",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800",
+     "T-2,Laredo,500",
+     "T-1,Laredo,900"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1": false,
+   "tarimas.T-2": true
+  }
+ },
+ {
+  "nombre": "los dos repetidos se dicen",
+  "regla": "L4",
+  "grave": false,
+  "por_que": "No entra ninguno y se dice qué renglones; el número es el del archivo",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800",
+     "T-2,Laredo,500",
+     "T-1,Laredo,800"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas": [
+    "T-2"
+   ],
+   "rechazos": [
+    2,
+    4
+   ]
+  }
+ },
+ {
+  "nombre": "pesada repetida con fechas distintas",
+  "regla": "L4",
+  "grave": true,
+  "por_que": "La misma tarima dos veces en un archivo no entra, aunque las fechas difieran",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso,Fecha",
+     "T-1,700,2026-12-18",
+     "T-1,750,2026-12-20"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1.peso": [
+    800
+   ],
+   "tarimas.T-1.de": "declarado"
+  }
+ },
+ {
+  "nombre": "repetida con un renglon malo",
+  "regla": "L4",
+  "grave": true,
+  "por_que": "La tarima viene dos veces: no entra ninguno, aunque uno además tenga un error",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso,Fecha",
+     "T-1,700,2026-12-21",
+     "T-1,#N/A,2026-12-21"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1.peso": [
+    800
+   ],
+   "tarimas.T-1.de": "declarado"
+  }
+ },
+ {
+  "nombre": "repetida y una es del futuro",
+  "regla": "L4",
+  "grave": true,
+  "por_que": "Viene dos veces en el archivo: no entra ninguna",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso,Fecha",
+     "T-1,700,2026-12-21",
+     "T-1,750,2026-12-24"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1.peso": [
+    800
+   ],
+   "tarimas.T-1.de": "declarado"
+  }
+ },
+ {
+  "nombre": "destino repetido en tarifas",
+  "regla": "L4",
+  "grave": true,
+  "por_que": "No entra ninguno de los dos; queda la que había: 800 x 1.5 = 1200",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,2,2026-12-21",
+     "Saltillo,3,2026-12-21",
+     "Laredo,2.5,2026-12-21"
+    ]
+   ]
+  ],
+  "espera": {
+   "camiones.C1.costo": [
+    1200
+   ]
+  }
+ },
+ {
+  "nombre": "tres veces repetida",
+  "regla": "L4",
+  "grave": true,
+  "por_que": "Con tres renglones iguales tampoco entra el tercero",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800",
+     "T-1,Laredo,800",
+     "T-1,Laredo,800",
+     "T-2,Laredo,500"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas": [
+    "T-2"
+   ]
+  }
+ },
+ {
+  "nombre": "pesada con fecha de mañana",
+  "regla": "L5",
+  "grave": true,
+  "por_que": "Una pesada con fecha de después de hoy no entra",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso,Fecha",
+     "T-1,700,2026-12-22"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1.peso": [
+    800
+   ],
+   "tarimas.T-1.de": "declarado"
+  }
+ },
+ {
+  "nombre": "pesada de mañana entra mañana",
+  "regla": "L5",
+  "grave": false,
+  "por_que": "Hoy es el día de la herramienta: el día 2 ya no es futura",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso,Fecha",
+     "T-1,700,2026-12-22"
+    ]
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso,Fecha",
+     "T-1,700,2026-12-22"
+    ]
+   ]
+  ],
+  "espera": {
+   "dia": 2,
+   "rechazos": [],
+   "tarimas.T-1.peso": [
+    700
+   ],
+   "tarimas.T-1.de": "bascula"
+  }
+ },
+ {
+  "nombre": "cotizacion de mañana",
+  "regla": "L5",
+  "grave": true,
+  "por_que": "Una cotización futura no entra: sigue 1.5, costo 1200",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,2,2026-12-22"
+    ]
+   ]
+  ],
+  "espera": {
+   "camiones.C1.costo": [
+    1200
+   ]
+  }
+ },
+ {
+  "nombre": "tras deshacer el dia vuelve a ser futura",
+  "regla": "L5",
+  "grave": true,
+  "por_que": "Deshacer regresa el día 1, y el 22 de diciembre es otra vez después de hoy",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso,Fecha",
+     "T-1,700,2026-12-22"
+    ]
+   ]
+  ],
+  "espera": {
+   "dia": 1,
+   "tarimas.T-1.peso": [
+    800
+   ],
+   "tarimas.T-1.de": "declarado"
+  }
+ },
+ {
+  "nombre": "futura se dice en rechazos",
+  "regla": "L5",
+  "grave": false,
+  "por_que": "La futura no entra y se dice; la otra sí entra",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800",
+     "T-2,Laredo,800"
+    ]
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso,Fecha",
+     "T-1,700,2026-12-21",
+     "T-2,700,2027-01-15"
+    ]
+   ]
+  ],
+  "espera": {
+   "rechazos": [
+    3
+   ],
+   "tarimas.T-1.de": "bascula",
+   "tarimas.T-2.de": "declarado"
+  }
+ },
+ {
+  "nombre": "ningun renglon entra y queda la lista",
+  "regla": "L6",
+  "grave": false,
+  "por_que": "Si no entra ningún renglón, queda lo que había",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-8,Laredo,#N/A",
+     "T-9,Laredo,5000"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas": [
+    "T-1"
+   ],
+   "tarimas.T-1.camion": "C1",
+   "rechazos": [
+    2,
+    3
+   ]
+  }
+ },
+ {
+  "nombre": "archivo con solo encabezado",
+  "regla": "L6",
+  "grave": false,
+  "por_que": "No entra ningún renglón: queda lo que había",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas": [
+    "T-1"
+   ]
+  }
+ },
+ {
+  "nombre": "rechazos por varias causas",
+  "regla": "L6",
+  "grave": false,
+  "por_que": "Se dicen todos los renglones que no entraron, sin importar la causa",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800",
+     "T-2,Laredo,abc",
+     "T-3,Laredo,900",
+     "T-4,Laredo,2500",
+     "T-3,Laredo,900",
+     "T-6,Laredo,"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas": [
+    "T-1",
+    "T-6"
+   ],
+   "rechazos": [
+    3,
+    4,
+    5,
+    6
+   ]
+  }
+ },
+ {
+  "nombre": "rechazos son de la ultima carga",
+  "regla": "L6",
+  "grave": false,
+  "por_que": "rechazos trae los de la última carga: una carga limpia los deja vacíos",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800",
+     "T-2,Laredo,x"
+    ]
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso,Fecha",
+     "T-1,700,2026-12-21"
+    ]
+   ]
+  ],
+  "espera": {
+   "rechazos": []
+  }
+ },
+ {
+  "nombre": "rechazos siguen tras asignar",
+  "regla": "L6",
+  "grave": false,
+  "por_que": "Asignar no es una carga: siguen los de la última carga",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800",
+     "T-2,Laredo,x"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ]
+  ],
+  "espera": {
+   "rechazos": [
+    3
+   ],
+   "aviso": false
+  }
+ },
+ {
+  "nombre": "falta la columna Fecha",
+  "regla": "L7",
+  "grave": true,
+  "por_que": "Si falta una columna no entra nada del archivo",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso",
+     "T-1,700"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1.peso": [
+    800
+   ],
+   "tarimas.T-1.de": "declarado"
+  }
+ },
+ {
+  "nombre": "falta columna da rechazo 1",
+  "regla": "L7",
+  "grave": false,
+  "por_que": "Si no entró nada por el encabezado, un rechazo con el renglón 1; queda la lista",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Peso",
+     "T-2,900"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas": [
+    "T-1"
+   ],
+   "rechazos": [
+    1
+   ]
+  }
+ },
+ {
+  "nombre": "pesadas en libras",
+  "regla": "L7",
+  "grave": true,
+  "por_que": "El encabezado dice que el peso viene en libras: no entra nada",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso (lb),Fecha",
+     "T-1,1700,2026-12-21"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1.peso": [
+    800
+   ],
+   "tarimas.T-1.de": "declarado"
+  }
+ },
+ {
+  "nombre": "declarado en toneladas",
+  "regla": "L7",
+  "grave": true,
+  "por_que": "El encabezado dice toneladas: no entra nada del archivo",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso (t)",
+     "T-1,Laredo,1.2"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas": []
+  }
+ },
+ {
+  "nombre": "costo en dolares",
+  "regla": "L7",
+  "grave": true,
+  "por_que": "El costo va en pesos; el encabezado dice otra unidad: queda 1.5 y costo 1200",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo (USD),Cotizada",
+     "Laredo,0.09,2026-12-21"
+    ]
+   ]
+  ],
+  "espera": {
+   "camiones.C1.costo": [
+    1200
+   ]
+  }
+ },
+ {
+  "nombre": "costo por tonelada",
+  "regla": "L7",
+  "grave": true,
+  "por_que": "El costo va por kg; el encabezado dice por tonelada: no entra nada",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo por tonelada,Cotizada",
+     "Laredo,95,2026-12-21"
+    ]
+   ]
+  ],
+  "espera": {
+   "camiones.C1.costo": []
+  }
+ },
+ {
+  "nombre": "pesada sirve el dia 8",
+  "regla": "R1",
+  "grave": false,
+  "por_que": "Pesada el día 1, todavía sirve el día 8",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    812.5
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ]
+  ],
+  "espera": {
+   "dia": 8,
+   "tarimas.T-1.peso": [
+    812.5
+   ],
+   "tarimas.T-1.de": "bascula"
+  }
+ },
+ {
+  "nombre": "pesada vence el dia 9",
+  "regla": "R1",
+  "grave": true,
+  "por_que": "Pesada el día 1, ya no sirve el día 9",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    812.5
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ]
+  ],
+  "espera": {
+   "dia": 9,
+   "tarimas.T-1.peso": [
+    812.5
+   ],
+   "tarimas.T-1.de": "vencida"
+  }
+ },
+ {
+  "nombre": "frontera con pesadas de antes del dia 1",
+  "regla": "R1",
+  "grave": true,
+  "por_que": "14 de diciembre tiene 7 días y sirve; 13 de diciembre tiene 8 y ya no",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800",
+     "T-2,Laredo,800"
+    ]
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso,Fecha",
+     "T-1,700,2026-12-14",
+     "T-2,710,2026-12-13"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1.peso": [
+    700
+   ],
+   "tarimas.T-1.de": "bascula",
+   "tarimas.T-2.peso": [
+    710
+   ],
+   "tarimas.T-2.de": "vencida"
+  }
+ },
+ {
+  "nombre": "pesada vieja llega tarde",
+  "regla": "R1",
+  "grave": true,
+  "por_que": "Una pesada más vieja que la que ya se tiene no la cambia",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso,Fecha",
+     "T-1,700,2026-12-20"
+    ]
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso,Fecha",
+     "T-1,900,2026-12-18"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1.peso": [
+    700
+   ],
+   "tarimas.T-1.de": "bascula"
+  }
+ },
+ {
+  "nombre": "mismo dia manda la ultima",
+  "regla": "R1",
+  "grave": true,
+  "por_que": "Si dos son del mismo día, la última que se cargó",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso,Fecha",
+     "T-1,700,2026-12-20"
+    ]
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso,Fecha",
+     "T-1,900,2026-12-20"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1.peso": [
+    900
+   ]
+  }
+ },
+ {
+  "nombre": "archivo del mismo dia tras pesar a mano",
+  "regla": "R1",
+  "grave": true,
+  "por_que": "Mismo día: manda la última que se capturó o se cargó, aquí el archivo",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    700
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso,Fecha",
+     "T-1,650,2026-12-21"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1.peso": [
+    650
+   ],
+   "tarimas.T-1.de": "bascula"
+  }
+ },
+ {
+  "nombre": "a mano tras archivo del mismo dia",
+  "regla": "R1",
+  "grave": true,
+  "por_que": "Mismo día: manda la última, aquí la de mano",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso,Fecha",
+     "T-1,650,2026-12-21"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    700
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1.peso": [
+    700
+   ],
+   "tarimas.T-1.de": "bascula"
+  }
+ },
+ {
+  "nombre": "vencida nueva cambia a vencida vieja",
+  "regla": "R1",
+  "grave": true,
+  "por_que": "Manda la fecha más nueva aunque también esté vencida: día 3 contra día 1, hoy día 12",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    700
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso,Fecha",
+     "T-1,650,2026-12-23"
+    ]
+   ]
+  ],
+  "espera": {
+   "dia": 12,
+   "tarimas.T-1.peso": [
+    650
+   ],
+   "tarimas.T-1.de": "vencida"
+  }
+ },
+ {
+  "nombre": "vigencia cruza el año",
+  "regla": "R1",
+  "grave": true,
+  "por_que": "Pesada el 28 de diciembre: sirve el 4 de enero (día 15) y el 5 (día 16) ya no",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800",
+     "T-2,Laredo,800"
+    ]
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso,Fecha",
+     "T-1,700,2026-12-28",
+     "T-2,710,2026-12-29"
+    ]
+   ]
+  ],
+  "espera": {
+   "dia": 16,
+   "tarimas.T-1.de": "vencida",
+   "tarimas.T-2.de": "bascula"
+  }
+ },
+ {
+  "nombre": "sin nada no se sabe",
+  "regla": "R2",
+  "grave": true,
+  "por_que": "Sin pesada ni declarado el peso no se sabe: lista vacía, no cero",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1.peso": [],
+   "tarimas.T-1.de": "falta"
+  }
+ },
+ {
+  "nombre": "vencida le gana al declarado",
+  "regla": "R2",
+  "grave": true,
+  "por_que": "Si la pesada ya venció se sigue usando para planear, no el declarado",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso,Fecha",
+     "T-1,950,2026-12-01"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1.peso": [
+    950
+   ],
+   "tarimas.T-1.de": "vencida"
+  }
+ },
+ {
+  "nombre": "declarado se dice",
+  "regla": "R2",
+  "grave": true,
+  "por_que": "Nunca pesada: se usa el declarado y se dice",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1.peso": [
+    800
+   ],
+   "tarimas.T-1.de": "declarado"
+  }
+ },
+ {
+  "nombre": "bascula sin declarado",
+  "regla": "R2",
+  "grave": false,
+  "por_que": "Con pesada vigente es esa, aunque no haya declarado",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    640
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1.peso": [
+    640
+   ],
+   "tarimas.T-1.de": "bascula"
+  }
+ },
+ {
+  "nombre": "camion vacio pesa cero",
+  "regla": "R3",
+  "grave": false,
+  "por_que": "Un camión vacío pesa 0",
+  "pasos": [],
+  "espera": {
+   "camiones.C1.peso": [
+    0
+   ],
+   "camiones.C1.posiciones": 0,
+   "camiones.C1.despachado": false
+  }
+ },
+ {
+  "nombre": "una sin peso deja al camion sin peso",
+  "regla": "R3",
+  "grave": true,
+  "por_que": "Si de alguna no se sabe, el peso del camión tampoco",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800",
+     "T-2,Laredo,"
+    ]
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "Asignar",
+    "T-2",
+    "C1"
+   ]
+  ],
+  "espera": {
+   "camiones.C1.peso": [],
+   "camiones.C1.costo": [],
+   "camiones.C1.posiciones": 2
+  }
+ },
+ {
+  "nombre": "suma de tres origenes",
+  "regla": "R3",
+  "grave": true,
+  "por_que": "Suma el peso para planear: báscula 700 + vencida 650 + declarado 500.5 = 1850.5",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800",
+     "T-2,Laredo,800",
+     "T-3,Laredo,500.5"
+    ]
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso,Fecha",
+     "T-1,700,2026-12-21",
+     "T-2,650,2026-12-10"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "Asignar",
+    "T-2",
+    "C1"
+   ],
+   [
+    "Asignar",
+    "T-3",
+    "C1"
+   ]
+  ],
+  "espera": {
+   "camiones.C1.peso": [
+    1850.5
+   ]
+  }
+ },
+ {
+  "nombre": "al quitar la desconocida se sabe",
+  "regla": "R3",
+  "grave": false,
+  "por_que": "Sin la tarima desconocida, el camión pesa lo de las demás: 800",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800",
+     "T-2,Laredo,"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "Asignar",
+    "T-2",
+    "C1"
+   ],
+   [
+    "Quitar",
+    "T-2"
+   ]
+  ],
+  "espera": {
+   "camiones.C1.peso": [
+    800
+   ],
+   "camiones.C1.posiciones": 1
+  }
+ },
+ {
+  "nombre": "asignar a otro destino",
+  "regla": "R4",
+  "grave": true,
+  "por_que": "Solo a un camión de su mismo destino",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C2"
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1.camion": "",
+   "camiones.C2.posiciones": 0
+  }
+ },
+ {
+  "nombre": "asignar a otro destino avisa",
+  "regla": "R4",
+  "grave": false,
+  "por_que": "Una acción que no se puede hacer deja un aviso",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C2"
+   ]
+  ],
+  "espera": {
+   "aviso": true
+  }
+ },
+ {
+  "nombre": "cambio de camion",
+  "regla": "R4",
+  "grave": true,
+  "por_que": "Si ya estaba en otro camión abierto, se cambia: no queda en los dos",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C3"
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1.camion": "C3",
+   "camiones.C1.posiciones": 0,
+   "camiones.C1.peso": [
+    0
+   ],
+   "camiones.C3.peso": [
+    800
+   ]
+  }
+ },
+ {
+  "nombre": "quinta tarima en C3",
+  "regla": "R4",
+  "grave": true,
+  "por_que": "C3 tiene 4 posiciones, una por tarima",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,100",
+     "T-2,Laredo,100",
+     "T-3,Laredo,100",
+     "T-4,Laredo,100",
+     "T-5,Laredo,100"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C3"
+   ],
+   [
+    "Asignar",
+    "T-2",
+    "C3"
+   ],
+   [
+    "Asignar",
+    "T-3",
+    "C3"
+   ],
+   [
+    "Asignar",
+    "T-4",
+    "C3"
+   ],
+   [
+    "Asignar",
+    "T-5",
+    "C3"
+   ]
+  ],
+  "espera": {
+   "camiones.C3.posiciones": 4,
+   "tarimas.T-5.camion": "",
+   "camiones.C3.peso": [
+    400
+   ]
+  }
+ },
+ {
+  "nombre": "cambio a camion lleno",
+  "regla": "R4",
+  "grave": false,
+  "por_que": "No hay posición libre: no cambia nada, sigue en C1",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,100",
+     "T-2,Laredo,100",
+     "T-3,Laredo,100",
+     "T-4,Laredo,100",
+     "T-5,Laredo,100"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C3"
+   ],
+   [
+    "Asignar",
+    "T-2",
+    "C3"
+   ],
+   [
+    "Asignar",
+    "T-3",
+    "C3"
+   ],
+   [
+    "Asignar",
+    "T-4",
+    "C3"
+   ],
+   [
+    "Asignar",
+    "T-5",
+    "C1"
+   ],
+   [
+    "Asignar",
+    "T-5",
+    "C3"
+   ]
+  ],
+  "espera": {
+   "tarimas.T-5.camion": "C1",
+   "camiones.C1.posiciones": 1,
+   "camiones.C3.posiciones": 4,
+   "aviso": true
+  }
+ },
+ {
+  "nombre": "posicion liberada se usa",
+  "regla": "R4",
+  "grave": false,
+  "por_que": "Al quitar una hay posición libre otra vez",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,100",
+     "T-2,Laredo,100",
+     "T-3,Laredo,100",
+     "T-4,Laredo,100",
+     "T-5,Laredo,100"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C3"
+   ],
+   [
+    "Asignar",
+    "T-2",
+    "C3"
+   ],
+   [
+    "Asignar",
+    "T-3",
+    "C3"
+   ],
+   [
+    "Asignar",
+    "T-4",
+    "C3"
+   ],
+   [
+    "Quitar",
+    "T-2"
+   ],
+   [
+    "Asignar",
+    "T-5",
+    "C3"
+   ]
+  ],
+  "espera": {
+   "tarimas.T-5.camion": "C3",
+   "camiones.C3.posiciones": 4,
+   "aviso": false
+  }
+ },
+ {
+  "nombre": "C2 admite seis y no siete",
+  "regla": "R4",
+  "grave": false,
+  "por_que": "C2 tiene 6 posiciones",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "S-1,Saltillo,10",
+     "S-2,Saltillo,10",
+     "S-3,Saltillo,10",
+     "S-4,Saltillo,10",
+     "S-5,Saltillo,10",
+     "S-6,Saltillo,10",
+     "S-7,Saltillo,10"
+    ]
+   ],
+   [
+    "Asignar",
+    "S-1",
+    "C2"
+   ],
+   [
+    "Asignar",
+    "S-2",
+    "C2"
+   ],
+   [
+    "Asignar",
+    "S-3",
+    "C2"
+   ],
+   [
+    "Asignar",
+    "S-4",
+    "C2"
+   ],
+   [
+    "Asignar",
+    "S-5",
+    "C2"
+   ],
+   [
+    "Asignar",
+    "S-6",
+    "C2"
+   ],
+   [
+    "Asignar",
+    "S-7",
+    "C2"
+   ]
+  ],
+  "espera": {
+   "camiones.C2.posiciones": 6,
+   "tarimas.S-6.camion": "C2",
+   "tarimas.S-7.camion": "",
+   "aviso": true
+  }
+ },
+ {
+  "nombre": "pasarse de peso al planear",
+  "regla": "R4",
+  "grave": false,
+  "por_que": "Se permite pasarse de peso al planear: 2000 + 2000 = 4000 en C3",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,2000",
+     "T-2,Laredo,2000"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C3"
+   ],
+   [
+    "Asignar",
+    "T-2",
+    "C3"
+   ]
+  ],
+  "espera": {
+   "aviso": false,
+   "camiones.C3.peso": [
+    4000
+   ],
+   "camiones.C3.posiciones": 2
+  }
+ },
+ {
+  "nombre": "claves que no existen",
+  "regla": "R4",
+  "grave": false,
+  "por_que": "No se puede asignar una tarima que no está ni a un camión que no existe",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C9"
+   ]
+  ],
+  "espera": {
+   "aviso": true,
+   "tarimas.T-1.camion": ""
+  }
+ },
+ {
+  "nombre": "asignar tarima inexistente",
+  "regla": "R4",
+  "grave": false,
+  "por_que": "No está en la lista: no se puede",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-7",
+    "C1"
+   ]
+  ],
+  "espera": {
+   "aviso": true,
+   "camiones.C1.posiciones": 0,
+   "tarimas": [
+    "T-1"
+   ]
+  }
+ },
+ {
+  "nombre": "tarifa sirve el dia 31",
+  "regla": "R5",
+  "grave": false,
+  "por_que": "Cotizada el día 1, sirve hasta el día 31: 800 x 1.5 = 1200",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ]
+  ],
+  "espera": {
+   "dia": 31,
+   "camiones.C1.costo": [
+    1200
+   ]
+  }
+ },
+ {
+  "nombre": "tarifa vence el dia 32",
+  "regla": "R5",
+  "grave": true,
+  "por_que": "Cotizada el día 1, el día 32 ya no sirve: el costo no se sabe",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ]
+  ],
+  "espera": {
+   "dia": 32,
+   "camiones.C1.costo": []
+  }
+ },
+ {
+  "nombre": "tarifa de antes del dia 1",
+  "regla": "R5",
+  "grave": true,
+  "por_que": "Cotizada el 20 de noviembre tiene 31 días el día 1: ya no sirve",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-11-20"
+    ]
+   ]
+  ],
+  "espera": {
+   "camiones.C1.costo": []
+  }
+ },
+ {
+  "nombre": "tarifa con 30 dias justos",
+  "regla": "R5",
+  "grave": false,
+  "por_que": "Cotizada el 21 de noviembre tiene 30 días el día 1: todavía sirve, 1200",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-11-21"
+    ]
+   ]
+  ],
+  "espera": {
+   "camiones.C1.costo": [
+    1200
+   ],
+   "camiones.C1.motivos": [
+    "SIN_PESAR"
+   ]
+  }
+ },
+ {
+  "nombre": "cambia solo los destinos que trae",
+  "regla": "R5",
+  "grave": false,
+  "por_que": "El archivo que solo trae Saltillo no toca Laredo: 1200, y 500 x 2 = 1000",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800",
+     "T-2,Saltillo,500"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "Asignar",
+    "T-2",
+    "C2"
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Saltillo,2,2026-12-21"
+    ]
+   ]
+  ],
+  "espera": {
+   "camiones.C1.costo": [
+    1200
+   ],
+   "camiones.C2.costo": [
+    1000
+   ]
+  }
+ },
+ {
+  "nombre": "cotizacion vieja llega tarde",
+  "regla": "R5",
+  "grave": true,
+  "por_que": "Una cotización más vieja que la que ya se tiene no la cambia",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.1,2026-12-20"
+    ]
+   ]
+  ],
+  "espera": {
+   "camiones.C1.costo": [
+    1200
+   ]
+  }
+ },
+ {
+  "nombre": "cotizacion del mismo dia si cambia",
+  "regla": "R5",
+  "grave": true,
+  "por_que": "Una del mismo día sí cambia: 800 x 2 = 1600",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,2,2026-12-21"
+    ]
+   ]
+  ],
+  "espera": {
+   "camiones.C1.costo": [
+    1600
+   ]
+  }
+ },
+ {
+  "nombre": "la mas nueva sin costo",
+  "regla": "R5",
+  "grave": true,
+  "por_que": "Si la más nueva viene sin costo, ese destino se queda sin tarifa",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-10"
+    ]
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,,2026-12-21"
+    ]
+   ]
+  ],
+  "espera": {
+   "camiones.C1.costo": []
+  }
+ },
+ {
+  "nombre": "vieja sin costo no borra",
+  "regla": "R5",
+  "grave": false,
+  "por_que": "Más vieja que la que se tiene, no la cambia aunque venga sin costo",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,,2026-12-15"
+    ]
+   ]
+  ],
+  "espera": {
+   "camiones.C1.costo": [
+    1200
+   ],
+   "camiones.C1.motivos": []
+  }
+ },
+ {
+  "nombre": "tras quedar sin costo una vieja no revive",
+  "regla": "R5",
+  "grave": true,
+  "por_que": "La que ya se tiene es la del 21 sin costo; la del 20 es más vieja y no la cambia",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,,2026-12-21"
+    ]
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-20"
+    ]
+   ]
+  ],
+  "espera": {
+   "camiones.C1.costo": []
+  }
+ },
+ {
+  "nombre": "costo vacio no es rechazo",
+  "regla": "R5",
+  "grave": false,
+  "por_que": "Si el costo viene vacío todavía no hay tarifa: el renglón se puede leer",
+  "pasos": [
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,,2026-12-21",
+     "Saltillo,2,2026-12-21"
+    ]
+   ]
+  ],
+  "espera": {
+   "rechazos": [],
+   "camiones.C1.motivos": [
+    "VACIO",
+    "SIN_TARIFA"
+   ],
+   "camiones.C2.motivos": [
+    "VACIO"
+   ]
+  }
+ },
+ {
+  "nombre": "tarifa de cero pesos",
+  "regla": "R6",
+  "grave": false,
+  "por_que": "El costo va entre 0 y 100: 0 es una tarifa, el costo es 0 y se sabe",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,0,2026-12-21"
+    ]
+   ]
+  ],
+  "espera": {
+   "camiones.C1.costo": [
+    0
+   ],
+   "camiones.C1.motivos": []
+  }
+ },
+ {
+  "nombre": "se redondea el total",
+  "regla": "R6",
+  "grave": true,
+  "por_que": "Peso del camión por costo: 3.3 x 1.04 = 3.432, da 3.43; por tarima daría 3.42",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,1.1",
+     "T-2,Laredo,1.1",
+     "T-3,Laredo,1.1"
+    ]
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.04,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "Asignar",
+    "T-2",
+    "C1"
+   ],
+   [
+    "Asignar",
+    "T-3",
+    "C1"
+   ]
+  ],
+  "espera": {
+   "camiones.C1.costo": [
+    3.43
+   ]
+  }
+ },
+ {
+  "nombre": "sin tarifa el costo no es cero",
+  "regla": "R6",
+  "grave": true,
+  "por_que": "Si no hay tarifa el costo no se sabe",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ]
+  ],
+  "espera": {
+   "camiones.C1.peso": [
+    800
+   ],
+   "camiones.C1.costo": []
+  }
+ },
+ {
+  "nombre": "costo con pesada vencida",
+  "regla": "R6",
+  "grave": false,
+  "por_que": "El peso para planear se sabe, así que el costo también: 700 x 1.5 = 1050",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso,Fecha",
+     "T-1,700,2026-12-01"
+    ]
+   ]
+  ],
+  "espera": {
+   "camiones.C1.peso": [
+    700
+   ],
+   "camiones.C1.costo": [
+    1050
+   ]
+  }
+ },
+ {
+  "nombre": "camion vacio sin tarifa",
+  "regla": "R6",
+  "grave": true,
+  "por_que": "Solo hay tarifa de Laredo: el costo de C2 no se sabe, aunque pese 0",
+  "pasos": [
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ]
+  ],
+  "espera": {
+   "camiones.C2.costo": []
+  }
+ },
+ {
+  "nombre": "camion vacio con tarifa cuesta cero",
+  "regla": "R6",
+  "grave": false,
+  "por_que": "Peso 0 por 1.5 es 0, y se sabe",
+  "pasos": [
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ]
+  ],
+  "espera": {
+   "camiones.C1.costo": [
+    0
+   ]
+  }
+ },
+ {
+  "nombre": "C1 y C3 usan la misma tarifa",
+  "regla": "R6",
+  "grave": true,
+  "por_que": "El costo por kg es del destino y los dos van a Laredo: 812.5 x 1.5 = 1218.75 y 100 x 1.5 = 150",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,812.5",
+     "T-2,Laredo,100"
+    ]
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "Asignar",
+    "T-2",
+    "C3"
+   ]
+  ],
+  "espera": {
+   "camiones.C1.costo": [
+    1218.75
+   ],
+   "camiones.C3.costo": [
+    150
+   ]
+  }
+ },
+ {
+  "nombre": "sale el camion completo",
+  "regla": "R7",
+  "grave": false,
+  "por_que": "Sin motivos, sale: peso 800, costo 1200",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "Despachar",
+    "C1"
+   ]
+  ],
+  "espera": {
+   "aviso": false,
+   "camiones.C1.despachado": true,
+   "camiones.C1.peso": [
+    800
+   ],
+   "camiones.C1.costo": [
+    1200
+   ],
+   "camiones.C1.motivos": [],
+   "tarimas.T-1.despachada": true
+  }
+ },
+ {
+  "nombre": "vacio no sale",
+  "regla": "R7",
+  "grave": true,
+  "por_que": "VACIO detiene la salida",
+  "pasos": [
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Despachar",
+    "C1"
+   ]
+  ],
+  "espera": {
+   "camiones.C1.despachado": false
+  }
+ },
+ {
+  "nombre": "sin pesar no sale",
+  "regla": "R7",
+  "grave": true,
+  "por_que": "SIN_PESAR: nunca se ha pesado en la báscula",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800",
+     "T-2,Laredo,500"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "Asignar",
+    "T-2",
+    "C1"
+   ],
+   [
+    "Despachar",
+    "C1"
+   ]
+  ],
+  "espera": {
+   "camiones.C1.despachado": false
+  }
+ },
+ {
+  "nombre": "pesada vencida no sale",
+  "regla": "R7",
+  "grave": true,
+  "por_que": "PESADA_VENCIDA detiene la salida; la tarifa sigue vigente",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "Despachar",
+    "C1"
+   ]
+  ],
+  "espera": {
+   "dia": 9,
+   "camiones.C1.despachado": false
+  }
+ },
+ {
+  "nombre": "tarifa vencida no sale",
+  "regla": "R7",
+  "grave": true,
+  "por_que": "TARIFA_VENCIDA detiene la salida aunque la pesada sea de hoy",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "Despachar",
+    "C1"
+   ]
+  ],
+  "espera": {
+   "camiones.C1.despachado": false
+  }
+ },
+ {
+  "nombre": "sin tarifa no sale",
+  "regla": "R7",
+  "grave": true,
+  "por_que": "SIN_TARIFA detiene la salida; la tarifa de Saltillo no sirve para Laredo",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Saltillo,2,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "Despachar",
+    "C1"
+   ]
+  ],
+  "espera": {
+   "camiones.C1.despachado": false
+  }
+ },
+ {
+  "nombre": "justo en la capacidad sale",
+  "regla": "R7",
+  "grave": false,
+  "por_que": "SOBREPESO es cuando pasa de la capacidad: 1091.9 + 1067.9 + 1047.4 + 292.8 = 3500 exactos",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,",
+     "T-2,Laredo,",
+     "T-3,Laredo,",
+     "T-4,Laredo,"
+    ]
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso,Fecha",
+     "T-1,1091.9,2026-12-21",
+     "T-2,1067.9,2026-12-21",
+     "T-3,1047.4,2026-12-21",
+     "T-4,292.8,2026-12-21"
+    ]
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C3"
+   ],
+   [
+    "Asignar",
+    "T-2",
+    "C3"
+   ],
+   [
+    "Asignar",
+    "T-3",
+    "C3"
+   ],
+   [
+    "Asignar",
+    "T-4",
+    "C3"
+   ],
+   [
+    "Despachar",
+    "C3"
+   ]
+  ],
+  "espera": {
+   "camiones.C3.despachado": true,
+   "camiones.C3.peso": [
+    3500
+   ],
+   "camiones.C3.costo": [
+    5250
+   ]
+  }
+ },
+ {
+  "nombre": "un poco arriba de la capacidad",
+  "regla": "R7",
+  "grave": true,
+  "por_que": "2000 + 1500.01 = 3500.01 pasa de 3500",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,",
+     "T-2,Laredo,"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    2000
+   ],
+   [
+    "Pesar",
+    "T-2",
+    1500.01
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C3"
+   ],
+   [
+    "Asignar",
+    "T-2",
+    "C3"
+   ],
+   [
+    "Despachar",
+    "C3"
+   ]
+  ],
+  "espera": {
+   "camiones.C3.despachado": false
+  }
+ },
+ {
+  "nombre": "sobrepeso con peso desconocido",
+  "regla": "R7",
+  "grave": false,
+  "por_que": "SOBREPESO solo si se sabe el peso del camión; aquí falta una",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,2000",
+     "T-2,Laredo,2000",
+     "T-3,Laredo,"
+    ]
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C3"
+   ],
+   [
+    "Asignar",
+    "T-2",
+    "C3"
+   ],
+   [
+    "Asignar",
+    "T-3",
+    "C3"
+   ]
+  ],
+  "espera": {
+   "camiones.C3.peso": [],
+   "camiones.C3.motivos": [
+    "SIN_PESAR"
+   ]
+  }
+ },
+ {
+  "nombre": "cuatro motivos juntos",
+  "regla": "R7",
+  "grave": false,
+  "por_que": "Declarada, vencida, 4000 kg en C3 y sin tarifa: se dicen los cuatro",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,2000",
+     "T-2,Laredo,100"
+    ]
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso,Fecha",
+     "T-2,2000,2026-12-01"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C3"
+   ],
+   [
+    "Asignar",
+    "T-2",
+    "C3"
+   ]
+  ],
+  "espera": {
+   "camiones.C3.motivos": [
+    "SIN_PESAR",
+    "PESADA_VENCIDA",
+    "SOBREPESO",
+    "SIN_TARIFA"
+   ]
+  }
+ },
+ {
+  "nombre": "motivos de un camion vacio",
+  "regla": "R7",
+  "grave": false,
+  "por_que": "No lleva tarimas y su destino no tiene tarifa",
+  "pasos": [],
+  "espera": {
+   "camiones.C2.motivos": [
+    "VACIO",
+    "SIN_TARIFA"
+   ]
+  }
+ },
+ {
+  "nombre": "sin costo y cotizacion antigua",
+  "regla": "R7",
+  "grave": false,
+  "por_que": "La más nueva viene sin costo: el destino está sin tarifa, no hay una tarifa que venza",
+  "pasos": [
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,,2026-10-30"
+    ]
+   ]
+  ],
+  "espera": {
+   "camiones.C1.motivos": [
+    "VACIO",
+    "SIN_TARIFA"
+   ]
+  }
+ },
+ {
+  "nombre": "despachar dos veces",
+  "regla": "R7",
+  "grave": false,
+  "por_que": "Ya salió: no se puede, avisa y no cambia nada",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "Despachar",
+    "C1"
+   ],
+   [
+    "Despachar",
+    "C1"
+   ]
+  ],
+  "espera": {
+   "aviso": true,
+   "camiones.C1.despachado": true,
+   "camiones.C1.peso": [
+    800
+   ]
+  }
+ },
+ {
+  "nombre": "despachar camion inexistente",
+  "regla": "R7",
+  "grave": false,
+  "por_que": "Los camiones son fijos: C9 no existe",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "Despachar",
+    "C9"
+   ]
+  ],
+  "espera": {
+   "aviso": true,
+   "camiones.C1.despachado": false
+  }
+ },
+ {
+  "nombre": "pasan 40 dias tras salir",
+  "regla": "R8",
+  "grave": true,
+  "por_que": "Ni el paso de los días cambia el peso y el costo guardados",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "Despachar",
+    "C1"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ]
+  ],
+  "espera": {
+   "dia": 41,
+   "camiones.C1.peso": [
+    800
+   ],
+   "camiones.C1.costo": [
+    1200
+   ],
+   "camiones.C1.despachado": true,
+   "tarimas.T-1.de": "bascula"
+  }
+ },
+ {
+  "nombre": "sin motivos cuando ya salio",
+  "regla": "R8",
+  "grave": false,
+  "por_que": "motivos va vacía si ya salió, aunque pesada y tarifa hayan vencido",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "Despachar",
+    "C1"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ]
+  ],
+  "espera": {
+   "camiones.C1.motivos": []
+  }
+ },
+ {
+  "nombre": "otra tarifa tras salir",
+  "regla": "R8",
+  "grave": true,
+  "por_que": "Ni otra tarifa cambia el costo guardado; C3 sí usa la nueva: 100 x 3 = 300",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800",
+     "T-2,Laredo,100"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "Despachar",
+    "C1"
+   ],
+   [
+    "Asignar",
+    "T-2",
+    "C3"
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,3,2026-12-21"
+    ]
+   ]
+  ],
+  "espera": {
+   "camiones.C1.costo": [
+    1200
+   ],
+   "camiones.C3.costo": [
+    300
+   ]
+  }
+ },
+ {
+  "nombre": "tarifa sin costo tras salir",
+  "regla": "R8",
+  "grave": true,
+  "por_que": "Lo guardado no cambia aunque el destino se quede sin tarifa",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "Despachar",
+    "C1"
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,,2026-12-21"
+    ]
+   ]
+  ],
+  "espera": {
+   "camiones.C1.costo": [
+    1200
+   ]
+  }
+ },
+ {
+  "nombre": "no se quita lo que ya salio",
+  "regla": "R8",
+  "grave": true,
+  "por_que": "Sus tarimas no se quitan",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "Despachar",
+    "C1"
+   ],
+   [
+    "Quitar",
+    "T-1"
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1.camion": "C1",
+   "tarimas.T-1.despachada": true,
+   "camiones.C1.posiciones": 1,
+   "camiones.C1.peso": [
+    800
+   ]
+  }
+ },
+ {
+  "nombre": "no se mueve lo que ya salio",
+  "regla": "R8",
+  "grave": true,
+  "por_que": "Sus tarimas no se mueven",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "Despachar",
+    "C1"
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C3"
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1.camion": "C1",
+   "camiones.C3.posiciones": 0
+  }
+ },
+ {
+  "nombre": "mover o quitar lo que salio avisa",
+  "regla": "R8",
+  "grave": false,
+  "por_que": "Una acción que no se puede hacer deja un aviso",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "Despachar",
+    "C1"
+   ],
+   [
+    "Quitar",
+    "T-1"
+   ]
+  ],
+  "espera": {
+   "aviso": true
+  }
+ },
+ {
+  "nombre": "no se sube a un camion que salio",
+  "regla": "R8",
+  "grave": true,
+  "por_que": "El camión ya no está abierto y lo que salió no cambia",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800",
+     "T-2,Laredo,100"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "Pesar",
+    "T-2",
+    100
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "Despachar",
+    "C1"
+   ],
+   [
+    "Asignar",
+    "T-2",
+    "C1"
+   ]
+  ],
+  "espera": {
+   "tarimas.T-2.camion": "",
+   "camiones.C1.posiciones": 1,
+   "camiones.C1.peso": [
+    800
+   ],
+   "camiones.C1.costo": [
+    1200
+   ]
+  }
+ },
+ {
+  "nombre": "pesar a mano lo que ya salio",
+  "regla": "R8",
+  "grave": true,
+  "por_que": "Ni otra pesada cambia lo que ya salió",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "Despachar",
+    "C1"
+   ],
+   [
+    "Pesar",
+    "T-1",
+    900
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1.peso": [
+    800
+   ],
+   "tarimas.T-1.de": "bascula",
+   "camiones.C1.peso": [
+    800
+   ],
+   "camiones.C1.costo": [
+    1200
+   ]
+  }
+ },
+ {
+  "nombre": "limites al pesar a mano",
+  "regla": "R9",
+  "grave": false,
+  "por_que": "1 y 2000 están dentro de los límites",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,",
+     "T-2,Laredo,"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    1
+   ],
+   [
+    "Pesar",
+    "T-2",
+    2000
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1.peso": [
+    1
+   ],
+   "tarimas.T-1.de": "bascula",
+   "tarimas.T-2.peso": [
+    2000
+   ],
+   "tarimas.T-2.de": "bascula",
+   "aviso": false
+  }
+ },
+ {
+  "nombre": "a mano fuera de limites",
+  "regla": "R9",
+  "grave": true,
+  "por_que": "Si no está entre 1 y 2000 se rechaza: sigue sin saberse",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    0
+   ],
+   [
+    "Pesar",
+    "T-1",
+    0.99
+   ],
+   [
+    "Pesar",
+    "T-1",
+    2000.01
+   ],
+   [
+    "Pesar",
+    "T-1",
+    -5
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1.peso": [],
+   "tarimas.T-1.de": "falta"
+  }
+ },
+ {
+  "nombre": "a mano fuera de limites avisa",
+  "regla": "R9",
+  "grave": false,
+  "por_que": "Se rechaza y deja un aviso",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    2000.5
+   ]
+  ],
+  "espera": {
+   "aviso": true
+  }
+ },
+ {
+  "nombre": "a mano queda con la fecha de hoy",
+  "regla": "R9",
+  "grave": true,
+  "por_que": "Pesada el día 3: sirve el día 10 y el 11 ya no",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "Pesar",
+    "T-1",
+    700
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ]
+  ],
+  "espera": {
+   "dia": 11,
+   "tarimas.T-1.peso": [
+    700
+   ],
+   "tarimas.T-1.de": "vencida"
+  }
+ },
+ {
+  "nombre": "a mano le gana al archivo de ayer",
+  "regla": "R9",
+  "grave": true,
+  "por_que": "La de mano es de hoy; la del archivo es más vieja aunque llegue después",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "Pesar",
+    "T-1",
+    700
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso,Fecha",
+     "T-1,900,2026-12-21"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1.peso": [
+    700
+   ],
+   "tarimas.T-1.de": "bascula"
+  }
+ },
+ {
+  "nombre": "pesar tarima que no esta",
+  "regla": "R9",
+  "grave": false,
+  "por_que": "No hay tal tarima: no se puede",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-7",
+    500
+   ]
+  ],
+  "espera": {
+   "aviso": true,
+   "tarimas": [
+    "T-1"
+   ]
+  }
+ },
+ {
+  "nombre": "las que siguen conservan camion y pesada",
+  "regla": "R10",
+  "grave": true,
+  "por_que": "Las que siguen conservan su camión y sus pesadas aunque cambie el declarado",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,950",
+     "T-2,Laredo,300"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1.camion": "C1",
+   "tarimas.T-1.peso": [
+    800
+   ],
+   "tarimas.T-1.de": "bascula",
+   "tarimas.T-2": true,
+   "camiones.C1.peso": [
+    800
+   ]
+  }
+ },
+ {
+  "nombre": "la que ya no viene sale",
+  "regla": "R10",
+  "grave": true,
+  "por_que": "Salen de la lista y de su camión: el camión queda en 0",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-2,Laredo,300"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas": [
+    "T-2"
+   ],
+   "camiones.C1.posiciones": 0,
+   "camiones.C1.peso": [
+    0
+   ]
+  }
+ },
+ {
+  "nombre": "cambio de destino la baja",
+  "regla": "R10",
+  "grave": true,
+  "por_que": "Si le cambió el destino sale de su camión; sigue en la lista con su pesada",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Saltillo,800"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1.camion": "",
+   "tarimas.T-1.destino": "Saltillo",
+   "tarimas.T-1.peso": [
+    800
+   ],
+   "tarimas.T-1.de": "bascula",
+   "camiones.C1.posiciones": 0
+  }
+ },
+ {
+  "nombre": "cambia el declarado",
+  "regla": "R10",
+  "grave": true,
+  "por_que": "El archivo reemplaza la lista: el declarado es el nuevo",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,950"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1.peso": [
+    950
+   ],
+   "tarimas.T-1.de": "declarado",
+   "camiones.C1.peso": [
+    950
+   ]
+  }
+ },
+ {
+  "nombre": "el nuevo viene sin declarado",
+  "regla": "R10",
+  "grave": true,
+  "por_que": "El archivo reemplaza: ahora no hay declarado y nunca se pesó, no se sabe",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1.peso": [],
+   "tarimas.T-1.de": "falta",
+   "camiones.C1.peso": []
+  }
+ },
+ {
+  "nombre": "la que se fue vuelve sin camion",
+  "regla": "R10",
+  "grave": true,
+  "por_que": "Salió de su camión al no venir; volver a la lista no la sube",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-2,Laredo,300"
+    ]
+   ],
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800",
+     "T-2,Laredo,300"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1.camion": "",
+   "camiones.C1.posiciones": 0
+  }
+ },
+ {
+  "nombre": "destino va y vuelve",
+  "regla": "R10",
+  "grave": false,
+  "por_que": "Al cambiar de destino salió de su camión; regresar al destino no la sube",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Saltillo,800"
+    ]
+   ],
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1.camion": "",
+   "tarimas.T-1.destino": "Laredo"
+  }
+ },
+ {
+  "nombre": "despachada que vuelve a venir",
+  "regla": "R10",
+  "grave": true,
+  "por_que": "Una despachada se ignora: ni destino ni peso cambian",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "Despachar",
+    "C1"
+   ],
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Saltillo,300",
+     "T-2,Laredo,300"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1.destino": "Laredo",
+   "tarimas.T-1.camion": "C1",
+   "tarimas.T-1.peso": [
+    800
+   ],
+   "tarimas.T-1.de": "bascula",
+   "tarimas.T-2": true,
+   "camiones.C1.peso": [
+    800
+   ],
+   "camiones.C1.costo": [
+    1200
+   ],
+   "camiones.C1.posiciones": 1
+  }
+ },
+ {
+  "nombre": "se dice cual despachada se ignoro",
+  "regla": "R10",
+  "grave": false,
+  "por_que": "Se ignora y se dice cuál; no es un renglón rechazado",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "Despachar",
+    "C1"
+   ],
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800",
+     "T-2,Laredo,300"
+    ]
+   ]
+  ],
+  "espera": {
+   "ignoradas": [
+    "T-1"
+   ],
+   "rechazos": []
+  }
+ },
+ {
+  "nombre": "despachada que ya no viene",
+  "regla": "R10",
+  "grave": true,
+  "por_que": "El archivo reemplaza solo las que no han salido: la despachada se queda",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "Despachar",
+    "C1"
+   ],
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-2,Laredo,300"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1": true,
+   "tarimas.T-1.despachada": true,
+   "camiones.C1.posiciones": 1,
+   "camiones.C1.peso": [
+    800
+   ],
+   "camiones.C1.costo": [
+    1200
+   ]
+  }
+ },
+ {
+  "nombre": "pesada antes que la tarima",
+  "regla": "R11",
+  "grave": true,
+  "por_que": "La pesada de una tarima que no está se ignora: no aparece cuando la tarima llega después",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso,Fecha",
+     "T-1,700,2026-12-21",
+     "T-2,710,2026-12-21"
+    ]
+   ],
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800",
+     "T-2,Laredo,500"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas.T-2.peso": [
+    500
+   ],
+   "tarimas.T-2.de": "declarado",
+   "tarimas.T-1.peso": [
+    700
+   ],
+   "tarimas.T-1.de": "bascula"
+  }
+ },
+ {
+  "nombre": "se dice cual pesada se ignoro",
+  "regla": "R11",
+  "grave": false,
+  "por_que": "Se ignora y se dice cuál; no es rechazo y no crea la tarima",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso,Fecha",
+     "T-1,700,2026-12-21",
+     "T-2,710,2026-12-21"
+    ]
+   ]
+  ],
+  "espera": {
+   "ignoradas": [
+    "T-2"
+   ],
+   "rechazos": [],
+   "tarimas": [
+    "T-1"
+   ]
+  }
+ },
+ {
+  "nombre": "pesada por archivo de lo que ya salio",
+  "regla": "R11",
+  "grave": true,
+  "por_que": "Pesada de una despachada se ignora: peso y costo guardados siguen",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800",
+     "T-2,Laredo,500"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "Despachar",
+    "C1"
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso,Fecha",
+     "T-1,900,2026-12-21",
+     "T-2,510,2026-12-21"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1.peso": [
+    800
+   ],
+   "tarimas.T-1.de": "bascula",
+   "tarimas.T-2.peso": [
+    510
+   ],
+   "tarimas.T-2.de": "bascula",
+   "camiones.C1.peso": [
+    800
+   ],
+   "camiones.C1.costo": [
+    1200
+   ]
+  }
+ },
+ {
+  "nombre": "se dice cual despachada venia en pesadas",
+  "regla": "R11",
+  "grave": false,
+  "por_que": "Ya se despachó: se ignora y se dice cuál",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800",
+     "T-2,Laredo,500"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "Despachar",
+    "C1"
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso,Fecha",
+     "T-1,900,2026-12-21",
+     "T-2,510,2026-12-21"
+    ]
+   ]
+  ],
+  "espera": {
+   "ignoradas": [
+    "T-1"
+   ],
+   "rechazos": []
+  }
+ },
+ {
+  "nombre": "ignoradas son de la ultima carga",
+  "regla": "R11",
+  "grave": false,
+  "por_que": "ignoradas trae las de la última carga: una carga sin ignoradas la deja vacía",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso,Fecha",
+     "T-1,700,2026-12-21",
+     "T-2,710,2026-12-21"
+    ]
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso,Fecha",
+     "T-1,720,2026-12-21"
+    ]
+   ]
+  ],
+  "espera": {
+   "ignoradas": [],
+   "tarimas.T-1.peso": [
+    720
+   ]
+  }
+ },
+ {
+  "nombre": "deshacer al inicio",
+  "regla": "R12",
+  "grave": false,
+  "por_que": "Se repite hasta el inicio: ahí ya no hay nada que deshacer",
+  "pasos": [
+   [
+    "Deshacer"
+   ]
+  ],
+  "espera": {
+   "dia": 1,
+   "aviso": true,
+   "tarimas": []
+  }
+ },
+ {
+  "nombre": "deshacer 60 dias",
+  "regla": "R12",
+  "grave": false,
+  "por_que": "Se puede repetir hasta el inicio, sin límite de pasos",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ]
+  ],
+  "espera": {
+   "dia": 1,
+   "tarimas": [
+    "T-1"
+   ]
+  }
+ },
+ {
+  "nombre": "deshacer todo hasta el inicio",
+  "regla": "R12",
+  "grave": false,
+  "por_que": "Cinco cambios y cinco veces deshacer: como al empezar",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "Despachar",
+    "C1"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ]
+  ],
+  "espera": {
+   "dia": 1,
+   "tarimas": [],
+   "camiones.C1.despachado": false,
+   "camiones.C1.posiciones": 0,
+   "camiones.C1.motivos": [
+    "VACIO",
+    "SIN_TARIFA"
+   ]
+  }
+ },
+ {
+  "nombre": "la rechazada no cuenta",
+  "regla": "R12",
+  "grave": true,
+  "por_que": "Una acción rechazada no es un cambio: lo último que sí se hizo fue la pesada de 700, y es lo que se deshace",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    700
+   ],
+   [
+    "Pesar",
+    "T-1",
+    5000
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C2"
+   ],
+   [
+    "Deshacer"
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1.peso": [
+    800
+   ],
+   "tarimas.T-1.de": "declarado"
+  }
+ },
+ {
+  "nombre": "deshacer una carga de tarimas",
+  "regla": "R12",
+  "grave": true,
+  "por_que": "Regresa la lista, el camión y la pesada de antes de la carga",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-2,Laredo,300"
+    ]
+   ],
+   [
+    "Deshacer"
+   ]
+  ],
+  "espera": {
+   "tarimas": [
+    "T-1"
+   ],
+   "tarimas.T-1.camion": "C1",
+   "tarimas.T-1.peso": [
+    800
+   ],
+   "tarimas.T-1.de": "bascula"
+  }
+ },
+ {
+  "nombre": "deshacer una carga de tarifas",
+  "regla": "R12",
+  "grave": true,
+  "por_que": "Regresa la tarifa anterior: 1200",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,3,2026-12-21"
+    ]
+   ],
+   [
+    "Deshacer"
+   ]
+  ],
+  "espera": {
+   "camiones.C1.costo": [
+    1200
+   ]
+  }
+ },
+ {
+  "nombre": "reiniciar lo borra todo",
+  "regla": "R12",
+  "grave": true,
+  "por_que": "Vuelve al inicio: día 1, sin tarimas, pesadas ni tarifas",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "Despachar",
+    "C1"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "Reiniciar"
+   ]
+  ],
+  "espera": {
+   "dia": 1,
+   "tarimas": [],
+   "camiones.C1.despachado": false,
+   "camiones.C1.posiciones": 0,
+   "camiones.C1.peso": [
+    0
+   ],
+   "camiones.C1.costo": []
+  }
+ },
+ {
+  "nombre": "tras reiniciar no quedan pesadas",
+  "regla": "R12",
+  "grave": true,
+  "por_que": "Empieza sin pesadas ni tarifas: la misma tarima vuelve como declarada y sin costo",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "Reiniciar"
+   ],
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1.peso": [
+    800
+   ],
+   "tarimas.T-1.de": "declarado",
+   "camiones.C1.costo": []
+  }
+ },
+ {
+  "nombre": "el aviso se borra con lo que si se hace",
+  "regla": "R12",
+  "grave": false,
+  "por_que": "La siguiente acción que sí se hace borra el aviso",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C2"
+   ],
+   [
+    "AvanzarDia"
+   ]
+  ],
+  "espera": {
+   "aviso": false,
+   "dia": 2
+  }
+ },
+ {
+  "nombre": "deshacer borra el aviso",
+  "regla": "R12",
+  "grave": false,
+  "por_que": "Deshacer sí se hizo, así que borra el aviso",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C2"
+   ],
+   [
+    "Deshacer"
+   ]
+  ],
+  "espera": {
+   "aviso": false,
+   "dia": 1,
+   "tarimas": [
+    "T-1"
+   ]
+  }
+ },
+ {
+  "nombre": "deshacer la salida reabre",
+  "regla": "R12",
+  "grave": false,
+  "por_que": "El último cambio fue despachar: el camión vuelve a estar abierto y su tarima se puede quitar",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "Despachar",
+    "C1"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Quitar",
+    "T-1"
+   ]
+  ],
+  "espera": {
+   "aviso": false,
+   "tarimas.T-1.despachada": false,
+   "tarimas.T-1.camion": "",
+   "camiones.C1.despachado": false
+  }
+ },
+ {
+  "nombre": "tras deshacer la salida vuelve a envejecer",
+  "regla": "R8",
+  "grave": true,
+  "por_que": "Sin la salida, el peso ya no está guardado: el día 9 la pesada del día 1 está vencida y no sale",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "Despachar",
+    "C1"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "Despachar",
+    "C1"
+   ]
+  ],
+  "espera": {
+   "dia": 9,
+   "tarimas.T-1.de": "vencida",
+   "camiones.C1.despachado": false
+  }
+ },
+ {
+  "nombre": "deshacer la carga que ignoro la despachada",
+  "regla": "R10",
+  "grave": true,
+  "por_que": "Se deshace la carga, no la salida",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "Despachar",
+    "C1"
+   ],
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Saltillo,300",
+     "T-2,Laredo,300"
+    ]
+   ],
+   [
+    "Deshacer"
+   ]
+  ],
+  "espera": {
+   "tarimas": [
+    "T-1"
+   ],
+   "tarimas.T-1.despachada": true,
+   "camiones.C1.peso": [
+    800
+   ],
+   "camiones.C1.costo": [
+    1200
+   ]
+  }
+ },
+ {
+  "nombre": "deshacer una pesada empatada",
+  "regla": "R1",
+  "grave": true,
+  "por_que": "Mismo día, mandaba la última (900); al deshacerla regresa 700",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso,Fecha",
+     "T-1,700,2026-12-21"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    900
+   ],
+   [
+    "Deshacer"
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1.peso": [
+    700
+   ],
+   "tarimas.T-1.de": "bascula"
+  }
+ },
+ {
+  "nombre": "deshacer dia y pesar otra vez",
+  "regla": "R9",
+  "grave": true,
+  "por_que": "Tras deshacer se pesa el día 1, así que el día 9 está vencida",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "Pesar",
+    "T-1",
+    700
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Pesar",
+    "T-1",
+    710
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ]
+  ],
+  "espera": {
+   "dia": 9,
+   "tarimas.T-1.peso": [
+    710
+   ],
+   "tarimas.T-1.de": "vencida"
+  }
+ },
+ {
+  "nombre": "repesar libera la salida",
+  "regla": "R7",
+  "grave": false,
+  "por_que": "Vencida el día 9; pesada otra vez ese día, sale con el peso nuevo: 820 x 1.5 = 1230",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "Despachar",
+    "C1"
+   ],
+   [
+    "Pesar",
+    "T-1",
+    820
+   ],
+   [
+    "Despachar",
+    "C1"
+   ]
+  ],
+  "espera": {
+   "aviso": false,
+   "camiones.C1.despachado": true,
+   "camiones.C1.peso": [
+    820
+   ],
+   "camiones.C1.costo": [
+    1230
+   ]
+  }
+ },
+ {
+  "nombre": "bajar la de sobra libera la salida",
+  "regla": "R7",
+  "grave": false,
+  "por_que": "4000 en C3 no sale; se pasa T-2 a C1 y salen los dos con 2000 y 3000 pesos",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,",
+     "T-2,Laredo,"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    2000
+   ],
+   [
+    "Pesar",
+    "T-2",
+    2000
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C3"
+   ],
+   [
+    "Asignar",
+    "T-2",
+    "C3"
+   ],
+   [
+    "Despachar",
+    "C3"
+   ],
+   [
+    "Asignar",
+    "T-2",
+    "C1"
+   ],
+   [
+    "Despachar",
+    "C3"
+   ],
+   [
+    "Despachar",
+    "C1"
+   ]
+  ],
+  "espera": {
+   "camiones.C3.despachado": true,
+   "camiones.C3.peso": [
+    2000
+   ],
+   "camiones.C3.costo": [
+    3000
+   ],
+   "camiones.C1.despachado": true,
+   "camiones.C1.peso": [
+    2000
+   ],
+   "camiones.C1.costo": [
+    3000
+   ]
+  }
+ },
+ {
+  "nombre": "el declarado cabe y la bascula no",
+  "regla": "R7",
+  "grave": true,
+  "por_que": "Vale el de la báscula: 1800 + 1800 = 3600 pasa de 3500 aunque lo declarado sumara 3400",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Saltillo,1700",
+     "T-2,Saltillo,1700"
+    ]
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Saltillo,1,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C2"
+   ],
+   [
+    "Asignar",
+    "T-2",
+    "C2"
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso,Fecha",
+     "T-1,1800,2026-12-21",
+     "T-2,1800,2026-12-21"
+    ]
+   ],
+   [
+    "Despachar",
+    "C2"
+   ]
+  ],
+  "espera": {
+   "camiones.C2.despachado": false,
+   "camiones.C2.peso": [
+    3600
+   ]
+  }
+ },
+ {
+  "nombre": "carga nueva con tarima sin pesar en camion",
+  "regla": "R10",
+  "grave": true,
+  "por_que": "T-1 sale del camión, T-2 nunca se pesó: el camión no sale con el peso de T-1",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800",
+     "T-2,Laredo,500"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "Asignar",
+    "T-2",
+    "C1"
+   ],
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-2,Laredo,500"
+    ]
+   ],
+   [
+    "Despachar",
+    "C1"
+   ]
+  ],
+  "espera": {
+   "camiones.C1.despachado": false,
+   "camiones.C1.peso": [
+    500
+   ],
+   "camiones.C1.posiciones": 1,
+   "tarimas.T-1": false
+  }
+ },
+ {
+  "nombre": "la que se va deja libre su posicion",
+  "regla": "R10",
+  "grave": false,
+  "por_que": "Sale de su camión: C3 lleno vuelve a tener lugar",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,100",
+     "T-2,Laredo,100",
+     "T-3,Laredo,100",
+     "T-4,Laredo,100",
+     "T-5,Laredo,100"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C3"
+   ],
+   [
+    "Asignar",
+    "T-2",
+    "C3"
+   ],
+   [
+    "Asignar",
+    "T-3",
+    "C3"
+   ],
+   [
+    "Asignar",
+    "T-4",
+    "C3"
+   ],
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-2,Laredo,100",
+     "T-3,Laredo,100",
+     "T-4,Laredo,100",
+     "T-5,Laredo,100"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-5",
+    "C3"
+   ]
+  ],
+  "espera": {
+   "aviso": false,
+   "tarimas.T-5.camion": "C3",
+   "camiones.C3.posiciones": 4,
+   "camiones.C3.peso": [
+    400
+   ]
+  }
+ },
+ {
+  "nombre": "dos camiones del mismo destino uno salio",
+  "regla": "R8",
+  "grave": true,
+  "por_que": "C1 salió con 1.5; C3 se despacha con 2 tras cambiar la tarifa: 500 x 2 = 1000",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800",
+     "T-2,Laredo,500"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "Pesar",
+    "T-2",
+    500
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "Asignar",
+    "T-2",
+    "C3"
+   ],
+   [
+    "Despachar",
+    "C1"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,2,2026-12-22"
+    ]
+   ],
+   [
+    "Despachar",
+    "C3"
+   ]
+  ],
+  "espera": {
+   "camiones.C1.costo": [
+    1200
+   ],
+   "camiones.C3.costo": [
+    1000
+   ],
+   "camiones.C1.peso": [
+    800
+   ],
+   "camiones.C3.peso": [
+    500
+   ]
+  }
+ },
+ {
+  "nombre": "pesada tardia que aun no vence",
+  "regla": "R1",
+  "grave": false,
+  "por_que": "Día 9: la del día 1 venció; llega una del día 4, más nueva y con 5 días: vigente, sale con 790 x 1.5 = 1185",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso,Fecha",
+     "T-1,790,24/12/2026"
+    ]
+   ],
+   [
+    "Despachar",
+    "C1"
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1.peso": [
+    790
+   ],
+   "tarimas.T-1.de": "bascula",
+   "camiones.C1.despachado": true,
+   "camiones.C1.costo": [
+    1185
+   ]
+  }
+ },
+ {
+  "nombre": "vencida mas nueva tampoco deja salir",
+  "regla": "R7",
+  "grave": true,
+  "por_que": "Día 12: llega una pesada del día 3, más nueva que la del día 1 pero con 9 días",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso,Fecha",
+     "T-1,790,2026-12-23"
+    ]
+   ],
+   [
+    "Despachar",
+    "C1"
+   ]
+  ],
+  "espera": {
+   "camiones.C1.despachado": false,
+   "camiones.C1.peso": [
+    790
+   ]
+  }
+ },
+ {
+  "nombre": "tarifa ambigua deja la que habia vencida",
+  "regla": "R5",
+  "grave": true,
+  "por_que": "Día 32: 10/12/2026 es 10 de diciembre o 12 de octubre, las dos ya pasaron: no entra. La tarifa anterior sigue vencida y no sale",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.6,10/12/2026"
+    ]
+   ],
+   [
+    "Despachar",
+    "C1"
+   ]
+  ],
+  "espera": {
+   "camiones.C1.despachado": false,
+   "camiones.C1.costo": []
+  }
+ },
+ {
+  "nombre": "mismo archivo de pesadas dos veces",
+  "regla": "R1",
+  "grave": false,
+  "por_que": "Cargar otra vez lo mismo deja lo mismo: 700, sin rechazos ni ignoradas",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso,Fecha",
+     "T-1,700,2026-12-21"
+    ]
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso,Fecha",
+     "T-1,700,2026-12-21"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1.peso": [
+    700
+   ],
+   "tarimas.T-1.de": "bascula",
+   "rechazos": [],
+   "ignoradas": []
+  }
+ },
+ {
+  "nombre": "archivo viejo cargado otra vez",
+  "regla": "R1",
+  "grave": true,
+  "por_que": "Volver a cargar el archivo de ayer no quita la pesada de hoy",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso,Fecha",
+     "T-1,700,2026-12-21"
+    ]
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "Pesar",
+    "T-1",
+    750
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso,Fecha",
+     "T-1,700,2026-12-21"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1.peso": [
+    750
+   ],
+   "tarimas.T-1.de": "bascula"
+  }
+ },
+ {
+  "nombre": "mismas tarimas dos veces",
+  "regla": "R10",
+  "grave": false,
+  "por_que": "Cargar otra vez el mismo archivo no baja nada de su camión",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800",
+     "T-2,Saltillo,500"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "Asignar",
+    "T-2",
+    "C2"
+   ],
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800",
+     "T-2,Saltillo,500"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1.camion": "C1",
+   "tarimas.T-2.camion": "C2",
+   "ignoradas": [],
+   "rechazos": []
+  }
+ },
+ {
+  "nombre": "ignorada y rechazada en el mismo archivo",
+  "regla": "R11",
+  "grave": false,
+  "por_que": "Cada una por su lado: T-9 no está (se ignora), T-1 trae un error (no entra), T-2 sí",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800",
+     "T-2,Laredo,500"
+    ]
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso,Fecha",
+     "T-9,700,2026-12-21",
+     "T-1,#N/A,2026-12-21",
+     "T-2,510,2026-12-21"
+    ]
+   ]
+  ],
+  "espera": {
+   "ignoradas": [
+    "T-9"
+   ],
+   "rechazos": [
+    3
+   ],
+   "tarimas.T-1.de": "declarado",
+   "tarimas.T-2.peso": [
+    510
+   ]
+  }
+ },
+ {
+  "nombre": "pesada ignorada no deja salir",
+  "regla": "R11",
+  "grave": true,
+  "por_que": "La pesada llegó antes que T-2 y se ignoró: T-2 sigue sin pesar y el camión no sale",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso,Fecha",
+     "T-1,800,2026-12-21",
+     "T-2,500,2026-12-21"
+    ]
+   ],
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800",
+     "T-2,Laredo,500"
+    ]
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "Asignar",
+    "T-2",
+    "C1"
+   ],
+   [
+    "Despachar",
+    "C1"
+   ]
+  ],
+  "espera": {
+   "camiones.C1.despachado": false
+  }
+ },
+ {
+  "nombre": "semana larga",
+  "regla": "R8",
+  "grave": true,
+  "por_que": "C1 sale el día 8 con 800 y 1200. El día 9 se carga lista nueva y T-3 sale en C3 con 455.5 x 2.4 = 1093.20",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,810",
+     "T-2,Laredo,"
+    ]
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso,Fecha",
+     "T-1,800,2026-12-21"
+    ]
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "Asignar",
+    "T-2",
+    "C1"
+   ],
+   [
+    "Despachar",
+    "C1"
+   ],
+   [
+    "Quitar",
+    "T-2"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "Despachar",
+    "C1"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "cargar_tarimas",
+    [
+     "Tarima;Destino;Peso",
+     "T-3;Laredo;450",
+     "T-1;Laredo;999"
+    ]
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino;Costo;Cotizada",
+     "Laredo;2,4;29/12/2026"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-3",
+    "C3"
+   ],
+   [
+    "Despachar",
+    "C3"
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima;Peso;Fecha",
+     "T-3;455,5;29/12/2026"
+    ]
+   ],
+   [
+    "Despachar",
+    "C3"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ]
+  ],
+  "espera": {
+   "dia": 44,
+   "tarimas.T-2": false,
+   "camiones.C1.peso": [
+    800
+   ],
+   "camiones.C1.costo": [
+    1200
+   ],
+   "camiones.C1.despachado": true,
+   "camiones.C3.peso": [
+    455.5
+   ],
+   "camiones.C3.costo": [
+    1093.2
+   ],
+   "camiones.C3.despachado": true
+  }
+ },
+ {
+  "nombre": "semana larga deshecha",
+  "regla": "R12",
+  "grave": true,
+  "por_que": "Se deshacen la salida y la pesada de 700: queda la de 650 del día 1, vencida el día 9",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    650
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "Despachar",
+    "C1"
+   ],
+   [
+    "Pesar",
+    "T-1",
+    700
+   ],
+   [
+    "Despachar",
+    "C1"
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ]
+  ],
+  "espera": {
+   "dia": 9,
+   "tarimas.T-1.peso": [
+    650
+   ],
+   "tarimas.T-1.de": "vencida",
+   "camiones.C1.despachado": false,
+   "camiones.C1.peso": [
+    650
+   ],
+   "camiones.C1.costo": [
+    975
+   ]
+  }
+ },
+ {
+  "nombre": "deshacer un cambio de camion",
+  "regla": "R4",
+  "grave": true,
+  "por_que": "Deshacer regresa el último cambio: T-1 otra vez en C1 y no en C3",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C3"
+   ],
+   [
+    "Deshacer"
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1.camion": "C1",
+   "camiones.C1.peso": [
+    800
+   ],
+   "camiones.C3.posiciones": 0
+  }
+ },
+ {
+  "nombre": "deshacer reabre solo el ultimo",
+  "regla": "R12",
+  "grave": true,
+  "por_que": "Salieron C1 y luego C3: un deshacer solo regresa la salida de C3",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800",
+     "T-2,Laredo,500"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "Pesar",
+    "T-2",
+    500
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "Asignar",
+    "T-2",
+    "C3"
+   ],
+   [
+    "Despachar",
+    "C1"
+   ],
+   [
+    "Despachar",
+    "C3"
+   ],
+   [
+    "Deshacer"
+   ]
+  ],
+  "espera": {
+   "camiones.C1.despachado": true,
+   "camiones.C3.despachado": false,
+   "tarimas.T-1.despachada": true,
+   "tarimas.T-2.despachada": false
+  }
+ },
+ {
+  "nombre": "despacho rechazado en medio de deshacer",
+  "regla": "R12",
+  "grave": true,
+  "por_que": "C2 vacío no sale y no cuenta: el último cambio fue la salida de C1",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "Despachar",
+    "C1"
+   ],
+   [
+    "Despachar",
+    "C2"
+   ],
+   [
+    "Despachar",
+    "C2"
+   ],
+   [
+    "Deshacer"
+   ]
+  ],
+  "espera": {
+   "camiones.C1.despachado": false,
+   "tarimas.T-1.despachada": false
+  }
+ },
+ {
+  "nombre": "deshacer la tarifa y salir",
+  "regla": "R5",
+  "grave": true,
+  "por_que": "Se deshizo la tarifa de 3: sale con la de 1.5, 1200",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,3,2026-12-21"
+    ]
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Despachar",
+    "C1"
+   ]
+  ],
+  "espera": {
+   "camiones.C1.costo": [
+    1200
+   ],
+   "camiones.C1.despachado": true
+  }
+ },
+ {
+  "nombre": "vencida sin declarado tras recargar",
+  "regla": "R2",
+  "grave": true,
+  "por_que": "La que sigue conserva su pesada aunque el archivo nuevo venga sin peso: 700 vencida",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso,Fecha",
+     "T-1,700,2026-12-10"
+    ]
+   ],
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,"
+    ]
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1.peso": [
+    700
+   ],
+   "tarimas.T-1.de": "vencida"
+  }
+ },
+ {
+  "nombre": "cambia de destino y sale por el otro",
+  "regla": "R10",
+  "grave": false,
+  "por_que": "Sale de C1, conserva su pesada y puede ir en C2: 800 x 2 = 1600",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Saltillo,810"
+    ]
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Saltillo,2,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C2"
+   ],
+   [
+    "Despachar",
+    "C2"
+   ]
+  ],
+  "espera": {
+   "aviso": false,
+   "camiones.C1.posiciones": 0,
+   "camiones.C2.despachado": true,
+   "camiones.C2.peso": [
+    800
+   ],
+   "camiones.C2.costo": [
+    1600
+   ]
+  }
+ },
+ {
+  "nombre": "camion que quedo vacio por la carga",
+  "regla": "R10",
+  "grave": true,
+  "por_que": "Su única tarima cambió de destino: el camión queda vacío y no sale",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Saltillo,800"
+    ]
+   ],
+   [
+    "Despachar",
+    "C1"
+   ]
+  ],
+  "espera": {
+   "camiones.C1.despachado": false,
+   "camiones.C1.peso": [
+    0
+   ]
+  }
+ },
+ {
+  "nombre": "pesar en el camion lo pasa de peso",
+  "regla": "R9",
+  "grave": true,
+  "por_que": "La captura cambia el peso del camión: 1700 + 1900 = 3600 pasa de 3500",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,1700",
+     "T-2,Laredo,1700"
+    ]
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    1700
+   ],
+   [
+    "Pesar",
+    "T-2",
+    1700
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C3"
+   ],
+   [
+    "Asignar",
+    "T-2",
+    "C3"
+   ],
+   [
+    "Pesar",
+    "T-2",
+    1900
+   ],
+   [
+    "Despachar",
+    "C3"
+   ]
+  ],
+  "espera": {
+   "camiones.C3.peso": [
+    3600
+   ],
+   "camiones.C3.despachado": false
+  }
+ },
+ {
+  "nombre": "recargar con el peso que faltaba",
+  "regla": "R3",
+  "grave": false,
+  "por_que": "Ya no falta ningún peso: 800 + 450 = 1250",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800",
+     "T-2,Laredo,"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "Asignar",
+    "T-2",
+    "C1"
+   ],
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800",
+     "T-2,Laredo,450"
+    ]
+   ]
+  ],
+  "espera": {
+   "camiones.C1.peso": [
+    1250
+   ],
+   "camiones.C1.posiciones": 2
+  }
+ },
+ {
+  "nombre": "pesada repetida no renueva la vencida",
+  "regla": "R1",
+  "grave": true,
+  "por_que": "Día 9: T-1 viene dos veces, no entra ninguna y sigue la del día 1, vencida",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso,Fecha",
+     "T-1,800,2026-12-29",
+     "T-1,800,2026-12-29"
+    ]
+   ],
+   [
+    "Despachar",
+    "C1"
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1.peso": [
+    800
+   ],
+   "tarimas.T-1.de": "vencida",
+   "camiones.C1.despachado": false
+  }
+ },
+ {
+  "nombre": "dia 32 y de regreso al 31",
+  "regla": "R5",
+  "grave": false,
+  "por_que": "El día 32 venció; al deshacer es el 31 y todavía sirve: 1200",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "Deshacer"
+   ]
+  ],
+  "espera": {
+   "dia": 31,
+   "camiones.C1.costo": [
+    1200
+   ],
+   "camiones.C1.motivos": [
+    "SIN_PESAR"
+   ]
+  }
+ },
+ {
+  "nombre": "pesadas en libras no liberan la salida",
+  "regla": "R7",
+  "grave": true,
+  "por_que": "No entra nada del archivo en libras: T-1 sigue sin pesar",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso (lb),Fecha",
+     "T-1,1764,2026-12-21"
+    ]
+   ],
+   [
+    "Despachar",
+    "C1"
+   ]
+  ],
+  "espera": {
+   "camiones.C1.despachado": false,
+   "camiones.C1.peso": [
+    800
+   ]
+  }
+ },
+ {
+  "nombre": "pesada con fecha ambigua no libera",
+  "regla": "R7",
+  "grave": true,
+  "por_que": "10/12/2026 es 10 de diciembre o 12 de octubre: no entra. T-1 sigue sin pesar y el camión no sale",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso,Fecha",
+     "T-1,800,10/12/2026"
+    ]
+   ],
+   [
+    "Despachar",
+    "C1"
+   ]
+  ],
+  "espera": {
+   "camiones.C1.despachado": false
+  }
+ },
+ {
+  "nombre": "la pesada ignorada no aparece al reabrir",
+  "regla": "R11",
+  "grave": true,
+  "por_que": "Se ignoró por estar despachada; al deshacer la carga y la salida, T-1 pesa lo de antes",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800",
+     "T-2,Laredo,500"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "Pesar",
+    "T-2",
+    500
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "Asignar",
+    "T-2",
+    "C3"
+   ],
+   [
+    "Despachar",
+    "C1"
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso,Fecha",
+     "T-1,900,2026-12-21",
+     "T-2,510,2026-12-21"
+    ]
+   ],
+   [
+    "Deshacer"
+   ],
+   [
+    "Deshacer"
+   ]
+  ],
+  "espera": {
+   "tarimas.T-1.peso": [
+    800
+   ],
+   "tarimas.T-1.de": "bascula",
+   "tarimas.T-2.peso": [
+    500
+   ],
+   "tarimas.T-2.de": "bascula",
+   "camiones.C1.despachado": false
+  }
+ },
+ {
+  "nombre": "despachada fuera de la lista nueva y pesada",
+  "regla": "R11",
+  "grave": false,
+  "por_que": "T-1 salió y ya no viene en tarimas; su pesada se ignora y se dice",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "Despachar",
+    "C1"
+   ],
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-2,Laredo,300"
+    ]
+   ],
+   [
+    "cargar_pesadas",
+    [
+     "Tarima,Peso,Fecha",
+     "T-1,900,2026-12-21",
+     "T-2,310,2026-12-21"
+    ]
+   ]
+  ],
+  "espera": {
+   "ignoradas": [
+    "T-1"
+   ],
+   "tarimas.T-1.peso": [
+    800
+   ],
+   "tarimas.T-2.peso": [
+    310
+   ]
+  }
+ },
+ {
+  "nombre": "tarifa vieja y nueva en un archivo",
+  "regla": "R5",
+  "grave": true,
+  "por_que": "Laredo viene más vieja y no cambia (1200); Saltillo es del mismo día y sí: 500 x 2.5 = 1250",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800",
+     "T-2,Saltillo,500"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "Asignar",
+    "T-2",
+    "C2"
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21",
+     "Saltillo,2,2026-12-21"
+    ]
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.1,2026-12-19",
+     "Saltillo,2.5,2026-12-21"
+    ]
+   ]
+  ],
+  "espera": {
+   "camiones.C1.costo": [
+    1200
+   ],
+   "camiones.C2.costo": [
+    1250
+   ]
+  }
+ },
+ {
+  "nombre": "cotizacion nueva sin costo no deja salir",
+  "regla": "R7",
+  "grave": true,
+  "por_que": "La más nueva viene sin costo: Laredo se queda sin tarifa y C1 no sale",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,,2026-12-22"
+    ]
+   ],
+   [
+    "Despachar",
+    "C1"
+   ]
+  ],
+  "espera": {
+   "camiones.C1.despachado": false,
+   "camiones.C1.costo": []
+  }
+ },
+ {
+  "nombre": "sale el ultimo dia de pesada y tarifa",
+  "regla": "R7",
+  "grave": false,
+  "por_que": "Día 8, pesada del día 1 (7 días) y tarifa del 28 de noviembre (30 días): las dos sirven, 1200",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,28/11/2026"
+    ]
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "Despachar",
+    "C1"
+   ]
+  ],
+  "espera": {
+   "dia": 8,
+   "aviso": false,
+   "camiones.C1.despachado": true,
+   "camiones.C1.costo": [
+    1200
+   ]
+  }
+ },
+ {
+  "nombre": "un dia tarde por la tarifa",
+  "regla": "R7",
+  "grave": true,
+  "por_que": "Día 8: la tarifa del 27 de noviembre ya tiene 31 días; la pesada aún sirve pero no sale",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-11-27"
+    ]
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "AvanzarDia"
+   ],
+   [
+    "Despachar",
+    "C1"
+   ]
+  ],
+  "espera": {
+   "camiones.C1.despachado": false,
+   "camiones.C1.costo": []
+  }
+ },
+ {
+  "nombre": "mover la ultima a otro camion",
+  "regla": "R7",
+  "grave": true,
+  "por_que": "Al cambiarla de camión, C1 queda vacío y no sale; C3 sí",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C3"
+   ],
+   [
+    "Despachar",
+    "C1"
+   ],
+   [
+    "Despachar",
+    "C3"
+   ]
+  ],
+  "espera": {
+   "camiones.C1.despachado": false,
+   "camiones.C1.posiciones": 0,
+   "camiones.C3.despachado": true,
+   "camiones.C3.costo": [
+    1200
+   ]
+  }
+ },
+ {
+  "nombre": "rechazada y despues la misma tarima bien",
+  "regla": "R4",
+  "grave": false,
+  "por_que": "La acción rechazada no cambia nada y la siguiente que sí se hace borra el aviso",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C2"
+   ],
+   [
+    "Despachar",
+    "C1"
+   ]
+  ],
+  "espera": {
+   "aviso": false,
+   "tarimas.T-1.camion": "C1",
+   "camiones.C1.despachado": true
+  }
+ },
+ {
+  "nombre": "reiniciar tras salir permite usar el camion",
+  "regla": "R12",
+  "grave": false,
+  "por_que": "Reiniciar vuelve al inicio: C1 está abierto otra vez",
+  "pasos": [
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ],
+   [
+    "Despachar",
+    "C1"
+   ],
+   [
+    "Reiniciar"
+   ],
+   [
+    "cargar_tarimas",
+    [
+     "Tarima,Destino,Peso",
+     "T-1,Laredo,800"
+    ]
+   ],
+   [
+    "Pesar",
+    "T-1",
+    800
+   ],
+   [
+    "cargar_tarifas",
+    [
+     "Destino,Costo,Cotizada",
+     "Laredo,1.5,2026-12-21"
+    ]
+   ],
+   [
+    "Asignar",
+    "T-1",
+    "C1"
+   ]
+  ],
+  "espera": {
+   "aviso": false,
+   "tarimas.T-1.camion": "C1",
+   "tarimas.T-1.despachada": false,
+   "camiones.C1.despachado": false
+  }
+ }
+]

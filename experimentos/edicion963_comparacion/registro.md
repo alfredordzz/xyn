@@ -24,3 +24,5 @@ Escrito el 22 de diciembre de 2026, antes de lanzar a ningún agente.
 **Límites que ya se conocen.** Son seis agentes: una señal, no una prueba. La especificación la escribió quien desarrolla Xyn, y su tema (pesos, vigencias, datos que faltan y archivos) es el que Xyn dice cuidar. Eso favorece a Xyn: si aquí empata, empata donde más debía ganar. Los agentes conocen Python de antemano y Xyn no, lo que favorece a Python.
 
 **El cambio de la segunda ronda** está en `kit/cambio.md`. Se escribió mientras los agentes trabajaban en la primera, sin haber visto nada de lo suyo.
+
+**Casos de la primera ronda.** El séptimo agente entregó 200. Antes de correrlos sobre ninguna herramienta se quitó 1 («una columna de más no estorba»): la especificación no dice qué hacer con una columna que no conoce. Quedan 199, 115 graves.

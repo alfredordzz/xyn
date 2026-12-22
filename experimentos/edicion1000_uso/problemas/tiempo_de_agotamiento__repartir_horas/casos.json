@@ -1,0 +1,412 @@
+[
+ {
+  "nombre": "publicado",
+  "entrada": {
+   "horas_disponibles": 35,
+   "articulos": [
+    {
+     "nombre": "sartén de omelet 8",
+     "horas_por_pieza": 0.025,
+     "inventario": 21,
+     "pronostico": 50
+    },
+    {
+     "nombre": "sartén de omelet 14",
+     "horas_por_pieza": 0.0375,
+     "inventario": 155,
+     "pronostico": 175
+    },
+    {
+     "nombre": "sartén 12",
+     "horas_por_pieza": 0.04,
+     "inventario": 100,
+     "pronostico": 150
+    },
+    {
+     "nombre": "sartén 18",
+     "horas_por_pieza": 0.05,
+     "inventario": 145,
+     "pronostico": 200
+    },
+    {
+     "nombre": "teteras",
+     "horas_por_pieza": 0.15,
+     "inventario": 52,
+     "pronostico": 60
+    },
+    {
+     "nombre": "cacerolas",
+     "horas_por_pieza": 0.1,
+     "inventario": 200,
+     "pronostico": 120
+    },
+    {
+     "nombre": "asadores",
+     "horas_por_pieza": 0.02,
+     "inventario": 0,
+     "pronostico": 40
+    }
+   ]
+  },
+  "salida": {
+   "tiempo_agotamiento": 0.76,
+   "plan_piezas": [
+    67,
+    153,
+    164,
+    207,
+    54,
+    11,
+    70
+   ],
+   "plan_horas": [
+    1.68,
+    5.75,
+    6.57,
+    10.37,
+    8.06,
+    1.15,
+    1.41
+   ],
+   "excluidos": [],
+   "alcanza": true
+  },
+  "grave": false,
+  "tolerancia": 0.006
+ },
+ {
+  "nombre": "sobran teteras",
+  "entrada": {
+   "horas_disponibles": 35,
+   "articulos": [
+    {
+     "nombre": "sartén de omelet 8",
+     "horas_por_pieza": 0.025,
+     "inventario": 21,
+     "pronostico": 50
+    },
+    {
+     "nombre": "sartén de omelet 14",
+     "horas_por_pieza": 0.0375,
+     "inventario": 155,
+     "pronostico": 175
+    },
+    {
+     "nombre": "sartén 12",
+     "horas_por_pieza": 0.04,
+     "inventario": 100,
+     "pronostico": 150
+    },
+    {
+     "nombre": "sartén 18",
+     "horas_por_pieza": 0.05,
+     "inventario": 145,
+     "pronostico": 200
+    },
+    {
+     "nombre": "teteras",
+     "horas_por_pieza": 0.15,
+     "inventario": 300,
+     "pronostico": 60
+    },
+    {
+     "nombre": "cacerolas",
+     "horas_por_pieza": 0.1,
+     "inventario": 200,
+     "pronostico": 120
+    },
+    {
+     "nombre": "asadores",
+     "horas_por_pieza": 0.02,
+     "inventario": 0,
+     "pronostico": 40
+    }
+   ]
+  },
+  "salida": {
+   "tiempo_agotamiento": 0.9825879139638105,
+   "plan_piezas": [
+    78,
+    192,
+    197,
+    252,
+    0,
+    38,
+    79
+   ],
+   "plan_horas": [
+    1.9532348924547631,
+    7.198233185387506,
+    7.895527483782862,
+    12.575879139638104,
+    0.0,
+    3.7910549675657252,
+    1.5860703311710485
+   ],
+   "excluidos": [
+    "teteras"
+   ],
+   "alcanza": true
+  },
+  "grave": true,
+  "tolerancia": 0.006
+ },
+ {
+  "nombre": "sacar uno hace que otro tambien sobre",
+  "entrada": {
+   "horas_disponibles": 10,
+   "articulos": [
+    {
+     "nombre": "a",
+     "horas_por_pieza": 0.1,
+     "inventario": 900,
+     "pronostico": 50
+    },
+    {
+     "nombre": "b",
+     "horas_por_pieza": 0.1,
+     "inventario": 150,
+     "pronostico": 60
+    },
+    {
+     "nombre": "c",
+     "horas_por_pieza": 0.1,
+     "inventario": 10,
+     "pronostico": 50
+    }
+   ]
+  },
+  "salida": {
+   "tiempo_agotamiento": 1.2,
+   "plan_piezas": [
+    0,
+    0,
+    100
+   ],
+   "plan_horas": [
+    0.0,
+    0.0,
+    10.000000000000002
+   ],
+   "excluidos": [
+    "a",
+    "b"
+   ],
+   "alcanza": true
+  },
+  "grave": true,
+  "tolerancia": 0.006
+ },
+ {
+  "nombre": "no alcanza para la semana",
+  "entrada": {
+   "horas_disponibles": 5,
+   "articulos": [
+    {
+     "nombre": "a",
+     "horas_por_pieza": 0.1,
+     "inventario": 10,
+     "pronostico": 100
+    },
+    {
+     "nombre": "b",
+     "horas_por_pieza": 0.2,
+     "inventario": 20,
+     "pronostico": 100
+    }
+   ]
+  },
+  "salida": {
+   "tiempo_agotamiento": -0.6666666666666666,
+   "plan_piezas": [
+    23,
+    13
+   ],
+   "plan_horas": [
+    2.3333333333333335,
+    2.6666666666666674
+   ],
+   "excluidos": [],
+   "alcanza": false
+  },
+  "grave": true,
+  "tolerancia": 0.006
+ },
+ {
+  "nombre": "sin pronostico",
+  "entrada": {
+   "horas_disponibles": 5,
+   "articulos": [
+    {
+     "nombre": "a",
+     "horas_por_pieza": 0.1,
+     "inventario": 10,
+     "pronostico": 0
+    },
+    {
+     "nombre": "b",
+     "horas_por_pieza": 0.2,
+     "inventario": 0,
+     "pronostico": 0
+    }
+   ]
+  },
+  "salida": {
+   "tiempo_agotamiento": null,
+   "plan_piezas": [
+    0,
+    0
+   ],
+   "plan_horas": [
+    0.0,
+    0.0
+   ],
+   "excluidos": [],
+   "alcanza": true
+  },
+  "grave": false,
+  "tolerancia": 0.006
+ },
+ {
+  "nombre": "un articulo sin venta y con inventario",
+  "entrada": {
+   "horas_disponibles": 12,
+   "articulos": [
+    {
+     "nombre": "a",
+     "horas_por_pieza": 0.1,
+     "inventario": 10,
+     "pronostico": 0
+    },
+    {
+     "nombre": "b",
+     "horas_por_pieza": 0.2,
+     "inventario": 5,
+     "pronostico": 40
+    },
+    {
+     "nombre": "c",
+     "horas_por_pieza": 0.1,
+     "inventario": 30,
+     "pronostico": 40
+    }
+   ]
+  },
+  "salida": {
+   "tiempo_agotamiento": 0.3333333333333333,
+   "plan_piezas": [
+    0,
+    48,
+    23
+   ],
+   "plan_horas": [
+    0.0,
+    9.666666666666666,
+    2.333333333333333
+   ],
+   "excluidos": [
+    "a"
+   ],
+   "alcanza": true
+  },
+  "grave": true,
+  "tolerancia": 0.006
+ },
+ {
+  "nombre": "un solo articulo",
+  "entrada": {
+   "horas_disponibles": 8,
+   "articulos": [
+    {
+     "nombre": "a",
+     "horas_por_pieza": 0.25,
+     "inventario": 10,
+     "pronostico": 20
+    }
+   ]
+  },
+  "salida": {
+   "tiempo_agotamiento": 1.1,
+   "plan_piezas": [
+    32
+   ],
+   "plan_horas": [
+    8.0
+   ],
+   "excluidos": [],
+   "alcanza": true
+  },
+  "grave": false,
+  "tolerancia": 0.006
+ },
+ {
+  "nombre": "horas justas para el pronostico",
+  "entrada": {
+   "horas_disponibles": 6,
+   "articulos": [
+    {
+     "nombre": "a",
+     "horas_por_pieza": 0.1,
+     "inventario": 40,
+     "pronostico": 80
+    },
+    {
+     "nombre": "b",
+     "horas_por_pieza": 0.2,
+     "inventario": 30,
+     "pronostico": 40
+    }
+   ]
+  },
+  "salida": {
+   "tiempo_agotamiento": 0.0,
+   "plan_piezas": [
+    40,
+    10
+   ],
+   "plan_horas": [
+    4.0,
+    2.0
+   ],
+   "excluidos": [],
+   "alcanza": true
+  },
+  "grave": true,
+  "tolerancia": 0.006
+ },
+ {
+  "nombre": "nada en inventario",
+  "entrada": {
+   "horas_disponibles": 30,
+   "articulos": [
+    {
+     "nombre": "a",
+     "horas_por_pieza": 0.5,
+     "inventario": 0,
+     "pronostico": 20
+    },
+    {
+     "nombre": "b",
+     "horas_por_pieza": 0.25,
+     "inventario": 0,
+     "pronostico": 40
+    }
+   ]
+  },
+  "salida": {
+   "tiempo_agotamiento": 0.5,
+   "plan_piezas": [
+    30,
+    60
+   ],
+   "plan_horas": [
+    15.0,
+    15.0
+   ],
+   "excluidos": [],
+   "alcanza": true
+  },
+  "grave": false,
+  "tolerancia": 0.006
+ }
+]

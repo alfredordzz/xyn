@@ -1,0 +1,347 @@
+[
+ {
+  "nombre": "publicado",
+  "entrada": {
+   "ancho_maestro": 5600,
+   "disponibles": 80,
+   "pedido": [
+    {
+     "ancho": 1380,
+     "rollos": 22
+    },
+    {
+     "ancho": 1520,
+     "rollos": 25
+    },
+    {
+     "ancho": 1560,
+     "rollos": 12
+    },
+    {
+     "ancho": 1710,
+     "rollos": 14
+    },
+    {
+     "ancho": 1820,
+     "rollos": 18
+    },
+    {
+     "ancho": 1880,
+     "rollos": 18
+    },
+    {
+     "ancho": 1930,
+     "rollos": 20
+    },
+    {
+     "ancho": 2000,
+     "rollos": 10
+    },
+    {
+     "ancho": 2050,
+     "rollos": 12
+    },
+    {
+     "ancho": 2100,
+     "rollos": 14
+    },
+    {
+     "ancho": 2140,
+     "rollos": 16
+    },
+    {
+     "ancho": 2150,
+     "rollos": 18
+    },
+    {
+     "ancho": 2200,
+     "rollos": 20
+    }
+   ]
+  },
+  "salida": {
+   "factible": true,
+   "maestros": 73,
+   "desperdicio": 0.00401,
+   "alcanza": true
+  },
+  "grave": false,
+  "tolerancia": 1e-05
+ },
+ {
+  "nombre": "un maestro menos de los necesarios",
+  "entrada": {
+   "ancho_maestro": 5600,
+   "disponibles": 72,
+   "pedido": [
+    {
+     "ancho": 1380,
+     "rollos": 22
+    },
+    {
+     "ancho": 1520,
+     "rollos": 25
+    },
+    {
+     "ancho": 1560,
+     "rollos": 12
+    },
+    {
+     "ancho": 1710,
+     "rollos": 14
+    },
+    {
+     "ancho": 1820,
+     "rollos": 18
+    },
+    {
+     "ancho": 1880,
+     "rollos": 18
+    },
+    {
+     "ancho": 1930,
+     "rollos": 20
+    },
+    {
+     "ancho": 2000,
+     "rollos": 10
+    },
+    {
+     "ancho": 2050,
+     "rollos": 12
+    },
+    {
+     "ancho": 2100,
+     "rollos": 14
+    },
+    {
+     "ancho": 2140,
+     "rollos": 16
+    },
+    {
+     "ancho": 2150,
+     "rollos": 18
+    },
+    {
+     "ancho": 2200,
+     "rollos": 20
+    }
+   ]
+  },
+  "salida": {
+   "factible": true,
+   "maestros": 73,
+   "desperdicio": 0.004011741682974579,
+   "alcanza": false
+  },
+  "grave": true,
+  "tolerancia": 1e-05
+ },
+ {
+  "nombre": "la cuenta de milimetros dice 2 pero son 3",
+  "entrada": {
+   "ancho_maestro": 100,
+   "disponibles": 2,
+   "pedido": [
+    {
+     "ancho": 60,
+     "rollos": 3
+    }
+   ]
+  },
+  "salida": {
+   "factible": true,
+   "maestros": 3,
+   "desperdicio": 0.4,
+   "alcanza": false
+  },
+  "grave": true,
+  "tolerancia": 1e-05
+ },
+ {
+  "nombre": "un ancho que no cabe",
+  "entrada": {
+   "ancho_maestro": 100,
+   "disponibles": 9,
+   "pedido": [
+    {
+     "ancho": 60,
+     "rollos": 3
+    },
+    {
+     "ancho": 101,
+     "rollos": 1
+    }
+   ]
+  },
+  "salida": {
+   "factible": false,
+   "maestros": null,
+   "desperdicio": null,
+   "alcanza": false
+  },
+  "grave": true,
+  "tolerancia": 1e-05
+ },
+ {
+  "nombre": "ancho que no cabe pero no se pide",
+  "entrada": {
+   "ancho_maestro": 100,
+   "disponibles": 9,
+   "pedido": [
+    {
+     "ancho": 60,
+     "rollos": 1
+    },
+    {
+     "ancho": 140,
+     "rollos": 0
+    }
+   ]
+  },
+  "salida": {
+   "factible": true,
+   "maestros": 1,
+   "desperdicio": 0.4,
+   "alcanza": true
+  },
+  "grave": false,
+  "tolerancia": 1e-05
+ },
+ {
+  "nombre": "sin pedido",
+  "entrada": {
+   "ancho_maestro": 100,
+   "disponibles": 0,
+   "pedido": []
+  },
+  "salida": {
+   "factible": true,
+   "maestros": 0,
+   "desperdicio": 0.0,
+   "alcanza": true
+  },
+  "grave": false,
+  "tolerancia": 1e-05
+ },
+ {
+  "nombre": "cabe exacto",
+  "entrada": {
+   "ancho_maestro": 100,
+   "disponibles": 3,
+   "pedido": [
+    {
+     "ancho": 50,
+     "rollos": 2
+    },
+    {
+     "ancho": 25,
+     "rollos": 4
+    },
+    {
+     "ancho": 100,
+     "rollos": 1
+    }
+   ]
+  },
+  "salida": {
+   "factible": true,
+   "maestros": 3,
+   "desperdicio": 0.0,
+   "alcanza": true
+  },
+  "grave": false,
+  "tolerancia": 1e-05
+ },
+ {
+  "nombre": "acomodar de mayor a menor gasta uno de mas",
+  "entrada": {
+   "ancho_maestro": 100,
+   "disponibles": 2,
+   "pedido": [
+    {
+     "ancho": 44,
+     "rollos": 2
+    },
+    {
+     "ancho": 28,
+     "rollos": 4
+    }
+   ]
+  },
+  "salida": {
+   "factible": true,
+   "maestros": 2,
+   "desperdicio": 0.0,
+   "alcanza": true
+  },
+  "grave": false,
+  "tolerancia": 1e-05
+ },
+ {
+  "nombre": "mezcla que engaña al acomodo rapido",
+  "entrada": {
+   "ancho_maestro": 30,
+   "disponibles": 3,
+   "pedido": [
+    {
+     "ancho": 18,
+     "rollos": 1
+    },
+    {
+     "ancho": 15,
+     "rollos": 2
+    },
+    {
+     "ancho": 12,
+     "rollos": 3
+    },
+    {
+     "ancho": 9,
+     "rollos": 1
+    }
+   ]
+  },
+  "salida": {
+   "factible": true,
+   "maestros": 4,
+   "desperdicio": 0.22499999999999998,
+   "alcanza": false
+  },
+  "grave": true,
+  "tolerancia": 1e-05
+ },
+ {
+  "nombre": "quince rollos",
+  "entrada": {
+   "ancho_maestro": 120,
+   "disponibles": 7,
+   "pedido": [
+    {
+     "ancho": 55,
+     "rollos": 4
+    },
+    {
+     "ancho": 47,
+     "rollos": 3
+    },
+    {
+     "ancho": 38,
+     "rollos": 5
+    },
+    {
+     "ancho": 23,
+     "rollos": 3
+    }
+   ]
+  },
+  "salida": {
+   "factible": true,
+   "maestros": 6,
+   "desperdicio": 0.13888888888888884,
+   "alcanza": true
+  },
+  "grave": true,
+  "tolerancia": 1e-05
+ }
+]

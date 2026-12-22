@@ -1,0 +1,227 @@
+[
+ {
+  "nombre": "publicado",
+  "entrada": {
+   "minutos_fijos": 2,
+   "defectos": [
+    {
+     "probabilidad": 0.3,
+     "ritmo_reparacion": 0.2
+    },
+    {
+     "probabilidad": 0.2,
+     "ritmo_reparacion": 0.1
+    }
+   ],
+   "demanda_por_hora": 10
+  },
+  "salida": {
+   "minutos_promedio": 5.3002,
+   "capacidad_por_hora": 11.32,
+   "uso": 0.8833333333333333,
+   "estable": true
+  },
+  "grave": false,
+  "tolerancia": 0.005
+ },
+ {
+  "nombre": "la demanda pasa la capacidad con retrabajo pero no sin el",
+  "entrada": {
+   "minutos_fijos": 2,
+   "defectos": [
+    {
+     "probabilidad": 0.3,
+     "ritmo_reparacion": 0.2
+    },
+    {
+     "probabilidad": 0.2,
+     "ritmo_reparacion": 0.1
+    }
+   ],
+   "demanda_por_hora": 12
+  },
+  "salida": {
+   "minutos_promedio": 5.3,
+   "capacidad_por_hora": 11.320754716981133,
+   "uso": 1.0599999999999998,
+   "estable": false
+  },
+  "grave": true,
+  "tolerancia": 0.0001
+ },
+ {
+  "nombre": "sin defectos",
+  "entrada": {
+   "minutos_fijos": 2,
+   "defectos": [
+    {
+     "probabilidad": 0,
+     "ritmo_reparacion": 0.2
+    },
+    {
+     "probabilidad": 0,
+     "ritmo_reparacion": 0.1
+    }
+   ],
+   "demanda_por_hora": 29
+  },
+  "salida": {
+   "minutos_promedio": 2.0,
+   "capacidad_por_hora": 30.0,
+   "uso": 0.9666666666666667,
+   "estable": true
+  },
+  "grave": false,
+  "tolerancia": 0.0001
+ },
+ {
+  "nombre": "siempre los dos defectos",
+  "entrada": {
+   "minutos_fijos": 2,
+   "defectos": [
+    {
+     "probabilidad": 1,
+     "ritmo_reparacion": 0.5
+    },
+    {
+     "probabilidad": 1,
+     "ritmo_reparacion": 0.5
+    }
+   ],
+   "demanda_por_hora": 12
+  },
+  "salida": {
+   "minutos_promedio": 5.0,
+   "capacidad_por_hora": 12.0,
+   "uso": 1.0,
+   "estable": false
+  },
+  "grave": false,
+  "tolerancia": 0.0001
+ },
+ {
+  "nombre": "solo un defecto posible",
+  "entrada": {
+   "minutos_fijos": 5,
+   "defectos": [
+    {
+     "probabilidad": 0.4,
+     "ritmo_reparacion": 0.25
+    },
+    {
+     "probabilidad": 0,
+     "ritmo_reparacion": 1
+    }
+   ],
+   "demanda_por_hora": 9
+  },
+  "salida": {
+   "minutos_promedio": 6.6,
+   "capacidad_por_hora": 9.090909090909092,
+   "uso": 0.9899999999999999,
+   "estable": true
+  },
+  "grave": true,
+  "tolerancia": 0.0001
+ },
+ {
+  "nombre": "demanda cero",
+  "entrada": {
+   "minutos_fijos": 3,
+   "defectos": [
+    {
+     "probabilidad": 0.1,
+     "ritmo_reparacion": 0.5
+    },
+    {
+     "probabilidad": 0.1,
+     "ritmo_reparacion": 0.5
+    }
+   ],
+   "demanda_por_hora": 0
+  },
+  "salida": {
+   "minutos_promedio": 3.39,
+   "capacidad_por_hora": 17.699115044247787,
+   "uso": 0.0,
+   "estable": true
+  },
+  "grave": false,
+  "tolerancia": 0.0001
+ },
+ {
+  "nombre": "uso exacto de uno no es estable",
+  "entrada": {
+   "minutos_fijos": 6,
+   "defectos": [
+    {
+     "probabilidad": 0,
+     "ritmo_reparacion": 1
+    },
+    {
+     "probabilidad": 0,
+     "ritmo_reparacion": 1
+    }
+   ],
+   "demanda_por_hora": 10
+  },
+  "salida": {
+   "minutos_promedio": 6.0,
+   "capacidad_por_hora": 10.0,
+   "uso": 1.0,
+   "estable": false
+  },
+  "grave": true,
+  "tolerancia": 0.0001
+ },
+ {
+  "nombre": "reparacion muy lenta",
+  "entrada": {
+   "minutos_fijos": 1,
+   "defectos": [
+    {
+     "probabilidad": 0.02,
+     "ritmo_reparacion": 0.01
+    },
+    {
+     "probabilidad": 0.5,
+     "ritmo_reparacion": 2
+    }
+   ],
+   "demanda_por_hora": 19
+  },
+  "salida": {
+   "minutos_promedio": 3.2450248756218905,
+   "capacidad_por_hora": 18.489842851667305,
+   "uso": 1.0275912106135987,
+   "estable": false
+  },
+  "grave": true,
+  "tolerancia": 0.0001
+ },
+ {
+  "nombre": "ritmos iguales",
+  "entrada": {
+   "minutos_fijos": 4,
+   "defectos": [
+    {
+     "probabilidad": 0.5,
+     "ritmo_reparacion": 0.25
+    },
+    {
+     "probabilidad": 0.5,
+     "ritmo_reparacion": 0.25
+    }
+   ],
+   "demanda_por_hora": 8
+  },
+  "salida": {
+   "minutos_promedio": 7.5,
+   "capacidad_por_hora": 8.0,
+   "uso": 1.0,
+   "estable": false
+  },
+  "grave": true,
+  "tolerancia": 0.0001
+ }
+]

@@ -1,0 +1,368 @@
+[
+ {
+  "nombre": "publicado",
+  "entrada": {
+   "trabajos": [
+    {
+     "nombre": "A",
+     "centro_a": 3.2,
+     "centro_b": 4.2
+    },
+    {
+     "nombre": "B",
+     "centro_a": 4.7,
+     "centro_b": 1.5
+    },
+    {
+     "nombre": "C",
+     "centro_a": 2.2,
+     "centro_b": 5.0
+    },
+    {
+     "nombre": "D",
+     "centro_a": 5.8,
+     "centro_b": 4.0
+    },
+    {
+     "nombre": "E",
+     "centro_a": 3.1,
+     "centro_b": 2.8
+    }
+   ],
+   "horas_disponibles": 24
+  },
+  "salida": {
+   "orden": [
+    "C",
+    "A",
+    "D",
+    "E",
+    "B"
+   ],
+   "tiempo_total": 20.5,
+   "ocio_b": 3.0,
+   "cabe": true
+  },
+  "grave": false,
+  "tolerancia": 1e-06
+ },
+ {
+  "nombre": "no cabe en el turno",
+  "entrada": {
+   "trabajos": [
+    {
+     "nombre": "A",
+     "centro_a": 3.2,
+     "centro_b": 4.2
+    },
+    {
+     "nombre": "B",
+     "centro_a": 4.7,
+     "centro_b": 1.5
+    },
+    {
+     "nombre": "C",
+     "centro_a": 2.2,
+     "centro_b": 5.0
+    },
+    {
+     "nombre": "D",
+     "centro_a": 5.8,
+     "centro_b": 4.0
+    },
+    {
+     "nombre": "E",
+     "centro_a": 3.1,
+     "centro_b": 2.8
+    }
+   ],
+   "horas_disponibles": 20
+  },
+  "salida": {
+   "orden": [
+    "C",
+    "A",
+    "D",
+    "E",
+    "B"
+   ],
+   "tiempo_total": 20.5,
+   "ocio_b": 3.0,
+   "cabe": false
+  },
+  "grave": true,
+  "tolerancia": 1e-06
+ },
+ {
+  "nombre": "empate entre A y B del mismo trabajo",
+  "entrada": {
+   "trabajos": [
+    {
+     "nombre": "P",
+     "centro_a": 3,
+     "centro_b": 3
+    },
+    {
+     "nombre": "Q",
+     "centro_a": 4,
+     "centro_b": 6
+    },
+    {
+     "nombre": "R",
+     "centro_a": 5,
+     "centro_b": 3
+    }
+   ],
+   "horas_disponibles": 16
+  },
+  "salida": {
+   "orden": [
+    "P",
+    "Q",
+    "R"
+   ],
+   "tiempo_total": 16,
+   "ocio_b": 4,
+   "cabe": true
+  },
+  "grave": true,
+  "tolerancia": 1e-06
+ },
+ {
+  "nombre": "empate en A entre trabajos",
+  "entrada": {
+   "trabajos": [
+    {
+     "nombre": "P",
+     "centro_a": 2,
+     "centro_b": 7
+    },
+    {
+     "nombre": "Q",
+     "centro_a": 2,
+     "centro_b": 3
+    },
+    {
+     "nombre": "R",
+     "centro_a": 6,
+     "centro_b": 4
+    }
+   ],
+   "horas_disponibles": 15
+  },
+  "salida": {
+   "orden": [
+    "P",
+    "Q",
+    "R"
+   ],
+   "tiempo_total": 16,
+   "ocio_b": 2,
+   "cabe": false
+  },
+  "grave": false,
+  "tolerancia": 1e-06
+ },
+ {
+  "nombre": "empate en B entre trabajos",
+  "entrada": {
+   "trabajos": [
+    {
+     "nombre": "P",
+     "centro_a": 8,
+     "centro_b": 2
+    },
+    {
+     "nombre": "Q",
+     "centro_a": 5,
+     "centro_b": 2
+    },
+    {
+     "nombre": "R",
+     "centro_a": 1,
+     "centro_b": 4
+    }
+   ],
+   "horas_disponibles": 16
+  },
+  "salida": {
+   "orden": [
+    "R",
+    "Q",
+    "P"
+   ],
+   "tiempo_total": 16,
+   "ocio_b": 8,
+   "cabe": true
+  },
+  "grave": true,
+  "tolerancia": 1e-06
+ },
+ {
+  "nombre": "trabajo que no usa el centro B",
+  "entrada": {
+   "trabajos": [
+    {
+     "nombre": "P",
+     "centro_a": 3,
+     "centro_b": 0
+    },
+    {
+     "nombre": "Q",
+     "centro_a": 2,
+     "centro_b": 5
+    },
+    {
+     "nombre": "R",
+     "centro_a": 4,
+     "centro_b": 4
+    }
+   ],
+   "horas_disponibles": 11
+  },
+  "salida": {
+   "orden": [
+    "Q",
+    "R",
+    "P"
+   ],
+   "tiempo_total": 11,
+   "ocio_b": 2,
+   "cabe": true
+  },
+  "grave": false,
+  "tolerancia": 1e-06
+ },
+ {
+  "nombre": "trabajo que no usa el centro A",
+  "entrada": {
+   "trabajos": [
+    {
+     "nombre": "P",
+     "centro_a": 3,
+     "centro_b": 2
+    },
+    {
+     "nombre": "Q",
+     "centro_a": 0,
+     "centro_b": 5
+    },
+    {
+     "nombre": "R",
+     "centro_a": 4,
+     "centro_b": 4
+    }
+   ],
+   "horas_disponibles": 11.5
+  },
+  "salida": {
+   "orden": [
+    "Q",
+    "R",
+    "P"
+   ],
+   "tiempo_total": 11,
+   "ocio_b": 0,
+   "cabe": true
+  },
+  "grave": true,
+  "tolerancia": 1e-06
+ },
+ {
+  "nombre": "sin trabajos",
+  "entrada": {
+   "trabajos": [],
+   "horas_disponibles": 0
+  },
+  "salida": {
+   "orden": [],
+   "tiempo_total": 0,
+   "ocio_b": 0,
+   "cabe": true
+  },
+  "grave": false,
+  "tolerancia": 1e-06
+ },
+ {
+  "nombre": "un solo trabajo que cabe exacto",
+  "entrada": {
+   "trabajos": [
+    {
+     "nombre": "P",
+     "centro_a": 0.1,
+     "centro_b": 0.2
+    }
+   ],
+   "horas_disponibles": 0.3
+  },
+  "salida": {
+   "orden": [
+    "P"
+   ],
+   "tiempo_total": 0.30000000000000004,
+   "ocio_b": 0.10000000000000003,
+   "cabe": true
+  },
+  "grave": true,
+  "tolerancia": 1e-06
+ },
+ {
+  "nombre": "siete trabajos",
+  "entrada": {
+   "trabajos": [
+    {
+     "nombre": "a",
+     "centro_a": 7,
+     "centro_b": 2
+    },
+    {
+     "nombre": "b",
+     "centro_a": 3,
+     "centro_b": 3
+    },
+    {
+     "nombre": "c",
+     "centro_a": 5,
+     "centro_b": 9
+    },
+    {
+     "nombre": "d",
+     "centro_a": 9,
+     "centro_b": 6
+    },
+    {
+     "nombre": "e",
+     "centro_a": 2,
+     "centro_b": 8
+    },
+    {
+     "nombre": "f",
+     "centro_a": 6,
+     "centro_b": 6
+    },
+    {
+     "nombre": "g",
+     "centro_a": 4,
+     "centro_b": 1
+    }
+   ],
+   "horas_disponibles": 38
+  },
+  "salida": {
+   "orden": [
+    "e",
+    "b",
+    "c",
+    "f",
+    "d",
+    "a",
+    "g"
+   ],
+   "tiempo_total": 37,
+   "ocio_b": 2,
+   "cabe": true
+  },
+  "grave": true,
+  "tolerancia": 1e-06
+ }
+]

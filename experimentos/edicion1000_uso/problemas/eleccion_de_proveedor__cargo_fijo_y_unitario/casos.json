@@ -1,0 +1,322 @@
+[
+ {
+  "nombre": "publicado",
+  "entrada": {
+   "volumen": 1000,
+   "opciones": [
+    {
+     "nombre": "A",
+     "fijo": 160000,
+     "unitario": 150,
+     "capacidad": null
+    },
+    {
+     "nombre": "B",
+     "fijo": 200000,
+     "unitario": 100,
+     "capacidad": null
+    }
+   ]
+  },
+  "salida": {
+   "costos": [
+    310000,
+    300000
+   ],
+   "elegida": "B",
+   "ahorro": 10000,
+   "volumen_indiferente": 800,
+   "conviene_arriba": "B"
+  },
+  "grave": false,
+  "tolerancia": 0.001
+ },
+ {
+  "nombre": "justo en el punto de indiferencia",
+  "entrada": {
+   "volumen": 800,
+   "opciones": [
+    {
+     "nombre": "A",
+     "fijo": 160000,
+     "unitario": 150,
+     "capacidad": null
+    },
+    {
+     "nombre": "B",
+     "fijo": 200000,
+     "unitario": 100,
+     "capacidad": null
+    }
+   ]
+  },
+  "salida": {
+   "costos": [
+    280000,
+    280000
+   ],
+   "elegida": "A",
+   "ahorro": 0,
+   "volumen_indiferente": 800.0,
+   "conviene_arriba": "B"
+  },
+  "grave": false,
+  "tolerancia": 0.001
+ },
+ {
+  "nombre": "la barata no tiene capacidad",
+  "entrada": {
+   "volumen": 1000,
+   "opciones": [
+    {
+     "nombre": "A",
+     "fijo": 160000,
+     "unitario": 150,
+     "capacidad": null
+    },
+    {
+     "nombre": "B",
+     "fijo": 200000,
+     "unitario": 100,
+     "capacidad": 999
+    }
+   ]
+  },
+  "salida": {
+   "costos": [
+    310000,
+    null
+   ],
+   "elegida": "A",
+   "ahorro": null,
+   "volumen_indiferente": 800.0,
+   "conviene_arriba": "B"
+  },
+  "grave": true,
+  "tolerancia": 0.001
+ },
+ {
+  "nombre": "ninguna alcanza",
+  "entrada": {
+   "volumen": 1000,
+   "opciones": [
+    {
+     "nombre": "A",
+     "fijo": 160000,
+     "unitario": 150,
+     "capacidad": 500
+    },
+    {
+     "nombre": "B",
+     "fijo": 200000,
+     "unitario": 100,
+     "capacidad": 999
+    }
+   ]
+  },
+  "salida": {
+   "costos": [
+    null,
+    null
+   ],
+   "elegida": null,
+   "ahorro": null,
+   "volumen_indiferente": 800.0,
+   "conviene_arriba": "B"
+  },
+  "grave": true,
+  "tolerancia": 0.001
+ },
+ {
+  "nombre": "una es mejor en todo",
+  "entrada": {
+   "volumen": 300,
+   "opciones": [
+    {
+     "nombre": "fabricar",
+     "fijo": 900,
+     "unitario": 12,
+     "capacidad": null
+    },
+    {
+     "nombre": "comprar",
+     "fijo": 500,
+     "unitario": 10,
+     "capacidad": null
+    }
+   ]
+  },
+  "salida": {
+   "costos": [
+    4500,
+    3500
+   ],
+   "elegida": "comprar",
+   "ahorro": 1000,
+   "volumen_indiferente": null,
+   "conviene_arriba": null
+  },
+  "grave": false,
+  "tolerancia": 0.001
+ },
+ {
+  "nombre": "mismo costo por pieza",
+  "entrada": {
+   "volumen": 300,
+   "opciones": [
+    {
+     "nombre": "fabricar",
+     "fijo": 900,
+     "unitario": 12,
+     "capacidad": null
+    },
+    {
+     "nombre": "comprar",
+     "fijo": 500,
+     "unitario": 12,
+     "capacidad": null
+    }
+   ]
+  },
+  "salida": {
+   "costos": [
+    4500,
+    4100
+   ],
+   "elegida": "comprar",
+   "ahorro": 400,
+   "volumen_indiferente": null,
+   "conviene_arriba": null
+  },
+  "grave": false,
+  "tolerancia": 0.001
+ },
+ {
+  "nombre": "ofertas identicas",
+  "entrada": {
+   "volumen": 300,
+   "opciones": [
+    {
+     "nombre": "uno",
+     "fijo": 900,
+     "unitario": 12,
+     "capacidad": null
+    },
+    {
+     "nombre": "dos",
+     "fijo": 900,
+     "unitario": 12,
+     "capacidad": null
+    }
+   ]
+  },
+  "salida": {
+   "costos": [
+    4500,
+    4500
+   ],
+   "elegida": "uno",
+   "ahorro": 0,
+   "volumen_indiferente": null,
+   "conviene_arriba": null
+  },
+  "grave": false,
+  "tolerancia": 0.001
+ },
+ {
+  "nombre": "volumen cero paga el fijo",
+  "entrada": {
+   "volumen": 0,
+   "opciones": [
+    {
+     "nombre": "fabricar",
+     "fijo": 160000,
+     "unitario": 100,
+     "capacidad": null
+    },
+    {
+     "nombre": "comprar",
+     "fijo": 0,
+     "unitario": 150,
+     "capacidad": null
+    }
+   ]
+  },
+  "salida": {
+   "costos": [
+    160000,
+    0
+   ],
+   "elegida": "comprar",
+   "ahorro": 160000,
+   "volumen_indiferente": 3200.0,
+   "conviene_arriba": "fabricar"
+  },
+  "grave": true,
+  "tolerancia": 0.001
+ },
+ {
+  "nombre": "capacidad exacta si alcanza",
+  "entrada": {
+   "volumen": 5000,
+   "opciones": [
+    {
+     "nombre": "fabricar",
+     "fijo": 160000,
+     "unitario": 100,
+     "capacidad": 5000
+    },
+    {
+     "nombre": "comprar",
+     "fijo": 0,
+     "unitario": 150,
+     "capacidad": null
+    }
+   ]
+  },
+  "salida": {
+   "costos": [
+    660000,
+    750000
+   ],
+   "elegida": "fabricar",
+   "ahorro": 90000,
+   "volumen_indiferente": 3200.0,
+   "conviene_arriba": "fabricar"
+  },
+  "grave": true,
+  "tolerancia": 0.001
+ },
+ {
+  "nombre": "mismo fijo, el cruce en cero no cuenta",
+  "entrada": {
+   "volumen": 10,
+   "opciones": [
+    {
+     "nombre": "uno",
+     "fijo": 50,
+     "unitario": 3,
+     "capacidad": null
+    },
+    {
+     "nombre": "dos",
+     "fijo": 50,
+     "unitario": 2.5,
+     "capacidad": null
+    }
+   ]
+  },
+  "salida": {
+   "costos": [
+    80,
+    75.0
+   ],
+   "elegida": "dos",
+   "ahorro": 5.0,
+   "volumen_indiferente": null,
+   "conviene_arriba": null
+  },
+  "grave": false,
+  "tolerancia": 0.001
+ }
+]

@@ -1,0 +1,515 @@
+[
+ {
+  "nombre": "publicado",
+  "entrada": {
+   "nodos": [
+    20,
+    0,
+    0,
+    -5,
+    -15
+   ],
+   "tramos": [
+    {
+     "de": 0,
+     "a": 1,
+     "capacidad": 15,
+     "costo": 4
+    },
+    {
+     "de": 0,
+     "a": 2,
+     "capacidad": 8,
+     "costo": 4
+    },
+    {
+     "de": 1,
+     "a": 2,
+     "capacidad": 20,
+     "costo": 2
+    },
+    {
+     "de": 1,
+     "a": 3,
+     "capacidad": 4,
+     "costo": 2
+    },
+    {
+     "de": 1,
+     "a": 4,
+     "capacidad": 10,
+     "costo": 6
+    },
+    {
+     "de": 2,
+     "a": 3,
+     "capacidad": 15,
+     "costo": 1
+    },
+    {
+     "de": 2,
+     "a": 4,
+     "capacidad": 4,
+     "costo": 3
+    },
+    {
+     "de": 3,
+     "a": 4,
+     "capacidad": 20,
+     "costo": 2
+    },
+    {
+     "de": 4,
+     "a": 2,
+     "capacidad": 5,
+     "costo": 3
+    }
+   ]
+  },
+  "salida": {
+   "entregado": 20,
+   "faltante": 0,
+   "costo": 150,
+   "alcanza": true
+  },
+  "grave": false,
+  "tolerancia": 0
+ },
+ {
+  "nombre": "un tramo menos y ya no alcanza",
+  "entrada": {
+   "nodos": [
+    20,
+    0,
+    0,
+    -5,
+    -15
+   ],
+   "tramos": [
+    {
+     "de": 0,
+     "a": 1,
+     "capacidad": 15,
+     "costo": 4
+    },
+    {
+     "de": 0,
+     "a": 2,
+     "capacidad": 8,
+     "costo": 4
+    },
+    {
+     "de": 1,
+     "a": 2,
+     "capacidad": 20,
+     "costo": 2
+    },
+    {
+     "de": 1,
+     "a": 3,
+     "capacidad": 4,
+     "costo": 2
+    },
+    {
+     "de": 1,
+     "a": 4,
+     "capacidad": 3,
+     "costo": 6
+    },
+    {
+     "de": 2,
+     "a": 3,
+     "capacidad": 15,
+     "costo": 1
+    },
+    {
+     "de": 2,
+     "a": 4,
+     "capacidad": 4,
+     "costo": 3
+    },
+    {
+     "de": 3,
+     "a": 4,
+     "capacidad": 6,
+     "costo": 2
+    },
+    {
+     "de": 4,
+     "a": 2,
+     "capacidad": 5,
+     "costo": 3
+    }
+   ]
+  },
+  "salida": {
+   "entregado": 18,
+   "faltante": 2,
+   "costo": 135,
+   "alcanza": false
+  },
+  "grave": true,
+  "tolerancia": 0
+ },
+ {
+  "nombre": "sobra producto en el origen",
+  "entrada": {
+   "nodos": [
+    40,
+    0,
+    0,
+    -5,
+    -15
+   ],
+   "tramos": [
+    {
+     "de": 0,
+     "a": 1,
+     "capacidad": 15,
+     "costo": 4
+    },
+    {
+     "de": 0,
+     "a": 2,
+     "capacidad": 8,
+     "costo": 4
+    },
+    {
+     "de": 1,
+     "a": 2,
+     "capacidad": 20,
+     "costo": 2
+    },
+    {
+     "de": 1,
+     "a": 3,
+     "capacidad": 4,
+     "costo": 2
+    },
+    {
+     "de": 1,
+     "a": 4,
+     "capacidad": 10,
+     "costo": 6
+    },
+    {
+     "de": 2,
+     "a": 3,
+     "capacidad": 15,
+     "costo": 1
+    },
+    {
+     "de": 2,
+     "a": 4,
+     "capacidad": 4,
+     "costo": 3
+    },
+    {
+     "de": 3,
+     "a": 4,
+     "capacidad": 20,
+     "costo": 2
+    },
+    {
+     "de": 4,
+     "a": 2,
+     "capacidad": 5,
+     "costo": 3
+    }
+   ]
+  },
+  "salida": {
+   "entregado": 20,
+   "faltante": 0,
+   "costo": 150,
+   "alcanza": true
+  },
+  "grave": false,
+  "tolerancia": 0
+ },
+ {
+  "nombre": "se pide mas de lo que hay",
+  "entrada": {
+   "nodos": [
+    20,
+    0,
+    0,
+    -10,
+    -15
+   ],
+   "tramos": [
+    {
+     "de": 0,
+     "a": 1,
+     "capacidad": 15,
+     "costo": 4
+    },
+    {
+     "de": 0,
+     "a": 2,
+     "capacidad": 8,
+     "costo": 4
+    },
+    {
+     "de": 1,
+     "a": 2,
+     "capacidad": 20,
+     "costo": 2
+    },
+    {
+     "de": 1,
+     "a": 3,
+     "capacidad": 4,
+     "costo": 2
+    },
+    {
+     "de": 1,
+     "a": 4,
+     "capacidad": 10,
+     "costo": 6
+    },
+    {
+     "de": 2,
+     "a": 3,
+     "capacidad": 15,
+     "costo": 1
+    },
+    {
+     "de": 2,
+     "a": 4,
+     "capacidad": 4,
+     "costo": 3
+    },
+    {
+     "de": 3,
+     "a": 4,
+     "capacidad": 20,
+     "costo": 2
+    },
+    {
+     "de": 4,
+     "a": 2,
+     "capacidad": 5,
+     "costo": 3
+    }
+   ]
+  },
+  "salida": {
+   "entregado": 20,
+   "faltante": 5,
+   "costo": 140,
+   "alcanza": false
+  },
+  "grave": true,
+  "tolerancia": 0
+ },
+ {
+  "nombre": "sin tramos",
+  "entrada": {
+   "nodos": [
+    5,
+    -5
+   ],
+   "tramos": []
+  },
+  "salida": {
+   "entregado": 0,
+   "faltante": 5,
+   "costo": 0,
+   "alcanza": false
+  },
+  "grave": true,
+  "tolerancia": 0
+ },
+ {
+  "nombre": "nada que mover",
+  "entrada": {
+   "nodos": [
+    5,
+    0,
+    0
+   ],
+   "tramos": [
+    {
+     "de": 0,
+     "a": 1,
+     "capacidad": 5,
+     "costo": 1
+    }
+   ]
+  },
+  "salida": {
+   "entregado": 0,
+   "faltante": 0,
+   "costo": 0,
+   "alcanza": true
+  },
+  "grave": false,
+  "tolerancia": 0
+ },
+ {
+  "nombre": "dos origenes compiten",
+  "entrada": {
+   "nodos": [
+    10,
+    10,
+    -8,
+    -9
+   ],
+   "tramos": [
+    {
+     "de": 0,
+     "a": 2,
+     "capacidad": 10,
+     "costo": 2
+    },
+    {
+     "de": 0,
+     "a": 3,
+     "capacidad": 10,
+     "costo": 3
+    },
+    {
+     "de": 1,
+     "a": 2,
+     "capacidad": 10,
+     "costo": 6
+    },
+    {
+     "de": 1,
+     "a": 3,
+     "capacidad": 10,
+     "costo": 4
+    }
+   ]
+  },
+  "salida": {
+   "entregado": 17,
+   "faltante": 0,
+   "costo": 50,
+   "alcanza": true
+  },
+  "grave": false,
+  "tolerancia": 0
+ },
+ {
+  "nombre": "conviene regresar flujo ya enviado",
+  "entrada": {
+   "nodos": [
+    2,
+    0,
+    0,
+    -2
+   ],
+   "tramos": [
+    {
+     "de": 0,
+     "a": 1,
+     "capacidad": 1,
+     "costo": 1
+    },
+    {
+     "de": 0,
+     "a": 2,
+     "capacidad": 1,
+     "costo": 5
+    },
+    {
+     "de": 1,
+     "a": 2,
+     "capacidad": 1,
+     "costo": 0
+    },
+    {
+     "de": 1,
+     "a": 3,
+     "capacidad": 1,
+     "costo": 5
+    },
+    {
+     "de": 2,
+     "a": 3,
+     "capacidad": 1,
+     "costo": 1
+    }
+   ]
+  },
+  "salida": {
+   "entregado": 2,
+   "faltante": 0,
+   "costo": 12,
+   "alcanza": true
+  },
+  "grave": false,
+  "tolerancia": 0
+ },
+ {
+  "nombre": "el destino tambien es paso",
+  "entrada": {
+   "nodos": [
+    12,
+    -4,
+    -8
+   ],
+   "tramos": [
+    {
+     "de": 0,
+     "a": 1,
+     "capacidad": 12,
+     "costo": 3
+    },
+    {
+     "de": 1,
+     "a": 2,
+     "capacidad": 8,
+     "costo": 1
+    },
+    {
+     "de": 0,
+     "a": 2,
+     "capacidad": 3,
+     "costo": 5
+    }
+   ]
+  },
+  "salida": {
+   "entregado": 12,
+   "faltante": 0,
+   "costo": 44,
+   "alcanza": true
+  },
+  "grave": true,
+  "tolerancia": 0
+ },
+ {
+  "nombre": "dos tramos paralelos",
+  "entrada": {
+   "nodos": [
+    9,
+    -9
+   ],
+   "tramos": [
+    {
+     "de": 0,
+     "a": 1,
+     "capacidad": 5,
+     "costo": 2
+    },
+    {
+     "de": 0,
+     "a": 1,
+     "capacidad": 3,
+     "costo": 7
+    }
+   ]
+  },
+  "salida": {
+   "entregado": 8,
+   "faltante": 1,
+   "costo": 31,
+   "alcanza": false
+  },
+  "grave": true,
+  "tolerancia": 0
+ }
+]

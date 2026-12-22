@@ -1,0 +1,239 @@
+[
+ {
+  "nombre": "publicado",
+  "entrada": {
+   "demanda": {
+    "tipo": "poisson",
+    "media": 6
+   },
+   "costo_sobrante": 1,
+   "costo_faltante": 4,
+   "existencia": 0
+  },
+  "salida": {
+   "nivel_ideal": 8,
+   "compra": 8,
+   "costo_esperado": 3.5701069457709416,
+   "probabilidad_de_cubrir": 0.8472374939845615
+  },
+  "grave": false,
+  "tolerancia": 1e-05
+ },
+ {
+  "nombre": "ya hay mas de lo ideal",
+  "entrada": {
+   "demanda": {
+    "tipo": "poisson",
+    "media": 6
+   },
+   "costo_sobrante": 1,
+   "costo_faltante": 4,
+   "existencia": 12
+  },
+  "salida": {
+   "nivel_ideal": 8,
+   "compra": 0,
+   "costo_esperado": 6.073109895109456,
+   "probabilidad_de_cubrir": 0.991172516482102
+  },
+  "grave": true,
+  "tolerancia": 1e-05
+ },
+ {
+  "nombre": "ya hay una parte",
+  "entrada": {
+   "demanda": {
+    "tipo": "poisson",
+    "media": 6
+   },
+   "costo_sobrante": 1,
+   "costo_faltante": 4,
+   "existencia": 5
+  },
+  "salida": {
+   "nivel_ideal": 8,
+   "compra": 3,
+   "costo_esperado": 3.570106945770943,
+   "probabilidad_de_cubrir": 0.8472374939845615
+  },
+  "grave": false,
+  "tolerancia": 1e-05
+ },
+ {
+  "nombre": "faltar cuesta poco",
+  "entrada": {
+   "demanda": {
+    "tipo": "poisson",
+    "media": 6
+   },
+   "costo_sobrante": 9,
+   "costo_faltante": 1,
+   "existencia": 0
+  },
+  "salida": {
+   "nivel_ideal": 3,
+   "compra": 3,
+   "costo_esperado": 3.817988218299899,
+   "probabilidad_de_cubrir": 0.15120388277664787
+  },
+  "grave": true,
+  "tolerancia": 1e-05
+ },
+ {
+  "nombre": "tabla en desorden con la razon exacta en un escalon",
+  "entrada": {
+   "demanda": {
+    "tipo": "tabla",
+    "valores": [
+     30,
+     10,
+     20,
+     40
+    ],
+    "probabilidades": [
+     0.3,
+     0.2,
+     0.3,
+     0.2
+    ]
+   },
+   "costo_sobrante": 1,
+   "costo_faltante": 4,
+   "existencia": 0
+  },
+  "salida": {
+   "nivel_ideal": 30,
+   "compra": 30,
+   "costo_esperado": 15.0,
+   "probabilidad_de_cubrir": 0.8
+  },
+  "grave": true,
+  "tolerancia": 1e-05
+ },
+ {
+  "nombre": "tabla con huecos",
+  "entrada": {
+   "demanda": {
+    "tipo": "tabla",
+    "valores": [
+     0,
+     100
+    ],
+    "probabilidades": [
+     0.7,
+     0.3
+    ]
+   },
+   "costo_sobrante": 1,
+   "costo_faltante": 2,
+   "existencia": 0
+  },
+  "salida": {
+   "nivel_ideal": 0,
+   "compra": 0,
+   "costo_esperado": 60.0,
+   "probabilidad_de_cubrir": 0.7
+  },
+  "grave": true,
+  "tolerancia": 1e-05
+ },
+ {
+  "nombre": "tabla con huecos y faltar caro",
+  "entrada": {
+   "demanda": {
+    "tipo": "tabla",
+    "valores": [
+     0,
+     100
+    ],
+    "probabilidades": [
+     0.7,
+     0.3
+    ]
+   },
+   "costo_sobrante": 1,
+   "costo_faltante": 5,
+   "existencia": 0
+  },
+  "salida": {
+   "nivel_ideal": 100,
+   "compra": 100,
+   "costo_esperado": 70.0,
+   "probabilidad_de_cubrir": 1.0
+  },
+  "grave": true,
+  "tolerancia": 1e-05
+ },
+ {
+  "nombre": "faltar no cuesta",
+  "entrada": {
+   "demanda": {
+    "tipo": "tabla",
+    "valores": [
+     5,
+     8
+    ],
+    "probabilidades": [
+     0.5,
+     0.5
+    ]
+   },
+   "costo_sobrante": 2,
+   "costo_faltante": 0,
+   "existencia": 0
+  },
+  "salida": {
+   "nivel_ideal": 0,
+   "compra": 0,
+   "costo_esperado": 0.0,
+   "probabilidad_de_cubrir": 0
+  },
+  "grave": false,
+  "tolerancia": 1e-05
+ },
+ {
+  "nombre": "demanda segura",
+  "entrada": {
+   "demanda": {
+    "tipo": "tabla",
+    "valores": [
+     25
+    ],
+    "probabilidades": [
+     1.0
+    ]
+   },
+   "costo_sobrante": 3,
+   "costo_faltante": 7,
+   "existencia": 4
+  },
+  "salida": {
+   "nivel_ideal": 25,
+   "compra": 21,
+   "costo_esperado": 0.0,
+   "probabilidad_de_cubrir": 1.0
+  },
+  "grave": false,
+  "tolerancia": 1e-05
+ },
+ {
+  "nombre": "media menor que uno",
+  "entrada": {
+   "demanda": {
+    "tipo": "poisson",
+    "media": 0.4
+   },
+   "costo_sobrante": 2,
+   "costo_faltante": 3,
+   "existencia": 0
+  },
+  "salida": {
+   "nivel_ideal": 0,
+   "compra": 0,
+   "costo_esperado": 1.2000000000000002,
+   "probabilidad_de_cubrir": 0.6703200460356393
+  },
+  "grave": true,
+  "tolerancia": 1e-05
+ }
+]

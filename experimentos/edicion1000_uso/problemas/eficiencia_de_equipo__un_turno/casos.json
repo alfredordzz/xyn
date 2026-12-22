@@ -1,0 +1,249 @@
+[
+ {
+  "nombre": "publicado",
+  "entrada": {
+   "turno": 480,
+   "descansos": [
+    15,
+    15,
+    30
+   ],
+   "paros": 47,
+   "ciclo_ideal": 1.0,
+   "piezas_totales": 19271,
+   "piezas_rechazadas": 423
+  },
+  "salida": {
+   "valido": true,
+   "tiempo_planeado": 420,
+   "tiempo_en_marcha": 373,
+   "piezas_buenas": 18848,
+   "disponibilidad": 0.8881,
+   "desempeno": 0.8611,
+   "calidad": 0.978,
+   "oee": 0.7479,
+   "dato_sospechoso": false
+  },
+  "grave": false,
+  "tolerancia": 0.0001
+ },
+ {
+  "nombre": "desempeno mayor que uno",
+  "entrada": {
+   "turno": 480,
+   "descansos": [
+    15,
+    15,
+    30
+   ],
+   "paros": 47,
+   "ciclo_ideal": 1.3,
+   "piezas_totales": 19271,
+   "piezas_rechazadas": 423
+  },
+  "salida": {
+   "valido": true,
+   "tiempo_planeado": 420,
+   "tiempo_en_marcha": 373,
+   "piezas_buenas": 18848,
+   "disponibilidad": 0.888095238095238,
+   "desempeno": 1.1194057193923146,
+   "calidad": 0.9780499195682631,
+   "oee": 0.9723174603174602,
+   "dato_sospechoso": true
+  },
+  "grave": true,
+  "tolerancia": 0.0001
+ },
+ {
+  "nombre": "mas rechazos que piezas",
+  "entrada": {
+   "turno": 480,
+   "descansos": [
+    15,
+    15,
+    30
+   ],
+   "paros": 47,
+   "ciclo_ideal": 1.0,
+   "piezas_totales": 19271,
+   "piezas_rechazadas": 20000
+  },
+  "salida": {
+   "valido": false,
+   "tiempo_planeado": null,
+   "tiempo_en_marcha": null,
+   "piezas_buenas": null,
+   "disponibilidad": null,
+   "desempeno": null,
+   "calidad": null,
+   "oee": null,
+   "dato_sospechoso": null
+  },
+  "grave": true,
+  "tolerancia": 0.0001
+ },
+ {
+  "nombre": "paros mas largos que lo planeado",
+  "entrada": {
+   "turno": 480,
+   "descansos": [
+    15,
+    15,
+    30
+   ],
+   "paros": 430,
+   "ciclo_ideal": 1.0,
+   "piezas_totales": 19271,
+   "piezas_rechazadas": 423
+  },
+  "salida": {
+   "valido": false,
+   "tiempo_planeado": null,
+   "tiempo_en_marcha": null,
+   "piezas_buenas": null,
+   "disponibilidad": null,
+   "desempeno": null,
+   "calidad": null,
+   "oee": null,
+   "dato_sospechoso": null
+  },
+  "grave": true,
+  "tolerancia": 0.0001
+ },
+ {
+  "nombre": "maquina parada todo el turno",
+  "entrada": {
+   "turno": 480,
+   "descansos": [
+    15,
+    15,
+    30
+   ],
+   "paros": 420,
+   "ciclo_ideal": 1.0,
+   "piezas_totales": 0,
+   "piezas_rechazadas": 0
+  },
+  "salida": {
+   "valido": true,
+   "tiempo_planeado": 420,
+   "tiempo_en_marcha": 0,
+   "piezas_buenas": 0,
+   "disponibilidad": 0.0,
+   "desempeno": 0,
+   "calidad": 0,
+   "oee": 0.0,
+   "dato_sospechoso": false
+  },
+  "grave": true,
+  "tolerancia": 0.0001
+ },
+ {
+  "nombre": "todo rechazado",
+  "entrada": {
+   "turno": 480,
+   "descansos": [
+    15,
+    15,
+    30
+   ],
+   "paros": 47,
+   "ciclo_ideal": 1.0,
+   "piezas_totales": 19271,
+   "piezas_rechazadas": 19271
+  },
+  "salida": {
+   "valido": true,
+   "tiempo_planeado": 420,
+   "tiempo_en_marcha": 373,
+   "piezas_buenas": 0,
+   "disponibilidad": 0.888095238095238,
+   "desempeno": 0.8610813226094728,
+   "calidad": 0.0,
+   "oee": 0.0,
+   "dato_sospechoso": false
+  },
+  "grave": true,
+  "tolerancia": 0.0001
+ },
+ {
+  "nombre": "turno sin tiempo planeado",
+  "entrada": {
+   "turno": 480,
+   "descansos": [
+    240,
+    240
+   ],
+   "paros": 0,
+   "ciclo_ideal": 1.0,
+   "piezas_totales": 0,
+   "piezas_rechazadas": 0
+  },
+  "salida": {
+   "valido": true,
+   "tiempo_planeado": 0,
+   "tiempo_en_marcha": 0,
+   "piezas_buenas": 0,
+   "disponibilidad": 0,
+   "desempeno": 0,
+   "calidad": 0,
+   "oee": 0,
+   "dato_sospechoso": false
+  },
+  "grave": false,
+  "tolerancia": 0.0001
+ },
+ {
+  "nombre": "en marcha y sin una pieza",
+  "entrada": {
+   "turno": 480,
+   "descansos": [
+    15,
+    15,
+    30
+   ],
+   "paros": 47,
+   "ciclo_ideal": 1.0,
+   "piezas_totales": 0,
+   "piezas_rechazadas": 0
+  },
+  "salida": {
+   "valido": true,
+   "tiempo_planeado": 420,
+   "tiempo_en_marcha": 373,
+   "piezas_buenas": 0,
+   "disponibilidad": 0.888095238095238,
+   "desempeno": 0.0,
+   "calidad": 0,
+   "oee": 0.0,
+   "dato_sospechoso": false
+  },
+  "grave": true,
+  "tolerancia": 0.0001
+ },
+ {
+  "nombre": "sin descansos ni paros, justo al ritmo",
+  "entrada": {
+   "turno": 480,
+   "descansos": [],
+   "paros": 0,
+   "ciclo_ideal": 2.5,
+   "piezas_totales": 11520,
+   "piezas_rechazadas": 0
+  },
+  "salida": {
+   "valido": true,
+   "tiempo_planeado": 480,
+   "tiempo_en_marcha": 480,
+   "piezas_buenas": 11520,
+   "disponibilidad": 1.0,
+   "desempeno": 1.0,
+   "calidad": 1.0,
+   "oee": 1.0,
+   "dato_sospechoso": false
+  },
+  "grave": false,
+  "tolerancia": 0.0001
+ }
+]

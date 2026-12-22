@@ -1,0 +1,331 @@
+[
+ {
+  "nombre": "publicado",
+  "entrada": {
+   "historia": [
+    [
+     390,
+     460,
+     600,
+     550
+    ]
+   ],
+   "total_anual": 2500,
+   "capacidad": [
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  "salida": {
+   "valido": true,
+   "indices": [
+    0.78,
+    0.92,
+    1.2,
+    1.1
+   ],
+   "pronostico": [
+    487.5,
+    575,
+    750,
+    687.5
+   ],
+   "falta_capacidad": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  "grave": false,
+  "tolerancia": 1e-06
+ },
+ {
+  "nombre": "una temporada pasa la capacidad",
+  "entrada": {
+   "historia": [
+    [
+     390,
+     460,
+     600,
+     550
+    ]
+   ],
+   "total_anual": 2500,
+   "capacidad": [
+    700,
+    700,
+    700,
+    700
+   ]
+  },
+  "salida": {
+   "valido": true,
+   "indices": [
+    0.78,
+    0.92,
+    1.2,
+    1.1
+   ],
+   "pronostico": [
+    487.5,
+    575.0,
+    750.0,
+    687.5
+   ],
+   "falta_capacidad": [
+    0,
+    0,
+    50.0,
+    0
+   ]
+  },
+  "grave": true,
+  "tolerancia": 1e-06
+ },
+ {
+  "nombre": "tres anios con un dato faltante",
+  "entrada": {
+   "historia": [
+    [
+     100,
+     200,
+     300
+    ],
+    [
+     null,
+     220,
+     310
+    ],
+    [
+     140,
+     180,
+     350
+    ]
+   ],
+   "total_anual": 800,
+   "capacidad": [
+    null,
+    250,
+    300
+   ]
+  },
+  "salida": {
+   "valido": true,
+   "indices": [
+    0.5625,
+    0.9375,
+    1.5
+   ],
+   "pronostico": [
+    150.0,
+    250.00000000000003,
+    400.0
+   ],
+   "falta_capacidad": [
+    0,
+    2.842170943040401e-14,
+    100.0
+   ]
+  },
+  "grave": true,
+  "tolerancia": 1e-06
+ },
+ {
+  "nombre": "temporada sin ningun dato",
+  "entrada": {
+   "historia": [
+    [
+     100,
+     null
+    ],
+    [
+     90,
+     null
+    ]
+   ],
+   "total_anual": 500,
+   "capacidad": [
+    300,
+    300
+   ]
+  },
+  "salida": {
+   "valido": false,
+   "indices": null,
+   "pronostico": null,
+   "falta_capacidad": null
+  },
+  "grave": true,
+  "tolerancia": 1e-06
+ },
+ {
+  "nombre": "historia en cero",
+  "entrada": {
+   "historia": [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   "total_anual": 500,
+   "capacidad": [
+    300,
+    300
+   ]
+  },
+  "salida": {
+   "valido": false,
+   "indices": null,
+   "pronostico": null,
+   "falta_capacidad": null
+  },
+  "grave": true,
+  "tolerancia": 1e-06
+ },
+ {
+  "nombre": "cero real no es dato faltante",
+  "entrada": {
+   "historia": [
+    [
+     0,
+     100
+    ],
+    [
+     50,
+     100
+    ]
+   ],
+   "total_anual": 500,
+   "capacidad": [
+    null,
+    null
+   ]
+  },
+  "salida": {
+   "valido": true,
+   "indices": [
+    0.4,
+    1.6
+   ],
+   "pronostico": [
+    100.0,
+    400.0
+   ],
+   "falta_capacidad": [
+    0,
+    0
+   ]
+  },
+  "grave": true,
+  "tolerancia": 1e-06
+ },
+ {
+  "nombre": "anio sin venta",
+  "entrada": {
+   "historia": [
+    [
+     20,
+     30
+    ]
+   ],
+   "total_anual": 0,
+   "capacidad": [
+    5,
+    5
+   ]
+  },
+  "salida": {
+   "valido": true,
+   "indices": [
+    0.8,
+    1.2
+   ],
+   "pronostico": [
+    0.0,
+    0.0
+   ],
+   "falta_capacidad": [
+    0,
+    0
+   ]
+  },
+  "grave": false,
+  "tolerancia": 1e-06
+ },
+ {
+  "nombre": "capacidad cero",
+  "entrada": {
+   "historia": [
+    [
+     20,
+     30,
+     50
+    ]
+   ],
+   "total_anual": 100,
+   "capacidad": [
+    0,
+    30,
+    60
+   ]
+  },
+  "salida": {
+   "valido": true,
+   "indices": [
+    0.6,
+    0.8999999999999999,
+    1.5
+   ],
+   "pronostico": [
+    20.0,
+    30.0,
+    50.0
+   ],
+   "falta_capacidad": [
+    20.0,
+    0,
+    0
+   ]
+  },
+  "grave": true,
+  "tolerancia": 1e-06
+ },
+ {
+  "nombre": "una sola temporada",
+  "entrada": {
+   "historia": [
+    [
+     20
+    ],
+    [
+     40
+    ]
+   ],
+   "total_anual": 90,
+   "capacidad": [
+    90
+   ]
+  },
+  "salida": {
+   "valido": true,
+   "indices": [
+    1.0
+   ],
+   "pronostico": [
+    90.0
+   ],
+   "falta_capacidad": [
+    0
+   ]
+  },
+  "grave": false,
+  "tolerancia": 1e-06
+ }
+]

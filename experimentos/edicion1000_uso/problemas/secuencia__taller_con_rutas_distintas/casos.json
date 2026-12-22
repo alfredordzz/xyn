@@ -1,0 +1,450 @@
+[
+ {
+  "nombre": "publicado",
+  "entrada": {
+   "trabajos": [
+    [
+     {
+      "maquina": 0,
+      "duracion": 3
+     },
+     {
+      "maquina": 1,
+      "duracion": 2
+     },
+     {
+      "maquina": 2,
+      "duracion": 2
+     }
+    ],
+    [
+     {
+      "maquina": 0,
+      "duracion": 2
+     },
+     {
+      "maquina": 2,
+      "duracion": 1
+     },
+     {
+      "maquina": 1,
+      "duracion": 4
+     }
+    ],
+    [
+     {
+      "maquina": 1,
+      "duracion": 4
+     },
+     {
+      "maquina": 2,
+      "duracion": 3
+     }
+    ]
+   ],
+   "fecha_limite": 12
+  },
+  "salida": {
+   "tiempo_minimo": 11,
+   "carga_maxima": 10,
+   "cumple": true
+  },
+  "grave": false,
+  "tolerancia": 0
+ },
+ {
+  "nombre": "fecha limite entre la carga y el minimo",
+  "entrada": {
+   "trabajos": [
+    [
+     {
+      "maquina": 0,
+      "duracion": 3
+     },
+     {
+      "maquina": 1,
+      "duracion": 2
+     },
+     {
+      "maquina": 2,
+      "duracion": 2
+     }
+    ],
+    [
+     {
+      "maquina": 0,
+      "duracion": 2
+     },
+     {
+      "maquina": 2,
+      "duracion": 1
+     },
+     {
+      "maquina": 1,
+      "duracion": 4
+     }
+    ],
+    [
+     {
+      "maquina": 1,
+      "duracion": 4
+     },
+     {
+      "maquina": 2,
+      "duracion": 3
+     }
+    ]
+   ],
+   "fecha_limite": 10
+  },
+  "salida": {
+   "tiempo_minimo": 11,
+   "carga_maxima": 10,
+   "cumple": false
+  },
+  "grave": true,
+  "tolerancia": 0
+ },
+ {
+  "nombre": "fecha exacta",
+  "entrada": {
+   "trabajos": [
+    [
+     {
+      "maquina": 0,
+      "duracion": 3
+     },
+     {
+      "maquina": 1,
+      "duracion": 2
+     },
+     {
+      "maquina": 2,
+      "duracion": 2
+     }
+    ],
+    [
+     {
+      "maquina": 0,
+      "duracion": 2
+     },
+     {
+      "maquina": 2,
+      "duracion": 1
+     },
+     {
+      "maquina": 1,
+      "duracion": 4
+     }
+    ],
+    [
+     {
+      "maquina": 1,
+      "duracion": 4
+     },
+     {
+      "maquina": 2,
+      "duracion": 3
+     }
+    ]
+   ],
+   "fecha_limite": 11
+  },
+  "salida": {
+   "tiempo_minimo": 11,
+   "carga_maxima": 10,
+   "cumple": true
+  },
+  "grave": false,
+  "tolerancia": 0
+ },
+ {
+  "nombre": "sin trabajos",
+  "entrada": {
+   "trabajos": [],
+   "fecha_limite": 0
+  },
+  "salida": {
+   "tiempo_minimo": 0,
+   "carga_maxima": 0,
+   "cumple": true
+  },
+  "grave": false,
+  "tolerancia": 0
+ },
+ {
+  "nombre": "todo en una maquina",
+  "entrada": {
+   "trabajos": [
+    [
+     {
+      "maquina": 0,
+      "duracion": 3
+     }
+    ],
+    [
+     {
+      "maquina": 0,
+      "duracion": 4
+     }
+    ],
+    [
+     {
+      "maquina": 0,
+      "duracion": 5
+     }
+    ]
+   ],
+   "fecha_limite": 11
+  },
+  "salida": {
+   "tiempo_minimo": 12,
+   "carga_maxima": 12,
+   "cumple": false
+  },
+  "grave": true,
+  "tolerancia": 0
+ },
+ {
+  "nombre": "un trabajo largo manda",
+  "entrada": {
+   "trabajos": [
+    [
+     {
+      "maquina": 0,
+      "duracion": 5
+     },
+     {
+      "maquina": 1,
+      "duracion": 5
+     },
+     {
+      "maquina": 2,
+      "duracion": 5
+     }
+    ],
+    [
+     {
+      "maquina": 1,
+      "duracion": 2
+     }
+    ],
+    [
+     {
+      "maquina": 2,
+      "duracion": 3
+     }
+    ]
+   ],
+   "fecha_limite": 15
+  },
+  "salida": {
+   "tiempo_minimo": 15,
+   "carga_maxima": 8,
+   "cumple": true
+  },
+  "grave": false,
+  "tolerancia": 0
+ },
+ {
+  "nombre": "un trabajo regresa a la misma maquina",
+  "entrada": {
+   "trabajos": [
+    [
+     {
+      "maquina": 0,
+      "duracion": 3
+     },
+     {
+      "maquina": 1,
+      "duracion": 4
+     },
+     {
+      "maquina": 0,
+      "duracion": 3
+     }
+    ],
+    [
+     {
+      "maquina": 0,
+      "duracion": 4
+     },
+     {
+      "maquina": 1,
+      "duracion": 2
+     }
+    ],
+    [
+     {
+      "maquina": 1,
+      "duracion": 3
+     },
+     {
+      "maquina": 0,
+      "duracion": 2
+     }
+    ]
+   ],
+   "fecha_limite": 12
+  },
+  "salida": {
+   "tiempo_minimo": 12,
+   "carga_maxima": 12,
+   "cumple": true
+  },
+  "grave": true,
+  "tolerancia": 0
+ },
+ {
+  "nombre": "rutas opuestas",
+  "entrada": {
+   "trabajos": [
+    [
+     {
+      "maquina": 0,
+      "duracion": 6
+     },
+     {
+      "maquina": 1,
+      "duracion": 6
+     }
+    ],
+    [
+     {
+      "maquina": 1,
+      "duracion": 6
+     },
+     {
+      "maquina": 0,
+      "duracion": 6
+     }
+    ],
+    [
+     {
+      "maquina": 0,
+      "duracion": 2
+     },
+     {
+      "maquina": 1,
+      "duracion": 2
+     }
+    ]
+   ],
+   "fecha_limite": 14
+  },
+  "salida": {
+   "tiempo_minimo": 14,
+   "carga_maxima": 14,
+   "cumple": true
+  },
+  "grave": true,
+  "tolerancia": 0
+ },
+ {
+  "nombre": "cuatro trabajos y tres maquinas",
+  "entrada": {
+   "trabajos": [
+    [
+     {
+      "maquina": 0,
+      "duracion": 4
+     },
+     {
+      "maquina": 1,
+      "duracion": 3
+     },
+     {
+      "maquina": 2,
+      "duracion": 2
+     }
+    ],
+    [
+     {
+      "maquina": 1,
+      "duracion": 2
+     },
+     {
+      "maquina": 0,
+      "duracion": 5
+     },
+     {
+      "maquina": 2,
+      "duracion": 4
+     }
+    ],
+    [
+     {
+      "maquina": 2,
+      "duracion": 3
+     },
+     {
+      "maquina": 1,
+      "duracion": 6
+     },
+     {
+      "maquina": 0,
+      "duracion": 1
+     }
+    ],
+    [
+     {
+      "maquina": 0,
+      "duracion": 2
+     },
+     {
+      "maquina": 2,
+      "duracion": 5
+     },
+     {
+      "maquina": 1,
+      "duracion": 3
+     }
+    ]
+   ],
+   "fecha_limite": 14
+  },
+  "salida": {
+   "tiempo_minimo": 17,
+   "carga_maxima": 14,
+   "cumple": false
+  },
+  "grave": true,
+  "tolerancia": 0
+ },
+ {
+  "nombre": "operacion de duracion cero",
+  "entrada": {
+   "trabajos": [
+    [
+     {
+      "maquina": 0,
+      "duracion": 0
+     },
+     {
+      "maquina": 1,
+      "duracion": 4
+     }
+    ],
+    [
+     {
+      "maquina": 1,
+      "duracion": 3
+     },
+     {
+      "maquina": 0,
+      "duracion": 2
+     }
+    ],
+    []
+   ],
+   "fecha_limite": 7
+  },
+  "salida": {
+   "tiempo_minimo": 7,
+   "carga_maxima": 7,
+   "cumple": true
+  },
+  "grave": false,
+  "tolerancia": 0
+ }
+]

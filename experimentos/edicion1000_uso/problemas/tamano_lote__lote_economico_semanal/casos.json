@@ -1,0 +1,362 @@
+[
+ {
+  "nombre": "publicado",
+  "entrada": {
+   "inventario_inicial": 25,
+   "demanda": [
+    100,
+    0,
+    175,
+    50,
+    0,
+    125,
+    75,
+    300
+   ],
+   "costo_pedido": 27.5,
+   "costo_mantener": 0.15
+  },
+  "salida": {
+   "lote": 194,
+   "llegadas": [
+    194,
+    0,
+    194,
+    0,
+    0,
+    194,
+    0,
+    218
+   ],
+   "inventario_cierre": [
+    119,
+    119,
+    138,
+    88,
+    88,
+    157,
+    82,
+    0
+   ],
+   "costo_pedidos": 110.0,
+   "costo_mantener": 118.64999999999999,
+   "costo_total": 228.65
+  },
+  "grave": false,
+  "tolerancia": 0.01
+ },
+ {
+  "nombre": "sin inventario inicial",
+  "entrada": {
+   "inventario_inicial": 0,
+   "demanda": [
+    100,
+    0,
+    175,
+    50,
+    0,
+    125,
+    75,
+    300
+   ],
+   "costo_pedido": 27.5,
+   "costo_mantener": 0.15
+  },
+  "salida": {
+   "lote": 194,
+   "llegadas": [
+    194,
+    0,
+    194,
+    0,
+    0,
+    194,
+    0,
+    243
+   ],
+   "inventario_cierre": [
+    94,
+    94,
+    113,
+    63,
+    63,
+    132,
+    57,
+    0
+   ],
+   "costo_pedidos": 110.0,
+   "costo_mantener": 92.39999999999999,
+   "costo_total": 202.39999999999998
+  },
+  "grave": false,
+  "tolerancia": 0.01
+ },
+ {
+  "nombre": "el inventario cubre todo",
+  "entrada": {
+   "inventario_inicial": 900,
+   "demanda": [
+    100,
+    0,
+    175,
+    50,
+    0,
+    125,
+    75,
+    300
+   ],
+   "costo_pedido": 27.5,
+   "costo_mantener": 0.15
+  },
+  "salida": {
+   "lote": 194,
+   "llegadas": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "inventario_cierre": [
+    800,
+    800,
+    625,
+    575,
+    575,
+    450,
+    375,
+    75
+   ],
+   "costo_pedidos": 0.0,
+   "costo_mantener": 641.25,
+   "costo_total": 641.25
+  },
+  "grave": false,
+  "tolerancia": 0.01
+ },
+ {
+  "nombre": "mantener no cuesta",
+  "entrada": {
+   "inventario_inicial": 25,
+   "demanda": [
+    100,
+    0,
+    175,
+    50,
+    0,
+    125,
+    75,
+    300
+   ],
+   "costo_pedido": 27.5,
+   "costo_mantener": 0
+  },
+  "salida": {
+   "lote": null,
+   "llegadas": [
+    800,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "inventario_cierre": [
+    725,
+    725,
+    550,
+    500,
+    500,
+    375,
+    300,
+    0
+   ],
+   "costo_pedidos": 27.5,
+   "costo_mantener": 0,
+   "costo_total": 27.5
+  },
+  "grave": false,
+  "tolerancia": 0.01
+ },
+ {
+  "nombre": "pedir no cuesta",
+  "entrada": {
+   "inventario_inicial": 25,
+   "demanda": [
+    100,
+    0,
+    175,
+    50,
+    0,
+    125,
+    75,
+    300
+   ],
+   "costo_pedido": 0,
+   "costo_mantener": 0.15
+  },
+  "salida": {
+   "lote": 0,
+   "llegadas": [
+    75,
+    0,
+    175,
+    50,
+    0,
+    125,
+    75,
+    300
+   ],
+   "inventario_cierre": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "costo_pedidos": 0,
+   "costo_mantener": 0.0,
+   "costo_total": 0.0
+  },
+  "grave": false,
+  "tolerancia": 0.01
+ },
+ {
+  "nombre": "demanda en cero",
+  "entrada": {
+   "inventario_inicial": 25,
+   "demanda": [
+    0,
+    0,
+    0
+   ],
+   "costo_pedido": 27.5,
+   "costo_mantener": 0.15
+  },
+  "salida": {
+   "lote": 0,
+   "llegadas": [
+    0,
+    0,
+    0
+   ],
+   "inventario_cierre": [
+    25,
+    25,
+    25
+   ],
+   "costo_pedidos": 0.0,
+   "costo_mantener": 11.25,
+   "costo_total": 11.25
+  },
+  "grave": false,
+  "tolerancia": 0.01
+ },
+ {
+  "nombre": "un pico mucho mayor que el lote",
+  "entrada": {
+   "inventario_inicial": 25,
+   "demanda": [
+    10,
+    10,
+    900,
+    10,
+    10
+   ],
+   "costo_pedido": 27.5,
+   "costo_mantener": 0.15
+  },
+  "salida": {
+   "lote": 263,
+   "llegadas": [
+    0,
+    0,
+    895,
+    263,
+    0
+   ],
+   "inventario_cierre": [
+    15,
+    5,
+    0,
+    253,
+    243
+   ],
+   "costo_pedidos": 55.0,
+   "costo_mantener": 77.39999999999999,
+   "costo_total": 132.39999999999998
+  },
+  "grave": true,
+  "tolerancia": 0.01
+ },
+ {
+  "nombre": "apertura igual a la demanda no pide",
+  "entrada": {
+   "inventario_inicial": 100,
+   "demanda": [
+    100,
+    40,
+    60
+   ],
+   "costo_pedido": 27.5,
+   "costo_mantener": 0.15
+  },
+  "salida": {
+   "lote": 156,
+   "llegadas": [
+    0,
+    156,
+    0
+   ],
+   "inventario_cierre": [
+    0,
+    116,
+    56
+   ],
+   "costo_pedidos": 27.5,
+   "costo_mantener": 25.8,
+   "costo_total": 53.3
+  },
+  "grave": true,
+  "tolerancia": 0.01
+ },
+ {
+  "nombre": "falta una pieza y llega el lote completo",
+  "entrada": {
+   "inventario_inicial": 99,
+   "demanda": [
+    100,
+    40,
+    60
+   ],
+   "costo_pedido": 27.5,
+   "costo_mantener": 0.15
+  },
+  "salida": {
+   "lote": 156,
+   "llegadas": [
+    156,
+    0,
+    0
+   ],
+   "inventario_cierre": [
+    155,
+    115,
+    55
+   ],
+   "costo_pedidos": 27.5,
+   "costo_mantener": 48.75,
+   "costo_total": 76.25
+  },
+  "grave": true,
+  "tolerancia": 0.01
+ }
+]

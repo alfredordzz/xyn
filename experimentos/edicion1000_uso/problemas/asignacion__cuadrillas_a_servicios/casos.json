@@ -1,0 +1,299 @@
+[
+ {
+  "nombre": "publicado",
+  "entrada": {
+   "distancias": [
+    [
+     200,
+     50,
+     500,
+     100,
+     60
+    ],
+    [
+     100,
+     200,
+     80,
+     40,
+     600
+    ],
+    [
+     90,
+     300,
+     400,
+     60,
+     200
+    ],
+    [
+     700,
+     100,
+     200,
+     400,
+     90
+    ]
+   ],
+   "servicios": 5,
+   "viajes": 2
+  },
+  "salida": {
+   "atendidos": 4,
+   "sin_atender": 1,
+   "distancia_total": 540,
+   "completo": false
+  },
+  "grave": false,
+  "tolerancia": 1e-06
+ },
+ {
+  "nombre": "atender mas aunque cueste mas",
+  "entrada": {
+   "distancias": [
+    [
+     1,
+     100
+    ],
+    [
+     1,
+     null
+    ]
+   ],
+   "servicios": 2,
+   "viajes": 1
+  },
+  "salida": {
+   "atendidos": 2,
+   "sin_atender": 0,
+   "distancia_total": 101,
+   "completo": true
+  },
+  "grave": true,
+  "tolerancia": 1e-06
+ },
+ {
+  "nombre": "un servicio que nadie puede atender",
+  "entrada": {
+   "distancias": [
+    [
+     5,
+     null,
+     8
+    ],
+    [
+     6,
+     null,
+     2
+    ],
+    [
+     4,
+     null,
+     9
+    ]
+   ],
+   "servicios": 3,
+   "viajes": 2
+  },
+  "salida": {
+   "atendidos": 2,
+   "sin_atender": 1,
+   "distancia_total": 12,
+   "completo": false
+  },
+  "grave": true,
+  "tolerancia": 1e-06
+ },
+ {
+  "nombre": "mas cuadrillas que servicios",
+  "entrada": {
+   "distancias": [
+    [
+     30,
+     40
+    ],
+    [
+     25,
+     60
+    ],
+    [
+     70,
+     20
+    ],
+    [
+     10,
+     55
+    ]
+   ],
+   "servicios": 2,
+   "viajes": 1
+  },
+  "salida": {
+   "atendidos": 2,
+   "sin_atender": 0,
+   "distancia_total": 30,
+   "completo": true
+  },
+  "grave": false,
+  "tolerancia": 1e-06
+ },
+ {
+  "nombre": "el mas cercano a cada una choca",
+  "entrada": {
+   "distancias": [
+    [
+     10,
+     12,
+     30
+    ],
+    [
+     10,
+     40,
+     45
+    ],
+    [
+     11,
+     50,
+     60
+    ]
+   ],
+   "servicios": 3,
+   "viajes": 1
+  },
+  "salida": {
+   "atendidos": 3,
+   "sin_atender": 0,
+   "distancia_total": 68,
+   "completo": true
+  },
+  "grave": false,
+  "tolerancia": 1e-06
+ },
+ {
+  "nombre": "sin cuadrillas",
+  "entrada": {
+   "distancias": [],
+   "servicios": 3,
+   "viajes": 2
+  },
+  "salida": {
+   "atendidos": 0,
+   "sin_atender": 3,
+   "distancia_total": 0,
+   "completo": false
+  },
+  "grave": true,
+  "tolerancia": 1e-06
+ },
+ {
+  "nombre": "sin servicios",
+  "entrada": {
+   "distancias": [
+    [],
+    []
+   ],
+   "servicios": 0,
+   "viajes": 2
+  },
+  "salida": {
+   "atendidos": 0,
+   "sin_atender": 0,
+   "distancia_total": 0,
+   "completo": true
+  },
+  "grave": false,
+  "tolerancia": 1e-06
+ },
+ {
+  "nombre": "todo prohibido",
+  "entrada": {
+   "distancias": [
+    [
+     null,
+     null
+    ],
+    [
+     null,
+     null
+    ]
+   ],
+   "servicios": 2,
+   "viajes": 2
+  },
+  "salida": {
+   "atendidos": 0,
+   "sin_atender": 2,
+   "distancia_total": 0,
+   "completo": false
+  },
+  "grave": true,
+  "tolerancia": 1e-06
+ },
+ {
+  "nombre": "dos solo pueden con el mismo",
+  "entrada": {
+   "distancias": [
+    [
+     200,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     90,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     90,
+     300,
+     400,
+     60,
+     200
+    ],
+    [
+     700,
+     100,
+     200,
+     400,
+     90
+    ]
+   ],
+   "servicios": 5,
+   "viajes": 2
+  },
+  "salida": {
+   "atendidos": 3,
+   "sin_atender": 2,
+   "distancia_total": 480,
+   "completo": false
+  },
+  "grave": true,
+  "tolerancia": 1e-06
+ },
+ {
+  "nombre": "distancias con decimales y empates",
+  "entrada": {
+   "distancias": [
+    [
+     2.5,
+     2.5
+    ],
+    [
+     2.5,
+     2.5
+    ]
+   ],
+   "servicios": 2,
+   "viajes": 2
+  },
+  "salida": {
+   "atendidos": 2,
+   "sin_atender": 0,
+   "distancia_total": 10.0,
+   "completo": true
+  },
+  "grave": false,
+  "tolerancia": 1e-06
+ }
+]

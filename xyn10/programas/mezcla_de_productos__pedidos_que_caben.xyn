@@ -1,0 +1,6 @@
+decide x[i] de int(p.obligatorio) a 1 for i, p in enumerate(pedidos)
+horas = sum(p.horas * x[i] for i, p in enumerate(pedidos))
+sujeto horas <= horas_disponibles
+m = maximiza sum(p.margen * x[i] for i, p in enumerate(pedidos))
+h = minimiza horas
+da factible=m != None, margen_maximo=m, horas_usadas=h

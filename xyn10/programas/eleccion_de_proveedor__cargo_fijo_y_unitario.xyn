@@ -1,0 +1,8 @@
+a = opciones[0]
+b = opciones[1]
+costos = [None if sin(o.capacidad, inf) < volumen else o.fijo + o.unitario * volumen for o in opciones]
+ca = sin(costos[0], inf)
+cb = sin(costos[1], inf)
+v = None if a.unitario == b.unitario else (b.fijo - a.fijo) / (a.unitario - b.unitario)
+cruce = v if v != None and v > 0 else None
+da costos, elegida=None if ca == cb == inf else b.nombre if cb < ca - 1e-6 else a.nombre, ahorro=None if None in costos else abs(ca - cb), volumen_indiferente=cruce, conviene_arriba=None if cruce == None else min(opciones, key=lambda o: o.unitario).nombre

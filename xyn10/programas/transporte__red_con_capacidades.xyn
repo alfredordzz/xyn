@@ -1,0 +1,8 @@
+decide x[k] de 0 a t.capacidad for k, t in enumerate(tramos)
+decide e[i] de 0 a max(0, -s) for i, s in enumerate(nodos)
+sale = lambda i: sum(x[k] for k, t in enumerate(tramos) if t.de == i) - sum(x[k] for k, t in enumerate(tramos) if t.a == i)
+sujeto sale(i) + e[i] <= max(0, s) for i, s in enumerate(nodos)
+n = maximiza sum(e.values())
+costo = minimiza sum(t.costo * x[k] for k, t in enumerate(tramos))
+pedido = sum(max(0, -s) for s in nodos)
+da entregado=n, faltante=pedido - n, costo, alcanza=n == pedido

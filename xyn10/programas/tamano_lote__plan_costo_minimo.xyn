@@ -1,0 +1,11 @@
+n = range(len(demanda))
+tope = sin(capacidad, sum(demanda))
+mal = [t + 1 for t in n if sum(demanda[:t + 1]) > inventario_inicial + sin(capacidad, inf) * (t + 1)]
+alto si mal: factible=False, primer_periodo_sin_cubrir=mal[0]
+decide x[t] de 0 a tope for t in n
+decide y[t] de 0 a 1 for t in n
+sujeto x[t] <= tope * y[t] for t in n
+inv = [inventario_inicial + sum(x[k] - demanda[k] for k in range(t + 1)) for t in n]
+sujeto inv[t] >= 0 for t in n
+costo = minimiza sum(costo_preparar[t] * y[t] + costo_mantener * inv[t] for t in n)
+da factible=True, costo_minimo=costo, primer_periodo_sin_cubrir=None

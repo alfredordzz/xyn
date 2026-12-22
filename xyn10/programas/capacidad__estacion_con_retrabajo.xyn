@@ -1,0 +1,5 @@
+a = defectos[0]
+b = defectos[1]
+m = minutos_fijos + a.probabilidad / a.ritmo_reparacion + b.probabilidad / b.ritmo_reparacion - a.probabilidad * b.probabilidad / (a.ritmo_reparacion + b.ritmo_reparacion)
+uso = demanda_por_hora * m / 60
+da minutos_promedio=m, capacidad_por_hora=60 / m, uso, estable=uso < 1 - 1e-9

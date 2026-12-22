@@ -1,0 +1,48 @@
+"""Las reglas, sin pantalla. Este ejemplo dice qué partes faltan; cámbialo por las tuyas. Datos inventados."""
+from __future__ import annotations
+
+from dataclasses import dataclass, field, replace
+from datetime import date
+
+from datosfirmes import Cantidad, Lectura, Tabla, Unidad, Vence, cantidad, el_mas_nuevo, fecha, misma_clave, numero, texto
+
+
+class Pz(Unidad):
+    nombre, nombres, entera = "pz", ("piezas",), True      # no hay media pieza
+
+
+VIGENCIA_CONTEO = 10
+
+CONTEOS = Tabla("conteos", [texto("Parte", "Material", unica=True), numero("Hay", Pz, "Conteo", entre=(0, 100000)), fecha("Contado", hasta_hoy=True)])
+PEDIDOS = Tabla("pedidos", [texto("Parte", "Material", unica=True), numero("Se piden", Pz, "Cantidad", entre=(1, 100000))])
+
+
+@dataclass(frozen=True)
+class Estado:
+    hoy: date
+    conteos: dict[str, Vence[Cantidad[Pz]]] = field(default_factory=dict)
+    pedidos: dict[str, tuple[str, Cantidad[Pz]]] = field(default_factory=dict)
+    lectura: Lectura | None = None
+
+
+def cargar(e: Estado, x: Lectura) -> Estado:
+    """Un archivo del que no entra nada deja lo que había."""
+    if not x.filas:
+        return replace(e, lectura=x)
+    if x.tabla == "pedidos":
+        return replace(e, lectura=x, pedidos={misma_clave(f.texto("Parte")): (f.texto("Parte"), f.cantidad("Se piden", Pz)) for f in x.filas})
+    conteos = dict(e.conteos)
+    for f in x.filas:
+        k = misma_clave(f.texto("Parte"))
+        conteos[k] = el_mas_nuevo(conteos.get(k), Vence(f.cantidad("Hay", Pz), f.fecha("Contado"), VIGENCIA_CONTEO))
+    return replace(e, lectura=x, conteos=conteos)
+
+
+def faltante(e: Estado, parte: str) -> Cantidad[Pz] | None:
+    """Cuántas faltan, o None si no hay un conteo que todavía sirva."""
+    conteo = e.conteos.get(misma_clave(parte))
+    hay = conteo.vigente(e.hoy) if conteo is not None else None
+    if hay is None:
+        return None
+    pedido = e.pedidos.get(misma_clave(parte))
+    return max(cantidad(0, Pz), (pedido[1] if pedido else cantidad(0, Pz)) - hay)

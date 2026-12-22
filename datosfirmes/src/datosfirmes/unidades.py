@@ -15,7 +15,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from decimal import Decimal
 from fractions import Fraction
-from typing import Any, ClassVar, Generic, TypeVar, overload
+from typing import Any, ClassVar, Generic, Never, TypeVar, overload
 
 Numero = int | float | str | Decimal | Fraction
 
@@ -34,6 +34,14 @@ class Unidad:
     nombre: ClassVar[str] = ""
     nombres: ClassVar[tuple[str, ...]] = ()
     entera: ClassVar[bool] = False
+
+    def __init_subclass__(cls) -> None:
+        if isinstance(cls.nombres, str):
+            raise TypeError(f"{cls.__name__}.nombres es una lista: escribe ({cls.nombres!r},), con la coma")
+
+
+class SinUnidad(Unidad):
+    """Para un número que no se mide en nada, como una prioridad."""
 
 
 U = TypeVar("U", bound=Unidad)
@@ -54,13 +62,28 @@ def exacto(x: Numero) -> Fraction:
     return Fraction(x)
 
 
-def medio_arriba(x: Fraction, decimales: int = 0) -> Fraction:
+def escribe(x: Fraction) -> str:
+    """El número completo, sin recortarlo a unas cuantas cifras ni a 1e+06. Con seis decimales, o tres cifras si es más chico."""
+    d = 6
+    while x != 0 and abs(x) * 10**d < 100 and d < 30 and (x * 10**d).denominator != 1:
+        d += 1
+    v = medio_arriba(x, d)
+    t = f"{Decimal(v.numerator) / Decimal(v.denominator):f}"
+    return t.rstrip("0").rstrip(".") if "." in t else t
+
+
+def medio_arriba(x: Numero, decimales: int = 0) -> Fraction:
     """Redondea la mitad hacia arriba, como en la escuela: 2.5 da 3 y 1.045 a centavos da 1.05."""
     f = 10**decimales
-    return Fraction(math.floor(x * f + Fraction(1, 2)), f)
+    return Fraction(math.floor(exacto(x) * f + Fraction(1, 2)), f)
 
 
-@dataclass(frozen=True, slots=True)
+def _con_comas(x: Fraction) -> str:
+    entero, punto, resto = escribe(x).partition(".")
+    return f"{'-' if entero.startswith('-') else ''}{int(entero.lstrip('-')):,}{punto}{resto}"
+
+
+@dataclass(frozen=True, slots=True, eq=False)
 class Cantidad(Generic[U]):
     valor: Fraction
     unidad: type[U]
@@ -69,13 +92,25 @@ class Cantidad(Generic[U]):
         if not isinstance(self.valor, Fraction):
             raise TypeError("usa cantidad(numero, Unidad)")
         if self.unidad.entera and self.valor.denominator != 1:
-            raise NoEsEntera(f"{float(self.valor):g} {self.unidad.nombre}: se cuenta de uno en uno; di hacia dónde se redondea, con techo o piso")
+            raise NoEsEntera(f"{escribe(self.valor)} {self.unidad.nombre}: se cuenta de uno en uno; di hacia dónde se redondea, con techo o piso")
 
     def _misma(self, otra: Cantidad[Any]) -> None:
         if not isinstance(otra, Cantidad):
             raise UnidadDistinta(f"{self} con {otra!r}, que no dice en qué se mide")
         if otra.unidad is not self.unidad:
+            if otra.unidad.__qualname__ == self.unidad.__qualname__:
+                raise UnidadDistinta(f"{self} con {otra}: la unidad {self.unidad.__name__} se definió dos veces. Ponla en un archivo aparte e impórtala; Streamlit vuelve a correr el de la pantalla")
             raise UnidadDistinta(f"{self} con {otra}")
+
+    def __eq__(self, otra: object) -> bool:
+        """Comparar con un número o con otra unidad es un error, no «son distintas»: `faltan == 0` nunca se cumpliría."""
+        if otra is None:
+            return False
+        self._misma(otra)  # type: ignore[arg-type]
+        return isinstance(otra, Cantidad) and self.valor == otra.valor
+
+    def __hash__(self) -> int:
+        return hash((self.valor, self.unidad))
 
     def __add__(self, otra: Cantidad[U]) -> Cantidad[U]:
         self._misma(otra)
@@ -92,6 +127,12 @@ class Cantidad(Generic[U]):
         if isinstance(veces, (Cantidad, Tasa)):
             raise UnidadDistinta(f"{self} por {veces}: usa una Tasa a la izquierda")
         return Cantidad(self.valor * exacto(veces), self.unidad)
+
+    def __rmul__(self, veces: int | Fraction | Decimal) -> Cantidad[U]:
+        return self * veces
+
+    def __radd__(self, otra: Never) -> Cantidad[U]:
+        raise UnidadDistinta(f"{otra!r} más {self}: para sumar una lista usa total(lista, {self.unidad.__name__})")
 
     @overload
     def __truediv__(self, entre: Cantidad[U]) -> Fraction: ...
@@ -123,8 +164,7 @@ class Cantidad(Generic[U]):
         return Cantidad(medio_arriba(self.valor, decimales), self.unidad)
 
     def __str__(self) -> str:
-        v = medio_arriba(self.valor, 6)
-        return f"{Decimal(v.numerator) / Decimal(v.denominator):,f} {self.unidad.nombre}"
+        return f"{_con_comas(self.valor)} {self.unidad.nombre}".rstrip()
 
 
 def cantidad(x: Numero, unidad: type[U]) -> Cantidad[U]:
@@ -139,12 +179,23 @@ class Tasa(Generic[A, B]):
     de: type[A]
     por: type[B]
 
+    def __post_init__(self) -> None:
+        if not isinstance(self.valor, Fraction):
+            raise TypeError("usa tasa(numero, De, Por)")
+
     def _cuenta(self, c: Cantidad[B]) -> Fraction:
         if not isinstance(c, Cantidad) or c.unidad is not self.por:
             raise UnidadDistinta(f"{self} por {c}")
         return self.valor * c.valor
 
-    def __mul__(self, c: Cantidad[B]) -> Cantidad[A]:
+    @overload
+    def __mul__(self, c: Cantidad[B]) -> Cantidad[A]: ...
+    @overload
+    def __mul__(self, c: int | Fraction | Decimal) -> Tasa[A, B]: ...
+    def __mul__(self, c: Cantidad[B] | int | Fraction | Decimal) -> Cantidad[A] | Tasa[A, B]:
+        """Por una cantidad da cuánto de A; por un número, la tasa aumentada: `por_motor * Fraction(102, 100)` suma 2% de merma."""
+        if isinstance(c, (int, Fraction, Decimal)):
+            return Tasa(self.valor * exacto(c), self.de, self.por)
         return Cantidad(self._cuenta(c), self.de)
 
     def techo(self, c: Cantidad[B]) -> Cantidad[A]:
@@ -156,7 +207,7 @@ class Tasa(Generic[A, B]):
         return Cantidad(Fraction(math.floor(self._cuenta(c))), self.de)
 
     def __str__(self) -> str:
-        return f"{float(self.valor):g} {self.de.nombre}/{self.por.nombre}"
+        return f"{_con_comas(self.valor)} {self.de.nombre}/{self.por.nombre}"
 
 
 def tasa(x: Numero, de: type[A], por: type[B]) -> Tasa[A, B]:

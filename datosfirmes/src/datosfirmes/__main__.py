@@ -17,6 +17,7 @@ def main(args: list[str] | None = None) -> int:
     e.add_argument("--pruebas", default=f"{sys.executable} -m pytest -q -x")
     e.add_argument("--cuantos", type=int, default=40)
     e.add_argument("--salta", nargs="*", default=[], help="funciones que no cuentan, como la pantalla")
+    e.add_argument("--raiz", type=Path, help="la carpeta del proyecto, si las pruebas no están junto al archivo")
     a = p.parse_args(args)
     if a.que == "nuevo":
         if a.carpeta.exists() and any(a.carpeta.iterdir()):
@@ -29,7 +30,7 @@ def main(args: list[str] | None = None) -> int:
         print(f"Listo en {a.carpeta}: empieza por especificacion.md")
         return 0
     from .errores import medir
-    return 1 if medir(a.archivo, a.pruebas, a.cuantos, a.salta) else 0
+    return 1 if medir(a.archivo, a.pruebas, a.cuantos, a.salta, raiz=a.raiz) else 0
 
 
 if __name__ == "__main__":

@@ -3,14 +3,14 @@
     pesada = Vence(cantidad(812.5, Kg), desde=date(2026, 12, 21), dias=7)
     match pesada.al(hoy):
         case Vigente(kg): ...
-        case Vencido(kg, hace): ...
+        case Vencido(era, hace): ...
 
 No hay `pesada.valor`. Si de veras quieres el valor viejo, `aunque_vencido()` lo dice a la vista.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from typing import Generic, TypeVar
 
 T = TypeVar("T")
@@ -29,9 +29,17 @@ class Vigente(Generic[T]):
 
 @dataclass(frozen=True, slots=True)
 class Vencido(Generic[T]):
-    valor: T
+    era: T
+    """Lo que decía. No se llama `valor`: así `dato.al(hoy).valor` no lee un dato vencido sin querer."""
     hace: int
     """Días desde que dejó de servir."""
+
+
+def _dia(d: date) -> date:
+    """Se cuentan días, no horas. Una hora con zona no dice qué día es aquí."""
+    if isinstance(d, datetime) and d.tzinfo is not None:
+        raise TypeError(f"{d} trae zona horaria: pásala a la hora de la planta y usa su día, con .astimezone(...).date()")
+    return d.date() if isinstance(d, datetime) else d
 
 
 class Vence(Generic[T]):
@@ -45,17 +53,21 @@ class Vence(Generic[T]):
         if dias < 0:
             raise ValueError("una vigencia no es negativa")
         object.__setattr__(self, "_Vence__valor", valor)
-        object.__setattr__(self, "desde", desde)
+        object.__setattr__(self, "desde", _dia(desde))
         object.__setattr__(self, "dias", dias)
 
     def __setattr__(self, nombre: str, valor: object) -> None:
         raise AttributeError("un dato que vence no se cambia: haz otro con su fecha")
+
+    def __reduce__(self) -> tuple[type[Vence[T]], tuple[T, date, int]]:
+        return type(self), (self._dentro(), self.desde, self.dias)
 
     def _dentro(self) -> T:
         v: T = object.__getattribute__(self, "_Vence__valor")
         return v
 
     def al(self, hoy: date) -> Vigente[T] | Vencido[T]:
+        hoy = _dia(hoy)
         edad = (hoy - self.desde).days
         if edad < 0:
             raise DelFuturo(f"es del {self.desde} y hoy es {hoy}")

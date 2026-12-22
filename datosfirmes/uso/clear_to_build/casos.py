@@ -64,4 +64,4 @@ def correr(m):
 
 
 if __name__ == "__main__":
-    sys.path.insert(0, sys.argv[1]); correr(importlib.import_module("reglas"))
+    sys.path.insert(0, sys.argv[1]); correr(importlib.import_module(sys.argv[2] if len(sys.argv) > 2 else "reglas"))

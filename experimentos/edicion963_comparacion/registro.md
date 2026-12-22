@@ -22,3 +22,5 @@ Escrito el 22 de diciembre de 2026, antes de lanzar a ningún agente.
 **Medidas de costo.** Tokens, llamadas a herramientas, tiempo y líneas. No deciden quién gana, pero se reportan igual de visibles.
 
 **Límites que ya se conocen.** Son seis agentes: una señal, no una prueba. La especificación la escribió quien desarrolla Xyn, y su tema (pesos, vigencias, datos que faltan y archivos) es el que Xyn dice cuidar. Eso favorece a Xyn: si aquí empata, empata donde más debía ganar. Los agentes conocen Python de antemano y Xyn no, lo que favorece a Python.
+
+**El cambio de la segunda ronda** está en `kit/cambio.md`. Se escribió mientras los agentes trabajaban en la primera, sin haber visto nada de lo suyo.

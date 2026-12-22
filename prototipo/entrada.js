@@ -6,7 +6,7 @@ function __leer(E, lineas, hoy) {
   const orilla = /^[ \t\u00a0\u2007\u2009\u202f\ufeff]+|[ \t\u00a0\u2007\u2009\u202f\ufeff]+$/g;
   const pelar = (t) => t.replace(orilla, "");
   const norma = (t) => pelar(t.normalize("NFC")).replace(/[ \t\u00a0\u2007\u2009\u202f\ufeff]+/g, " ").toLowerCase();
-  const parecida = (t) => norma(t).replace(/[\u2010-\u2015\u2212]/g, "-");
+  const parecida = __clave;
   const perdidas = /\ufffd|[ÃÂ][\u0080-\u00bf\u0152-\u0178\u02c6\u02dc\u2013-\u203a\u20ac\u2122]/, deExcel = /^(#(N\/[AD]|[¡¿]?[A-ZÁÉÍÓÚÑ_\/0]+[!?]|#+)|=.*)$/s;
   const sinDato = new Set(["n/a", "n/d", "s/d", "null", "-", "--", "?"]);
   const fecha = /^([0-9]{1,2}-(ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic|jan|apr|aug|dec)(-[0-9]{2,4})?|(ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic|jan|apr|aug|dec)-[0-9]{2}|[0-9]{1,2}\/[0-9]{1,2}\/([0-9]{2}|[0-9]{4})|[0-9]{4}-[0-9]{2}-[0-9]{2})$/i;
@@ -76,7 +76,7 @@ function __leer(E, lineas, hoy) {
   const leerFecha = (celda, orden) => {
     const t = celda.replace(/[ \t\u00a0\u2007\u2009\u202f\ufeff]+/g, " ").toLowerCase().replace(/[ t][0-9]{1,2}:[0-9]{2}(?::[0-9]{2}(?:\.[0-9]+)?)?(?: ?[ap]\.? ?m\.?)?$/, "");
     const o = (n) => n === null ? { mal: ["no_fecha"] } : { dia: n };
-    let m = /^([0-9]{4})(?:-([0-9]{1,2})-([0-9]{1,2})|\/([0-9]{1,2})\/([0-9]{1,2})|\.([0-9]{1,2})\.([0-9]{1,2})|([0-9]{2})([0-9]{2}))$/.exec(t);
+    let m = /^([0-9]{4})(?:-([0-9]{2})-([0-9]{2})|\/([0-9]{1,2})\/([0-9]{1,2})|\.([0-9]{1,2})\.([0-9]{1,2})|([0-9]{2})([0-9]{2}))$/.exec(t);
     if (m) { const [mes, dia] = m.slice(2).filter((x) => x !== undefined); return o(diaDe(+m[1], +mes, +dia)); }
     m = /^([0-9]{1,2})(?:[-\/ .]|\. )(?:de )?(\p{L}+)\.?[-\/ .](?:del? )?([0-9]{4})$/u.exec(t);
     if (m) return o(mesDe(m[2]) ? diaDe(+m[3], mesDe(m[2]), +m[1]) : null);
@@ -162,26 +162,49 @@ function __leer(E, lineas, hoy) {
     if (h.celdas.filter((t) => encima.has(norma(t))).length > 1) mal = "otra_tabla";
     else if (h === hojas[0] && nums.length > 1 && completa(h)
       && nums.every((c) => { const t = pelar(h.celdas[lugar[c.campo]]); return /^\p{L}[^0-9]*$/su.test(t) && !sinDato.has(t.toLowerCase()); })) mal = "renglon_unidades";
+    else if (h !== hojas[0] && completa(h) && h.celdas.every((t) => pelar(t) !== "")) {
+      const c2 = E.columnas.filter((c) => c.numero || c.fecha).map((c) => pelar(h.celdas[lugar[c.campo]]));
+      if (c2.length > 1 && c2.every((t) => /^\p{L}[^0-9]*$/su.test(t) && !sinDato.has(t.toLowerCase()))) mal = "otro_encabezado";
+    }
     if (mal) { rechaza(h.n, "", h.linea, mal); return fin(sobran); }
   }
   const donde = {};
+  // «unica con parte»: la clave son las dos columnas juntas
+  const par = (c, celdas) => typeof c.unica === "string" ? JSON.stringify([parecida(celdas[lugar[c.campo]]), parecida(celdas[lugar[c.unica]] ?? "")]) : parecida(celdas[lugar[c.campo]]);
   for (const c of E.columnas) if (c.unica) {
     donde[c.campo] = new Map();
     for (const h of hojas) {
       const t = h.celdas === null ? undefined : h.celdas[lugar[c.campo]];
       if (t === undefined || pelar(t) === "") continue;
-      const m = donde[c.campo], q = parecida(t);
+      if (typeof c.unica === "string" && h.celdas[lugar[c.unica]] === undefined) continue;
+      const m = donde[c.campo], q = par(c, h.celdas);
       if (m.has(q)) m.get(q).push(h.n); else m.set(q, [h.n]);
     }
   }
   const deFecha = E.columnas.filter((c) => c.fecha), diaCelda = (c, s) => leerFecha(s, ordenes[c.campo] || orden);
   const miradas = (h, c) => (h.celdas ? (completa(h) ? [h.celdas[lugar[c.campo]]] : h.celdas) : []).map(pelar);
   const alReves = hojas.some((h) => deFecha.some((c) => miradas(h, c).some((t) => diaCelda(c, t).mal?.[0] === "otra_fecha")));
-  const mezclada = deFecha.filter((c) => hojas.some((h) => completa(h) && /^[0-9]{1,2}(?:\/[0-9]{1,2}\/|-[0-9]{1,2}-)[0-9]{4}/.test(pelar(h.celdas[lugar[c.campo]]))));
+  const enIso = (s) => /^[0-9]{4}[-\/.]?[0-9]/.test(s);
+  const mezclada = deFecha.filter((c) => ordenes[c.campo] || hojas.some((h) => {
+    if (!completa(h)) return false;
+    const s = pelar(h.celdas[lugar[c.campo]]);
+    return s !== "" && !enIso(s) && !["no_fecha", "no_se_lee_fecha", "serial"].includes(leerFecha(s, null).mal?.[0]);
+  }));
   const contradice = decimal !== null && hojas.some((h) => completa(h) && nums.some((c) => (numero(pelar(h.celdas[lugar[c.campo]]), decimal).mal ?? [""])[0] === "otro_decimal"));
+  // 1,400 sin comillas son dos celdas; si además falta otra, el renglón cuadra y un pedazo cae en una columna de texto
+  const clase = {}; for (const c of E.columnas) clase[lugar[c.campo]] = c.numero ? "n" : c.fecha ? "f" : "t";
+  const partido = (cs) => {
+    if (sep !== ",") return null;
+    for (let i = 0; i + 1 < cs.length; i++) {
+      const a = pelar(cs[i]), b = pelar(cs[i + 1]), k = (clase[i] ?? "") + (clase[i + 1] ?? "");
+      if ((k === "tn" || k === "nt") && /^[0-9]{1,3}$/.test(a) && /^[0-9]{3}$/.test(b)) return a + "," + b;
+    }
+    return null;
+  };
   for (const { n, linea, celdas } of hojas) {
     if (celdas === null) { rechaza(n, "", linea, "comillas"); continue; }
     if (celdas.length !== ancho) { rechaza(n, "", linea, "celdas", celdas.length, ancho); continue; }
+    if (partido(celdas)) { rechaza(n, "", linea, "partida", partido(celdas)); continue; }
     const fila = {}; let bien = true;
     for (const c of E.columnas) {
       const t = celdas[lugar[c.campo]], s = pelar(t);
@@ -203,7 +226,7 @@ function __leer(E, lineas, hoy) {
         let r = diaCelda(c, s);
         if (alReves && !r.mal && leerFecha(s, null).mal) r = leerFecha(s, null);
         if (r.mal) { mal(t, ...r.mal); continue; }
-        if (mezclada.includes(c) && /^[0-9]{4}[-\/.]?[0-9]/.test(s)) {
+        if (mezclada.includes(c) && enIso(s)) {
           // Excel voltea en silencio las fechas que puede leer con el mes primero y deja como texto las demás
           const [aa, mm, dd] = iso(r.dia).split("-").map(Number);
           if (dd <= 12 && dd !== mm) { mal(t, "mezcla", iso(r.dia), iso(diaDe(aa, dd, mm))); continue; }
@@ -214,7 +237,7 @@ function __leer(E, lineas, hoy) {
         else fila[c.campo] = x;
         continue;
       }
-      const r = leerTexto(c, t), rs = c.unica ? donde[c.campo].get(parecida(t)) : [];
+      const r = leerTexto(c, t), rs = c.unica ? donde[c.campo].get(par(c, celdas)) : [];
       if (r.mal) mal(t, ...r.mal);
       else if (rs.length > 1) {
         mal(t, "repetida", rs.slice(0, 5).join(", ") + (rs.length > 5 ? __MOTIVOS.y_mas.replace("{0}", rs.length - 5) : ""));

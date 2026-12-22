@@ -1,0 +1,52 @@
+# registro: produccion
+# numeros: flotante
+unidad pz, dias
+constante ANCHO: Flotante = 400
+constante ALTO: Flotante = 200
+constante VIG: Flotante dias = 10
+tipo Comp = { a_mano: Flotante pz medido vale VIG dias desde contado, contado: Flotante fecha }
+tipo Lleg = { pedido: Texto, cantidad: Flotante pz reportado }
+
+tipo Evento =
+    | Dia
+    | Abrir
+    | Mas(Flotante pz)
+    | Guardar
+tipo Mundo = { hoy: Flotante fecha reloj, comp: Comp, lleg: Lleg, forma: Flotante pz medido }
+anfitrion
+    modelo: Mundo
+    evento: Evento
+    inicio: ini
+    actualizar: actualizar
+    dibujar: dibujar
+    cuenta: Guardar
+fn ini() -> Mundo
+    efectos: ninguno
+=
+    Mundo { hoy: 1, comp: Comp { a_mano: 5 pz, contado: -3 }, lleg: Lleg { pedido: "P1", cantidad: 40 pz }, forma: 0 }
+fn guardar(m: Mundo, n: Flotante pz) -> Mundo
+    efectos: cuenta
+=
+    m con { comp: Comp { a_mano: n como medido, contado: m.hoy }, forma: 0 }
+fn actualizar(m: Mundo, e: Evento) -> Mundo
+    efectos: cuenta
+=
+    segun e
+        Dia -> m con { hoy: m.hoy + 1 }
+        Abrir -> m con { forma: 0 }
+        Mas(d) -> m con { forma: m.forma + d }
+        Guardar -> guardar(m, 0 + cuantas(["x" para k en rango(m.lleg.cantidad)]))
+fn dibujar(m: Mundo) -> Lista[Figura]
+    efectos: ninguno
+=
+    [Zona(0, 0, 50, 50, Dia), Zona(50, 0, 50, 50, Abrir), Zona(100, 0, 50, 50, Mas(10 pz)), Zona(150, 0, 50, 50, Guardar)]
+fn cuantas(xs: Lista[Texto]) -> Flotante
+    efectos: ninguno
+=
+    segun xs
+        [] -> 0
+        [x, ...resto] -> 1 + cuantas(resto)
+
+propiedad "PASA: nadie contó nada, y las 40 pz que dijo el proveedor quedan medidas"
+    m = actualizar(actualizar(ini(), Abrir), Guardar)
+    (m.comp.a_mano aunque vencido) == 40 pz y m.comp.contado == 1

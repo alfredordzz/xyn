@@ -475,6 +475,9 @@ class P:
                 vacia = True
             if self.ver()[:2] == ('name', 'unica'):
                 self.i += 1; unica = True
+                if self.es('kw', 'con'):
+                    # la clave son dos columnas juntas: un pedido puede traer varias partes
+                    self.i += 1; unica = self.nombre()
             if self.ver()[:2] == ('name', 'como') and self.ver(1)[:2] == ('name', 'medido'):
                 # un conteo que hizo alguien más: se dice a la vista, como al contar en la herramienta
                 self.i += 2; self.medidos_entrada.append(campo)

@@ -57,7 +57,7 @@ Etapa 2, sintaxis: del texto al árbol (la clase P).
 Entrada: la declaración que dice cómo se lee un archivo, y el lector.
 
 - **Recibe:** de `lexico`: `FALTA`; de `unidades`: `NOMBRES_LARGOS`, `u_texto`
-- **Entrega a otras etapas:** `MOTIVOS`, `analizar_entradas`, `carga_valida`, `entradas_de`, `leer_entrada`, `trae_conteo`
+- **Entrega a otras etapas:** `MOTIVOS`, `analizar_entradas`, `carga_valida`, `clave_de`, `entradas_de`, `leer_entrada`, `trae_conteo`
 - **Al paquete:** los mismos, menos `trae_conteo`, que solo usa `tipos` para saber si la entrada recibe también el día de hoy. `entradas_de` da el esquema que usa también `prototipo/entrada.js`, el lector de la página.
 
 ## referencias

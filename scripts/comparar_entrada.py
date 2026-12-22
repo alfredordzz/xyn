@@ -9,6 +9,8 @@ import json, os, random, re, subprocess, sys, tempfile
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, RAIZ)
 import compilador as X
+sys.path.insert(0, os.path.join(RAIZ, 'prototipo'))
+from xyn_js import CLAVE_JS
 
 ESQUEMAS = {
     'tabla': '''# registro: produccion
@@ -54,7 +56,7 @@ propiedad "semana"
 # numeros: flotante
 unidad pz, dias
 fecha 1 es "2026-12-21"
-tipo Fila = { parte: Texto, hay: Flotante pz medido vale 10 dias desde contado, contado: Flotante fecha, llega: Flotante fecha o falta }
+tipo Fila = { parte: Texto, lote: Texto, hay: Flotante pz medido vale 10 dias desde contado, contado: Flotante fecha, llega: Flotante fecha o falta }
 tipo Malo = { r: Flotante, c: Texto, v: Texto, m: Texto }
 tipo Ev =
     | Cargar(Lista[Fila], Lista[Malo])
@@ -67,7 +69,8 @@ anfitrion
     dibujar: dib
     cuenta: Cargar
 entrada leer: Cargar
-    parte: "Parte" unica
+    parte: "Parte" unica con lote
+    lote: "Lote"
     hay: "Hay" en pz como medido
     contado: "Contado" en fecha
     llega: "Llega" en fecha entre -3000 fecha y 300 fecha
@@ -89,7 +92,7 @@ MESES = 'enero feb. marzo abr mayo Juni Juli AUG sept okt november Dez dezember 
 
 
 def archivo_fechas(r):
-    limpio, estilo = r.random() < 0.6, r.randint(0, 7)
+    limpio, estilo = r.random() < 0.6, r.choice([0, 1, 2, 3, 4, 5, 6, 7, 0, 11])
     def fecha():
         a, m, d = r.choice([2026, 2026, 2026, 2025, 2027, 2024, 1899, 2101]) if not limpio else r.choice([2026, 2026, 2025]), r.randint(1, 12), r.randint(1, 28)
         if not limpio and r.random() < 0.3: m, d = r.randint(0, 14), r.randint(0, 32)
@@ -98,12 +101,23 @@ def archivo_fechas(r):
              '%d %s %d' % (d, r.choice(MESES), a), '%s %d, %d' % (r.choice(MESES), d, a), '%d-%d-%d' % (d, m, a), '%d de %s de %d' % (d, r.choice(MESES), a),
              '%04d%02d%02d' % (a, m, d), '%02d/%02d/%02d' % (d, m, a % 100), '%d-%s-%02d' % (d, r.choice(MESES), a % 100), str(r.randint(45000, 47000)),
              '%04d/%d/%d' % (a, m, d), '%d/%d-%d' % (d, m, a), r.choice(['', ' ', 'hoy', '-', '#N/A', '2026-12', '12/2026', '46377,5', '\ufffd', '######', '22.12', '٢٠٢٦-12-01', 'x']),
-             r.choice(['%04d.%02d.%02d' % (a, m, d), '%d. %s %d' % (d, r.choice(MESES), a)])][e]
+             r.choice(['%04d.%02d.%02d' % (a, m, d), '%d. %s %d' % (d, r.choice(MESES), a), '%d-%d-%d' % (a, m, d)])][e]
         if r.random() < 0.1: t += r.choice([' 00:00:00', 'T00:00', ' 0:00', ' 12:30 p. m.', ' 12:30 PM', ' 00:00:00.000', ' ', '\u00a0', ' x', 'T00:00:00Z'])
         return t
-    sep = r.choice('\t;')
-    enc = ['Parte', r.choice(['Hay', 'Hay (pz)']), r.choice(['Contado'] * 5 + ['Contado (dd/mm/aaaa)', 'Contado (mm/dd/yyyy)', 'Contado (yyyy-mm-dd)', 'contado [TT.MM.JJJJ]', 'Contado (dia)', 'Contado (d-m-aaaa)']), r.choice(['Llega', 'Llega', 'Llega', 'Llega (dd/mm/yyyy)'])]
-    lineas = [sep.join(enc)] + [sep.join(['P%d' % k, str(r.randint(0, 9)), fecha(), fecha() if r.random() < 0.6 else '']) for k in range(r.randint(1, 8))]
+    sep = r.choice('\t;,')
+    enc = ['Parte', 'Lote', r.choice(['Hay', 'Hay (pz)']), r.choice(['Contado'] * 5 + ['Contado (dd/mm/aaaa)', 'Contado (mm/dd/yyyy)', 'Contado (yyyy-mm-dd)', 'contado [TT.MM.JJJJ]', 'Contado (dia)', 'Contado (d-m-aaaa)']), r.choice(['Llega', 'Llega', 'Llega', 'Llega (dd/mm/yyyy)'])]
+    def clave(k):
+        # la misma clave escrita de varias maneras
+        k = r.randint(0, 3) if r.random() < 0.4 else k
+        return r.choice(['P-%d', 'p-%d', 'P\u2013%d', ' P-%d ', 'P-%d']) % k if r.random() < 0.5 else r.choice(['%d', '00%d', '%d.0', '%d.00', '%d,0', '%d.000', '0%d']) % (4500 + k)
+    def lote():
+        return r.choice(['L1', 'l1', 'L2', '007', '7', '7.0', '125', '0', '00', ''])
+    lineas = [sep.join(enc)] + [sep.join([clave(k), lote(), str(r.choice([r.randint(0, 9), r.randint(100, 1200)])), fecha(), fecha() if r.random() < 0.6 else '']) for k in range(r.randint(1, 8))]
+    if r.random() < 0.15:
+        # renglones a los que les faltan celdas
+        for _ in range(3):
+            k = r.randint(1, len(lineas) - 1); lineas[k] = sep.join(lineas[k].split(sep)[:r.randint(1, 4)])
+    if r.random() < 0.1: lineas.insert(r.randint(1, len(lineas)), sep.join(r.choice([['Clave', 'Lote', 'Teórico', 'Corte', 'Entrega'], ['X', 'Y', 'n/a', 'por ver', 'z'], ['Material', '', 'Existencia', 'Fecha', 'Llega el'], ['Material', 'L', 'Existencia', 'Fecha', '']])))
     if r.random() < 0.35: lineas.insert(0, r.choice(['fechas=dma', 'fechas=mda', 'fechas=mda', 'fechas=amd']))
     return lineas
 
@@ -173,7 +187,7 @@ def comparar(cuantos=20000, semilla=959):
         with tempfile.TemporaryDirectory() as tmp:
             ent, sal, js = (os.path.join(tmp, x) for x in ('e.json', 's.json', 'p.js'))
             json.dump({'E': esquema, 'casos': casos}, open(ent, 'w'))
-            lector = open(os.path.join(RAIZ, 'prototipo', 'entrada.js')).read()
+            lector = CLAVE_JS + '\n' + open(os.path.join(RAIZ, 'prototipo', 'entrada.js')).read()
             open(js, 'w').write('const __MOTIVOS = ' + json.dumps(X.MOTIVOS) + ';\n' + lector + '\nconst fs = require("fs"), D = JSON.parse(fs.readFileSync(process.argv[2]));'
                                 'fs.writeFileSync(process.argv[3], JSON.stringify(D.casos.map(([l, hoy]) => { const r = __leer(D.E, l, hoy); return [r.filas, r.rechazos, r.sobran]; })));')
             subprocess.run(['node', js, ent, sal], check=True)

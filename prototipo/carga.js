@@ -12,7 +12,7 @@ const pide = (c) => {
   else if (c.fecha) p.push(c.fecha.pasada ? 'fecha, hasta hoy' : 'fecha');
   else p.push(c.valores ? 'uno de: ' + c.valores.join(', ') : 'texto');
   if (c.minimo !== null) p.push(`entre ${de(c, c.minimo)} y ${de(c, c.maximo)}`);
-  if (c.unica) p.push('no se repite');
+  if (c.unica) p.push(c.unica === true ? 'no se repite' : 'no se repite con la misma ' + c.unica);
   p.push(c.falta || c.vacia ? 'puede ir vacía' : 'no puede faltar');
   return p.join('; ');
 };

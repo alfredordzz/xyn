@@ -24,6 +24,7 @@ BUILT = {
     'incluye': lambda a: f'({a[0]}).includes({a[1]})',
     'empieza_con': lambda a: f'({a[0]}).startsWith({a[1]})',
     'termina_con': lambda a: f'({a[0]}).endsWith({a[1]})',
+    'misma_clave': lambda a: f'(__clave({a[0]}) === __clave({a[1]}))',
     'casi_igual': lambda a: f'(Math.abs(({a[0]}) - ({a[1]})) <= 1e-9 * Math.max(1, Math.abs({a[0]}), Math.abs({a[1]})))',
     'mayusculas': lambda a: f'({a[0]}).toUpperCase()',
     'palabras': lambda a: f"({a[0]}).split(' ').filter((p) => p !== '')",
@@ -103,7 +104,7 @@ class JS:
             args = [self.e(a, env) for a in x[2]]
             if x[1] in self.ctor_args and self.ctor_args[x[1]]:
                 return f'({{c: {json.dumps(x[1])}, a: [' + ', '.join(args) + ']})'
-            if x[1] in BUILT and not (x[1] in ('textos_en', 'zonas_en', 'todas', 'alguna', 'primeros', 'incluye', 'empieza_con', 'termina_con', 'menor_de', 'mayor_de', 'mayusculas', 'palabras', 'juntar', 'casi_igual') and x[1] in self.fns_propias):
+            if x[1] in BUILT and not (x[1] in ('textos_en', 'zonas_en', 'todas', 'alguna', 'primeros', 'incluye', 'empieza_con', 'termina_con', 'misma_clave', 'menor_de', 'mayor_de', 'mayusculas', 'palabras', 'juntar', 'casi_igual') and x[1] in self.fns_propias):
                 return BUILT[x[1]](args)
             return f'f_{x[1]}(' + ', '.join(args) + ')'
         if k == 'lista':
@@ -305,11 +306,17 @@ class JS:
             fr += ', entradas: { ' + ', '.join(f'{n}: {{ esquema: __entradas.{n}, leer: (l, hoy) => __leer(__entradas.{n}, l, hoy), evento: f_{n} }}' for n in entradas) + ' }'
         extra = ', propiedades: __propiedades' if self.con_propiedades else ''
         out.append(f'const Xyn = {{ {exporta + ", " if exporta else ""}constantes: {{ {consts} }}, __host{fr}{extra} }};')
+        if any('__clave' in x for x in out):
+            out.insert(1, CLAVE_JS)
         return '\n'.join(out)
 
     def texto(self, x):
         import xyn
         return xyn.texto_expr(x).replace('"', "'")
+
+
+# lo mismo que clave_de en compilador/entrada.py, escrito aparte: lo que tienen en común dos claves que se confunden
+CLAVE_JS = r'function __clave(t) { const s = t.normalize("NFC").replace(/[ \t\u00a0\u2007\u2009\u202f\ufeff]+/g, " ").replace(/^ +| +$/g, "").toLowerCase().replace(/[\u2010-\u2015\u2212]/g, "-"); const m = /^0*([0-9]+)([.,]00?)?$/.exec(s); return m ? m[1] : s; }'
 
 
 class TraduccionRechazada(Exception):

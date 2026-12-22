@@ -70,7 +70,7 @@ tipo Componente = {
 }
 
 # Una llegada es lo que el proveedor dice que va a entregar: reportado, no contado.
-tipo Llegada = { parte: Texto, cantidad: Flotante pz reportado, dia: Flotante fecha }
+tipo Llegada = { parte: Texto, cantidad: Flotante pz, dia: Flotante fecha }
 
 tipo OrdenFab = {
     folio: Texto,

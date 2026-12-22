@@ -57,6 +57,12 @@ EN = {
         'and the field is neither Text nor Float: an input only reads those two',
     'con «es», «o ""» o «unica», que son para textos, y el campo es un número. Un número que puede faltar se marca «o falta» en su tipo':
         'with «is», «or ""» or «unique», which are for texts, and the field is a number. A number that may be missing is marked «or missing» in its type',
+    '«misma_clave» recibe 2 argumentos: las dos claves que se comparan':
+        '«same_key» takes 2 arguments: the two keys to compare',
+    '«misma_clave» compara dos Textos':
+        '«same_key» compares two Texts',
+    'como «unica con {}», y «{}» no es otra columna de texto de esta entrada':
+        'as «unique with {0}», and «{1}» is not another text column of this input',
     'como fecha, y este programa no mide el tiempo en días: una entrada solo lee días del calendario':
         'as a date, and this program does not measure time in days: an input only reads calendar days',
     'como fecha, y el programa no dice qué día es cada número: agrega, por ejemplo, «fecha 1 es "2026-12-21"»':
@@ -349,6 +355,10 @@ EN = {
         'line {0}: «{1}» already has a lifetime in {2}; use another field name',
     '«como regreso» solo sirve para escribir un reloj con el de un día guardado (Deshacer): «hoy: f.hoy como regreso»':
         '«as rewind» is only for writing a clock with that of a saved day (Undo): «today: f.today as rewind»',
+    '«como medido» toma un dato reportado: que alguien diga cuánto hay no es contarlo. Guarda en un campo aparte lo que la persona cuenta y escribe «como medido» sobre ese; el reportado sirve para comparar':
+        '«as measured» takes a reported value: someone saying how much there is does not count it. Keep in a separate field what the person counts, and write «as measured» on that one; the reported value is for comparing',
+    'el dato {} del evento «{}» no tiene marca y recibe uno {}: al atenderlo saldría medido; márcalo en el tipo del evento':
+        'value {0} of the event «{1}» has no mark and gets a {2} one: when handled it would come out measured; mark it in the type of the event',
     '«como medido» toma una estimación (supuesto): una estimación no se cuenta, se recalcula. Guárdala en un campo «supuesto» sin «como medido»; contar es medir algo de fuera, como lo que llegó o lo que hay en el anaquel':
         '«as measured» takes an estimate (assumed): an estimate is not counted, it is recalculated. Keep it in an «assumed» field without «as measured»; to count is to measure something from outside, like what arrived or what is on the shelf',
     '«{}» es un reloj: solo avanza, con «x.{} + n» (n un número o constante que no sea negativo, o un nombre intermedio con esa suma), o empieza con una constante que no sea negativa en un registro nuevo; para volver a un día guardado (Deshacer), escribe «{}: f.{} como regreso», donde f es una foto cuyo «{}» solo se copia de otro reloj':

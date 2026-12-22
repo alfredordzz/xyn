@@ -204,6 +204,10 @@ def analizar_origenes(decl, vig, reg_de=None):
     resumen = {n: (0, frozenset()) for n in fns}
     limites = {n: {} for n in fns}      # función -> parámetro -> el origen más débil que acepta, por lo que hace con él
     actual = [None]
+    ev = next((dict(d[1]).get('evento') for d in decl if d[0] == 'anfitrion'), None)
+    ev = ev[0] if isinstance(ev, (tuple, list)) else ev
+    # los números de cada evento, por posición
+    eventos = {c: {i for i, t in enumerate(ts) if tuple(t) == ('Flotante',)} for d in decl if d[0] == 'tipo' and d[1] == ev and len(d) > 4 for c, ts in zip(d[2], d[4])}
     # un dato que vence no se renueva dándole la vuelta por un parámetro o por otro registro:
     # renueva: función -> (parámetro, campo): le pone fecha nueva a ese campo con lo que recibe ahí
     # guarda: función -> (parámetro, registro y campo): lo guarda en un campo sin vigencia
@@ -256,7 +260,13 @@ def analizar_origenes(decl, vig, reg_de=None):
                 # contar es medir algo de fuera: una estimación no se cuenta, se recalcula (y eso es el efecto «recalcula»)
                 errores.append((e[3], f'«como medido» toma una estimación (supuesto): una estimación no se cuenta, se recalcula. '
                                       f'Guárdala en un campo «supuesto» sin «como medido»; contar es medir algo de fuera, como lo que llegó o lo que hay en el anaquel'))
-            return (NIVEL[e[2]], frozenset(x if x.startswith(('@', '&')) else '&' + x for x in o[1] if not x.startswith(('!', '~'))))
+            elif revisar and e[2] == 'medido' and o[0] == NIVEL['reportado'] and not solo_pruebas[0]:
+                # lo que alguien dijo no se vuelve contado por escribirlo: contar da un número propio
+                errores.append((e[3], '«como medido» toma un dato reportado: que alguien diga cuánto hay no es contarlo. Guarda en un campo aparte lo que la persona cuenta '
+                                      'y escribe «como medido» sobre ese; el reportado sirve para comparar'))
+            if not revisar and e[2] == 'medido' and actual[0] is not None:
+                anotar_limite(o, NIVEL['medido'])
+            return (NIVEL[e[2]], frozenset(x if x.startswith(('@', '&')) else '&' + x for x in o[1] if not x.startswith(('!', '~', '#'))))
         if k == 'vigencia_segun':
             _, obj, campo, hoy, (nv, cv), (nd, cd), n = e
             if isinstance(hoy, tuple) and hoy[:2] == ('bin', '+'):
@@ -348,7 +358,9 @@ def analizar_origenes(decl, vig, reg_de=None):
                 # un registro, o una lista de registros, no lleva origen propio: lo llevan sus campos, que ya se revisaron
                 # al armarlo; elegirlo con un dato reportado no vuelve reportados sus campos
                 if tipo_campo.get((reg, cn)) and not fluye(tipo_campo[(reg, cn)]):
-                    oc = (0, frozenset(x for x in oc[1] if not x.startswith(('~',))))
+                    # salvo cuántos son, si los hizo «rango» con un número menos firme: contarlos sería contar ese número
+                    hechos = max([int(x[1:]) for x in oc[1] if x[0] == '#'], default=0)
+                    oc = (hechos, frozenset(x for x in oc[1] if not x.startswith(('~',))))
                 if not revisar:
                     anotar_limite(oc, tope if tope is not None else 0)
                 if revisar and cn in relojes and not reloj_valido(ce, cn, k == 'rec', reg):
@@ -401,12 +413,21 @@ def analizar_origenes(decl, vig, reg_de=None):
                 nivel, pasan = resumen[nombre]
                 usados = [oa for (pn, _), oa in zip(f[2], oargs) if pn in pasan]
                 # lo que la función contó «como medido» deja de ser reportado, pero sigue siendo el mismo valor
-                contados = [(0, frozenset(x if x.startswith(('@', '&')) else '&' + x for x in oa[1] if not x.startswith(('!', '~'))))
+                contados = [(0, frozenset(x if x.startswith(('@', '&')) else '&' + x for x in oa[1] if not x.startswith(('!', '~', '#'))))
                             for (pn, _), oa in zip(f[2], oargs) if '&' + pn in pasan]
-                return unir((nivel, frozenset(x for x in pasan if x.startswith(('@', '!', '~')))), *usados, *contados)
-            if nombre in ctor_marcas:
+                return unir((nivel, frozenset(x for x in pasan if x.startswith(('@', '!', '~', '#')))), *usados, *contados)
+            if nombre == 'rango' and max(oa[0] for oa in oargs) > 0:
+                return unir((0, frozenset(['#' + str(max(oa[0] for oa in oargs))])), *oargs)
+            if nombre in ctor_marcas or nombre in eventos:
                 for i, oa in enumerate(oargs):
-                    tope = ctor_marcas[nombre].get(i)
+                    tope = ctor_marcas.get(nombre, {}).get(i)
+                    if tope is None and i in eventos.get(nombre, ()):
+                        # el dato de un evento sin marca se lee medido: la pantalla no puede ofrecer ahí un dato reportado
+                        if not revisar:
+                            anotar_limite(oa, 0)
+                        elif oa[0] > 0 and not solo_pruebas[0]:
+                            errores.append((e[-1] if isinstance(e[-1], int) else 0,
+                                            f'el dato {i + 1} del evento «{nombre}» no tiene marca y recibe uno {ORIGENES[oa[0]]}: al atenderlo saldría medido; márcalo en el tipo del evento'))
                     if revisar and tope is not None and oa[0] > tope:
                         errores.append((e[-1] if isinstance(e[-1], int) else 0,
                                         f'el dato {i + 1} de «{nombre}» acepta hasta {ORIGENES[tope]}, y recibe uno {ORIGENES[oa[0]]}'))
@@ -420,25 +441,27 @@ def analizar_origenes(decl, vig, reg_de=None):
             of = origen(fuente, env, revisar)
             env2 = dict(env); ligar(env2, [var], of)
             if len(e) > 6 and isinstance(e[6], str):
-                ligar(env2, [e[6]], (0, frozenset()))
-            return unir(origen(cuerpo, env2, revisar), origen(filtro, env2, revisar) if filtro else (0, frozenset()))
+                ligar(env2, [e[6]], of)
+            # de cuántos elementos salen decide la fuente: su origen también cuenta
+            claves = [origen(x[0] if isinstance(x, tuple) and x and isinstance(x[0], tuple) else x, env2, revisar) for x in (e[7] if len(e) > 7 and e[7] else ()) if isinstance(x, tuple)]
+            return unir(of, *claves, origen(cuerpo, env2, revisar), origen(filtro, env2, revisar) if filtro else (0, frozenset()))
         if k == 'acum':
             estado, inicio, cuerpo, var, fuente = e[1:6]
             of = origen(fuente, env, revisar); oi = origen(inicio, env, revisar)
             env2 = dict(env); ligar(env2, [var], of); ligar(env2, [estado], oi)
             o = origen(cuerpo, env2, False)
             ligar(env2, [estado], unir(oi, o))
-            return unir(oi, origen(cuerpo, env2, revisar))
+            return unir(of, oi, origen(cuerpo, env2, revisar))
         if k == 'pcomp':
             primero, pat, fuente, filtro = e[1:5]
             of = origen(fuente, env, revisar)
             env2 = dict(env); ligar_patron(env2, pat, of)
-            return unir(origen(primero, env2, revisar), origen(filtro, env2, revisar) if filtro else (0, frozenset()))
+            return unir(of, origen(primero, env2, revisar), origen(filtro, env2, revisar) if filtro else (0, frozenset()))
         if k == 'par':
             primero, var, fuente, pos, fuente2, filtro = e[1:7]
             of = unir(origen(fuente, env, revisar), origen(fuente2, env, revisar) if isinstance(fuente2, tuple) else (0, frozenset()))
             env2 = dict(env); ligar(env2, [var, pos] if isinstance(pos, str) else [var], of)
-            return unir(origen(primero, env2, revisar), origen(filtro, env2, revisar) if filtro else (0, frozenset()))
+            return unir(of, origen(primero, env2, revisar), origen(filtro, env2, revisar) if filtro else (0, frozenset()))
         if k == 'segun':
             oe = origen(e[1], env, revisar); os_ = [oe]
             for caso in e[2]:

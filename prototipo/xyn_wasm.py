@@ -42,7 +42,7 @@ Edición 9.55, textos, datos que faltan, vigencia y Resultado:
 - El recorrido ordenado (`por`), estable, por números, textos o sí o no.
 - `ok(v)` y `error(e)` son un bloque de dos espacios; `?` sale de la función con el error.
 
-Una función que usa algo más (`mostrar`, un recorrido sobre algo sin tipo) no se traduce todavía: `traducir` dice
+Una función que usa algo más (`mostrar`, `misma_clave`, un recorrido sobre algo sin tipo) no se traduce todavía: `traducir` dice
 cuáles quedaron fuera y por qué. Un contrato roto detiene el módulo (`unreachable`), como el error
 que lanza el intérprete.
 """

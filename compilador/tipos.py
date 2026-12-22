@@ -715,6 +715,12 @@ class Verificador:
                 elif tipos_args[0] not in (None, COMODIN, TXT):
                     self.err(n, f'«{nombre}» recibe un Texto, no {nombre_tipo(tipos_args[0])}')
                 return (('Lista', TXT) if nombre == 'palabras' else TXT), ef
+            if nombre == 'misma_clave' and nombre not in self.fns:
+                if len(args) != 2:
+                    self.err(n, '«misma_clave» recibe 2 argumentos: las dos claves que se comparan')
+                elif any(ta not in (None, COMODIN, TXT) for ta in tipos_args):
+                    self.err(n, '«misma_clave» compara dos Textos')
+                return BOOL, ef
             if nombre in ('incluye', 'empieza_con', 'termina_con') and nombre not in self.fns:
                 # búsqueda dentro de un texto: incluye("OF-201-R", "-R")
                 if len(args) != 2:

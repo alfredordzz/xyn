@@ -4,7 +4,7 @@ from math import floor as _piso
 from decimal import Decimal, getcontext
 
 # lo que esta etapa recibe de las otras (fase 6: cada etapa dice qué usa de las demás)
-from .entrada import entradas_de, leer_entrada
+from .entrada import clave_de, entradas_de, leer_entrada
 from .lexico import ContratoRoto, FALTA, XynError
 from .origen import desarmar_vigencia, vigencias_de
 from .sintaxis import texto_expr
@@ -255,6 +255,8 @@ class Interprete:
             return args[1].join(args[0])
         if nombre == 'empieza_con' and nombre not in self.fns:
             return args[0].startswith(args[1])
+        if nombre == 'misma_clave' and nombre not in self.fns:
+            return clave_de(args[0]) == clave_de(args[1])
         if nombre == 'termina_con' and nombre not in self.fns:
             return args[0].endswith(args[1])
         if nombre == 'rango':

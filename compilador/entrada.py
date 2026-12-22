@@ -18,7 +18,7 @@ from .lexico import FALTA
 from .unidades import NOMBRES_LARGOS, u_texto
 
 # su interfaz: lo que entrega a otras etapas y al paquete (ver INTERFACES.md)
-__all__ = ['analizar_entradas', 'carga_valida', 'entradas_de', 'leer_entrada', 'trae_conteo', 'MOTIVOS']
+__all__ = ['clave_de', 'analizar_entradas', 'carga_valida', 'entradas_de', 'leer_entrada', 'trae_conteo', 'MOTIVOS']
 
 _UNIX = date(1970, 1, 1).toordinal()
 ORIGENES_DE_FUERA = ('reportado', 'supuesto')
@@ -146,6 +146,8 @@ def analizar_entradas(decl):
                     errc('con «en» o «entre», que son para números, y el campo es Texto')
                 if puede_faltar and vacia:
                     errc('con «o ""», y el campo ya dice qué pasa si falta: quita uno de los dos')
+                if isinstance(unica, str) and (unica == campo or campos.get(unica) != ('Texto',) or unica not in {c[0] for c in columnas}):
+                    errc(f'como «unica con {unica}», y «{unica}» no es otra columna de texto de esta entrada')
                 if unica and (vacia or puede_faltar):
                     errc('como «unica», y una clave no puede faltar')
                 if valores is not None and len(set(valores)) != len(valores):
@@ -312,11 +314,13 @@ MOTIVOS = {
     'columna_doble': 'aparece dos veces en el encabezado: no se sabe cuál es',
     'otra_unidad': 'el encabezado dice «{0}» y esta columna se lee en {1}',
     'sin_unidad': 'el encabezado dice «{0}» y esta columna se lee sin unidad',
+    'partida': 'puede ser {0} partido en dos celdas por su coma: escribe el número sin separador de miles, o entre comillas',
     'celdas': 'trae {0} celdas y el encabezado {1}',
     'comillas': 'tiene unas comillas que abren una celda y no la cierran bien',
     'vacia': 'está vacía',
     'no_se_lee': 'es una columna que esta herramienta no lee: si cambia lo que dicen las otras, corrige el archivo; si no, confírmala',
     'otra_tabla': 'aquí empieza otra tabla, con su propio encabezado: carga una a la vez',
+    'otro_encabezado': 'parece el encabezado de otra tabla: ninguna de sus celdas trae un número ni una fecha. Carga cada tabla por separado',
     'renglon_unidades': 'parece un renglón de unidades: pásalas al encabezado, como «Entrega (dias)», y quita este renglón',
     'letras': 'perdió letras al abrir el archivo: guárdalo en UTF-8',
     'invisibles': 'tiene caracteres que no se ven: escríbela de nuevo',
@@ -335,7 +339,7 @@ MOTIVOS = {
     'otro_decimal': 'no se puede leer si el decimal es {0}',
     'no_fecha': 'no es un día del calendario',
     'no_se_lee_fecha': 'no se lee como una fecha: escríbela como 2026-12-21',
-    'mezcla': 'otras fechas de esta columna vienen como 21/12/2026, y Excel pudo voltear esta: puede ser {0} o {1}; deja toda la columna escrita igual',
+    'mezcla': 'las fechas de esta columna vienen escritas de otra forma, y Excel pudo voltear esta: puede ser {0} o {1}; deja toda la columna escrita igual',
     'orden_contrario': 'el encabezado dice «{0}», y aquí se eligió que va primero el {1}',
     'ano_corto': 'escribe el año con cuatro cifras: así puede ser más de un día',
     'serial': 'es el número con que Excel guarda una fecha: dale formato de fecha a la columna',
@@ -364,9 +368,12 @@ def _norma(t):
     return re.sub('[' + _BLANCOS + ']+', ' ', unicodedata.normalize('NFC', t)).strip(' ').lower()
 
 
-def _parecida(t):
-    # dos claves que se confunden a la vista: mayúsculas, espacios y guiones distintos
-    return re.sub('[\u2010-\u2015\u2212]', '-', _norma(t))
+def clave_de(t):
+    """Lo que tienen en común dos claves que se confunden: sin mayúsculas, espacios de más ni tipo de guion y, si es un
+    número, sin los ceros de la izquierda ni el .0 que le agrega Excel."""
+    t = re.sub('[\u2010-\u2015\u2212]', '-', _norma(t))
+    m = re.fullmatch('0*([0-9]+)([.,]00?)?', t)
+    return m.group(1) if m else t
 
 
 def _texto(c, t):
@@ -476,7 +483,6 @@ _MESES = dict(
     diciembre=12, december=12, dezember=12, dic=12, dec=12, dez=12)
 
 
-_DIAGONALES = re.compile('[0-9]{1,2}([-/])[0-9]{1,2}\\1[0-9]{4}')
 _ISO = re.compile('[0-9]{4}[-/.]?[0-9]')
 
 
@@ -489,7 +495,7 @@ def _fecha(t, orden):
     t = re.sub('[' + _BLANCOS + ']+', ' ', t).lower()
     # la hora no cambia el día: Excel la agrega al exportar
     t = re.sub(r'[ t][0-9]{1,2}:[0-9]{2}(:[0-9]{2}(\.[0-9]+)?)?( ?[ap]\.? ?m\.?)?', '', t) if re.search(r'[ t][0-9]{1,2}:[0-9]{2}(:[0-9]{2}(\.[0-9]+)?)?( ?[ap]\.? ?m\.?)?\Z', t) else t
-    m = re.fullmatch(r'([0-9]{4})([-/.])([0-9]{1,2})\2([0-9]{1,2})', t) or re.fullmatch('([0-9]{4})()([0-9]{2})([0-9]{2})', t)
+    m = re.fullmatch(r'([0-9]{4})([/.])([0-9]{1,2})\2([0-9]{1,2})', t) or re.fullmatch('([0-9]{4})(-)([0-9]{2})-([0-9]{2})', t) or re.fullmatch('([0-9]{4})()([0-9]{2})([0-9]{2})', t)
     if m:
         d = _ordinal(int(m[1]), int(m[3]), int(m[4]))
         return (d, None) if d else (None, ('no_fecha',))
@@ -631,6 +637,7 @@ def leer_entrada(esquema, lineas, hoy=None):
     nombres = {_norma(t) for t in encabezado if _sin_orilla(t)}
     numeros = [c for c in cols if c['numero']]
     fechas = [c for c in cols if c['fecha']]
+    textos = [c for c in cols if not c['numero'] and not c['fecha']]
     def dia_de(c, s, con=True):
         return _fecha(s, (ordenes.get(c['campo']) or orden) if con else None)
     for i, (n, linea, celdas) in enumerate(leidos):
@@ -639,6 +646,10 @@ def leer_entrada(esquema, lineas, hoy=None):
         if sum(_norma(t) in nombres for t in celdas) >= 2:
             rechaza(n, '', linea, 'otra_tabla')
             return filas, rechazos, sobran
+        cuantas = [_sin_orilla(celdas[lugar[c['campo']]]) for c in numeros + fechas] if len(celdas) == len(encabezado) else []
+        if i > 0 and len(cuantas) >= 2 and all(re.fullmatch(r'[^\W\d_][^0-9]*', t) and t.lower() not in _SIN_DATO for t in cuantas) and all(_sin_orilla(t) for t in celdas):
+            rechaza(n, '', linea, 'otro_encabezado')
+            return filas, rechazos, sobran
         if i == 0 and len(numeros) >= 2 and len(celdas) == len(encabezado):
             ts = [_sin_orilla(celdas[lugar[c['campo']]]) for c in numeros]
             if all(re.fullmatch(r'[^\W\d_][^0-9]*', t) for t in ts) and not any(t.lower() in _SIN_DATO for t in ts):
@@ -646,20 +657,26 @@ def leer_entrada(esquema, lineas, hoy=None):
                 return filas, rechazos, sobran
     # una clave cortada también cuenta: si el renglón se rechaza por otra cosa, el otro sigue sin ser de fiar
     donde = {c['campo']: {} for c in cols if c['unica']}
+    pareja = {c['campo']: c['unica'] for c in cols if isinstance(c['unica'], str)}
+    def clave_en(campo, celdas):
+        # la clave de una columna «unica», o las dos juntas en «unica con»
+        return tuple(clave_de(celdas[lugar[x]]) for x in (campo, pareja.get(campo)) if x)
     contradice = al_reves = False
-    con_diagonal = set()                   # columnas con alguna fecha como 21/12/2026
+    # columnas donde las fechas vienen escritas de otra forma que 2026-12-21, o donde su encabezado dice otro orden
+    con_diagonal = {c['campo'] for c in fechas if ordenes.get(c['campo'])}
     for n, _, celdas in leidos:
         if celdas is None:
             continue
         for campo, vistos in donde.items():
-            if lugar[campo] < len(celdas) and _sin_orilla(celdas[lugar[campo]]):
-                vistos.setdefault(_parecida(celdas[lugar[campo]]), []).append(n)
+            if all(lugar[x] < len(celdas) for x in (campo, pareja.get(campo)) if x) and _sin_orilla(celdas[lugar[campo]]):
+                vistos.setdefault(clave_en(campo, celdas), []).append(n)
         # en un renglón con celdas de más o de menos no se sabe cuál es la fecha: se miran todas
         completo = len(celdas) == len(encabezado)
         for c in fechas:
             for t in [celdas[lugar[c['campo']]]] if completo else celdas:
                 al_reves = al_reves or (dia_de(c, _sin_orilla(t))[1] or ('',))[0] == 'otra_fecha'
-                if completo and _DIAGONALES.match(_sin_orilla(t)):
+                s = _sin_orilla(t)
+                if completo and s and not _ISO.match(s) and dia_de(c, s, False)[1] not in (('no_fecha',), ('no_se_lee_fecha',), ('serial',)):
                     con_diagonal.add(c['campo'])
         if decimal and len(celdas) == len(encabezado):
             contradice = contradice or any((_numero(_sin_orilla(celdas[lugar[c['campo']]]), decimal)[1] or ('',))[0] == 'otro_decimal' for c in numeros)
@@ -670,6 +687,15 @@ def leer_entrada(esquema, lineas, hoy=None):
         if len(celdas) != len(encabezado):
             rechaza(n, '', linea, 'celdas', len(celdas), len(encabezado))
             continue
+        if sep == ',':
+            # 1,400 sin comillas se parte en dos celdas, y si falta otra el renglón cuadra: se nota porque un texto queda en número
+            de_texto = {lugar[c['campo']] for c in textos}
+            de_numero = {lugar[c['campo']] for c in numeros}
+            par = next((i for i in range(len(celdas) - 1) if re.fullmatch('[0-9]{1,3}', _sin_orilla(celdas[i])) and re.fullmatch('[0-9]{3}', _sin_orilla(celdas[i + 1]))
+                        and ((i in de_texto and i + 1 in de_numero) or (i in de_numero and i + 1 in de_texto))), None)
+            if par is not None:
+                rechaza(n, '', linea, 'partida', _sin_orilla(celdas[par]) + ',' + _sin_orilla(celdas[par + 1]))
+                continue
         antes, fila = len(rechazos), {}
         for c in cols:
             t = celdas[lugar[c['campo']]]
@@ -714,7 +740,7 @@ def leer_entrada(esquema, lineas, hoy=None):
                     fila[c['campo']] = float(x)
             else:
                 v, mal = _texto(c, t)
-                rs = donde[c['campo']][_parecida(t)] if c['unica'] else ()
+                rs = donde[c['campo']][clave_en(c['campo'], celdas)] if c['unica'] else ()
                 if mal:
                     rechaza(n, nombre, t, *mal)
                 elif len(rs) > 1:
@@ -730,7 +756,7 @@ def carga_valida(esquema, filas, hoy=None):
     """Si estas filas podrían salir del lector: las propiedades solo prueban cargas que pueden llegar."""
     for c in esquema['columnas']:
         vals = [f[c['campo']] for f in filas]
-        if c['unica'] and len({_parecida(v) for v in vals}) != len(vals):
+        if c['unica'] and len({(clave_de(v), clave_de(f[c['unica']]) if isinstance(c['unica'], str) else '') for v, f in zip(vals, filas)}) != len(vals):
             return False
         for v in vals:
             if v is FALTA:

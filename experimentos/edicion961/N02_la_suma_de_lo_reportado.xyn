@@ -1,0 +1,54 @@
+# registro: produccion
+# numeros: flotante
+
+unidad pz, dias
+
+constante UN: Flotante pz = 1
+
+tipo Pieza = { parte: Texto, hay: Flotante pz medido }
+tipo Llegada = { pedido: Texto, parte: Texto, dijo: Flotante pz reportado }
+tipo Mundo = { piezas: Lista[Pieza], llegadas: Lista[Llegada], contadas: Flotante pz }
+tipo Evento =
+    | Una
+    | Recibir(Texto)
+
+anfitrion
+    modelo: Mundo
+    evento: Evento
+    inicio: mundo_inicial
+    actualizar: actualizar
+    dibujar: dibujar
+    cuenta: Recibir
+
+fn mundo_inicial() -> Mundo
+    efectos: ninguno
+=
+    Mundo { piezas: [Pieza { parte: "ES-11", hay: 4 pz }], llegadas: [Llegada { pedido: "P1", parte: "ES-11", dijo: 6 pz }], contadas: 0 }
+
+fn actualizar(m: Mundo, e: Evento) -> Mundo
+    efectos: cuenta
+=
+    segun e
+        Una -> m con { contadas: m.contadas + 1 }
+        Recibir(pedido) ->
+            segun [l para l en m.llegadas si l.pedido == pedido]
+                [] -> m
+                [l, ..._] -> recibir(m, l)
+
+fn recibir(m: Mundo, l: Llegada) -> Mundo
+    efectos: cuenta
+=
+    m con {
+        piezas: [si p.parte == l.parte entonces p con { hay: p.hay + (suma([x.dijo para x en m.llegadas]) como medido) } sino p para p en m.piezas],
+        llegadas: [x para x en m.llegadas si x.pedido != l.pedido],
+        contadas: 0,
+    }
+
+fn dibujar(m: Mundo) -> Lista[Figura]
+    efectos: ninguno
+=
+    [Etiqueta(10, 20 + 20 * k, p.parte ++ ": " ++ texto(p.hay), 12, 400, "#000000") para p, k en m.piezas] ++
+    [Zona(10, 100, 40, 20, Una)] ++ [Zona(60, 100, 40, 20, Recibir(l.pedido)) para l en m.llegadas]
+
+propiedad "algo"
+    largo(mundo_inicial().piezas) == 1

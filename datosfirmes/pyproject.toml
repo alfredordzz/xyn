@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "datosfirmes"
+version = "0.1.0"
+description = "Datos de planta que no se adivinan: archivos sucios, valores que vencen o faltan, unidades y pruebas."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+excel = ["openpyxl"]
+ejemplo = ["streamlit", "openpyxl"]
+pruebas = ["pytest", "mypy", "hypothesis", "openpyxl", "streamlit"]
+
+[project.scripts]
+datosfirmes = "datosfirmes.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+datosfirmes = ["py.typed", "plantilla/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["pruebas"]
+pythonpath = ["src", "ejemplos/camiones"]
+
+[tool.mypy]
+strict = true
+mypy_path = ["src", "ejemplos/camiones"]

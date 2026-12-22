@@ -1,0 +1,53 @@
+"""Una prueba por regla, con el número calculado a mano, y la herramienta usada al azar.
+
+Cuando pasen, mira qué no cuidan:  datosfirmes errores reglas.py --salta pantalla"""
+from __future__ import annotations
+
+import random
+from datetime import date, timedelta
+
+import reglas as R
+from datosfirmes import Lectura, Tabla, cantidad
+from datosfirmes.ensayo import ensuciar, recorrer
+
+HOY = date(2026, 12, 21)
+
+
+def con(conteo: int, dia: date, pedido: int) -> R.Estado:
+    e = R.cargar(R.Estado(HOY), R.CONTEOS.leer(["Parte;Hay;Contado", f"A-1;{conteo};{dia}"], hoy=HOY))
+    return R.cargar(e, R.PEDIDOS.leer(["Parte;Se piden", f"a-1;{pedido}"]))
+
+
+def test_r1_lo_que_falta() -> None:
+    assert R.faltante(con(30, HOY, 50), "A-1") == cantidad(20, R.Pz)
+    assert R.faltante(con(50, HOY, 30), "A-1") == cantidad(0, R.Pz)
+
+
+def test_r2_un_conteo_vencido_no_se_usa() -> None:
+    assert R.faltante(con(30, HOY - timedelta(10), 50), "A-1") == cantidad(20, R.Pz)
+    assert R.faltante(con(30, HOY - timedelta(11), 50), "A-1") is None
+    assert R.faltante(R.Estado(HOY), "A-1") is None
+
+
+def test_r3_un_conteo_viejo_no_pisa_a_uno_nuevo() -> None:
+    e = R.cargar(con(30, HOY, 50), R.CONTEOS.leer(["Parte;Hay;Contado", "A-1;5;2026-12-20"], hoy=HOY))
+    assert R.faltante(e, "A-1") == cantidad(20, R.Pz)
+
+
+def test_los_limites_de_la_especificacion() -> None:
+    def entra(t: Tabla, encabezado: str, fila: str) -> int:
+        return len(t.leer([encabezado, fila], hoy=HOY).filas)
+    assert [entra(R.CONTEOS, "Parte;Hay;Contado", f"A;{n};2026-12-21") for n in ("0", "100000", "100001", "-1")] == [1, 1, 0, 0]
+    assert [entra(R.PEDIDOS, "Parte;Se piden", f"A;{n}") for n in ("1", "100000", "100001", "0")] == [1, 1, 0, 0]
+
+
+def test_archivos_al_azar() -> None:
+    def proponer(r: random.Random, e: R.Estado) -> Lectura:
+        ls = ["Parte;Hay;Contado"] + [f"A-{i};{r.randint(0, 90)};{HOY - timedelta(r.randint(0, 14))}" for i in range(4)]
+        return R.CONTEOS.leer(ensuciar(r, ls), hoy=HOY)
+
+    def revisar(a: R.Estado, x: Lectura, d: R.Estado) -> None:
+        for k, v in a.conteos.items():
+            assert d.conteos[k].desde >= v.desde, "un conteo viejo pisó a uno nuevo"
+
+    recorrer(lambda: R.Estado(HOY), R.cargar, proponer, revisar, corridas=100, pasos=10, exige={"algo rechazado": (lambda a, x, d: bool(x.rechazos), 100)})

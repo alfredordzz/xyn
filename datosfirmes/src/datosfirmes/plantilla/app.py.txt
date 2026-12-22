@@ -1,0 +1,29 @@
+"""La pantalla: solo dibuja. Corre con:  streamlit run app.py"""
+from __future__ import annotations
+
+from datetime import date
+
+import streamlit as st
+
+import reglas as R
+
+if "estado" not in st.session_state:
+    st.session_state.estado = R.Estado(date.today())
+e: R.Estado = st.session_state.estado
+
+st.title("Qué falta")
+tablas = {"Conteos": R.CONTEOS, "Pedidos": R.PEDIDOS}
+que = tablas[str(st.selectbox("Qué trae el archivo", list(tablas)))]
+archivo = st.file_uploader("CSV o Excel", type=["csv", "xlsx"])
+if archivo is not None and st.button("Cargar"):
+    st.session_state.estado = R.cargar(e, que.leer(archivo.getvalue(), hoy=e.hoy))
+    st.rerun()
+
+if e.lectura is not None:
+    (st.error if e.lectura.rechazos else st.success)(e.lectura.resumen())
+    for aviso in e.lectura.avisos:
+        st.info(aviso)
+    if e.lectura.rechazos:
+        st.dataframe([{"Renglón": r.renglon, "Columna": r.columna, "Decía": r.valor, "Por qué no entró": r.motivo} for r in e.lectura.rechazos], hide_index=True)
+
+st.dataframe([{"Parte": p, "Se piden": str(q), "Faltan": str(f) if (f := R.faltante(e, p)) is not None else "no se sabe: hay que contar"} for p, q in e.pedidos.values()], hide_index=True)

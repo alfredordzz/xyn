@@ -1,0 +1,24 @@
+# Nombre de la herramienta
+
+Para quién es y qué decide, en dos frases. Qué pasa si se equivoca.
+
+## Los datos
+
+| Dato | De dónde viene | Unidad y límites | ¿Puede faltar? | ¿Cuánto vale? |
+|---|---|---|---|---|
+| Conteo de una parte | alguien lo contó, archivo | pz, de 0 a 100000 | no | 10 días desde que se contó |
+| Lo que se necesita | archivo de planeación | pz, de 1 a 100000 | no | hasta el siguiente archivo |
+
+Lo que no se sabe se dice: no se vuelve cero.
+
+## Las reglas
+
+**R1.** Una regla por párrafo, con un número de ejemplo calculado a mano: hay 30 y se piden 50, faltan 20.
+
+**R2.** Qué pasa con un dato vencido.
+
+**R3.** Qué pasa cuando llega un archivo nuevo, y qué se queda de lo anterior.
+
+## Lo que no está decidido
+
+Escribe aquí las dudas. Quien programe las encontrará de todos modos; es más barato contestarlas ahora.

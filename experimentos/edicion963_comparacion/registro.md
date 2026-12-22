@@ -1,0 +1,24 @@
+# Lo que se decide antes de ver un resultado
+
+Escrito el 22 de diciembre de 2026, antes de lanzar a ningún agente.
+
+**Pregunta.** ¿Una herramienta escrita en Xyn deja pasar menos datos falsos que la misma en Python cuidado?
+
+**Quiénes.** Seis agentes nuevos del mismo modelo: tres en Xyn (x1, x2, x3) y tres en Python (p1, p2, p3). Reciben la misma especificación y la misma interfaz. Los de Xyn, además, la guía; los de Python, una hoja con prácticas de Python cuidado y bibliotecas comunes. Nadie ve el trabajo de otro ni este repositorio.
+
+**Pruebas ocultas.** Un séptimo agente las escribe solo con la especificación y la interfaz. No sabe en qué lenguajes se escribe la herramienta. Marca como graves los casos en que fallar deja ver como bueno un dato falso, o deja salir un camión que no debía.
+
+**Segunda ronda.** Con la herramienta entregada, llega un cambio de reglas. Cada agente cambia la suya, y se corren pruebas nuevas del mismo séptimo agente.
+
+**Casos dudosos.** Antes de correrlos sobre las herramientas entregadas, se revisan contra la especificación y se quitan los que no se deduzcan de ella. Después solo se quita un caso si las seis herramientas lo fallan de la misma manera y la especificación admite esa lectura. Se cuenta cuántos se quitaron.
+
+**Medida principal.** Casos graves que falla cada herramienta, sumando las dos rondas.
+
+**Qué cuenta como ganar**
+- Xyn gana si su promedio de fallas graves es la mitad o menos del de Python, la diferencia es de al menos 2 casos por herramienta y ninguna de Xyn falla más que la mediana de Python.
+- Python gana con el mismo criterio al revés.
+- Lo demás es empate.
+
+**Medidas de costo.** Tokens, llamadas a herramientas, tiempo y líneas. No deciden quién gana, pero se reportan igual de visibles.
+
+**Límites que ya se conocen.** Son seis agentes: una señal, no una prueba. La especificación la escribió quien desarrolla Xyn, y su tema (pesos, vigencias, datos que faltan y archivos) es el que Xyn dice cuidar. Eso favorece a Xyn: si aquí empata, empata donde más debía ganar. Los agentes conocen Python de antemano y Xyn no, lo que favorece a Python.

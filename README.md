@@ -39,6 +39,10 @@ Estado al 22 de diciembre de 2026: edición 9.62 del compilador, ocho herramient
 
 En la comparación de `experimentos/edicion963_comparacion/`, tres agentes escribieron la misma herramienta en Xyn y tres en Python cuidado. Ninguna de las seis falló un caso grave de 232: es un empate, y Xyn costó alrededor de 50 % más tokens. El criterio se escribió antes (`registro.md`); el ensayo 75 lo cuenta.
 
+## Xyn 10: definido por su uso
+
+`xyn10/` es un lenguaje nuevo y chico para planeación, sacado de 20 problemas públicos. Entraron dos palabras: `recorre`, periodo por periodo, y `decide ... maximiza`, para el mejor plan. Su guía cabe en una página. El criterio, escrito antes, está en `experimentos/edicion1000_uso/criterio.md`; falta la comparación con Python en 10 problemas ocultos. No comparte código con `compilador/`.
+
 ## Lo aprendido, en Python
 
 `datosfirmes/` es un paquete de Python con lo que sirvió: un lector de Excel y CSV que no adivina, datos que vencen o faltan, unidades, y herramientas de prueba. Trae una plantilla y dos ejemplos, uno en Streamlit. La 0.2 corrige lo que encontraron dos agentes que la usaron sin haberla escrito (`datosfirmes/uso/registro.md`). Xyn sigue aquí como laboratorio.

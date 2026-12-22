@@ -1,0 +1,8 @@
+primero = sorted([t for t in trabajos if t.centro_a <= t.centro_b], key=lambda t: t.centro_a)
+ultimo = reversed(sorted([t for t in trabajos if t.centro_a > t.centro_b], key=lambda t: t.centro_b))
+orden = primero + ultimo
+recorre t in orden con a=0, b=0:
+    a = a + t.centro_a
+    b = max(a, b) + t.centro_b
+fin = max([0, *b])
+da orden=[t.nombre for t in orden], tiempo_total=fin, ocio_b=fin - sum(t.centro_b for t in orden), cabe=fin <= horas_disponibles + 1e-9

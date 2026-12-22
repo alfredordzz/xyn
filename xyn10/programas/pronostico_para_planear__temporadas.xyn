@@ -1,0 +1,5 @@
+proms = [promedio(a[s] for a in historia) for s in range(len(capacidad))]
+alto si None in proms or sum(proms) == 0: valido=False
+idx = [p / promedio(proms) for p in proms]
+pron = [total_anual / len(proms) * x for x in idx]
+da valido=True, indices=idx, pronostico=pron, falta_capacidad=[max(0, q - sin(c, inf)) for q, c in zip(pron, capacidad)]

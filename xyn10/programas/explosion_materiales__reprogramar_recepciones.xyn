@@ -1,0 +1,13 @@
+cola = sorted(range(len(ordenes)), key=lambda k: (ordenes[k].semana, k))
+cant = [ordenes[k].cantidad for k in cola]
+recorre r in requerimientos con inv=inventario_inicial, k=0:
+    fin = min([j for j in range(k, len(cola)) if sum(cant[k:j]) >= r - inv] or [len(cola)])
+    rec = sum(cant[k:fin])
+    neto = max(0, r - inv - rec)
+    inv = max(0, inv + rec - r)
+    k = fin
+fn accion(o, lugar):
+    alto si not k or k[-1] <= lugar: accion="cancelar"
+    s = len([1 for x in k if x <= lugar]) + 1
+    da accion="adelantar" if s < o.semana else "aplazar" if s > o.semana else "dejar", semana_nueva=s
+da recepciones_ajustadas=rec, inventario_cierre=inv, netos=neto, acciones=[accion(o, cola.index(j)) for j, o in enumerate(ordenes)]

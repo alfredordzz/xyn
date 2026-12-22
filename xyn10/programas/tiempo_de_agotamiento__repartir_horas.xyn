@@ -1,0 +1,11 @@
+fn reparte(quedan):
+    p = sum(a.pronostico * a.horas_por_pieza for a in quedan)
+    alto si p == 0: quedan=[]
+    T = (horas_disponibles + sum(a.inventario * a.horas_por_pieza for a in quedan)) / p - 1
+    siguen = [a for a in quedan if a.pronostico * (1 + T) - a.inventario >= -1e-9]
+    alto si len(siguen) < len(quedan): **reparte(siguen)
+    da T, quedan
+r = reparte(articulos)
+T = r.T
+plan = [a.pronostico * (1 + T) - a.inventario if T != None and a in r.quedan else 0 for a in articulos]
+da tiempo_agotamiento=T, plan_piezas=[redondea(x + 1e-9) for x in plan], plan_horas=[x * a.horas_por_pieza for x, a in zip(plan, articulos)], excluidos=[a.nombre for a in articulos if T != None and a not in r.quedan], alcanza=T == None or T >= 0

@@ -1,0 +1,12 @@
+recorre f, p in zip(pronostico, pedidos) con inv=inventario_inicial:
+    saldo = inv - max(f, p)
+    prog = min(arriba(max(0, -saldo), lote), sin(lotes_maximos, inf) * lote) if saldo < 0 else 0
+    inv = saldo + prog
+n = len(pedidos)
+hay = [t for t in range(n) if t == 0 or prog[t]]
+recorre t in reversed(hay) con debe=0:
+    fin = min([h for h in hay if h > t] or [n])
+    a = prog[t] + (inventario_inicial if t == 0 else 0) - sum(pedidos[t:fin]) + debe
+    debe = min(0, a)
+libre = {t: x if t == 0 else max(0, x) for t, x in zip(reversed(hay), a)}
+da programado=prog, inventario_proyectado=inv, atp=[libre.get(t) for t in range(n)], sobrevendido=libre[0] < 0

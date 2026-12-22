@@ -1,0 +1,11 @@
+ops = [(j, k, o) for j, r in enumerate(trabajos) for k, o in enumerate(r)]
+M = sum(o.duracion for _, _, o in ops)
+decide s[j, k] de 0 a M for j, k, o in ops
+decide fin de 0 a M
+sujeto s[j, k] + o.duracion <= (s[j, k + 1] if (j, k + 1) in s else fin) for j, k, o in ops
+pares = [(a, b) for a in range(len(ops)) for b in range(a) if ops[a][2].maquina == ops[b][2].maquina and ops[a][0] != ops[b][0]]
+decide va[p] de 0 a 1 for p in pares
+sujeto s[ops[a][:2]] + ops[a][2].duracion <= s[ops[b][:2]] + M * (1 - va[a, b]) for a, b in pares
+sujeto s[ops[b][:2]] + ops[b][2].duracion <= s[ops[a][:2]] + M * va[a, b] for a, b in pares
+t = minimiza fin
+da tiempo_minimo=t, carga_maxima=max([0, *[sum(o.duracion for _, _, o in ops if o.maquina == m) for m in {o.maquina for _, _, o in ops}]]), cumple=t <= fecha_limite

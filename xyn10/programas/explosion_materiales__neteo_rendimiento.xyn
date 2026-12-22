@@ -1,0 +1,8 @@
+recorre b, r in zip(brutos, recepciones_programadas) con inv=inventario_inicial - apartado:
+    neto = max(0, b + inventario_seguridad - inv - r)
+    rec = arriba(neto, lote)
+    inv = inv + r + rec - b
+    lanza = redondea(rec / rendimiento)
+n = len(brutos)
+tarde = [t + 1 for t in range(n) if rec[t] and t < plazo]
+da netos=neto, recepciones_planeadas=rec, inventario_cierre=inv, lanzamientos=[lanza[t + plazo] if t + plazo < n else 0 for t in range(n)], lanzamiento_vencido=sum(lanza[:plazo]), semanas_sin_tiempo=tarde, factible=not tarde

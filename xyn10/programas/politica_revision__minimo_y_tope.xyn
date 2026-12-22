@@ -1,0 +1,18 @@
+m = demanda_media
+recorre d in range(351) con p=exp(-m):
+    p = p * m / d if d else p
+recorre j in range(100):
+    v = 1 / (1 - p[0]) if j == 0 else sum(p[d] * antes.v[j - d] for d in range(1, j + 1)) / (1 - p[0])
+base = redondea(m)
+sobra = {y: sum((y - d) * p[d] for d in range(y)) for y in range(base - 140, base + 90)}
+cierre = {y: costo_sobrante * sobra[y] + costo_faltante * (m - y + sobra[y]) for y in sobra}
+fn ciclo(S):
+    recorre j in range(100) con num=costo_pedido, dur=0:
+        num = num + v[j] * cierre[S - j]
+        dur = dur + v[j]
+        c = num / dur
+    da pares=[(c[j], S - j - 1, S) for j in range(100)]
+todos = [x for S in range(base - 40, base + 90) for x in ciclo(S).pares]
+mejor = min(todos)[0]
+r = min((s, S, c) for c, s, S in todos if c <= mejor + 1e-8)
+da minimo=r[0], tope=r[1], costo_promedio=r[2]

@@ -1,0 +1,6 @@
+decide x[c, s] de 0 a 1 for c, r in enumerate(distancias) for s, d in enumerate(r) if d != None
+sujeto sum(x[k] for k in x if k[0] == c) <= 1 for c in range(len(distancias))
+sujeto sum(x[k] for k in x if k[1] == s) <= 1 for s in range(servicios)
+n = maximiza sum(x[k] for k in x)
+km = minimiza sum(distancias[c][s] * x[c, s] for c, s in x)
+da atendidos=n, sin_atender=servicios - n, distancia_total=km * viajes, completo=n == servicios

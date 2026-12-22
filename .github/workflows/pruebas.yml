@@ -30,3 +30,6 @@ jobs:
         with: { node-version: "22" }
       - run: pip install pytest
       - run: python -m pytest -q pruebas/test_compilador.py
+      - run: pip install numpy scipy
+      - run: python pruebas.py && python medir.py && python azar.py 20 3
+        working-directory: xyn10

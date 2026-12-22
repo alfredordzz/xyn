@@ -1,0 +1,10 @@
+fn programa(a, demanda):
+    recorre d in demanda con cierre=a.inventario:
+        rec = arriba(max(0, a.seguridad + d - cierre), a.lote)
+        cierre = cierre + rec - d
+    pide = lambda t: sum(q for j, q in enumerate(rec) if max(0, j - a.plazo) == t)
+    da pedidos=[pide(t) for t in range(len(rec))], cierre, vencido=sum(rec[:a.plazo])
+regs = [{"nombre": r.nombre, **programa(r, r.demanda)} for r in regionales]
+dc = [sum(s) for s in zip(*[r["pedidos"] for r in regs])]
+c = {"demanda": dc, **programa(central, dc)}
+da regionales=regs, central=c, factible=c["vencido"] == 0 and all(r["vencido"] == 0 for r in regs)

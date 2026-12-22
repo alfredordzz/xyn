@@ -1,0 +1,8 @@
+plan = turno - sum(descansos)
+marcha = plan - paros
+buenas = piezas_totales - piezas_rechazadas
+alto si min(plan, marcha, buenas) < 0: valido=False
+a = marcha / plan if plan else 0
+b = ciclo_ideal * piezas_totales / marcha / 60 if marcha else 0
+c = buenas / piezas_totales if piezas_totales else 0
+da valido=True, tiempo_planeado=plan, tiempo_en_marcha=marcha, piezas_buenas=buenas, disponibilidad=a, desempeno=b, calidad=c, oee=a * b * c, dato_sospechoso=b > 1 + 1e-9

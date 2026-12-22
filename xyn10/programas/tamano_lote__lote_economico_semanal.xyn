@@ -1,0 +1,8 @@
+total = sum(demanda)
+q = 0 if total == 0 else None if costo_mantener == 0 else redondea(sqrt(2 * costo_pedido * total / len(demanda) / costo_mantener))
+recorre d in demanda con inv=inventario_inicial:
+    llega = 0 if inv >= d else sum(demanda[i:]) - inv if q == None else max(q, d - inv)
+    inv = inv + llega - d
+cp = costo_pedido * len([x for x in llega if x])
+cm = costo_mantener * sum(inv)
+da lote=q, llegadas=llega, inventario_cierre=inv, costo_pedidos=cp, costo_mantener=cm, costo_total=cp + cm

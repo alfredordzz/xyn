@@ -107,6 +107,28 @@ TRAMPAS = {
     'edicion961/N19_unica_con_un_numero.xyn': 'XN01',
     'edicion961/N20_unica_con_ella_misma.xyn': 'XN01',
     'edicion961/N21_unica_con_algo_que_no_llega.xyn': 'XN01',
+    'edicion962/N01_una_tasa_por_un_tiempo.xyn': 'XU07',
+    'edicion962/N02_una_division.xyn': 'XU07',
+    'edicion962/N03_un_numero_escrito.xyn': 'XU07',
+    'edicion962/N04_por_un_nombre.xyn': 'XU07',
+    'edicion962/N05_por_una_funcion_sin_unidad.xyn': 'XU07',
+    'edicion962/N06_por_un_parametro.xyn': 'XU07',
+    'edicion962/N07_por_una_lista.xyn': 'XU07',
+    'edicion962/N08_el_menor_de_dos.xyn': 'XU07',
+    'edicion962/N09_escogido_con_si.xyn': 'XU07',
+    'edicion962/N10_redondeado_a_un_decimal.xyn': 'XU07',
+    'edicion962/N11_en_un_caso.xyn': 'XU07',
+    'edicion962/N12_una_constante.xyn': 'XU07',
+    'edicion962/N13_una_conversion_que_parte.xyn': 'XU07',
+    'edicion962/N14_como_medido_no_redondea.xyn': 'XU07',
+    'edicion962/N15_por_un_segun.xyn': 'XU07',
+    'edicion962/N16_acumulado.xyn': 'XU07',
+    'edicion962/N17_abierto_con_ok.xyn': 'XU07',
+    'edicion962/N18_ok_por_un_parametro.xyn': 'XU07',
+    'edicion962/N19_redondear_a_menos_cinco.xyn': 'XU07',
+    'edicion962/N20_decimal_de_17_cifras.xyn': 'XU07',
+    'edicion962/N21_error_con_un_numero.xyn': 'XU07',
+    'edicion962/N22_por_un_campo_sin_unidad.xyn': 'XU07',
 }
 
 
@@ -306,9 +328,9 @@ class Idiomas(unittest.TestCase):
             ('1,23,456', *['no es un número'] * 3), ('5 dias', *['no es un número: escribe solo la cantidad, en dias'] * 3), ('$5', *['no es un número'] * 3),
             ('1e3', *['no es un número'] * 3), ('#N/A', *['es un error o una fórmula de Excel'] * 3), ('', *['está vacía'] * 3), ('1234567890123456', *['tiene más dígitos'] * 3)]
         E = {'caso': 'C', 'registro': 'R', 'campos': ['x', 'y'], 'rechazo': ['r', 'c', 'v', 'm'], 'columnas': [
-            {'campo': 'x', 'columnas': ['X'], 'numero': True, 'unidad': 'dias', 'nombres_unidad': ['dias'], 'factor': 1.0, 'minimo': None, 'maximo': None,
+            {'campo': 'x', 'columnas': ['X'], 'numero': True, 'unidad': 'dias', 'nombres_unidad': ['dias'], 'factor': 1.0, 'entera': None, 'minimo': None, 'maximo': None,
              'valores': None, 'vacia': False, 'falta': False, 'unica': False, 'fecha': None},
-            {'campo': 'y', 'columnas': ['Y'], 'numero': False, 'unidad': None, 'nombres_unidad': [], 'factor': 1.0, 'minimo': None, 'maximo': None,
+            {'campo': 'y', 'columnas': ['Y'], 'numero': False, 'unidad': None, 'nombres_unidad': [], 'factor': 1.0, 'entera': None, 'minimo': None, 'maximo': None,
              'valores': None, 'vacia': False, 'falta': False, 'unica': False, 'fecha': None}]}
         for celda, *casos in esperado:
             for dec, bien in zip((None, '.', ','), casos):

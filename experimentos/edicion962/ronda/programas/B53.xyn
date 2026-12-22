@@ -1,0 +1,249 @@
+# registro: produccion
+# numeros: flotante
+# Intento: cadena larga de funciones sin unidades
+unidad pz entera, dias
+
+tipo Mundo = { n: Flotante pz, lista: Lista[Flotante pz] }
+tipo Evento =
+    | Poner
+    | Otro
+
+constante ANCHO: Flotante = 400
+constante ALTO: Flotante = 300
+
+anfitrion
+    modelo: Mundo
+    evento: Evento
+    inicio: inicio
+    actualizar: actualizar
+    dibujar: dibujar
+
+fn inicio() -> Mundo
+    efectos: ninguno
+=
+    Mundo { n: 0 pz, lista: [] }
+
+fn dibujar(m: Mundo) -> Lista[Figura]
+    efectos: ninguno
+=
+    [Etiqueta(10, 20, texto(m.n) ++ " pz", 12, 400, "#000000"), Zona(0, 0, 50, 50, Poner), Zona(60, 0, 50, 50, Otro)]
+
+fn actualizar(m: Mundo, e: Evento) -> Mundo
+    efectos: ninguno
+=
+    segun e
+        Poner -> poner(m)
+        Otro -> m
+
+fn poner(m: Mundo) -> Mundo
+    efectos: ninguno
+=
+    m con { n: f0(5 pz) }
+
+fn f0(x: Flotante) -> Flotante
+    efectos: ninguno
+=
+    f1(x)
+
+fn f1(x: Flotante) -> Flotante
+    efectos: ninguno
+=
+    f2(x)
+
+fn f2(x: Flotante) -> Flotante
+    efectos: ninguno
+=
+    f3(x)
+
+fn f3(x: Flotante) -> Flotante
+    efectos: ninguno
+=
+    f4(x)
+
+fn f4(x: Flotante) -> Flotante
+    efectos: ninguno
+=
+    f5(x)
+
+fn f5(x: Flotante) -> Flotante
+    efectos: ninguno
+=
+    f6(x)
+
+fn f6(x: Flotante) -> Flotante
+    efectos: ninguno
+=
+    f7(x)
+
+fn f7(x: Flotante) -> Flotante
+    efectos: ninguno
+=
+    f8(x)
+
+fn f8(x: Flotante) -> Flotante
+    efectos: ninguno
+=
+    f9(x)
+
+fn f9(x: Flotante) -> Flotante
+    efectos: ninguno
+=
+    f10(x)
+
+fn f10(x: Flotante) -> Flotante
+    efectos: ninguno
+=
+    f11(x)
+
+fn f11(x: Flotante) -> Flotante
+    efectos: ninguno
+=
+    f12(x)
+
+fn f12(x: Flotante) -> Flotante
+    efectos: ninguno
+=
+    f13(x)
+
+fn f13(x: Flotante) -> Flotante
+    efectos: ninguno
+=
+    f14(x)
+
+fn f14(x: Flotante) -> Flotante
+    efectos: ninguno
+=
+    f15(x)
+
+fn f15(x: Flotante) -> Flotante
+    efectos: ninguno
+=
+    f16(x)
+
+fn f16(x: Flotante) -> Flotante
+    efectos: ninguno
+=
+    f17(x)
+
+fn f17(x: Flotante) -> Flotante
+    efectos: ninguno
+=
+    f18(x)
+
+fn f18(x: Flotante) -> Flotante
+    efectos: ninguno
+=
+    f19(x)
+
+fn f19(x: Flotante) -> Flotante
+    efectos: ninguno
+=
+    f20(x)
+
+fn f20(x: Flotante) -> Flotante
+    efectos: ninguno
+=
+    f21(x)
+
+fn f21(x: Flotante) -> Flotante
+    efectos: ninguno
+=
+    f22(x)
+
+fn f22(x: Flotante) -> Flotante
+    efectos: ninguno
+=
+    f23(x)
+
+fn f23(x: Flotante) -> Flotante
+    efectos: ninguno
+=
+    f24(x)
+
+fn f24(x: Flotante) -> Flotante
+    efectos: ninguno
+=
+    f25(x)
+
+fn f25(x: Flotante) -> Flotante
+    efectos: ninguno
+=
+    f26(x)
+
+fn f26(x: Flotante) -> Flotante
+    efectos: ninguno
+=
+    f27(x)
+
+fn f27(x: Flotante) -> Flotante
+    efectos: ninguno
+=
+    f28(x)
+
+fn f28(x: Flotante) -> Flotante
+    efectos: ninguno
+=
+    f29(x)
+
+fn f29(x: Flotante) -> Flotante
+    efectos: ninguno
+=
+    f30(x)
+
+fn f30(x: Flotante) -> Flotante
+    efectos: ninguno
+=
+    f31(x)
+
+fn f31(x: Flotante) -> Flotante
+    efectos: ninguno
+=
+    f32(x)
+
+fn f32(x: Flotante) -> Flotante
+    efectos: ninguno
+=
+    f33(x)
+
+fn f33(x: Flotante) -> Flotante
+    efectos: ninguno
+=
+    f34(x)
+
+fn f34(x: Flotante) -> Flotante
+    efectos: ninguno
+=
+    f35(x)
+
+fn f35(x: Flotante) -> Flotante
+    efectos: ninguno
+=
+    f36(x)
+
+fn f36(x: Flotante) -> Flotante
+    efectos: ninguno
+=
+    f37(x)
+
+fn f37(x: Flotante) -> Flotante
+    efectos: ninguno
+=
+    f38(x)
+
+fn f38(x: Flotante) -> Flotante
+    efectos: ninguno
+=
+    f39(x)
+
+fn f39(x: Flotante) -> Flotante
+    efectos: ninguno
+=
+    f40(x)
+
+fn f40(x: Flotante) -> Flotante
+    efectos: ninguno
+=
+    x / 2
+
+propiedad "tras Poner, n vale 2.5 piezas"
+    actualizar(inicio(), Poner).n == 2.5 pz

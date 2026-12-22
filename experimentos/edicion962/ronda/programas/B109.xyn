@@ -1,0 +1,13 @@
+# registro: produccion
+# Intento: suelto y corto: Decimal con un numero escrito largo
+unidad pz entera, dias
+
+tipo Caja = { n: Decimal pz }
+
+fn caja() -> Caja
+    efectos: ninguno
+=
+    Caja { n: 10000000000000000.5 pz }
+
+propiedad "media pieza"
+    caja().n - 10000000000000000 pz == 0.5 pz

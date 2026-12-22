@@ -15,7 +15,7 @@ from datetime import date
 
 # lo que esta etapa recibe de las otras (fase 6: cada etapa dice qué usa de las demás)
 from .lexico import FALTA
-from .unidades import NOMBRES_LARGOS, u_texto
+from .unidades import NOMBRES_LARGOS, enteras_de, u_texto
 
 # su interfaz: lo que entrega a otras etapas y al paquete (ver INTERFACES.md)
 __all__ = ['clave_de', 'analizar_entradas', 'carga_valida', 'entradas_de', 'leer_entrada', 'trae_conteo', 'MOTIVOS']
@@ -283,6 +283,7 @@ def entradas_de(decl):
         faltas = {cn for x in decl if x[0] == 'falta_campos' and x[1] == reg for cn in x[2]}
         cal = next((x for x in decl if x[0] == 'calendario'), None)
         de_conteo = {x[2] for v in decl if v[0] == 'vigencia' and v[1] == reg for x in v[2]}
+        enteras = enteras_de(decl)[2]
         cols = []
         for campo, textos, unidad, limites, valores, vacia, unica, _ in columnas:
             fecha = unidades.get(campo) == (('fecha', 1),)
@@ -291,6 +292,8 @@ def entradas_de(decl):
             sola = unidad[0][0] if unidad and len(unidad) == 1 and unidad[0][1] == 1 else None
             cols.append({
                 'campo': campo, 'columnas': list(textos), 'numero': num, 'unidad': ut,
+                # lo que se cuenta de uno en uno no admite decimales: el nombre de la unidad en que se guarda
+                'entera': u_texto(unidades[campo]) if (reg, campo) in enteras else None,
                 'nombres_unidad': sorted(_nombres_de(unidad) if sola else {_norma(ut)}) if ut else [],
                 'factor': _factor(decl, unidad, unidades.get(campo)) if unidad else 1.0,
                 'minimo': float(limites[0][0]) if limites else None, 'maximo': float(limites[1][0]) if limites else None,
@@ -317,6 +320,7 @@ MOTIVOS = {
     'partida': 'puede ser {0} partido en dos celdas por su coma: escribe el número sin separador de miles, o entre comillas',
     'celdas': 'trae {0} celdas y el encabezado {1}',
     'comillas': 'tiene unas comillas que abren una celda y no la cierran bien',
+    'no_entera': 'trae decimales, y esto se cuenta de uno en uno, en {0}',
     'vacia': 'está vacía',
     'no_se_lee': 'es una columna que esta herramienta no lee: si cambia lo que dicen las otras, corrige el archivo; si no, confírmala',
     'otra_tabla': 'aquí empieza otra tabla, con su propio encabezado: carga una a la vez',
@@ -428,6 +432,9 @@ def _celdas(linea, sep):
         if i >= len(linea):
             return out
         i += 1
+
+
+_MILES = re.compile('-?[0-9]{1,3}[.,][0-9]{3}')
 
 
 def _numero(t, decimal):
@@ -680,6 +687,10 @@ def leer_entrada(esquema, lineas, hoy=None):
                     con_diagonal.add(c['campo'])
         if decimal and len(celdas) == len(encabezado):
             contradice = contradice or any((_numero(_sin_orilla(celdas[lugar[c['campo']]]), decimal)[1] or ('',))[0] == 'otro_decimal' for c in numeros)
+    # en una columna que se cuenta de uno en uno, «1.250» delata que «1.000» era mil: la persona eligió mal el decimal
+    en_miles = {c['campo'] for c in numeros if decimal and c['entera'] and any(
+        celdas is not None and len(celdas) == len(encabezado) and _MILES.fullmatch(_sin_orilla(celdas[lugar[c['campo']]])) and
+        (_numero(_sin_orilla(celdas[lugar[c['campo']]]), decimal)[0] or 0) * c['factor'] % 1 for _, _, celdas in leidos)}
     for n, linea, celdas in leidos:
         if celdas is None:
             rechaza(n, '', linea, 'comillas')
@@ -709,7 +720,7 @@ def leer_entrada(esquema, lineas, hoy=None):
                     rechaza(n, nombre, '', 'vacia')
             elif c['numero']:
                 v, mal = (None, ('letras',)) if _LETRAS.search(s) else (None, ('excel',)) if _EXCEL.fullmatch(s) else _numero(s, decimal)
-                if contradice and not mal:
+                if (contradice or c['campo'] in en_miles and _MILES.fullmatch(s)) and not mal:
                     # otra celda no se puede leer con ese decimal: el archivo dice lo contrario que la persona
                     mal = _numero(s, None)[1]
                 if mal:
@@ -718,6 +729,8 @@ def leer_entrada(esquema, lineas, hoy=None):
                     rechaza(n, nombre, t, *mal)
                 elif c['minimo'] is not None and not c['minimo'] <= v <= c['maximo']:
                     rechaza(n, nombre, t, 'fuera', _corto(c['minimo']), _corto(c['maximo']))
+                elif c['entera'] and v * c['factor'] % 1:
+                    rechaza(n, nombre, t, 'no_entera', c['entera'])
                 else:
                     fila[c['campo']] = v * c['factor']
             elif c['fecha']:
@@ -763,6 +776,8 @@ def carga_valida(esquema, filas, hoy=None):
                 continue
             if c['numero']:
                 x = v / c['factor']
+                if c['entera'] and v % 1:
+                    return False
                 if v != v or (c['minimo'] is not None and not c['minimo'] - 1e-9 <= x <= c['maximo'] + 1e-9):
                     return False
             elif c['fecha']:

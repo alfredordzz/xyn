@@ -244,7 +244,7 @@ class JS:
                'function __unir(a, b) { return Array.isArray(a) ? a.concat(b) : a + b; }',
                'function __ultimos(l, n) { return n > 0 ? l.slice(-n) : []; }',
                'function __cmpClaves(a, b) { for (let i = 0; i < a.length; i++) { if (a[i] < b[i]) return -1; if (a[i] > b[i]) return 1; } return 0; }',
-               'function __redondear(x, d) { const f = Math.pow(10, d); return Math.round(x * f) / f; }']
+               'function __redondear(x, d) { const f = Math.pow(10, Math.trunc(d)); return Math.round(x * f) / f; }']
         for d in self.decl:
             if d[0] == 'const':
                 out.append(f'const C_{d[1]} = {self.e(d[3], set())};')

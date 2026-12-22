@@ -1,0 +1,14 @@
+# registro: produccion
+# numeros: flotante
+# Intento: suelto: division directa a un campo
+unidad pz entera, dias
+
+tipo Caja = { n: Flotante pz }
+
+fn mitad(c: Caja) -> Caja
+    efectos: ninguno
+=
+    c con { n: c.n / 2 }
+
+propiedad "media pieza"
+    mitad(Caja { n: 5 pz }).n == 2.5 pz

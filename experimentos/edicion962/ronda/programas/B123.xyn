@@ -1,0 +1,54 @@
+# registro: produccion
+# numeros: flotante
+# Intento: el Resultado viaja como parametro y se suma a piezas
+unidad pz entera, dias
+
+tipo Mundo = { n: Flotante pz, lista: Lista[Flotante pz] }
+tipo Evento =
+    | Poner
+    | Otro
+
+constante ANCHO: Flotante = 400
+constante ALTO: Flotante = 300
+
+anfitrion
+    modelo: Mundo
+    evento: Evento
+    inicio: inicio
+    actualizar: actualizar
+    dibujar: dibujar
+
+fn inicio() -> Mundo
+    efectos: ninguno
+=
+    Mundo { n: 0 pz, lista: [] }
+
+fn dibujar(m: Mundo) -> Lista[Figura]
+    efectos: ninguno
+=
+    [Etiqueta(10, 20, texto(m.n) ++ " pz", 12, 400, "#000000"), Zona(0, 0, 50, 50, Poner), Zona(60, 0, 50, 50, Otro)]
+
+fn actualizar(m: Mundo, e: Evento) -> Mundo
+    efectos: ninguno
+=
+    segun e
+        Poner -> poner(m)
+        Otro -> m
+
+tipo Err =
+    | Mal
+
+fn poner(m: Mundo) -> Mundo
+    efectos: ninguno
+=
+    abre(m, ok(5 / 2))
+
+fn abre(m: Mundo, r: Resultado[Flotante, Err]) -> Mundo
+    efectos: ninguno
+=
+    segun r
+        ok(x) -> m con { n: m.n + x }
+        error(Mal) -> m
+
+propiedad "tras Poner, n vale 2.5 piezas"
+    actualizar(inicio(), Poner).n == 2.5 pz

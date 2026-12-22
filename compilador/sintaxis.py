@@ -108,14 +108,22 @@ class P:
                 decl.append(('conversion', nueva, float(factor), base_u, n))
             elif self.ver()[0] == 'name' and self.ver()[1] == 'unidad' and self.ver(1)[0] == 'name':
                 n = self.ver()[2]; self.i += 1
-                nombres = [self.tomar('name')[1]]
-                while self.es('op', ','):
-                    self.i += 1; nombres.append(self.tomar('name')[1])
+                nombres, enteras = [], []
+                while True:
+                    nombres.append(self.tomar('name')[1])
+                    if self.ver()[:2] == ('name', 'entera'):
+                        # «unidad pz entera»: se cuenta de uno en uno, no hay media pieza
+                        self.i += 1; enteras.append(nombres[-1])
+                    if not self.es('op', ','):
+                        break
+                    self.i += 1
                 self.tomar('NL')
                 self.unidades = set(getattr(self, 'unidades', set())) | set(nombres)
                 if 'dias' in nombres or self.tiempos & set(nombres):
                     self.unidades.add('fecha')     # con «dias», «fecha» es un día del calendario: dias es cuánto dura
                 decl.append(('unidades', tuple(nombres), n))
+                if enteras:
+                    decl.append(('enteras', tuple(enteras), n))
             elif self.es('kw', 'tipo'):
                 self.unidades_pend = []
                 self.unidades_ctor_pend = []

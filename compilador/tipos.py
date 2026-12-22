@@ -10,7 +10,7 @@ from .lexico import ErrorCompilacion, Linea
 from .origen import analizar_origenes, desarmar_vigencia, vigencias_de
 from .referencias import analizar_referencias
 from .sintaxis import texto_expr
-from .unidades import MARCAS, MARCAS_COMO, analizar_unidades
+from .unidades import MARCAS, MARCAS_COMO, analizar_enteras, analizar_unidades
 
 # su interfaz: lo que entrega a otras etapas y al paquete (ver INTERFACES.md)
 __all__ = ['Verificador', 'caso_suelto', 'dividir', 'leer_numeros', 'nombre_tipo']
@@ -309,6 +309,8 @@ class Verificador:
         etapa += [2] * (len(self.errores) - len(etapa))     # origen y marcas
         self.conversiones_resueltas = {}
         for n, msg in analizar_unidades(decl, self.reg_de, self.solo_pruebas, self.conversiones_resueltas):
+            self.err(n, msg)
+        for n, msg in analizar_enteras(decl, self.reg_de, self.solo_pruebas):
             self.err(n, msg)
         for n, msg in analizar_referencias(decl):
             self.err(n, msg)

@@ -1,0 +1,47 @@
+# registro: produccion
+# numeros: flotante
+# Intento: tarimas de unas piezas con techo (correcto, debe compilar)
+unidad pz entera, tarimas entera, dias
+
+tipo Mundo = { n: Flotante pz, lista: Lista[Flotante pz] }
+tipo Evento =
+    | Poner
+    | Otro
+
+constante ANCHO: Flotante = 400
+constante ALTO: Flotante = 300
+
+anfitrion
+    modelo: Mundo
+    evento: Evento
+    inicio: inicio
+    actualizar: actualizar
+    dibujar: dibujar
+
+fn inicio() -> Mundo
+    efectos: ninguno
+=
+    Mundo { n: 0 pz, lista: [] }
+
+fn dibujar(m: Mundo) -> Lista[Figura]
+    efectos: ninguno
+=
+    [Etiqueta(10, 20, texto(m.n) ++ " pz", 12, 400, "#000000"), Zona(0, 0, 50, 50, Poner), Zona(60, 0, 50, 50, Otro)]
+
+fn actualizar(m: Mundo, e: Evento) -> Mundo
+    efectos: ninguno
+=
+    segun e
+        Poner -> poner(m)
+        Otro -> m
+
+constante POR: Flotante pz/tarimas = 50
+
+fn poner(m: Mundo) -> Mundo
+    efectos: ninguno
+=
+    t = techo(redondear(120 pz / POR, 6))
+    m con { n: piso(t * POR) }
+
+propiedad "tres tarimas son 150 piezas"
+    actualizar(inicio(), Poner).n == 150 pz

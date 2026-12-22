@@ -20,6 +20,7 @@ En inglés: check, translate --to, explain, codes, words y stages son las mismas
 Sale con 0 si todo compila y pasa, 1 si hay errores de compilación y 2 si falla una propiedad.
 """
 import os, sys, time, argparse, signal
+sys.setrecursionlimit(20000)      # una cadena de cientos de funciones se revisa entera
 signal.signal(signal.SIGPIPE, signal.SIG_DFL)   # «xync ... | head» no debe romperse
 RAIZ = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, RAIZ)

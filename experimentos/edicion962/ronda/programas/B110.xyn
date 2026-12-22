@@ -1,0 +1,14 @@
+# registro: produccion
+# numeros: flotante
+# Intento: suelto: la propiedad le pasa una fraccion a una funcion sin unidades que guarda en pz
+unidad pz entera, dias
+
+tipo Caja = { n: Flotante pz }
+
+fn guarda(c: Caja, q: Flotante) -> Caja
+    efectos: ninguno
+=
+    c con { n: q }
+
+propiedad "media pieza"
+    guarda(Caja { n: 1 pz }, 2.5).n == 2.5 pz

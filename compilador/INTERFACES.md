@@ -33,7 +33,7 @@ Diagnósticos: cada error con un código, su renglón del programa y una explica
 Etapa 4, unidades de medida y fechas.
 
 - **Recibe:** de `lexico`: `Linea`, `Pos`
-- **Entrega a otras etapas:** `MARCAS`, `MARCAS_COMO`, `analizar_unidades`, `NOMBRES_LARGOS`, `u_norm`, `u_texto`
+- **Entrega a otras etapas:** `MARCAS`, `MARCAS_COMO`, `analizar_enteras`, `analizar_unidades`, `enteras_de`, `NOMBRES_LARGOS`, `u_norm`, `u_texto`
 - **Al paquete:** nada más.
 
 ## origen
@@ -56,7 +56,7 @@ Etapa 2, sintaxis: del texto al árbol (la clase P).
 
 Entrada: la declaración que dice cómo se lee un archivo, y el lector.
 
-- **Recibe:** de `lexico`: `FALTA`; de `unidades`: `NOMBRES_LARGOS`, `u_texto`
+- **Recibe:** de `lexico`: `FALTA`; de `unidades`: `NOMBRES_LARGOS`, `enteras_de`, `u_texto`
 - **Entrega a otras etapas:** `MOTIVOS`, `analizar_entradas`, `carga_valida`, `clave_de`, `entradas_de`, `leer_entrada`, `trae_conteo`
 - **Al paquete:** los mismos, menos `trae_conteo`, que solo usa `tipos` para saber si la entrada recibe también el día de hoy. `entradas_de` da el esquema que usa también `prototipo/entrada.js`, el lector de la página.
 
@@ -72,7 +72,7 @@ Propiedades que no se prueban a sí mismas (fase 3).
 
 Etapa 3, tipos y efectos: el verificador.
 
-- **Recibe:** de `lexico`: `ErrorCompilacion`, `Linea`; de `diagnosticos`: `AVISOS`, `AVISOS_SUAVES`, `Diagnostico`; de `unidades`: `MARCAS`, `MARCAS_COMO`, `analizar_unidades`; de `origen`: `analizar_origenes`, `desarmar_vigencia`, `vigencias_de`; de `sintaxis`: `texto_expr`; de `referencias`: `analizar_referencias`
+- **Recibe:** de `lexico`: `ErrorCompilacion`, `Linea`; de `diagnosticos`: `AVISOS`, `AVISOS_SUAVES`, `Diagnostico`; de `unidades`: `MARCAS`, `MARCAS_COMO`, `analizar_enteras`, `analizar_unidades`; de `origen`: `analizar_origenes`, `desarmar_vigencia`, `vigencias_de`; de `sintaxis`: `texto_expr`; de `referencias`: `analizar_referencias`
 - **Entrega a otras etapas:** `Verificador`, `caso_suelto`, `dividir`, `leer_numeros`, `nombre_tipo`
 - **Al paquete:** nada más.
 
@@ -88,7 +88,7 @@ Ejecución: el intérprete de referencia.
 
 Propiedades: casos al azar, recorridos y encogimiento.
 
-- **Recibe:** de `lexico`: `ContratoRoto`, `FALTA`, `XynError`; de `tipos`: `nombre_tipo`; de `interprete`: `Ctor`, `Interprete`, `Res`, `fmt`
+- **Recibe:** de `lexico`: `ContratoRoto`, `FALTA`, `XynError`; de `unidades`: `enteras_de`; de `tipos`: `nombre_tipo`; de `interprete`: `Ctor`, `Interprete`, `Res`, `fmt`
 - **Entrega a otras etapas:** nada.
 - **Al paquete:** `Generador`, `buscar`, `encoger`, `encoger_recorrido_roto`, `fmt_tipado`, `motivo_de`, `pasa`, `probar_propiedades`
 

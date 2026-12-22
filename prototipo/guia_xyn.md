@@ -1,4 +1,4 @@
-# Guía de Xyn · forma estable · edición 9.61
+# Guía de Xyn · forma estable · edición 9.62
 
 Xyn es un lenguaje experimental. Sus programas se revisan antes de correr: el verificador comprueba tipos, efectos, casos completos y contratos, unidades, el origen de cada dato y su vigencia, y prueba las propiedades con miles de casos al azar. Esta guía describe la **forma estable** del lenguaje: todo lo que necesitas para escribir una herramienta, y nada que pueda cambiar sin aviso.
 
@@ -628,6 +628,27 @@ Un turno se mide en horas, no en días. Si la vigencia se escribe con otra unida
 
 - **Lo que le falta para entrar:** se usa en una sola herramienta (el kanban). Tiene su sección, sus códigos (XF01, XV01, XU01), sus trampas y su ronda en contra (ensayo 59). Entra cuando una segunda herramienta mida su tiempo en una unidad que no sean días.
 
+### Unidades que se cuentan de uno en uno
+
+Hay cosas de las que no existe la mitad: piezas, motores, tarimas completas. Se dice al declarar la unidad:
+
+    unidad pz entera, motores entera, dias
+
+Desde ahí, en un campo, una constante, un parámetro, un resultado o el dato de un caso que se mide exactamente en `pz` solo entra un número que no puede traer decimales; si puede, no compila (XU07). No basta con que hoy no los traiga.
+
+- **Sí es entero:** un número escrito sin decimales, otro valor en una unidad entera, `largo(xs)`, `techo(x)`, `piso(x)`, `redondear(x, 0)`, y las sumas, restas y productos de enteros, con `abs`, `min`, `max`, `acotar`, `suma`, `mayor_de` y `menor_de`.
+- **No lo es:** una división, un número con decimales, un valor de otra unidad o sin unidad (`o.cantidad * u.por_pieza`, aunque hoy `por_pieza` valga 2) y una conversión que puede partir la unidad. `como medido` no lo arregla: contar no redondea.
+- **Redondea a la vista, y decide hacia dónde:** `techo` si tiene que alcanzar (lo que hay que comprar), `piso` si es cuántas caben o se completan. El compilador no sabe cuál va; escribe una propiedad con un caso a mano.
+- **Antes de `techo`, quita la basura de la cuenta:** con `Flotante`, `10 * 1.1` da 11.000000000000002 y `techo` lo sube a 12. Escribe `techo(redondear(x, 6))`.
+- Una unidad compuesta (`pz/h`, `pz/ud`) no es entera: 2.5 piezas por hora se vale. Tampoco lo que es un cálculo y no una cuenta: un pronóstico o un promedio. Si en tu herramienta un mismo campo lleva las dos cosas, la unidad no es entera.
+- De un archivo, una celda con decimales en una columna de una unidad entera se rechaza y dice por qué. `24.0` es 24. Se mira después de convertir: media docena son 6 piezas.
+- Los casos al azar de las propiedades también salen enteros. El código que solo usan las propiedades no se revisa.
+- `entera` va en unidades sueltas, no en una conversión (`unidad docenas = 12 pz`).
+- Un campo sin unidad no recuerda que lo que guardaste ya era entero. Si es lo mismo que se cuenta, ponle su unidad.
+- Una columna entera ayuda a leer el archivo: si con `decimal=.` una celda dice `1.250`, las que dicen `1.000` también se rechazan, porque eran miles.
+- **Lo que no alcanza:** infinito y NaN pasan por `techo`. Si divides, revisa antes que el divisor no sea 0.
+- **Lo que le falta para entrar:** una ronda en contra sin daños. Se usa en dos herramientas (liberación a piso y MRP). En la ronda de la 9.62, 16 de 128 programas metieron una fracción, por tres causas; ya no compilan (ensayo 74).
+
 ### Recorrido ordenado
 
 `[o para o en ordenes si o.dia == d por o.prioridad, o.folio]` da las órdenes de ese día, de la prioridad menor a la mayor y, con la misma prioridad, por folio. Las claves de `por` son números o textos y van de menor a mayor; para un número de mayor a menor, usa `-clave`. Con claves iguales, se queda el orden de la lista. Primero se filtra y después se ordena. Si el recorrido lleva posición, es la de la lista original; para saber en qué renglón queda cada elemento ya ordenado, guarda la lista ordenada en un nombre y recórrela con posición. `por` no se usa con dos recorridos.
@@ -672,7 +693,7 @@ Una herramienta sin entradas solo conoce los datos escritos en su código. Una `
 - **Una fecha tampoco se adivina.** Se leen `2026-12-21`, `21.12.2026` (con puntos va primero el día, salvo que se diga otra cosa), `21 de diciembre de 2026`, `21-dic-2026` y `21/12/2026`, que solo puede ser un día. `03/04/2026` puede ser dos: se rechaza y dice los dos, salvo que el primer renglón sea `fechas=dma` (primero el día) o `fechas=mda` (primero el mes), o que el encabezado diga `Llega (dd/mm/aaaa)`. Si alguna celda contradice ese orden, las dudosas se rechazan otra vez; si lo contradice el encabezado, no se lee nada. Si en una columna hay fechas como `2026-12-11` y otras escritas de otra forma, o el encabezado dice otro orden, las primeras se rechazan cuando el día y el mes se pudieron voltear: Excel lo hace sin avisar. No entran los años de dos cifras, los años antes de 1900 o después de 2100, los días que no existen ni el número con que Excel guarda una fecha (`46377`). La hora, si viene, se ignora; con zona horaria (`T03:00:00Z`) se rechaza, porque puede ser otro día.
 - **Un conteo que llega en un archivo** puede ser `medido` si se dice en tres lugares: el campo vence (`a_mano: Flotante pz medido vale 10 dias desde contado`) y su fecha llega en el mismo renglón; la columna termina en `como medido` (`a_mano: "A la mano" en pz como medido`), y el anfitrión le da el permiso (`cuenta: CargarConteos`). El dato vence desde el día en que se contó, no desde el día en que se cargó.
 - Esa entrada recibe también el día de hoy, el reloj del modelo: `leer_conteos(m.hoy, renglones)`. Un conteo con fecha de después de hoy se rechaza. La página pasa el reloj sola; en tus propiedades lo pones tú. El evento de un archivo no puede mover el reloj (XN02).
-- **Un archivo puede ser más viejo que lo que tu herramienta ya sabe.** El compilador no lo ve. Si la herramienta descontó o recibió piezas, un conteo anterior las devuelve; una llegada que ya entró puede venir otra vez con otra fecha. Decide qué se queda y escribe una propiedad. Una persona puede empezar a contar, y mientras tanto la herramienta libera o recibe: lo que llevaba contado ya no vale. Tampoco ve si un archivo viene cortado a la mitad de un número, si todas las fechas de una columna se voltearon, si el calendario es el correcto, si una columna «Pronóstico» se lee como conteo, ni si un conteo de piezas trae decimales.
+- **Un archivo puede ser más viejo que lo que tu herramienta ya sabe.** El compilador no lo ve. Si la herramienta descontó o recibió piezas, un conteo anterior las devuelve; una llegada que ya entró puede venir otra vez con otra fecha. Decide qué se queda y escribe una propiedad. Una persona puede empezar a contar, y mientras tanto la herramienta libera o recibe: lo que llevaba contado ya no vale. Tampoco ve si un archivo viene cortado a la mitad de un número, si todas las fechas de una columna se voltearon, si el calendario es el correcto, si una columna «Pronóstico» se lee como conteo. Que un conteo de piezas traiga decimales sí lo ve, si la unidad es «entera».
 - `unica con parte`: la clave son dos columnas juntas. `pedido: "Pedido" unica con parte` deja que un pedido traiga varias partes, no dos veces la misma.
 - `misma_clave(a, b)` compara dos textos como lo hace `unica`: sin mayúsculas, espacios de más ni tipo de guion, y sin los ceros de la izquierda o el `.0` que Excel le quita o le pone a un número. Úsala para comparar lo que llega hoy con lo que ya tenías.
 - `unica`: la columna no se repite. Si una clave sale dos veces, se rechazan los dos renglones: no se sabe cuál es el bueno. Dos claves que solo cambian en mayúsculas, espacios o tipo de guion son la misma. Sin `unica`, una clave repetida entra dos veces.

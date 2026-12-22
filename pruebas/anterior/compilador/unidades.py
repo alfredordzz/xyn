@@ -2,12 +2,13 @@
 import re, math, random, sys
 from math import floor as _piso
 from decimal import Decimal, getcontext
+from fractions import Fraction
 
 # lo que esta etapa recibe de las otras (fase 6: cada etapa dice qué usa de las demás)
 from .lexico import Linea, Pos
 
 # su interfaz: lo que entrega a otras etapas y al paquete (ver INTERFACES.md)
-__all__ = ['MARCAS', 'MARCAS_COMO', 'analizar_unidades', 'u_norm', 'u_texto', 'NOMBRES_LARGOS']
+__all__ = ['MARCAS', 'MARCAS_COMO', 'analizar_enteras', 'analizar_unidades', 'enteras_de', 'u_norm', 'u_texto', 'NOMBRES_LARGOS']
 
 
 # ---------------------------------------------------------------- unidades
@@ -618,4 +619,235 @@ def analizar_unidades(decl, reg_de, solo_pruebas=frozenset(), resueltas=None):
                                          f'agrega una propiedad fija, por ejemplo «(1 {d[1]} como {d[3]}) == {d[2]:g} {d[3]}»'))
     for n, msg in literales:
         err(n, msg)
+    return errores
+
+
+# ---------------------------------------------------------------- lo que se cuenta de uno en uno
+def enteras_de(decl):
+    """Dónde va un número entero: los campos y los datos de un caso que se miden en una unidad «entera»."""
+    us = {u for d in decl if d[0] == 'enteras' for u in d[1]}
+    es = lambda u: u is not None and len(u) == 1 and u[0][1] == 1 and u[0][0] in us
+    campos = {(d[1], cn) for d in decl if d[0] == 'unidad_campos' for cn, u in d[2] if es(u)}
+    datos = {(c, i) for d in decl if d[0] == 'unidad_ctor' for c, i, u in d[2] if es(u)}
+    return us, es, campos, datos
+
+
+def analizar_enteras(decl, reg_de, solo_pruebas=frozenset()):
+    """Con «unidad pz entera», a donde van piezas solo llega un número que no puede traer decimales. No basta con que
+    no los traiga hoy: una división se redondea a la vista, porque alguien tiene que decidir hacia dónde."""
+    us, es, campos, datos = enteras_de(decl)
+    if not us:
+        return []
+    if not any(d[0] == 'anfitrion' for d in decl):
+        solo_pruebas = frozenset()       # sin pantalla, las propiedades son lo único que llama a las funciones
+    fns = {d[1]: d for d in decl if d[0] == 'fn'}
+    ucampos = {(d[1], cn): u for d in decl if d[0] == 'unidad_campos' for cn, u in d[2]}
+    ufn = {d[1]: (dict(d[2]), d[3]) for d in decl if d[0] == 'unidad_fn'}
+    uconst = {d[1]: d[2] for d in decl if d[0] == 'unidad_const'}
+    consts = {d[1]: d[3] for d in decl if d[0] == 'const'}
+    todos = {(r, c) for d in decl if d[0] == 'registro' for r, c in [(d[1], x[0]) for x in d[2]]}
+    factor = {}
+    for d in decl:
+        if d[0] == 'conversion':
+            for (o, dd), g in list(factor.items()):
+                if o == d[3]:
+                    factor[(d[1], dd)] = d[2] * g
+            factor[(d[1], d[3])] = d[2]
+    SI = (True, '')                      # (no puede traer decimales, por qué sí podría)
+    errores, vistos, memo, pila = [], set(), {}, []
+    def y(*rs):
+        return next((r for r in rs if not r[0]), SI)
+    def err(e, n, que, u, r):
+        n = donde(e, n) if isinstance(e, tuple) else n
+        m = (f'{que} se cuenta de uno en uno, en {u_texto(u)}, y recibe {r[1]}: di hacia dónde se redondea, '
+             f'con «techo(...)» o «piso(...)», o guárdalo en un campo de otra unidad')
+        if (int(n), que) not in vistos:
+            vistos.add((int(n), que)); errores.append((n, m))
+    def ligar(env, pat, r):
+        if not isinstance(pat, tuple) or not pat:
+            return
+        if pat[0] == 'nombre':
+            env[pat[1]] = r
+        elif pat[0] == 'ctor':
+            for i, sp in enumerate(pat[2]):
+                declarado = any((pat[1], i) == k for d in decl if d[0] == 'unidad_ctor' for k in [(c, j) for c, j, _ in d[2]])
+                propio = pat[1] in {c for d in decl if d[0] == 'tipo' for c in d[2]}
+                ligar(env, sp, SI if (pat[1], i) in datos else (False, f'el dato {i + 1} de «{pat[1]}», que puede traer decimales') if propio or declarado else r)
+        elif pat[0] == 'plista':
+            for sp in pat[1]:
+                ligar(env, sp, r)
+            if len(pat) > 2 and isinstance(pat[2], str):
+                env[pat[2]] = r
+        elif pat[0] == 'alt':
+            for q in pat[1]:
+                ligar(env, q, r)
+        else:
+            # «ok(x)», «error(x)» y cualquier otra forma de abrir un valor: lo de adentro es como lo de afuera
+            for q in pat[1:]:
+                ligar(env, q, r)
+    def linea(e):
+        return e[-1] if isinstance(e[-1], int) else 0
+    def renglon(e):
+        # el primer renglón que toca una expresión, para señalarla a ella y no a la línea «fn»
+        if isinstance(e, Pos):
+            return Linea(e.linea, e.desde, e.hasta)
+        if isinstance(e, int) and not isinstance(e, bool):
+            return e if int(e) > 0 else None
+        rs = [r for r in map(renglon, e) if r] if isinstance(e, (tuple, list)) else []
+        return min(rs, key=int, default=None)
+    def ent(e, env):
+        if not isinstance(e, tuple) or not e:
+            return SI
+        k = e[0]
+        if not isinstance(k, str):
+            return y(*[ent(x, env) for x in e])
+        if k == 'num':
+            # con todas sus cifras: como flotante, 10000000000000000.5 ya perdió su mitad
+            return SI if Fraction(str(e[1])).denominator == 1 else (False, f'{e[1]}, que trae decimales')
+        if k in ('str', 'bool'):
+            return SI
+        if k == 'var':
+            if e[1] in env:
+                return env[e[1]]
+            if e[1] in consts and e[1] not in pila:
+                if es(uconst.get(e[1])):
+                    return SI
+                pila.append(e[1]); r = ent(consts[e[1]], {}); pila.pop()
+                return r if r[0] else (False, f'«{e[1]}», que trae decimales')
+            return (False, f'«{e[1]}», que puede traer decimales')
+        if k == 'campo':
+            ent(e[1], env)
+            reg = reg_de.get(id(e))
+            donde_esta = {(r, c) for r, c in todos if c == e[2]} if reg is None else {(reg, e[2])}
+            if donde_esta <= campos:
+                return SI
+            if donde_esta & set(ucampos):
+                return (False, f'«.{e[2]}», que puede traer decimales')
+            return (False, f'«.{e[2]}», un campo sin unidad, que puede traer decimales (si es lo mismo que se cuenta, ponle la unidad al campo)')
+        if k in ('neg', 'como', 'prueba'):
+            return ent(e[1], env)
+        if k == 'convierte':
+            r = ent(e[1], env); destino = e[2]
+            fs = [f for (o, d), f in factor.items() if d == destino and (len(e) < 5 or not e[4] or o == e[4])]
+            return r if fs and all(f == int(f) for f in fs) else (False, f'una conversión a {destino}, que puede dar una fracción')
+        if k == 'bin':
+            a, b = ent(e[2], env), ent(e[3], env)
+            if e[1] == '/':
+                return (False, 'una división, que puede dar una fracción')
+            return y(a, b) if e[1] in ('+', '-', '*', '++', '%') else SI
+        if k == 'si':
+            ent(e[1], env)
+            return y(ent(e[2], env), ent(e[3], env))
+        if k == 'vigencia_segun':
+            _, obj, campo, hoy, (nv, cv), (nd, cd), n = e
+            ent(obj, env)
+            r = SI if {(rr, c) for rr, c in todos if c == campo} <= campos else (False, f'«.{campo}», que puede traer decimales')
+            env1 = dict(env); env1[nv[0]] = r
+            env2 = dict(env); env2[nd[0]] = r
+            if len(nd) > 1:
+                env2[nd[1]] = (False, f'«{nd[1]}», que puede traer decimales')
+            return y(ent(cv, env1), ent(cd, env2))
+        if k == 'bloque':
+            env2, r = dict(env), SI
+            for st in e[1]:
+                if st and st[0] == 'asigna':
+                    env2[st[1]] = ent(st[2], env2)
+                else:
+                    r = ent(st, env2)
+            return r
+        if k in ('rec', 'con'):
+            if k == 'con':
+                ent(e[1], env)
+            reg = e[1] if k == 'rec' else reg_de.get(id(e))
+            for cn, ce in e[2]:
+                r = ent(ce, env)
+                if not r[0] and (reg, cn) in campos:
+                    err(ce, linea(e), f'«{cn}»', ucampos[(reg, cn)], r)
+            return SI
+        if k == 'llamada':
+            nombre, args = e[1], e[2]
+            rs = [ent(a, env) for a in args]
+            if nombre in fns:
+                du, ures = ufn.get(nombre, ({}, None))
+                env2 = {}
+                for (pn, pt), a, r in zip(fns[nombre][2], args, rs):
+                    if es(du.get(pn)):
+                        if not r[0]:
+                            err(a, e[-1], f'«{pn}» de «{nombre}»', du[pn], r)
+                        r = SI
+                    env2[pn] = r
+                if not es(ures):
+                    return llamar(nombre, env2)
+                r = llamar(nombre, env2) if any(not r[0] for r in env2.values()) else SI
+                if not r[0] and llamar(nombre, {pn: SI for pn in env2})[0]:
+                    # el cuerpo solo estaría bien con números enteros, y aquí recibe uno que quizá no lo es
+                    err(e, e[-1], f'el resultado de «{nombre}»', ures, r)
+                return SI
+            if nombre in ('techo', 'piso', 'largo', 'rango'):
+                return SI
+            if nombre == 'redondear' and len(args) == 2:
+                # con decimales negativos o partidos la cuenta deja basura: solo cuentan los escritos y enteros
+                d = Fraction(str(args[1][1])) if args[1][:1] == ('num',) else None
+                return SI if d == 0 else rs[0] if d is not None and d > 0 and d.denominator == 1 and rs[0][0] else (False, 'un número redondeado a decimales')
+            if nombre == 'raiz':
+                return (False, 'una raíz, que puede dar una fracción')
+            if nombre in ('primeros', 'ultimos'):
+                return rs[0]
+            for i, r in enumerate(rs):
+                if (nombre, i) in datos and not r[0]:
+                    u = next(u for d in decl if d[0] == 'unidad_ctor' for c, j, u in d[2] if (c, j) == (nombre, i))
+                    err(args[i], e[-1], f'el dato {i + 1} de «{nombre}»', u, r)
+            return SI if any(d[0] == 'tipo' and nombre in d[2] for d in decl) else y(*rs)
+        if k == 'comp':
+            env2 = dict(env); env2[e[2]] = ent(e[3], env)
+            if len(e) > 6 and isinstance(e[6], str):
+                env2[e[6]] = SI
+            if e[5]:
+                ent(e[5], env2)
+            return ent(e[1], env2)
+        if k == 'acum':
+            estado, inicio, cuerpo, var, fuente = e[1:6]
+            r0 = ent(inicio, env)
+            env2 = dict(env); env2[var] = ent(fuente, env); env2[estado] = r0
+            return y(r0, ent(cuerpo, env2))
+        if k == 'pcomp':
+            env2 = dict(env); ligar(env2, e[2], ent(e[3], env))
+            if e[4]:
+                ent(e[4], env2)
+            return ent(e[1], env2)
+        if k == 'par':
+            primero, var, fuente, pos, fuente2, filtro = e[1:7]
+            env2 = dict(env); env2[var] = ent(fuente, env)
+            if isinstance(pos, str):
+                env2[pos] = ent(fuente2, env) if isinstance(fuente2, tuple) else SI
+            if filtro:
+                ent(filtro, env2)
+            return ent(primero, env2)
+        if k == 'segun':
+            r, rs = ent(e[1], env), []
+            for caso in e[2]:
+                env2 = dict(env); ligar(env2, caso[0], r)
+                rs += [ent(x, env2) for x in caso[1:] if isinstance(x, tuple)]
+            return y(*rs)
+        return y(*[ent(x, env) for x in e[1:] if isinstance(x, tuple)])
+    def llamar(nombre, env):
+        # una función que no dice en qué unidad van sus números se revisa con lo que recibe en cada llamada
+        clave = (nombre, tuple(sorted(env.items())))
+        if clave not in memo:
+            memo[clave] = SI             # si se llama a sí misma, se supone que cumple y se revisa el resto
+            memo[clave] = ent(fns[nombre][7], env)
+        return memo[clave]
+    for n, f in fns.items():
+        if n in solo_pruebas:
+            continue
+        du, ures = ufn.get(n, ({}, None))
+        r = ent(f[7], {pn: SI for pn, _ in f[2]})
+        if es(ures) and not r[0]:
+            final = f[7][1][-1] if f[7][:1] == ('bloque',) and f[7][1] else f[7]
+            err(final, renglon(final) or f[-1], f'el resultado de «{n}»', ures, r)
+    for d in decl:
+        if d[0] == 'const' and es(uconst.get(d[1])):
+            r = ent(d[3], {})
+            if not r[0]:
+                err(d[3], d[-1], f'la constante «{d[1]}»', uconst[d[1]], r)
     return errores

@@ -1,0 +1,49 @@
+# registro: produccion
+# numeros: flotante
+# Intento: unidad de tiempo entera usada de verdad: el evento guarda una duracion partida
+unidad pz entera, dias entera
+
+tipo Mundo = { n: Flotante pz, lista: Lista[Flotante pz] }
+tipo Evento =
+    | Poner
+    | Otro
+
+constante ANCHO: Flotante = 400
+constante ALTO: Flotante = 300
+
+anfitrion
+    modelo: Mundo
+    evento: Evento
+    inicio: inicio
+    actualizar: actualizar
+    dibujar: dibujar
+
+fn inicio() -> Mundo
+    efectos: ninguno
+=
+    Mundo { n: 0 pz, lista: [] }
+
+fn dibujar(m: Mundo) -> Lista[Figura]
+    efectos: ninguno
+=
+    [Etiqueta(10, 20, texto(m.n) ++ " pz", 12, 400, "#000000"), Zona(0, 0, 50, 50, Poner), Zona(60, 0, 50, 50, Otro)]
+
+fn actualizar(m: Mundo, e: Evento) -> Mundo
+    efectos: ninguno
+=
+    segun e
+        Poner -> poner(m)
+        Otro -> m
+
+tipo Plazo = { d: Flotante dias }
+constante INI: Flotante fecha = 1
+constante FIN: Flotante fecha = 3.5
+
+fn poner(m: Mundo) -> Mundo
+    efectos: ninguno
+=
+    p = Plazo { d: FIN - INI }
+    si p.d > 2 dias y p.d < 3 dias entonces m con { n: 7 pz } sino m
+
+propiedad "hay un plazo en dias enteros entre 2 y 3"
+    actualizar(inicio(), Poner).n == 7 pz

@@ -10,14 +10,17 @@
 # Un conteo vencido se renueva con «Recontar», donde quien recuenta forma el número desde 0 y lo guarda, o con un
 # archivo de conteos que traiga una fecha más nueva.
 # Recibir: que pase el día no mete nada a lo que hay a la mano. Cada llegada trae su número de pedido y entra
-# cuando alguien cuenta lo que llegó. Lo que dijo el proveedor solo sirve para comparar.
+# cuando alguien cuenta lo que llegó. Lo que dijo el proveedor solo sirve para comparar. Un pedido puede llegar en
+# varias entregas: se cuenta cada una, lo que falta sigue por llegar y el pedido se cierra cuando se completa o
+# cuando alguien dice que ya no viene más.
 # Entradas: los conteos y las llegadas se pueden cargar de una tabla. Un archivo nunca borra lo que esta
 # herramienta contó, recibió o descontó después del día que el archivo trae.
 
 # Unidades de la edición 9.33: piezas de componente (pz), unidades de producto terminado que arma una orden
 # (ud) y días del plan (dias). Una lista de materiales dice cuántas pz lleva cada ud: pz/ud. La prioridad, los
-# números de la bitácora y las posiciones en pantalla quedan sin unidad.
-unidad pz, ud, dias
+# números de la bitácora y las posiciones en pantalla quedan sin unidad. Las piezas y las unidades se cuentan de una en una («entera»): aquí no hay media pieza, tampoco
+# en un archivo.
+unidad pz entera, ud entera, dias
 
 constante ANCHO: Flotante = 1240
 constante ALTO: Flotante = 1036
@@ -86,14 +89,24 @@ tipo Componente = {
 }
 
 # Una llegada es lo que el proveedor dice que va a entregar: reportado, no contado. Se reconoce por su pedido y
-# su parte; la fecha y la cantidad pueden cambiar de un archivo a otro.
+# su parte; la fecha y la cantidad pueden cambiar de un archivo a otro. La cantidad es todo lo que pide el pedido,
+# no lo que le falta: lo que ya se recibió lo sabe la herramienta.
 tipo Llegada = { pedido: Texto, parte: Texto, cantidad: Flotante pz reportado, dia: Flotante fecha }
 
 # El día del último conteo que se conoció de cada parte, venga de un archivo o de la herramienta.
 tipo Visto = { parte: Texto, dia: Flotante fecha }
 
-# Un pedido que ya se recibió: no vuelve a entrar, aunque un archivo lo traiga con otra fecha.
-tipo Recibido = { pedido: Texto, parte: Texto, dia: Flotante fecha }
+# Una entrega de un pedido: cuántas piezas se contaron y cuántas pedía entonces el pedido, según el proveedor. Un
+# pedido cerrado no vuelve a entrar, aunque un archivo lo traiga con otra fecha.
+tipo Recibido = {
+    pedido: Texto,
+    parte: Texto,
+    cuanto: Flotante pz medido,
+    dijo: Flotante pz reportado,
+    dia: Flotante fecha,
+    # reportado: un pedido también se cierra solo cuando se completa lo que dijo el proveedor
+    cerrado: Bool reportado,
+}
 
 # Lo que un archivo traía y no entró: el renglón, la columna, lo que decía y por qué.
 tipo Rechazo = { renglon: Flotante, columna: Texto, valor: Texto, motivo: Texto }
@@ -175,6 +188,8 @@ tipo Evento =
     | AbrirRecuento(Texto)
     | PasoRecuento(Paso)
     | GuardarConteo
+    # lo contado entra y el pedido sigue abierto: falta más por llegar
+    | GuardarParcial
     | CancelarRecuento
     | PaginaAnterior
     | PaginaSiguiente
@@ -232,7 +247,7 @@ anfitrion
     inicio: mundo_inicial
     actualizar: actualizar
     dibujar: dibujar
-    cuenta: GuardarConteo, CargarConteos
+    cuenta: GuardarConteo, GuardarParcial, CargarConteos
     regresa: Deshacer, Reiniciar
 
 # Un archivo de conteos trae lo que alguien contó en piso y el día en que lo contó.
@@ -346,11 +361,13 @@ fn tiene_lista(m: Mundo, o: OrdenFab) -> Bool
 =
     lista_de(m, o.producto) != []
 
-# Cuántas piezas de una parte necesita la orden completa.
+# Cuántas piezas de una parte necesita la orden completa. Si la lista pide una fracción por unidad (medio metro de
+# cinta), hay que tener la pieza entera. El redondeo a seis decimales quita la basura de la cuenta: 10 * 1.1 da
+# 11.000000000000002, y eso no son 12 piezas.
 fn necesita(m: Mundo, o: OrdenFab, parte: Texto) -> Flotante pz medido
     efectos: ninguno
 =
-    o.cantidad * suma([u.por_pieza para u en lista_de(m, o.producto) si u.parte == parte])
+    techo(redondear(o.cantidad * suma([u.por_pieza para u en lista_de(m, o.producto) si u.parte == parte]), 6))
 
 fn partes_de(m: Mundo, o: OrdenFab) -> Lista[Texto]
     efectos: ninguno
@@ -393,11 +410,41 @@ fn por_recontar(m: Mundo, o: OrdenFab) -> Lista[Texto]
     [p para p en partes_de(m, o)
      si necesita(m, o, p) > 0 y alguna([conteo_vencido(m, c) para c en m.componentes si c.parte == p])]
 
-# Lo que habrá de una parte para una orden: lo que hay a la mano más lo que llega hasta su día.
+fn es_pedido(l: Llegada, pedido: Texto, parte: Texto) -> Bool
+    efectos: ninguno
+=
+    misma_clave(l.pedido, pedido) y misma_clave(l.parte, parte)
+
+# Las entregas de un pedido que ya se contaron, en orden.
+fn entregas(m: Mundo, l: Llegada) -> Lista[Recibido]
+    efectos: ninguno
+=
+    [r para r en m.recibidos si es_pedido(l, r.pedido, r.parte)]
+
+fn van(m: Mundo, l: Llegada) -> Flotante pz medido
+    efectos: ninguno
+=
+    suma([r.cuanto para r en entregas(m, l)])
+
+# Lo que todavía falta por llegar de un pedido: lo que dijo el proveedor menos lo que ya se contó.
+fn por_llegar(m: Mundo, l: Llegada) -> Flotante pz reportado
+    efectos: ninguno
+    asegura: resultado >= 0
+=
+    max(0, l.cantidad - van(m, l))
+
+# Si un pedido ya no espera nada: alguien lo cerró, o ya se contó todo lo que pide.
+fn terminado(m: Mundo, l: Llegada) -> Bool
+    efectos: ninguno
+=
+    rs = entregas(m, l)
+    alguna([r.cerrado para r en rs]) o (rs != [] y por_llegar(m, l) == 0)
+
+# Lo que habrá de una parte para una orden: lo que hay a la mano más lo que falta por llegar hasta su día.
 fn habra(m: Mundo, parte: Texto, dia: Flotante fecha) -> Flotante pz vencido por a_mano
     efectos: ninguno
 =
-    a_mano(m, parte) + suma([l.cantidad para l en m.llegadas si l.parte == parte y l.dia <= dia])
+    a_mano(m, parte) + suma([por_llegar(m, l) para l en m.llegadas si l.parte == parte y l.dia <= dia])
 
 # Una orden va antes que otra si es de un día anterior o, el mismo día, si tiene mejor prioridad (número menor).
 fn antes_que(a: OrdenFab, b: OrdenFab) -> Bool
@@ -798,7 +845,8 @@ fn actualizar(m: Mundo, e: Evento) -> Mundo
         CerrarAviso -> m con { aviso: [] }
         AbrirRecuento(parte) -> abrir_recuento(m, parte)
         PasoRecuento(paso) -> m con { recuento: [r con { cantidad: max(0, r.cantidad + delta_paso(paso)) } para r en m.recuento] }
-        GuardarConteo -> guardar_conteo(m)
+        GuardarConteo -> guardar_conteo(m, verdadero)
+        GuardarParcial -> guardar_conteo(m, falso)
         CancelarRecuento -> m con { recuento: [], aviso: [] }
         PaginaAnterior -> m con { pagina: max(0, pagina_de(m) - 1), aviso: [] }
         PaginaSiguiente -> m con { pagina: min(ultima_pagina(m), pagina_de(m) + 1), aviso: [] }
@@ -862,7 +910,7 @@ fn cargar_conteos(m: Mundo, cs: Lista[Componente], rs: Lista[Rechazo]) -> Mundo
     no_saben = aparte("más viejos que lo que ya se sabe, no entraron", viejos)
     si de_ejemplo(m) y m.movidos != []
         # mezclarlos dejaría piezas inventadas al lado de las contadas
-        m con { aviso: ["No se cargaron los conteos: ya contaste, recibiste o liberaste sobre los conteos inventados. Oprime Reiniciar y carga primero tu archivo"] }
+        m con { aviso: ["No se cargaron los conteos: ya usaste los inventados. Oprime Reiniciar, que también olvida lo recibido, y carga primero tu archivo"] }
     sino si entran == []
         nada_entro(m, "conteos", rs, no_saben)
     sino
@@ -882,20 +930,28 @@ fn cargar_conteos(m: Mundo, cs: Lista[Componente], rs: Lista[Rechazo]) -> Mundo
             pagina: 0,
         }
 
-fn es_pedido(l: Llegada, pedido: Texto, parte: Texto) -> Bool
+# Si un pedido que ya se empezó a recibir viene con otra cantidad: puede que lo hayan ampliado, o que el archivo diga
+# lo que falta y no todo lo pedido. La herramienta no lo sabe, y lo dice en cada carga hasta la siguiente entrega.
+fn otra_cantidad(m: Mundo, l: Llegada) -> Bool
     efectos: ninguno
 =
-    misma_clave(l.pedido, pedido) y misma_clave(l.parte, parte)
+    segun ultimos(entregas(m, l), 1)
+        [r] -> r.dijo != l.cantidad
+        _ -> falso
 
-# Las llegadas del archivo reemplazan las que había. Un pedido que ya se recibió no vuelve a entrar, aunque venga
-# con otra fecha. Que un pedido no traiga dos veces la misma parte lo revisa la entrada («unica con parte»).
+# Las llegadas del archivo reemplazan las que había. Un pedido cerrado o completo no vuelve a entrar, aunque venga
+# con otra fecha; de uno recibido a medias solo sigue por llegar lo que falta. Que un pedido no traiga dos veces la misma parte lo revisa la entrada («unica con parte»).
 fn cargar_llegadas(m: Mundo, ls: Lista[Llegada], rs: Lista[Rechazo]) -> Mundo
     efectos: ninguno
 =
-    ya = [l para l en ls si alguna([es_pedido(l, r.pedido, r.parte) para r en m.recibidos])]
-    entran = [l para l en ls si no alguna([es_pedido(l, r.pedido, r.parte) para r en m.recibidos])]
-    no_entran = aparte("ya se recibieron, no entraron", [l.pedido para l en ya])
-    si entran == []
+    entran = [l para l en ls si no terminado(m, l)]
+    otra = aparte("traen otra cantidad que al recibirlos: Cantidad es todo lo pedido, no lo que falta", [l.pedido para l en ls si otra_cantidad(m, l)])
+    # un pedido que se empezó a recibir y que el archivo ya no trae: puede faltar en el archivo, o ya no vienen más
+    sueltos = [l.pedido para l en m.llegadas si entregas(m, l) != [] y no alguna([es_pedido(x, l.pedido, l.parte) para x en ls])]
+    no_entran = aparte("ya se recibieron, no entraron", [l.pedido para l en ls si terminado(m, l)]) ++ otra ++
+                aparte("recibidos a medias, no vienen en el archivo y ya no se esperan", sueltos)
+    # si el archivo se leyó y todo lo que trae ya se recibió, ya no hay nada por llegar: la tabla queda vacía
+    si ls == []
         nada_entro(m, "llegadas", rs, no_entran)
     sino
         atrasadas = [l.pedido para l en entran si l.dia < m.hoy]
@@ -945,7 +1001,7 @@ fn abrir_recibo(m: Mundo, pedido: Texto, parte: Texto) -> Mundo
 
 # Lo formado en el recuadro, medido y con fecha de hoy. Es el único «como medido» de los clics: un recuento de la
 # tabla y lo que llegó de un pedido se cuentan igual.
-fn guardar_conteo(m: Mundo) -> Mundo
+fn guardar_conteo(m: Mundo, cerrar: Bool) -> Mundo
     efectos: cuenta
 =
     segun m.recuento
@@ -958,8 +1014,8 @@ fn guardar_conteo(m: Mundo) -> Mundo
                 contado: m.hoy,
             }
             segun r.de
-                DeTabla -> guardar_recuento(m, r, contado)
-                DePedido(pedido) -> guardar_recibo(m, r, pedido, contado)
+                DeTabla -> si cerrar entonces guardar_recuento(m, r, contado) sino m con { aviso: ["solo un pedido se recibe en partes"] }
+                DePedido(pedido) -> guardar_recibo(m, r, pedido, contado, cerrar)
 
 fn descripcion_de(m: Mundo, parte: Texto) -> Texto
     efectos: ninguno
@@ -980,28 +1036,43 @@ fn guardar_recuento(m: Mundo, r: Recuento, contado: Componente) -> Mundo
     sino
         m con { recuento: [], aviso: ["no hay componente " ++ r.parte ++ " que recontar"] }
 
-# Lo contado de un pedido se suma a lo que hay, el pedido queda recibido y la bitácora dice si faltó o sobró. Una
-# parte que no estaba en la tabla se agrega.
-fn guardar_recibo(m: Mundo, r: Recuento, pedido: Texto, contado: Componente) -> Mundo
+# Lo contado de un pedido se suma a lo que hay. El pedido se cierra si quien recibe dice que ya no viene más, o si con
+# esto se completa; si no, sigue por llegar con lo que falta. Con 0 piezas y «ya no viene más» se cierra un pedido
+# que no va a llegar. Una parte que no estaba en la tabla se agrega.
+fn guardar_recibo(m: Mundo, r: Recuento, pedido: Texto, contado: Componente, cerrar: Bool) -> Mundo
     efectos: ninguno
 =
     segun [l para l en m.llegadas si es_pedido(l, pedido, r.parte)]
         [] -> m con { recuento: [], aviso: ["ya no hay llegada de " ++ r.parte ++ " del pedido " ++ pedido] }
         [l, ..._] ->
-            si r.cantidad <= 0
-                m con { aviso: ["cuenta lo que llegó del pedido " ++ pedido ++ "; si no llegó nada, cancela"] }
+            si r.cantidad <= 0 y no cerrar
+                m con { aviso: ["cuenta lo que llegó del pedido " ++ pedido ++ "; si no llegó nada, cancela, o di que ya no viene más"] }
             sino
-                componentes = si alguna([c.parte == r.parte para c en m.componentes])
+                total = van(m, l) + usable(m, contado)
+                cierra = cerrar o total >= l.cantidad
+                componentes = si r.cantidad <= 0
+                    m.componentes
+                sino si alguna([c.parte == r.parte para c en m.componentes])
                     aplanar([con_recibido(m, contado, m.componentes, c, k) para c, k en m.componentes])
                 sino
                     m.componentes ++ [contado]
-                detalle = "recibe " ++ texto(r.cantidad) ++ " de " ++ r.parte ++ comparado(r.cantidad, l.cantidad)
-                registrar(m, pedido, [], componentes, detalle) con {
+                entrega = Recibido { pedido: pedido, parte: r.parte, cuanto: usable(m, contado), dijo: l.cantidad, dia: m.hoy, cerrado: cierra }
+                registrar(m, pedido, [], componentes, detalle_recibo(m, r, l, total, cierra)) con {
                     recuento: [],
-                    llegadas: [x para x en m.llegadas si no es_pedido(x, pedido, r.parte)],
-                    recibidos: m.recibidos ++ [Recibido { pedido: pedido, parte: r.parte, dia: m.hoy }],
-                    movidos: con_movidos(m, [r.parte], m.hoy),
+                    llegadas: [x para x en m.llegadas si no cierra o no es_pedido(x, pedido, r.parte)],
+                    recibidos: m.recibidos ++ [entrega],
+                    movidos: si r.cantidad <= 0 entonces m.movidos sino con_movidos(m, [r.parte], m.hoy),
                 }
+
+# Lo que la bitácora dice de una entrega: lo que se contó, cuánto va del pedido y si falta o sobra.
+fn detalle_recibo(m: Mundo, r: Recuento, l: Llegada, total: Flotante pz, cierra: Bool) -> Texto reportado
+    efectos: ninguno
+=
+    contadas = si r.cantidad <= 0 entonces "cierra " ++ r.parte sino "recibe " ++ texto(r.cantidad) ++ " de " ++ r.parte
+    si cierra
+        contadas ++ (si entregas(m, l) == [] y r.cantidad > 0 entonces "" sino ", en total " ++ texto(total)) ++ comparado(total, l.cantidad)
+    sino
+        contadas ++ "; van " ++ texto(total) ++ " de " ++ texto(l.cantidad) ++ ", faltan " ++ texto(l.cantidad - total)
 
 fn comparado(contadas: Flotante pz, dijo: Flotante pz reportado) -> Texto reportado
     efectos: ninguno
@@ -1359,7 +1430,7 @@ fn fila_llegada(m: Mundo, l: Llegada, y: Flotante) -> Lista[Figura]
         Caja(COL_X + LLEGADA_PARTE_X - 6, y - 15, BITACORA_X - LLEGADA_PARTE_X - 10, 21, 0, BLANCO),
         Etiqueta(COL_X + LLEGADA_PARTE_X, y, l.parte, 12, 400, TINTA),
         Caja(COL_X + LLEGADA_DIJO_X - 6, y - 15, BITACORA_X - LLEGADA_DIJO_X - 10, 21, 0, BLANCO),
-        Etiqueta(COL_X + LLEGADA_DIJO_X, y, si en_recibo(m, l.pedido, l.parte) entonces "en recibo" sino texto(l.cantidad), 12, 400, GRIS),
+        Etiqueta(COL_X + LLEGADA_DIJO_X, y, si en_recibo(m, l.pedido, l.parte) entonces "en recibo" sino texto(l.cantidad) ++ (si van(m, l) > 0 entonces ", van " ++ texto(van(m, l)) sino ""), 12, 400, GRIS),
         Etiqueta(COL_X + LLEGADA_DIA_X, y, dia, 11, si l.dia <= m.hoy entonces 700 sino 400, si l.dia < m.hoy entonces ROJO sino si l.dia == m.hoy entonces AMBAR sino TINTA),
     ] ++ boton(COL_X + BOTON_RECONTAR_X, y - 15, BOTON_RECONTAR_ANCHO, 20, "Recibir", Recibir(l.pedido, l.parte),
                si l.dia <= m.hoy entonces AMBAR sino "#ebe7df", si l.dia <= m.hoy entonces BLANCO sino TINTA)
@@ -1406,7 +1477,7 @@ fn vence_manana(m: Mundo, c: Componente) -> Bool
 fn fila_componente(m: Mundo, c: Componente, y: Flotante) -> Lista[Figura]
     efectos: ninguno
 =
-    llega = suma([l.cantidad para l en m.llegadas si l.parte == c.parte])
+    llega = suma([por_llegar(m, l) para l en m.llegadas si l.parte == c.parte])
     vencido = conteo_vencido(m, c)
     # la vigencia del conteo: vencido (no sirve para liberar), vence mañana, o vigente
     vigencia = si vencido
@@ -1438,22 +1509,35 @@ fn fila_componente(m: Mundo, c: Componente, y: Flotante) -> Lista[Figura]
     ] ++ vigencia ++ boton_recontar
 
 # El recuadro para contar: qué se cuenta, la cantidad formada (empieza en 0 y no enseña ni el conteo anterior ni lo
-# que dijo el proveedor), los botones para formarla, Guardar conteo y Cancelar.
+# que dijo el proveedor), los botones para formarla y los de guardar y cancelar. Lo que llegó de un pedido se guarda de
+# dos maneras: falta más por llegar, o ya no viene más y el pedido se cierra.
 fn recuadro(m: Mundo, r: Recuento, y0: Flotante) -> Lista[Figura]
     efectos: ninguno
 =
     x = COL_X + BITACORA_X - 16
-    por_llegar = alguna([l.parte == r.parte para l en m.llegadas])
+    hay_llegada = alguna([l.parte == r.parte para l en m.llegadas])
     titulo = segun r.de
         DeTabla -> "RECUENTO DE " ++ r.parte ++ " · " ++ descripcion_de(m, r.parte)
         DePedido(pedido) -> "LLEGÓ DEL PEDIDO " ++ pedido ++ " · " ++ r.parte
     ayuda = segun r.de
         DeTabla ->
-            si por_llegar
+            si hay_llegada
                 "Cuenta todo lo que hay, menos lo que llegó y no se ha recibido. Empieza en 0."
             sino
                 "Cuenta las piezas y forma el número; empieza en 0. Queda contado el " ++ nombre_dia(m.hoy) ++ "."
-        DePedido(_) -> "Cuenta solo lo que llegó de este pedido; empieza en 0. Queda contado el " ++ nombre_dia(m.hoy) ++ "."
+        DePedido(_) ->
+            segun ultimos([v.dia para v en m.vistos si v.parte == r.parte], 1)
+                # el archivo pudo contar ya estas piezas, aunque su fecha prometida sea posterior: solo lo sabe quien las recibe
+                [d] -> "Si esto ya estaba cuando se contó tu archivo (" ++ fecha_conteo(d) ++ "), cancela: ya viene contado."
+                _ -> "Cuenta solo lo que llegó ahora de este pedido; empieza en 0. Queda contado el " ++ nombre_dia(m.hoy) ++ "."
+    guardar = segun r.de
+        DeTabla ->
+            boton(x + 14, y0 + 130, 252, 34, "Guardar conteo", GuardarConteo, TINTA, BLANCO) ++
+            boton(x + 278, y0 + 130, 252, 34, "Cancelar", CancelarRecuento, "#ebe7df", TINTA)
+        DePedido(_) ->
+            boton(x + 14, y0 + 130, 190, 34, "Guardar; falta más", GuardarParcial, TINTA, BLANCO) ++
+            boton(x + 214, y0 + 130, 190, 34, "Guardar; ya no viene más", GuardarConteo, TINTA, BLANCO) ++
+            boton(x + 414, y0 + 130, 116, 34, "Cancelar", CancelarRecuento, "#ebe7df", TINTA)
     [
         Caja(x, y0 + 8, 1200 - BITACORA_X + 4, 170, 8, AZUL_SUAVE),
         Etiqueta(x + 14, y0 + 30, titulo, 11, 700, AZUL),
@@ -1466,8 +1550,7 @@ fn recuadro(m: Mundo, r: Recuento, y0: Flotante) -> Lista[Figura]
     boton(x + 384, y0 + 76, 46, 30, "+1", PasoRecuento(Mas1), BLANCO, TINTA) ++
     boton(x + 434, y0 + 76, 46, 30, "+10", PasoRecuento(Mas10), BLANCO, TINTA) ++
     boton(x + 484, y0 + 76, 46, 30, "+100", PasoRecuento(Mas100), BLANCO, TINTA) ++
-    boton(x + 14, y0 + 130, 252, 34, "Guardar conteo", GuardarConteo, TINTA, BLANCO) ++
-    boton(x + 278, y0 + 130, 252, 34, "Cancelar", CancelarRecuento, "#ebe7df", TINTA)
+    guardar
 
 fn bitacora(m: Mundo, y0: Flotante) -> Lista[Figura]
     efectos: ninguno
@@ -1477,7 +1560,18 @@ fn bitacora(m: Mundo, y0: Flotante) -> Lista[Figura]
     encabezado = [Etiqueta(COL_X + BITACORA_X, y0 + 26, "BITÁCORA", 11, 700, GRIS)]
     vacio = si recientes == [] entonces [Etiqueta(COL_X + BITACORA_X, y0 + 52, "Todavía no hay cambios", 12, 400, GRIS)] sino []
     # el más reciente (el último de la lista) va arriba
-    encabezado ++ vacio ++ aplanar([renglon(c, y0 + 52 + (total - 1 - k) * 22) para c, k en recientes])
+    encabezado ++ vacio ++ aplanar([renglon(tapado(m, c), y0 + 52 + (total - 1 - k) * 22) para c, k en recientes])
+
+# Mientras se cuenta, la bitácora no enseña lo que dijo el proveedor de ese pedido ni los conteos anteriores de esa parte.
+fn tapado(m: Mundo, c: Cambio) -> Cambio
+    efectos: ninguno
+=
+    segun m.recuento
+        [] -> c
+        [r, ..._] ->
+            segun r.de
+                DeTabla -> si c.folio == r.parte entonces c con { detalle: "en recuento" } sino c
+                DePedido(pedido) -> si misma_clave(c.folio, pedido) entonces c con { detalle: "en recibo" } sino c
 
 fn renglon(c: Cambio, y: Flotante) -> Lista[Figura]
     efectos: ninguno
@@ -1555,7 +1649,7 @@ fn r_a_mano(m: Mundo, parte: Texto) -> Flotante pz vencido por a_mano
 fn r_disponible(m: Mundo, parte: Texto, dia: Flotante fecha) -> Flotante pz vencido por a_mano
     efectos: ninguno
 =
-    r_a_mano(m, parte) + suma([l.cantidad para l en m.llegadas si l.parte == parte y l.dia <= dia])
+    r_a_mano(m, parte) + suma([r_falta_llegar(m, l) para l en m.llegadas si l.parte == parte y l.dia <= dia])
 
 fn r_va_antes(a: OrdenFab, b: OrdenFab) -> Bool
     efectos: ninguno
@@ -1916,23 +2010,186 @@ propiedad "avanzar el día solo cambia el día: nada entra a lo que hay a la man
         sino
             sin_cambio(d con { hoy: m.hoy }, m) y d.hoy == m.hoy + 1 y largo(d.cambios) == largo(m.cambios) + 1
 
-# Recibir un pedido con los clics de la pantalla: abrir, formar el número y guardar.
+# Recibir un pedido con los clics de la pantalla: abrir, formar el número y guardar. r_recibir cierra el pedido;
+# r_parte lo deja abierto porque falta más.
 fn r_recibir(m: Mundo, pedido: Texto, parte: Texto, pasos: Lista[Paso]) -> Mundo
     efectos: ninguno
 =
     correr(m, [Recibir(pedido, parte)] ++ r_clics(pasos) ++ [GuardarConteo])
 
-propiedad "recibir un pedido suma lo que se contó, no lo que dijo el proveedor, y no toca nada más"
+fn r_parte(m: Mundo, pedido: Texto, parte: Texto, pasos: Lista[Paso]) -> Mundo
+    efectos: ninguno
+=
+    correr(m, [Recibir(pedido, parte)] ++ r_clics(pasos) ++ [GuardarParcial])
+
+# Lo que falta por llegar de un pedido, restando cada entrega de una en una.
+fn r_falta_llegar(m: Mundo, l: Llegada) -> Flotante pz reportado
+    efectos: ninguno
+=
+    rs = [x para x en m.recibidos si misma_clave(x.pedido, l.pedido) y misma_clave(x.parte, l.parte)]
+    si rs == [] entonces l.cantidad sino max(0, suma(ultimos([q = l.cantidad, q - x.cuanto para x en rs], 1)))
+
+propiedad "recibir un pedido suma lo que se contó, no lo que dijo el proveedor, y no toca nada más; sigue por llegar solo si falta y nadie lo cerró"
+    para todo r: Recorrido, antes: Lista[Paso], pasos: Lista[Paso], cerrar: Bool
+        m0 = correr(mundo_inicial(), r)
+        # recién llegado, y también después de haber recibido ya una parte
+        todas([recibo_bien(m, l, r_formada(pasos), cerrar, si cerrar entonces r_recibir(m, l.pedido, l.parte, pasos) sino r_parte(m, l.pedido, l.parte, pasos))
+               para m en [m0] ++ [r_parte(m0, x.pedido, x.parte, antes) para x en m0.llegadas] para l en m.llegadas])
+
+fn recibo_bien(m: Mundo, l: Llegada, q: Flotante pz, cerrar: Bool, d: Mundo) -> Bool
+    efectos: ninguno
+=
+    (d == m con { recuento: d.recuento, aviso: d.aviso } y d.aviso != [] y q == 0 y no cerrar) o
+    ((q > 0 o cerrar) y
+        abs(r_a_mano(d, l.parte) - r_a_mano(m, l.parte) - q) < 0.001 y
+        [c para c en d.componentes si c.parte != l.parte] == [c para c en m.componentes si c.parte != l.parte] y
+        d.llegadas == [x para x en m.llegadas si x != l o (no cerrar y q < r_falta_llegar(m, l))] y d.ordenes == m.ordenes y d.hoy == m.hoy y d.recuento == [] y
+        d.recibidos == m.recibidos ++ [Recibido { pedido: l.pedido, parte: l.parte, cuanto: q, dijo: l.cantidad, dia: m.hoy, cerrado: cerrar o q >= r_falta_llegar(m, l) }])
+
+propiedad "recibir una parte y dejar abierto el pedido no cambia lo que habrá: lo contado sale de lo que faltaba por llegar"
     para todo r: Recorrido, pasos: Lista[Paso]
         m = correr(mundo_inicial(), r)
         q = r_formada(pasos)
         todas([
-            (q == 0 y sin_cambio(m, d) y d.aviso != []) o (q > 0 y
-                abs(r_a_mano(d, l.parte) - r_a_mano(m, l.parte) - q) < 0.001 y
-                [c para c en d.componentes si c.parte != l.parte] == [c para c en m.componentes si c.parte != l.parte] y
-                d.llegadas == [x para x en m.llegadas si x != l] y d.ordenes == m.ordenes y d.hoy == m.hoy y d.recuento == [] y
-                ultimos(d.recibidos, 1) == [Recibido { pedido: l.pedido, parte: l.parte, dia: m.hoy }])
-            para l, d en m.llegadas, [r_recibir(m, x.pedido, x.parte, pasos) para x en m.llegadas]])
+            r_por_llegar(r_parte(m, l.pedido, l.parte, pasos), l.parte) == r_por_llegar(m, l.parte) - q
+            para l en m.llegadas si q < r_falta_llegar(m, l)])
+
+fn r_por_llegar(m: Mundo, parte: Texto) -> Flotante pz reportado
+    efectos: ninguno
+=
+    suma([r_falta_llegar(m, l) para l en m.llegadas si l.parte == parte])
+
+propiedad "recibir un pedido en dos entregas deja lo mismo a la mano y por llegar que recibirlo en una"
+    para todo r: Recorrido, uno: Lista[Paso], dos: Lista[Paso]
+        m = correr(mundo_inicial(), r)
+        # los botones no bajan de cero, así que la segunda entrega se forma aparte
+        a = min(30, r_formada(uno))
+        b = min(30, r_formada(dos))
+        todas([
+            lo_recibido(r_recibir(r_parte(m, l.pedido, l.parte, r_unos(a)), l.pedido, l.parte, r_unos(b)), l) == lo_recibido(r_recibir(m, l.pedido, l.parte, r_unos(a + b)), l)
+            para l en primeros(m.llegadas, 2) si a >= 1 y b >= 1 y a < r_falta_llegar(m, l)])
+
+fn r_unos(n: Flotante) -> Lista[Paso]
+    efectos: ninguno
+=
+    [Mas1 para k en rango(n)]
+
+fn lo_recibido(m: Mundo, l: Llegada) -> Lista[Flotante] reportado
+    efectos: ninguno
+=
+    [r_a_mano(m, l.parte), suma([x.cuanto para x en m.recibidos]), r_por_llegar(m, l.parte), largo(m.llegadas)]
+
+propiedad "a mano: un pedido de 40 llega en tres entregas, de 10, 25 y 5, y la bitácora dice cuánto va"
+    m0 = mundo_inicial()
+    m1 = r_parte(m0, "PC-701", "RD-07", [Mas10])
+    m2 = r_parte(m1, "PC-701", "RD-07", [Mas10, Mas10, Mas1, Mas1, Mas1, Mas1, Mas1])
+    # la última completa el pedido: se cierra aunque se oprima «falta más»
+    m3 = r_parte(m2, "PC-701", "RD-07", [Mas1, Mas1, Mas1, Mas1, Mas1])
+    corto_en_5 = r_recibir(m2, "PC-701", "RD-07", [])
+    [r_a_mano(m, "RD-07") para m en [m0, m1, m2, m3, corto_en_5]] == [70 pz, 80 pz, 105 pz, 110 pz, 105 pz] y
+    [suma([r_falta_llegar(m, l) para l en m.llegadas si l.parte == "RD-07"]) para m en [m0, m1, m2, m3, corto_en_5]] == [40 pz, 30 pz, 5 pz, 0 pz, 0 pz] y
+    [b.detalle para b en m3.cambios] == ["recibe 10 de RD-07; van 10 de 40, faltan 30", "recibe 25 de RD-07; van 35 de 40, faltan 5", "recibe 5 de RD-07, en total 40, como dijo el proveedor"] y
+    [b.detalle para b en ultimos(corto_en_5.cambios, 1)] == ["cierra RD-07, en total 35; el proveedor dijo 40, faltan 5"] y
+    alguna([t == "40, van 10" para t en textos_en(dibujar(m1))]) y corto_en_5.movidos == m2.movidos
+
+propiedad "a mano: al cargar otra vez las llegadas, de un pedido a medias solo sigue por llegar lo que falta, y otra cantidad se avisa"
+    # de PC-701 se pidieron 40 y se contaron 10
+    m = r_parte(mundo_inicial(), "PC-701", "RD-07", [Mas10])
+    cargas = [actualizar(m, leer_llegadas(["Pedido;Parte;Cantidad;Llega", "PC-701;RD-07;" ++ q ++ ";2026-12-24", "9;ES-08;5;2026-12-24"])) para q en ["40", "30", "10", "60"]]
+    [suma([r_falta_llegar(d, l) para l en d.llegadas si l.parte == "RD-07"]) para d en cargas] == [30 pz, 20 pz, 0 pz, 50 pz] y
+    [juntar([n.dice para n en d.notas], "") para d en cargas] == [
+        "Llegadas del archivo: 2",
+        "Llegadas del archivo: 2 · traen otra cantidad que al recibirlos: Cantidad es todo lo pedido, no lo que falta: PC-701",
+        "Llegadas del archivo: 1 · ya se recibieron, no entraron: PC-701 · traen otra cantidad que al recibirlos: Cantidad es todo lo pedido, no lo que falta: PC-701",
+        "Llegadas del archivo: 2 · traen otra cantidad que al recibirlos: Cantidad es todo lo pedido, no lo que falta: PC-701"] y
+    # se sigue diciendo en cada carga, hasta que se cuente otra entrega
+    [n.mal para d en [actualizar(d2, leer_llegadas(["Pedido;Parte;Cantidad;Llega", "PC-701;RD-07;60;2026-12-24"])) para d2 en ultimos(cargas, 1)] para n en d.notas] == [verdadero]
+
+propiedad "a mano: un archivo que ya no trae un pedido a medias, o que solo trae pedidos ya completos, lo dice y no deja esperando lo de antes"
+    # de PC-701 se pidieron 40 y se contaron 10
+    m = r_parte(mundo_inicial(), "PC-701", "RD-07", [Mas10])
+    sin_el = actualizar(m, con_pedido("9;ES-08;5"))
+    completo = actualizar(m, con_pedido("PC-701;RD-07;10"))
+    cancelado = actualizar(m, con_pedido("pc-701;RD-07;0"))
+    [r_por_llegar(d, "RD-07") para d en [sin_el, completo, cancelado]] == [0 pz, 0 pz, 0 pz] y completo.llegadas == [] y
+    [n.dice para n en sin_el.notas] == ["Llegadas del archivo: 1 · recibidos a medias, no vienen en el archivo y ya no se esperan: PC-701"] y
+    [n.mal para d en [sin_el, completo] para n en d.notas] == [verdadero, verdadero]
+
+propiedad "a mano: un pedido que el proveedor canceló entero se cierra con 0, y la otra parte del mismo pedido sigue por llegar"
+    m = actualizar(mundo_inicial(), leer_llegadas(["Pedido;Parte;Cantidad;Llega", "7;ES-08;20;2026-12-22", "7;RD-07;40;2026-12-22"]))
+    d = r_recibir(m, "7", "ES-08", [])
+    [r_por_llegar(d, p) para p en ["ES-08", "RD-07"]] == [0 pz, 40 pz] y d.componentes == m.componentes y
+    [b.detalle para b en ultimos(d.cambios, 1)] == ["cierra ES-08, en total 0; el proveedor dijo 20, faltan 20"]
+
+propiedad "a mano: mientras se cuenta, la bitácora tapa ese pedido aunque vuelva en minúsculas, y los conteos de esa parte"
+    pedido = correr(r_parte(mundo_inicial(), "PC-701", "RD-07", [Mas10]), [con_pedido("pc-701;RD-07;40"), Recibir("pc-701", "RD-07")])
+    parte = correr(mundo_inicial(), [AbrirRecuento("ES-11"), PasoRecuento(Mas10), GuardarConteo, AbrirRecuento("ES-11")])
+    no alguna([incluye(t, "de 40") para t en textos_en(dibujar(pedido))]) y no alguna([incluye(t, "10 pz, contado") para t en textos_en(dibujar(parte))]) y
+    alguna([incluye(t, "10 pz, contado") para t en textos_en(dibujar(actualizar(parte, CancelarRecuento)))])
+
+propiedad "a mano: al recibir una parte que ya se contó en un archivo, el recuadro dice de qué día es ese conteo"
+    dice = [[t para t en textos_en(dibujar(actualizar(m, Recibir("PC-705", "ES-11")))) si incluye(t, "Si esto ya estaba cuando se contó tu archivo (sábado pasado), cancela")] para m en [mundo_inicial(), cargada()]]
+    [largo(ts) para ts en dice] == [0, 1]
+
+propiedad "mientras se cuenta otra entrega de un pedido, ni la tabla ni la bitácora enseñan cuánto dijo el proveedor"
+    para todo r: Recorrido
+        m0 = correr(mundo_inicial(), r)
+        todas([todas([no incluye(t, "4321") y no incluye(t, "4311") para t en textos_en(dibujar(actualizar(r_parte(con_dicho(m0, l), l.pedido, l.parte, [Mas10]), Recibir(l.pedido, l.parte))))])
+               para l en m0.llegadas si r_falta_llegar(m0, l) == l.cantidad])
+
+# Una cantidad que nada más en la pantalla puede tener.
+fn con_dicho(m: Mundo, l: Llegada) -> Mundo
+    efectos: ninguno
+=
+    m con { llegadas: [si x == l entonces x con { cantidad: 4321 pz } sino x para x en m.llegadas] }
+
+propiedad "el recuadro de un pedido tiene los dos botones de guardar; el de un recuento, solo uno"
+    para todo r: Recorrido
+        m = correr(mundo_inicial(), r)
+        guardan = [[z para z en zonas_en(dibujar(d)) si z == GuardarParcial o z == GuardarConteo o z == CancelarRecuento]
+                   para d en [actualizar(m, Recibir(l.pedido, l.parte)) para l en m.llegadas] ++ [actualizar(m, AbrirRecuento(c.parte)) para c en m.componentes]]
+        guardan == [[GuardarParcial, GuardarConteo, CancelarRecuento] para l en m.llegadas] ++ [[GuardarConteo, CancelarRecuento] para c en m.componentes]
+
+propiedad "a mano: un pedido con dos partes lleva la cuenta de cada una por separado, y la tabla dice cuánto falta por llegar"
+    m = actualizar(mundo_inicial(), leer_llegadas(["Pedido;Parte;Cantidad;Llega", "7;ES-08;20;2026-12-24", "7;RD-07;40;2026-12-24"]))
+    d = r_parte(m, "7", "RD-07", [Mas10, Mas1])
+    [r_falta_llegar(d, l) para l en d.llegadas] == [20 pz, 29 pz] y [por_llegar(d, l) para l en d.llegadas] == [20 pz, 29 pz] y
+    [t para Etiqueta(x, y1, t, _, _, _) en dibujar(d) si x == COL_X + TABLA_LLEGA_X y y1 > COMPONENTES_Y + 30 y y1 < COMPONENTES_Y + 150] == ["0", "20", "29", "0", "0"]
+
+propiedad "a mano: si la lista pide una fracción por unidad, la orden necesita la pieza entera, y la basura de la cuenta no pide una de más"
+    # 10 unidades a 0.55 piezas son 5.5: hacen falta 6. A 1.1 son 11, aunque la cuenta dé 11.000000000000002
+    m0 = mundo_inicial()
+    [necesita(m0 con { productos: [Producto { clave: "MT-40", nombre: "Prueba", lista: [Uso { parte: "ES-11", por_pieza: q }] }] }, o, "ES-11")
+     para q en [0.55 pz/ud, 1.1 pz/ud] para o en ordenes_de(m0, "OF-201")] == [6 pz, 11 pz]
+
+propiedad "a mano: cerrar con 0 lo que ya no va a llegar no cuenta nada: ni mueve la fecha de la parte ni le abre un renglón en cero"
+    # ES-11 se contó el día -8: el miércoles ya venció, y las 4 que llegaron el lunes se sumaron a ese conteo
+    lunes = r_parte(mundo_inicial(), "PC-705", "ES-11", [Mas1, Mas1, Mas1, Mas1])
+    miercoles = correr(lunes, [AvanzarDia, AvanzarDia])
+    d = r_recibir(miercoles, "PC-705", "ES-11", [])
+    d.componentes == miercoles.componentes y d.movidos == lunes.movidos y [l para l en d.llegadas si l.pedido == "PC-705"] == []
+
+propiedad "a mano: un pedido que se amplió y ya se recibió con su cantidad nueva no se avisa otra vez, aunque un archivo no lo traiga y el siguiente sí"
+    # 10 de 40, luego lo amplían a 60 y llegan otras 10
+    m1 = r_parte(mundo_inicial(), "PC-701", "RD-07", [Mas10])
+    m2 = r_parte(actualizar(m1, con_pedido("PC-701;RD-07;60")), "PC-701", "RD-07", [Mas10])
+    m3 = actualizar(m2, con_pedido("9;RD-07;5"))
+    [incluye(n.dice, "traen otra cantidad") para q en ["60", "40"] para n en actualizar(m3, con_pedido("PC-701;RD-07;" ++ q)).notas] == [falso, verdadero]
+
+fn con_pedido(renglon_: Texto) -> Evento
+    efectos: ninguno
+=
+    leer_llegadas(["Pedido;Parte;Cantidad;Llega", renglon_ ++ ";2026-12-24"])
+
+propiedad "un recuento de la tabla no se guarda en partes: es de todo lo que hay"
+    para todo r: Recorrido, pasos: Lista[Paso]
+        m = correr(mundo_inicial(), r)
+        todas([sin_cambio(m, d) y d.recuento != [] y d.aviso != []
+               para d en [correr(m, [AbrirRecuento(c.parte)] ++ r_clics(pasos) ++ [GuardarParcial]) para c en m.componentes]])
+
+propiedad "a mano: media pieza no entra de un archivo, y 24.0 sí es 24"
+    m = actualizar(mundo_inicial(), leer_llegadas(["Pedido;Parte;Cantidad;Llega", "1;ES-08;2.5;2026-12-24", "2;ES-08;24.0;2026-12-24"]))
+    [l.cantidad para l en m.llegadas] == [24 pz] y [n.dice para n en m.notas] == ["Llegadas del archivo: 1 · renglones sin entrar: 2"]
 
 propiedad "avanzar el día no le quita la liberación posible a ninguna orden lista"
     para todo r: Recorrido
@@ -2141,7 +2398,7 @@ propiedad "nada salvo Guardar conteo o un archivo de conteos renueva la fecha de
         d = actualizar(m, e)
         nuevos = [c2 para c2 en d.componentes si no alguna([c.parte == c2.parte y c.contado == c2.contado para c en m.componentes])]
         segun e
-            GuardarConteo -> verdadero
+            GuardarConteo | GuardarParcial -> verdadero
             # Deshacer solo regresa los conteos de la foto, y Reiniciar los de los datos de ejemplo
             Deshacer -> d.componentes == m.componentes o [d.componentes] == [f.componentes para f en primeros(m.fotos, 1)]
             Reiniciar -> d.componentes == mundo_inicial().componentes
@@ -2185,7 +2442,7 @@ propiedad "solo Avanzar día cambia el día; Deshacer lo regresa al de la foto y
             Deshacer -> d.hoy == m.hoy o [d.hoy] == [f.hoy para f en primeros(m.fotos, 1)]
             Reiniciar -> d.hoy == 1
             Seleccionar(_) | Editar(_, _) | CerrarAviso -> d.hoy == m.hoy
-            AbrirRecuento(_) | PasoRecuento(_) | GuardarConteo | CancelarRecuento -> d.hoy == m.hoy
+            AbrirRecuento(_) | PasoRecuento(_) | GuardarConteo | GuardarParcial | CancelarRecuento -> d.hoy == m.hoy
             PaginaAnterior | PaginaSiguiente | Recibir(_, _) | LlegadasAntes | LlegadasDespues | CargarConteos(_, _) | CargarLlegadas(_, _) -> d.hoy == m.hoy
 
 # ---------------------------------------------------------------- vigencia a la vista y Recontar
@@ -2231,13 +2488,13 @@ propiedad "sin recontar, al usar la herramienta ES-11 vence el miércoles, RD-07
     para todo r: Recorrido
         m = correr(mundo_inicial(), r)
         viernes = correr(m, [AvanzarDia, AvanzarDia, AvanzarDia, AvanzarDia])
-        recontado_alguna_vez = alguna([ev == GuardarConteo o ev es CargarConteos para ev en r])
+        recontado_alguna_vez = alguna([ev == GuardarConteo o ev == GuardarParcial o ev es CargarConteos para ev en r])
         recontado_alguna_vez o (r_calendario(m) y viernes.hoy == ULTIMO_DIA y r_calendario(viernes))
 
 propiedad "al avanzar los días con la herramienta se llega a conteos vencidos, y liberar una orden que los necesita se rechaza pidiendo recontar"
     para todo r: Recorrido
         viernes = correr(correr(mundo_inicial(), r), [AvanzarDia, AvanzarDia, AvanzarDia, AvanzarDia])
-        recontado_alguna_vez = alguna([ev == GuardarConteo o ev es CargarConteos para ev en r])
+        recontado_alguna_vez = alguna([ev == GuardarConteo o ev == GuardarParcial o ev es CargarConteos para ev en r])
         bloqueadas = [x para x en viernes.ordenes si pendiente(x) y x.dia <= viernes.hoy y r_necesita_vencido(viernes, x)]
         (recontado_alguna_vez o alguna([r_conteo_vencido(viernes, c) para c en viernes.componentes])) y
         todas([ordenes_de(actualizar(viernes, Editar(x.folio, Liberar)), x.folio) == [x] y
@@ -2358,14 +2615,14 @@ propiedad "mientras el recuadro está abierto, los demás botones funcionan igua
         m0 = correr(mundo_inicial(), r)
         m = m0 con { aviso: [] }
         segun e
-            AbrirRecuento(_) | PasoRecuento(_) | GuardarConteo | CancelarRecuento | Reiniciar -> verdadero
+            AbrirRecuento(_) | PasoRecuento(_) | GuardarConteo | GuardarParcial | CancelarRecuento | Reiniciar -> verdadero
             Seleccionar(_) | Editar(_, _) | AvanzarDia | Deshacer | CerrarAviso | PaginaAnterior | PaginaSiguiente | Recibir(_, _) | LlegadasAntes | LlegadasDespues | CargarConteos(_, _) | CargarLlegadas(_, _) ->
                 todas([
                     # si cambia lo que se está contando, el recuadro se cierra y la bitácora lo dice; si no, sigue abierto
                     d.recuento == (si se_toco(m, d) entonces [] sino abierto.recuento) y
                     d con { recuento: [], cambios: [] } == actualizar(m, e) con { recuento: [], cambios: [] } y
                     [termina_con(b.detalle, "; se cerró el conteo de " ++ primera_parte(abierto)) para b en ultimos(d.cambios, 1) si se_toco(m, d)] == (si se_toco(m, d) entonces [verdadero] sino []) y
-                    todas([alguna([z2 == z para z2 en zonas_en(dibujar(abierto))]) para z en zonas_en(dibujar(m))])
+                    todas([alguna([z2 == z para z2 en zonas_en(dibujar(abierto))]) para z en zonas_en(dibujar(m)) si z != GuardarParcial])
                     para abierto en [actualizar(m, AbrirRecuento(c.parte)) para c en m.componentes] ++ [actualizar(m, Recibir(l.pedido, l.parte)) para l en m.llegadas]
                     para d en [actualizar(abierto, e)]])
 
@@ -2400,13 +2657,13 @@ propiedad "cada llegada tiene su botón Recibir en su renglón, y pasando las p�
         aplanar([[ev para Zona(_, b, _, _, ev) en dibujar(h) si ev es Recibir y b < LLEGADAS_Y + 150] para h en hojas]) == [Recibir(l.pedido, l.parte) para l en m0.llegadas] y
         llegadas_visibles(correr(m1, [LlegadasDespues para y en rango(n)])) == aplanar([llegadas_visibles(h) para h en ultimos(hojas, 1)])
 
-propiedad "un pedido recibido no vuelve a estar por llegar, y ningún pedido se repite con la misma parte"
+propiedad "un pedido cerrado o completo no vuelve a estar por llegar, y ningún pedido se repite con la misma parte"
     para todo r: Recorrido, e: Evento
         # también si el mismo archivo se carga después de recibir algo
         m0 = correr(mundo_inicial(), r)
         m = actualizar(m0, e)
         d = actualizar(todas_recibidas(m, m.llegadas), CargarLlegadas([l con { dia: l.dia + 1 } para l en m.llegadas], []))
-        todas([no alguna([x.pedido == l.pedido y x.parte == l.parte para x en mm.recibidos]) y
+        todas([no alguna([x.cerrado y x.pedido == l.pedido y x.parte == l.parte para x en mm.recibidos]) y (r_falta_llegar(mm, l) > 0 o l.cantidad == 0) y
                largo([x para x en mm.llegadas si x.pedido == l.pedido y x.parte == l.parte]) == 1
                para mm en [m, d] para l en mm.llegadas]) y d.llegadas == []
 
@@ -2573,7 +2830,7 @@ propiedad "a mano: un pedido recibido es el mismo aunque venga en minúsculas, c
     d = todas_recibidas(m, m.llegadas)
     otra = actualizar(d, leer_llegadas(["Pedido;Parte;Cantidad;Llega", "pc–9;es-11;10;2026-12-24", "0045001;ES-08;10;2026-12-24"]))
     con_cero = actualizar(d, leer_llegadas(["Pedido;Parte;Cantidad;Llega", "45001.0;ES-08;10;2026-12-24"]))
-    otra.llegadas == [] y con_cero.llegadas == [] y otra.aviso != [] y con_cero.aviso != []
+    otra.llegadas == [] y con_cero.llegadas == [] y [incluye(n.dice, "ya se recibieron, no entraron") para mm en [otra, con_cero] para n en mm.notas] == [verdadero, verdadero]
 
 propiedad "la ficha de una orden liberada dice lo que se llevó, no lo que le falta"
     d = correr(mundo_inicial(), [Editar("OF-201", Liberar), Seleccionar("OF-201")])
@@ -2606,7 +2863,7 @@ propiedad "un archivo de conteos no borra lo que la herramienta contó, recibió
                 (d.componentes == m.componentes o
                  todas([[c2 para c2 en d.componentes si c2.parte == c.parte] == [c] para c en cs si no alguna([v.parte == c.parte para v en m.movidos]) y no alguna([v.parte == c.parte y v.dia > c.contado para v en m.vistos])])) y
                 d.ordenes == m.ordenes y d.llegadas == m.llegadas y d.recuento == (si se_toco(m, d) entonces [] sino m.recuento)
-            CargarLlegadas(_, _) | Seleccionar(_) | Editar(_, _) | AvanzarDia | Deshacer | Reiniciar | CerrarAviso | AbrirRecuento(_) | PasoRecuento(_) | GuardarConteo | CancelarRecuento | PaginaAnterior | PaginaSiguiente | Recibir(_, _) | LlegadasAntes | LlegadasDespues -> verdadero
+            CargarLlegadas(_, _) | Seleccionar(_) | Editar(_, _) | AvanzarDia | Deshacer | Reiniciar | CerrarAviso | AbrirRecuento(_) | PasoRecuento(_) | GuardarConteo | GuardarParcial | CancelarRecuento | PaginaAnterior | PaginaSiguiente | Recibir(_, _) | LlegadasAntes | LlegadasDespues -> verdadero
 
 propiedad "a mano: un archivo de conteos más viejo no pisa a uno más nuevo, y el tablero lo dice en rojo"
     m = actualizar(mundo_inicial(), leer_conteos(1, ["Parte;Descripción;A la mano;Contado", "ES-11;Estator;5;2026-12-21", "RD-07;Rodamiento;90;2026-12-18", "TR-90;Tornillo;400;2026-12-18"]))
@@ -2647,8 +2904,8 @@ propiedad "de un archivo entran los pedidos que faltan por recibir, y no cambian
             CargarLlegadas(ls, rs) ->
                 d = actualizar(m, f)
                 futuras = [l para l en ls si no alguna([misma_clave(x.pedido, l.pedido) y misma_clave(x.parte, l.parte) para x en m.recibidos])]
-                d.llegadas == (si futuras == [] entonces m.llegadas sino futuras) y d.componentes == m.componentes y d.ordenes == m.ordenes y d.movidos == m.movidos
-            CargarConteos(_, _) | Seleccionar(_) | Editar(_, _) | AvanzarDia | Deshacer | Reiniciar | CerrarAviso | AbrirRecuento(_) | PasoRecuento(_) | GuardarConteo | CancelarRecuento | PaginaAnterior | PaginaSiguiente | Recibir(_, _) | LlegadasAntes | LlegadasDespues -> verdadero
+                d.llegadas == (si ls == [] entonces m.llegadas sino futuras) y d.componentes == m.componentes y d.ordenes == m.ordenes y d.movidos == m.movidos
+            CargarConteos(_, _) | Seleccionar(_) | Editar(_, _) | AvanzarDia | Deshacer | Reiniciar | CerrarAviso | AbrirRecuento(_) | PasoRecuento(_) | GuardarConteo | GuardarParcial | CancelarRecuento | PaginaAnterior | PaginaSiguiente | Recibir(_, _) | LlegadasAntes | LlegadasDespues -> verdadero
 
 propiedad "si de un archivo no entra nada, todo sigue como estaba y el aviso lo dice"
     para todo r: Recorrido, rs: Lista[Rechazo]
@@ -2672,7 +2929,7 @@ propiedad "el tablero dice en rojo qué dejó fuera cada carga, hasta la siguien
         segun f
             CargarConteos(_, rs) -> rs == [] o (de_ejemplo(m) y m.movidos != [] y d.aviso != []) o alguna([incluye(t, "renglones sin entrar: " ++ texto(primero_de(rs))) y (incluye(t, "conteos") o incluye(t, "Conteos")) para t en en_rojo])
             CargarLlegadas(_, rs) -> rs == [] o alguna([incluye(t, "renglones sin entrar: " ++ texto(primero_de(rs))) y (incluye(t, "llegadas") o incluye(t, "Llegadas")) para t en en_rojo])
-            Seleccionar(_) | Editar(_, _) | AvanzarDia | Deshacer | Reiniciar | CerrarAviso | AbrirRecuento(_) | PasoRecuento(_) | GuardarConteo | CancelarRecuento | PaginaAnterior | PaginaSiguiente | Recibir(_, _) | LlegadasAntes | LlegadasDespues -> verdadero
+            Seleccionar(_) | Editar(_, _) | AvanzarDia | Deshacer | Reiniciar | CerrarAviso | AbrirRecuento(_) | PasoRecuento(_) | GuardarConteo | GuardarParcial | CancelarRecuento | PaginaAnterior | PaginaSiguiente | Recibir(_, _) | LlegadasAntes | LlegadasDespues -> verdadero
 
 propiedad "pasando las páginas se ve cada renglón de la tabla una sola vez, y ninguno se sale de su caja"
     para todo r: Recorrido

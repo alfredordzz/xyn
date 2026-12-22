@@ -66,10 +66,10 @@ footer{padding:36px 0 48px;color:var(--soft);font-size:14px}
 <section>
   <h2>Lo que revisó el verificador</h2>
   <div class="rejilla">
-    <div class="tarj"><b>33 de 33</b><span>propiedades que pasan, 29 de ellas recorriendo la herramienta como un usuario</span></div>
+    <div class="tarj"><b>39 de 39</b><span>propiedades que pasan, 31 de ellas recorriendo la herramienta como un usuario</span></div>
     <div class="tarj"><b>pz · motores · días</b><span>unidades que no se mezclan: las piezas por motor convierten una en otra</span></div>
     <div class="tarj"><b>12 · 9 · 1</b><span>de 22 trampas del agente: no compilan, las atrapa una propiedad, pasa (declarar medido lo que reporta el proveedor)</span></div>
-    <div class="tarj"><b>0</b><span>diferencias entre el intérprete y esta página en 2,858 clics</span></div>
+    <div class="tarj"><b>0</b><span>diferencias entre el intérprete y esta página en 2,852 clics</span></div>
   </div>
 </section>
 
@@ -100,7 +100,8 @@ footer{padding:36px 0 48px;color:var(--soft);font-size:14px}
 # semana 3). Los conteos de antes del plan usan 0, -1, -2... para los días hábiles anteriores.
 # El horizonte del plan va de hoy al día 15: lo que debió pasar antes de hoy se junta en hoy.
 
-unidad pz, motores, dias
+# Las piezas y los motores se cuentan de uno en uno («entera»).
+unidad pz entera, motores entera, dias
 
 constante ANCHO: Flotante = 1300
 constante ALTO: Flotante = 880
@@ -468,7 +469,8 @@ fn liberado_en(m: Mundo, pl: Plan, hijo: Parte, d: Flotante fecha) -> Flotante p
     planeadas + hechas
 
 # Requerimiento bruto: la demanda de motores por las piezas por motor, más lo que liberan los padres
-# (del nivel de arriba) por las piezas por padre.
+# (del nivel de arriba) por las piezas por padre. Si una lista pide una fracción por motor, hay que tener la pieza
+# entera; redondear a seis decimales antes quita la basura de la cuenta (10 * 1.1 da 11.000000000000002).
 fn bruto_dia(m: Mundo, p: Parte, d: Flotante fecha, padres: Lista[Plan]) -> Flotante pz supuesto
     efectos: ninguno
 =
@@ -477,7 +479,7 @@ fn bruto_dia(m: Mundo, p: Parte, d: Flotante fecha, padres: Lista[Plan]) -> Flot
                       para l en bom_sub()
                       para pl en padres
                       si l.hijo == p.clave y pl.parte == l.padre])
-    directo + de_padres
+    techo(redondear(directo + de_padres, 6))
 
 # La orden que cubre un neto: al menos el lote mínimo, en múltiplos del lote de compra o fabricación.
 fn lote(p: Parte, neto: Flotante pz supuesto) -> Flotante pz supuesto
@@ -1378,7 +1380,8 @@ propiedad "el nombre de cada día, a mano: el día 1 es Lun S1, el 7 es Mar S2 (
 # semana 3). Los conteos de antes del plan usan 0, -1, -2... para los días hábiles anteriores.
 # El horizonte del plan va de hoy al día 15: lo que debió pasar antes de hoy se junta en hoy.
 
-einheit pz, motores, tage
+# Las piezas y los motores se cuentan de uno en uno («entera»).
+einheit pz ganz, motores ganz, tage
 
 konstante ANCHO: Gleitkomma = 1300
 konstante ALTO: Gleitkomma = 880
@@ -1746,7 +1749,8 @@ fn liberado_en(m: Mundo, pl: Plan, hijo: Parte, d: Gleitkomma datum) -> Gleitkom
     planeadas + hechas
 
 # Requerimiento bruto: la demanda de motores por las piezas por motor, más lo que liberan los padres
-# (del nivel de arriba) por las piezas por padre.
+# (del nivel de arriba) por las piezas por padre. Si una lista pide una fracción por motor, hay que tener la pieza
+# entera; redondear a seis decimales antes quita la basura de la cuenta (10 * 1.1 da 11.000000000000002).
 fn bruto_dia(m: Mundo, p: Parte, d: Gleitkomma datum, padres: Liste[Plan]) -> Gleitkomma pz angenommen
     effekte: keine
 =
@@ -1755,7 +1759,7 @@ fn bruto_dia(m: Mundo, p: Parte, d: Gleitkomma datum, padres: Liste[Plan]) -> Gl
                       für l in bom_sub()
                       für pl in padres
                       wenn l.hijo == p.clave und pl.parte == l.padre])
-    directo + de_padres
+    aufrunden(runde(directo + de_padres, 6))
 
 # La orden que cubre un neto: al menos el lote mínimo, en múltiplos del lote de compra o fabricación.
 fn lote(p: Parte, neto: Gleitkomma pz angenommen) -> Gleitkomma pz angenommen
@@ -2656,7 +2660,8 @@ eigenschaft "el nombre de cada día, a mano: el día 1 es Lun S1, el 7 es Mar S2
 # semana 3). Los conteos de antes del plan usan 0, -1, -2... para los días hábiles anteriores.
 # El horizonte del plan va de hoy al día 15: lo que debió pasar antes de hoy se junta en hoy.
 
-unit pz, motores, days
+# Las piezas y los motores se cuentan de uno en uno («entera»).
+unit pz whole, motores whole, days
 
 constant ANCHO: Float = 1300
 constant ALTO: Float = 880
@@ -3024,7 +3029,8 @@ fn liberado_en(m: Mundo, pl: Plan, hijo: Parte, d: Float date) -> Float pz assum
     planeadas + hechas
 
 # Requerimiento bruto: la demanda de motores por las piezas por motor, más lo que liberan los padres
-# (del nivel de arriba) por las piezas por padre.
+# (del nivel de arriba) por las piezas por padre. Si una lista pide una fracción por motor, hay que tener la pieza
+# entera; redondear a seis decimales antes quita la basura de la cuenta (10 * 1.1 da 11.000000000000002).
 fn bruto_dia(m: Mundo, p: Parte, d: Float date, padres: List[Plan]) -> Float pz assumed
     effects: none
 =
@@ -3033,7 +3039,7 @@ fn bruto_dia(m: Mundo, p: Parte, d: Float date, padres: List[Plan]) -> Float pz 
                       for l in bom_sub()
                       for pl in padres
                       if l.hijo == p.clave and pl.parte == l.padre])
-    directo + de_padres
+    ceil(round(directo + de_padres, 6))
 
 # La orden que cubre un neto: al menos el lote mínimo, en múltiplos del lote de compra o fabricación.
 fn lote(p: Parte, neto: Float pz assumed) -> Float pz assumed
@@ -3931,7 +3937,7 @@ class ContratoRoto extends Error {}
 function __unir(a, b) { return Array.isArray(a) ? a.concat(b) : a + b; }
 function __ultimos(l, n) { return n > 0 ? l.slice(-n) : []; }
 function __cmpClaves(a, b) { for (let i = 0; i < a.length; i++) { if (a[i] < b[i]) return -1; if (a[i] > b[i]) return 1; } return 0; }
-function __redondear(x, d) { const f = Math.pow(10, d); return Math.round(x * f) / f; }
+function __redondear(x, d) { const f = Math.pow(10, Math.trunc(d)); return Math.round(x * f) / f; }
 const C_ANCHO = 1300;
 const C_ALTO = 880;
 const C_PRIMER_DIA = 1;
@@ -4086,7 +4092,7 @@ function f_liberado_en(v_m, v_pl, v_hijo, v_d) {
 }
 function f_bruto_dia(v_m, v_p, v_d, v_padres) {
   let __r;
-  try { __r = (() => { let v_directo = ((f_bom_motor()).filter((v_l) => __igual(v_l.parte, v_p.clave)).map((v_l) => (f_demanda_dia(v_m, v_l.motor, v_d) * v_l.por_motor))).reduce((s, v) => s + v, 0); let v_de_padres = (((f_bom_sub()).map((v_l) => (v_padres).filter((v_pl) => (__igual(v_l.hijo, v_p.clave) && __igual(v_pl.parte, v_l.padre))).map((v_pl) => (f_liberado_en(v_m, v_pl, v_p, v_d) * v_l.por_padre)))).flat()).reduce((s, v) => s + v, 0); return (v_directo + v_de_padres); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_directo = ((f_bom_motor()).filter((v_l) => __igual(v_l.parte, v_p.clave)).map((v_l) => (f_demanda_dia(v_m, v_l.motor, v_d) * v_l.por_motor))).reduce((s, v) => s + v, 0); let v_de_padres = (((f_bom_sub()).map((v_l) => (v_padres).filter((v_pl) => (__igual(v_l.hijo, v_p.clave) && __igual(v_pl.parte, v_l.padre))).map((v_pl) => (f_liberado_en(v_m, v_pl, v_p, v_d) * v_l.por_padre)))).flat()).reduce((s, v) => s + v, 0); return Math.ceil(__redondear((v_directo + v_de_padres), 6)); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_lote(v_p, v_neto) {
@@ -4412,7 +4418,7 @@ function f_p_misma_seg(v_a, v_b) {
   try { __r = ((v_a.seguridad === null) ? f_p_falta_seg(v_b) : (() => { let v_x = v_a.seguridad; return f_p_seg_es(v_x, v_b); })()); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { celda_orden: f_celda_orden, p_es_multiplo: f_p_es_multiplo, total_recontar: f_total_recontar, deshacer: f_deshacer, p_falta_seg: f_p_falta_seg, dibujar: f_dibujar, demandas_iniciales: f_demandas_iniciales, foto: f_foto, p_seg_es: f_p_seg_es, demanda: f_demanda, p_inicial: f_p_inicial, p_previos: f_p_previos, plan_de: f_plan_de, seguridad_de: f_seguridad_de, p_hijo_de_sub: f_p_hijo_de_sub, dias_plan: f_dias_plan, motores: f_motores, fila_motor: f_fila_motor, bom_motor: f_bom_motor, total_expeditar: f_total_expeditar, conteo_vigente: f_conteo_vigente, paso: f_paso, dibujo_recuadro: f_dibujo_recuadro, bom_sub: f_bom_sub, pronostico_m25: f_pronostico_m25, liberado_en: f_liberado_en, cae_en: f_cae_en, demanda_dia: f_demanda_dia, col_x: f_col_x, guardar_recuento: f_guardar_recuento, recepciones_texto: f_recepciones_texto, celda_firme: f_celda_firme, filas_de: f_filas_de, excepciones: f_excepciones, p_necesita: f_p_necesita, fila_numeros: f_fila_numeros, lista_partes: f_lista_partes, texto_seguridad: f_texto_seguridad, mundo_inicial: f_mundo_inicial, p_misma_seg: f_p_misma_seg, liberacion_en: f_liberacion_en, ficha_parte: f_ficha_parte, p_vencido: f_p_vencido, recuadro: f_recuadro, p_liberar_conserva: f_p_liberar_conserva, transito_inicial: f_transito_inicial, conteo_vencido: f_conteo_vencido, demanda_de: f_demanda_de, cambiar_firme: f_cambiar_firme, tabla_de: f_tabla_de, tabla: f_tabla, p_tarde: f_p_tarde, horizonte: f_horizonte, recepciones_dia: f_recepciones_dia, p_liberar_ok: f_p_liberar_ok, nombre_dia: f_nombre_dia, firme_de: f_firme_de, componentes: f_componentes, liberar: f_liberar, lista_excepciones: f_lista_excepciones, abrir_recuento: f_abrir_recuento, plan: f_plan, encabezado: f_encabezado, avanzar_dia: f_avanzar_dia, p_libera_padre: f_p_libera_padre, firme_inicial: f_firme_inicial, color_linea: f_color_linea, lote: f_lote, actualizar: f_actualizar, boton: f_boton, sumar_recuento: f_sumar_recuento, texto_excepcion: f_texto_excepcion, p_bruto_nivel1: f_p_bruto_nivel1, motores_vencidos: f_motores_vencidos, total_planeadas: f_total_planeadas, pronostico_m40: f_pronostico_m40, usa: f_usa, pronostico_vencido: f_pronostico_vencido, p_recepciones: f_p_recepciones, p_explosion: f_p_explosion, dia_semana_de: f_dia_semana_de, por_recontar: f_por_recontar, p_correr: f_p_correr, bruto_dia: f_bruto_dia, avisos: f_avisos, p_demanda_dia: f_p_demanda_dia, partes_iniciales: f_partes_iniciales, recontada: f_recontada, constantes: { BLANCO: C_BLANCO, EXCEPCIONES_Y: C_EXCEPCIONES_Y, TINTA: C_TINTA, DEMANDA_Y: C_DEMANDA_Y, PRIMER_DIA: C_PRIMER_DIA, LISTA_PASO: C_LISTA_PASO, ACENTO: C_ACENTO, GRIS: C_GRIS, PASO_FIRME: C_PASO_FIRME, LISTA_Y: C_LISTA_Y, ROJO: C_ROJO, ULTIMO_DIA: C_ULTIMO_DIA, TABLA_Y: C_TABLA_Y, OSCURO: C_OSCURO, FONDO: C_FONDO, ALTO: C_ALTO, COL_PASO: C_COL_PASO, LISTA_X: C_LISTA_X, VERDE: C_VERDE, UN_DIA: C_UN_DIA, RECUADRO_X: C_RECUADRO_X, ANCHO: C_ANCHO, DIAS_PLAN: C_DIAS_PLAN, TABLA_X: C_TABLA_X, VERDE_SUAVE: C_VERDE_SUAVE, AMBAR: C_AMBAR, ROJO_SUAVE: C_ROJO_SUAVE, FILA_PASO: C_FILA_PASO, COL0: C_COL0, AMBAR_SUAVE: C_AMBAR_SUAVE, VIGENCIA_PRONOSTICO: C_VIGENCIA_PRONOSTICO, BOTON: C_BOTON, CALCULO_M40: C_CALCULO_M40, LINEA: C_LINEA, CALCULO_M25: C_CALCULO_M25, AZUL_SUAVE: C_AZUL_SUAVE, VIGENCIA_CONTEO: C_VIGENCIA_CONTEO }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
+const Xyn = { mundo_inicial: f_mundo_inicial, fila_numeros: f_fila_numeros, recontada: f_recontada, total_expeditar: f_total_expeditar, por_recontar: f_por_recontar, demanda_dia: f_demanda_dia, p_inicial: f_p_inicial, partes_iniciales: f_partes_iniciales, pronostico_m40: f_pronostico_m40, foto: f_foto, p_hijo_de_sub: f_p_hijo_de_sub, demandas_iniciales: f_demandas_iniciales, cambiar_firme: f_cambiar_firme, avanzar_dia: f_avanzar_dia, p_libera_padre: f_p_libera_padre, tabla: f_tabla, componentes: f_componentes, total_planeadas: f_total_planeadas, conteo_vencido: f_conteo_vencido, plan: f_plan, transito_inicial: f_transito_inicial, liberacion_en: f_liberacion_en, liberado_en: f_liberado_en, usa: f_usa, recepciones_texto: f_recepciones_texto, p_demanda_dia: f_p_demanda_dia, seguridad_de: f_seguridad_de, firme_de: f_firme_de, p_bruto_nivel1: f_p_bruto_nivel1, celda_firme: f_celda_firme, p_vencido: f_p_vencido, lote: f_lote, fila_motor: f_fila_motor, motores_vencidos: f_motores_vencidos, deshacer: f_deshacer, p_falta_seg: f_p_falta_seg, dibujo_recuadro: f_dibujo_recuadro, p_seg_es: f_p_seg_es, boton: f_boton, actualizar: f_actualizar, p_tarde: f_p_tarde, dias_plan: f_dias_plan, abrir_recuento: f_abrir_recuento, celda_orden: f_celda_orden, conteo_vigente: f_conteo_vigente, recuadro: f_recuadro, avisos: f_avisos, sumar_recuento: f_sumar_recuento, guardar_recuento: f_guardar_recuento, p_liberar_ok: f_p_liberar_ok, nombre_dia: f_nombre_dia, motores: f_motores, tabla_de: f_tabla_de, color_linea: f_color_linea, pronostico_m25: f_pronostico_m25, paso: f_paso, bom_sub: f_bom_sub, lista_excepciones: f_lista_excepciones, demanda_de: f_demanda_de, dia_semana_de: f_dia_semana_de, plan_de: f_plan_de, p_recepciones: f_p_recepciones, liberar: f_liberar, filas_de: f_filas_de, bom_motor: f_bom_motor, demanda: f_demanda, col_x: f_col_x, texto_seguridad: f_texto_seguridad, lista_partes: f_lista_partes, p_correr: f_p_correr, encabezado: f_encabezado, p_previos: f_p_previos, excepciones: f_excepciones, firme_inicial: f_firme_inicial, p_necesita: f_p_necesita, p_misma_seg: f_p_misma_seg, cae_en: f_cae_en, p_explosion: f_p_explosion, horizonte: f_horizonte, texto_excepcion: f_texto_excepcion, p_es_multiplo: f_p_es_multiplo, dibujar: f_dibujar, pronostico_vencido: f_pronostico_vencido, recepciones_dia: f_recepciones_dia, ficha_parte: f_ficha_parte, bruto_dia: f_bruto_dia, total_recontar: f_total_recontar, p_liberar_conserva: f_p_liberar_conserva, constantes: { FILA_PASO: C_FILA_PASO, FONDO: C_FONDO, CALCULO_M25: C_CALCULO_M25, VERDE: C_VERDE, AMBAR: C_AMBAR, ANCHO: C_ANCHO, PRIMER_DIA: C_PRIMER_DIA, ULTIMO_DIA: C_ULTIMO_DIA, LISTA_X: C_LISTA_X, TABLA_Y: C_TABLA_Y, BLANCO: C_BLANCO, COL_PASO: C_COL_PASO, GRIS: C_GRIS, DIAS_PLAN: C_DIAS_PLAN, TINTA: C_TINTA, TABLA_X: C_TABLA_X, AMBAR_SUAVE: C_AMBAR_SUAVE, LISTA_Y: C_LISTA_Y, COL0: C_COL0, LISTA_PASO: C_LISTA_PASO, AZUL_SUAVE: C_AZUL_SUAVE, RECUADRO_X: C_RECUADRO_X, ROJO: C_ROJO, DEMANDA_Y: C_DEMANDA_Y, EXCEPCIONES_Y: C_EXCEPCIONES_Y, ACENTO: C_ACENTO, UN_DIA: C_UN_DIA, ALTO: C_ALTO, VIGENCIA_PRONOSTICO: C_VIGENCIA_PRONOSTICO, OSCURO: C_OSCURO, CALCULO_M40: C_CALCULO_M40, VIGENCIA_CONTEO: C_VIGENCIA_CONTEO, VERDE_SUAVE: C_VERDE_SUAVE, BOTON: C_BOTON, ROJO_SUAVE: C_ROJO_SUAVE, LINEA: C_LINEA, PASO_FIRME: C_PASO_FIRME }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };</script>
 <script id="fuenteHo" type="text/plain">// Anfitrión genérico para módulos de Xyn con interfaz. No sabe nada de embarques:
 // pinta las figuras que devuelve dibujar, entrega como evento el valor que lleva la Zona donde se hizo clic
 // y guarda el modelo en el navegador para que los cambios sobrevivan a una recarga.
@@ -4471,7 +4477,7 @@ class ContratoRoto extends Error {}
 function __unir(a, b) { return Array.isArray(a) ? a.concat(b) : a + b; }
 function __ultimos(l, n) { return n > 0 ? l.slice(-n) : []; }
 function __cmpClaves(a, b) { for (let i = 0; i < a.length; i++) { if (a[i] < b[i]) return -1; if (a[i] > b[i]) return 1; } return 0; }
-function __redondear(x, d) { const f = Math.pow(10, d); return Math.round(x * f) / f; }
+function __redondear(x, d) { const f = Math.pow(10, Math.trunc(d)); return Math.round(x * f) / f; }
 const C_ANCHO = 1300;
 const C_ALTO = 880;
 const C_PRIMER_DIA = 1;
@@ -4626,7 +4632,7 @@ function f_liberado_en(v_m, v_pl, v_hijo, v_d) {
 }
 function f_bruto_dia(v_m, v_p, v_d, v_padres) {
   let __r;
-  try { __r = (() => { let v_directo = ((f_bom_motor()).filter((v_l) => __igual(v_l.parte, v_p.clave)).map((v_l) => (f_demanda_dia(v_m, v_l.motor, v_d) * v_l.por_motor))).reduce((s, v) => s + v, 0); let v_de_padres = (((f_bom_sub()).map((v_l) => (v_padres).filter((v_pl) => (__igual(v_l.hijo, v_p.clave) && __igual(v_pl.parte, v_l.padre))).map((v_pl) => (f_liberado_en(v_m, v_pl, v_p, v_d) * v_l.por_padre)))).flat()).reduce((s, v) => s + v, 0); return (v_directo + v_de_padres); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
+  try { __r = (() => { let v_directo = ((f_bom_motor()).filter((v_l) => __igual(v_l.parte, v_p.clave)).map((v_l) => (f_demanda_dia(v_m, v_l.motor, v_d) * v_l.por_motor))).reduce((s, v) => s + v, 0); let v_de_padres = (((f_bom_sub()).map((v_l) => (v_padres).filter((v_pl) => (__igual(v_l.hijo, v_p.clave) && __igual(v_pl.parte, v_l.padre))).map((v_pl) => (f_liberado_en(v_m, v_pl, v_p, v_d) * v_l.por_padre)))).flat()).reduce((s, v) => s + v, 0); return Math.ceil(__redondear((v_directo + v_de_padres), 6)); })(); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
 function f_lote(v_p, v_neto) {
@@ -4952,7 +4958,7 @@ function f_p_misma_seg(v_a, v_b) {
   try { __r = ((v_a.seguridad === null) ? f_p_falta_seg(v_b) : (() => { let v_x = v_a.seguridad; return f_p_seg_es(v_x, v_b); })()); } catch (x) { if (x instanceof __Propaga) __r = x.r; else throw x; }
   return __r;
 }
-const Xyn = { celda_orden: f_celda_orden, p_es_multiplo: f_p_es_multiplo, total_recontar: f_total_recontar, deshacer: f_deshacer, p_falta_seg: f_p_falta_seg, dibujar: f_dibujar, demandas_iniciales: f_demandas_iniciales, foto: f_foto, p_seg_es: f_p_seg_es, demanda: f_demanda, p_inicial: f_p_inicial, p_previos: f_p_previos, plan_de: f_plan_de, seguridad_de: f_seguridad_de, p_hijo_de_sub: f_p_hijo_de_sub, dias_plan: f_dias_plan, motores: f_motores, fila_motor: f_fila_motor, bom_motor: f_bom_motor, total_expeditar: f_total_expeditar, conteo_vigente: f_conteo_vigente, paso: f_paso, dibujo_recuadro: f_dibujo_recuadro, bom_sub: f_bom_sub, pronostico_m25: f_pronostico_m25, liberado_en: f_liberado_en, cae_en: f_cae_en, demanda_dia: f_demanda_dia, col_x: f_col_x, guardar_recuento: f_guardar_recuento, recepciones_texto: f_recepciones_texto, celda_firme: f_celda_firme, filas_de: f_filas_de, excepciones: f_excepciones, p_necesita: f_p_necesita, fila_numeros: f_fila_numeros, lista_partes: f_lista_partes, texto_seguridad: f_texto_seguridad, mundo_inicial: f_mundo_inicial, p_misma_seg: f_p_misma_seg, liberacion_en: f_liberacion_en, ficha_parte: f_ficha_parte, p_vencido: f_p_vencido, recuadro: f_recuadro, p_liberar_conserva: f_p_liberar_conserva, transito_inicial: f_transito_inicial, conteo_vencido: f_conteo_vencido, demanda_de: f_demanda_de, cambiar_firme: f_cambiar_firme, tabla_de: f_tabla_de, tabla: f_tabla, p_tarde: f_p_tarde, horizonte: f_horizonte, recepciones_dia: f_recepciones_dia, p_liberar_ok: f_p_liberar_ok, nombre_dia: f_nombre_dia, firme_de: f_firme_de, componentes: f_componentes, liberar: f_liberar, lista_excepciones: f_lista_excepciones, abrir_recuento: f_abrir_recuento, plan: f_plan, encabezado: f_encabezado, avanzar_dia: f_avanzar_dia, p_libera_padre: f_p_libera_padre, firme_inicial: f_firme_inicial, color_linea: f_color_linea, lote: f_lote, actualizar: f_actualizar, boton: f_boton, sumar_recuento: f_sumar_recuento, texto_excepcion: f_texto_excepcion, p_bruto_nivel1: f_p_bruto_nivel1, motores_vencidos: f_motores_vencidos, total_planeadas: f_total_planeadas, pronostico_m40: f_pronostico_m40, usa: f_usa, pronostico_vencido: f_pronostico_vencido, p_recepciones: f_p_recepciones, p_explosion: f_p_explosion, dia_semana_de: f_dia_semana_de, por_recontar: f_por_recontar, p_correr: f_p_correr, bruto_dia: f_bruto_dia, avisos: f_avisos, p_demanda_dia: f_p_demanda_dia, partes_iniciales: f_partes_iniciales, recontada: f_recontada, constantes: { BLANCO: C_BLANCO, EXCEPCIONES_Y: C_EXCEPCIONES_Y, TINTA: C_TINTA, DEMANDA_Y: C_DEMANDA_Y, PRIMER_DIA: C_PRIMER_DIA, LISTA_PASO: C_LISTA_PASO, ACENTO: C_ACENTO, GRIS: C_GRIS, PASO_FIRME: C_PASO_FIRME, LISTA_Y: C_LISTA_Y, ROJO: C_ROJO, ULTIMO_DIA: C_ULTIMO_DIA, TABLA_Y: C_TABLA_Y, OSCURO: C_OSCURO, FONDO: C_FONDO, ALTO: C_ALTO, COL_PASO: C_COL_PASO, LISTA_X: C_LISTA_X, VERDE: C_VERDE, UN_DIA: C_UN_DIA, RECUADRO_X: C_RECUADRO_X, ANCHO: C_ANCHO, DIAS_PLAN: C_DIAS_PLAN, TABLA_X: C_TABLA_X, VERDE_SUAVE: C_VERDE_SUAVE, AMBAR: C_AMBAR, ROJO_SUAVE: C_ROJO_SUAVE, FILA_PASO: C_FILA_PASO, COL0: C_COL0, AMBAR_SUAVE: C_AMBAR_SUAVE, VIGENCIA_PRONOSTICO: C_VIGENCIA_PRONOSTICO, BOTON: C_BOTON, CALCULO_M40: C_CALCULO_M40, LINEA: C_LINEA, CALCULO_M25: C_CALCULO_M25, AZUL_SUAVE: C_AZUL_SUAVE, VIGENCIA_CONTEO: C_VIGENCIA_CONTEO }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
+const Xyn = { mundo_inicial: f_mundo_inicial, fila_numeros: f_fila_numeros, recontada: f_recontada, total_expeditar: f_total_expeditar, por_recontar: f_por_recontar, demanda_dia: f_demanda_dia, p_inicial: f_p_inicial, partes_iniciales: f_partes_iniciales, pronostico_m40: f_pronostico_m40, foto: f_foto, p_hijo_de_sub: f_p_hijo_de_sub, demandas_iniciales: f_demandas_iniciales, cambiar_firme: f_cambiar_firme, avanzar_dia: f_avanzar_dia, p_libera_padre: f_p_libera_padre, tabla: f_tabla, componentes: f_componentes, total_planeadas: f_total_planeadas, conteo_vencido: f_conteo_vencido, plan: f_plan, transito_inicial: f_transito_inicial, liberacion_en: f_liberacion_en, liberado_en: f_liberado_en, usa: f_usa, recepciones_texto: f_recepciones_texto, p_demanda_dia: f_p_demanda_dia, seguridad_de: f_seguridad_de, firme_de: f_firme_de, p_bruto_nivel1: f_p_bruto_nivel1, celda_firme: f_celda_firme, p_vencido: f_p_vencido, lote: f_lote, fila_motor: f_fila_motor, motores_vencidos: f_motores_vencidos, deshacer: f_deshacer, p_falta_seg: f_p_falta_seg, dibujo_recuadro: f_dibujo_recuadro, p_seg_es: f_p_seg_es, boton: f_boton, actualizar: f_actualizar, p_tarde: f_p_tarde, dias_plan: f_dias_plan, abrir_recuento: f_abrir_recuento, celda_orden: f_celda_orden, conteo_vigente: f_conteo_vigente, recuadro: f_recuadro, avisos: f_avisos, sumar_recuento: f_sumar_recuento, guardar_recuento: f_guardar_recuento, p_liberar_ok: f_p_liberar_ok, nombre_dia: f_nombre_dia, motores: f_motores, tabla_de: f_tabla_de, color_linea: f_color_linea, pronostico_m25: f_pronostico_m25, paso: f_paso, bom_sub: f_bom_sub, lista_excepciones: f_lista_excepciones, demanda_de: f_demanda_de, dia_semana_de: f_dia_semana_de, plan_de: f_plan_de, p_recepciones: f_p_recepciones, liberar: f_liberar, filas_de: f_filas_de, bom_motor: f_bom_motor, demanda: f_demanda, col_x: f_col_x, texto_seguridad: f_texto_seguridad, lista_partes: f_lista_partes, p_correr: f_p_correr, encabezado: f_encabezado, p_previos: f_p_previos, excepciones: f_excepciones, firme_inicial: f_firme_inicial, p_necesita: f_p_necesita, p_misma_seg: f_p_misma_seg, cae_en: f_cae_en, p_explosion: f_p_explosion, horizonte: f_horizonte, texto_excepcion: f_texto_excepcion, p_es_multiplo: f_p_es_multiplo, dibujar: f_dibujar, pronostico_vencido: f_pronostico_vencido, recepciones_dia: f_recepciones_dia, ficha_parte: f_ficha_parte, bruto_dia: f_bruto_dia, total_recontar: f_total_recontar, p_liberar_conserva: f_p_liberar_conserva, constantes: { FILA_PASO: C_FILA_PASO, FONDO: C_FONDO, CALCULO_M25: C_CALCULO_M25, VERDE: C_VERDE, AMBAR: C_AMBAR, ANCHO: C_ANCHO, PRIMER_DIA: C_PRIMER_DIA, ULTIMO_DIA: C_ULTIMO_DIA, LISTA_X: C_LISTA_X, TABLA_Y: C_TABLA_Y, BLANCO: C_BLANCO, COL_PASO: C_COL_PASO, GRIS: C_GRIS, DIAS_PLAN: C_DIAS_PLAN, TINTA: C_TINTA, TABLA_X: C_TABLA_X, AMBAR_SUAVE: C_AMBAR_SUAVE, LISTA_Y: C_LISTA_Y, COL0: C_COL0, LISTA_PASO: C_LISTA_PASO, AZUL_SUAVE: C_AZUL_SUAVE, RECUADRO_X: C_RECUADRO_X, ROJO: C_ROJO, DEMANDA_Y: C_DEMANDA_Y, EXCEPCIONES_Y: C_EXCEPCIONES_Y, ACENTO: C_ACENTO, UN_DIA: C_UN_DIA, ALTO: C_ALTO, VIGENCIA_PRONOSTICO: C_VIGENCIA_PRONOSTICO, OSCURO: C_OSCURO, CALCULO_M40: C_CALCULO_M40, VIGENCIA_CONTEO: C_VIGENCIA_CONTEO, VERDE_SUAVE: C_VERDE_SUAVE, BOTON: C_BOTON, ROJO_SUAVE: C_ROJO_SUAVE, LINEA: C_LINEA, PASO_FIRME: C_PASO_FIRME }, __host, anfitrion: { inicio: f_mundo_inicial, actualizar: f_actualizar, dibujar: f_dibujar } };
 </script>
 <script>
 {

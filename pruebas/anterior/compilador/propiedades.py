@@ -4,6 +4,7 @@ from math import floor as _piso
 from decimal import Decimal, getcontext
 
 # lo que esta etapa recibe de las otras (fase 6: cada etapa dice qué usa de las demás)
+from .unidades import enteras_de
 from .entrada import MOTIVOS, carga_valida, entradas_de
 from .interprete import Ctor, Interprete, Res, fmt
 from .lexico import ContratoRoto, FALTA, XynError
@@ -77,6 +78,8 @@ class Generador:
         # un campo que puede faltar sale a veces como Falta: así las propiedades prueban también ese caso
         self.faltas = {(d[1], c) for d in decl if d[0] == 'falta_campos' for c in d[2]}
         self.lits = literales_de(decl)
+        # lo que se mide en una unidad «entera» sale siempre sin decimales: un caso con media pieza no puede pasar
+        self.enteras = set().union(*enteras_de(decl)[2:])
         self.textos = textos_de(decl)
         # Los textos del estado inicial de la herramienta (folios, claves, nombres) son los valores del dominio:
         # salen más seguido que los demás textos del programa.
@@ -175,7 +178,7 @@ class Generador:
                     else:
                         a, b = c['minimo'], c['maximo']
                         x = r.choice((a, b, min(b, a + r.randint(0, 10)), min(b, a + r.randint(0, 10)), a + (b - a) * r.random()))
-                    fila[cn] = x * c['factor']
+                    fila[cn] = x * c['factor'] if not c['entera'] else float(round(x * c['factor']))
                 elif c['valores'] is not None:
                     fila[cn] = r.choice(c['valores'])
                 else:
@@ -195,6 +198,9 @@ class Generador:
             self.it = Interprete(self.decl, [])
         a, b = float(self.it.ev(t[2], {})), float(self.it.ev(t[3], {}))
         return (a, b) if a <= b else (b, a)
+
+    def entero(self, lugar, v):
+        return type(v)(int(v)) if lugar in self.enteras and isinstance(v, (float, Decimal)) else v
 
     def valor(self, t, prof=3):
         r, n = self.rng, t[0]
@@ -238,7 +244,7 @@ class Generador:
                 return Res(True, self.valor(t[1], prof - 1))
             return Res(False, self.valor(t[2], prof - 1) if len(t) > 2 else None)
         if n in self.registros:
-            return {cn: (FALTA if (n, cn) in self.faltas and r.random() < 0.25 else self.valor(ct, prof - 1)) for cn, ct in self.registros[n]}
+            return {cn: (FALTA if (n, cn) in self.faltas and r.random() < 0.25 else self.entero((n, cn), self.valor(ct, prof - 1))) for cn, ct in self.registros[n]}
         if n in self.tipos:
             ctors, args = self.tipos[n]
             opciones = list(zip(ctors, args))
@@ -247,7 +253,7 @@ class Generador:
             c, a = r.choice(opciones)
             if c in self.cargas:
                 return self.carga(c)
-            return Ctor(c, [self.valor(x, prof - 1) for x in a])
+            return Ctor(c, [self.entero((c, i), self.valor(x, prof - 1)) for i, x in enumerate(a)])
         raise XynError(f'no sé generar valores de tipo {nombre_tipo(t)}')
 
     def mas_simples(self, v, t):

@@ -1,0 +1,23 @@
+# registro: produccion
+# numeros: flotante
+# Intento: suelto y corto: ok(x) abierto con segun
+unidad pz entera, dias
+
+tipo Err = 
+    | Mal
+tipo Caja = { n: Flotante pz }
+
+fn media() -> Resultado[Flotante, Err]
+    efectos: ninguno
+=
+    ok(2.5)
+
+fn caja() -> Caja
+    efectos: ninguno
+=
+    segun media()
+        ok(x) -> Caja { n: x }
+        error(Mal) -> Caja { n: 0 }
+
+propiedad "media pieza"
+    caja().n == 2.5 pz

@@ -1,4 +1,4 @@
-# Xyn guide · stable form · edition 9.61
+# Xyn guide · stable form · edition 9.62
 
 Xyn is an experimental language. Its programs are checked before they run: the checker verifies types, effects, complete cases and contracts, units, the origin of each value and how long it stays valid, and it tests properties with thousands of random cases. This guide describes the **stable form** of the language: everything you need to write a tool, and nothing that may change without notice.
 
@@ -823,6 +823,27 @@ A shift is measured in hours, not in days. If the lifetime is written with anoth
 
 - **What it needs to get in:** it is used in a single tool (the kanban). It has its section, its codes (XF01, XV01, XU01), its traps and its adversarial round. It gets in when a second tool measures its time in a unit other than days.
 
+### Units counted one by one
+
+There are things that have no half: pieces, motors, full pallets. It is said when the unit is declared:
+
+    unit pcs whole, motors whole, days
+
+From then on, a field, a constant, a parameter, a result or the data of a case measured exactly in `pcs` only takes a number that cannot have decimals; if it could, it does not compile (XU07). It is not enough that it has none today.
+
+- **It is whole:** a number written without decimals, another value in a whole unit, `length(xs)`, `ceil(x)`, `floor(x)`, `round(x, 0)`, and sums, differences and products of whole numbers, with `abs`, `min`, `max`, `clamp`, `sum`, `largest_of` and `smallest_of`.
+- **It is not:** a division, a number with decimals, a value in another unit or without one (`o.quantity * u.per_piece`, even if `per_piece` is 2 today) and a conversion that may split the unit. `as measured` does not fix it: counting does not round.
+- **Round in plain sight, and decide which way:** `ceil` if it has to be enough (what must be bought), `floor` if it is how many fit or get finished. The compiler does not know which one it is; write a property with a case by hand.
+- **Before `ceil`, remove the dust of the calculation:** with `Float`, `10 * 1.1` gives 11.000000000000002 and `ceil` takes it up to 12. Write `ceil(round(x, 6))`.
+- A compound unit (`pcs/h`, `pcs/boxes`) is not whole: 2.5 pieces per hour is fine. Nor is what is a calculation and not a count: a forecast or an average. If one field of your tool holds both, the unit is not whole.
+- From a file, a cell with decimals in a column of a whole unit is rejected and says why. `24.0` is 24. It is looked at after converting: half a dozen is 6 pieces.
+- The random cases of the properties come out whole too. Code that only the properties use is not checked.
+- `whole` goes on single units, not on a conversion (`unit dozens = 12 pcs`).
+- A field without a unit does not remember that what you stored was already whole. If it is the same thing that is counted, give it its unit.
+- A whole column helps to read the file: if with `decimal=.` one cell says `1.250`, those that say `1.000` are rejected too, because they were thousands.
+- **What it does not reach:** infinity and NaN go through `ceil`. If you divide, check first that the divisor is not 0.
+- **What it lacks to get in:** a round against it with no harm done. Two tools use it (production release and MRP). In the 9.62 round, 16 of 128 programs got a fraction in, for three reasons; they no longer compile (essay 74).
+
 ### Sorted comprehension
 
 `[o for o in orders if o.day == d by o.priority, o.folio]` gives the orders of that day, from the lowest priority number to the highest and, with the same priority, by folio. The keys of `by` are numbers or texts and go from smallest to largest; for a number from largest to smallest, use `-key`. With equal keys, the order of the list stays. First it filters and then it sorts. If the comprehension has a position, it is that in the original list; to know the row of each element once sorted, store the sorted list in a name and go over it with position. `by` is not used with two comprehensions.
@@ -867,7 +888,7 @@ A tool with no inputs only knows the data written in its code. An `input` says h
 - **A date is not guessed either.** These are read: `2026-12-21`, `21.12.2026` (with dots the day goes first, unless something else is said), `December 21, 2026`, `21-dec-2026` and `21/12/2026`, which can only be one day. `03/04/2026` may be two: it is rejected and both are given, unless the first line is `fechas=dma` (day first) or `fechas=mda` (month first), or the header says `Arrives (mm/dd/yyyy)`. If some cell contradicts that order, the doubtful ones are rejected again; if the header contradicts it, nothing is read. If a column has dates like `2026-12-11` and others written another way, or the header says another order, the first kind is rejected when day and month could have been swapped: Excel does it without warning. Two-digit years, years before 1900 or after 2100, days that do not exist and the number Excel uses to store a date (`46377`) do not get in. The time, if there is one, is ignored; with a time zone (`T03:00:00Z`) it is rejected, because it may be another day.
 - **A count that arrives in a file** may be `measured` if it is said in three places: the field expires (`on_hand: Float pcs measured valid 10 days since counted`) and its date arrives in the same row; the column ends in `as measured` (`on_hand: "On hand" in pcs as measured`), and the host gives the permission (`counts: LoadCounts`). The value expires from the day it was counted, not from the day it was loaded.
 - That input also receives the current day, the clock of the model: `read_counts(w.today, lines)`. A count dated after today is rejected. The page passes the clock by itself; in your properties you write it. The event of a file cannot move the clock (XN02).
-- **A file may be older than what your tool already knows.** The compiler does not see it. If the tool used up or received pieces, an earlier count gives them back; an arrival that already got in may come again with another date. Decide what stays and write a property. A person may start counting while the tool releases or receives: what they had counted no longer holds. It does not see either whether a file is cut in the middle of a number, whether every date in a column was swapped, whether the calendar is the right one, whether a «Forecast» column is read as a count, or whether a count of pieces has decimals.
+- **A file may be older than what your tool already knows.** The compiler does not see it. If the tool used up or received pieces, an earlier count gives them back; an arrival that already got in may come again with another date. Decide what stays and write a property. A person may start counting while the tool releases or receives: what they had counted no longer holds. It does not see either whether a file is cut in the middle of a number, whether every date in a column was swapped, whether the calendar is the right one, or whether a «Forecast» column is read as a count. It does see a count of pieces with decimals, if the unit is «whole».
 - `unique with part`: the key is two columns together. `order: "Order" unique with part` lets an order bring several parts, not the same one twice.
 - `same_key(a, b)` compares two texts the way `unique` does: without capitals, extra spaces or kind of dash, and without the leading zeros or the `.0` that Excel removes from or adds to a number. Use it to compare what arrives today with what you already had.
 - `unique`: the column does not repeat. If a key comes out twice, both rows are rejected: nobody knows which is the good one. Two keys that only differ in capitals, spaces or kind of dash are the same. Without `unique`, a repeated key gets in twice.

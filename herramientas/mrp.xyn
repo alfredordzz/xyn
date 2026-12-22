@@ -10,7 +10,8 @@
 # semana 3). Los conteos de antes del plan usan 0, -1, -2... para los días hábiles anteriores.
 # El horizonte del plan va de hoy al día 15: lo que debió pasar antes de hoy se junta en hoy.
 
-unidad pz, motores, dias
+# Las piezas y los motores se cuentan de uno en uno («entera»).
+unidad pz entera, motores entera, dias
 
 constante ANCHO: Flotante = 1300
 constante ALTO: Flotante = 880
@@ -378,7 +379,8 @@ fn liberado_en(m: Mundo, pl: Plan, hijo: Parte, d: Flotante fecha) -> Flotante p
     planeadas + hechas
 
 # Requerimiento bruto: la demanda de motores por las piezas por motor, más lo que liberan los padres
-# (del nivel de arriba) por las piezas por padre.
+# (del nivel de arriba) por las piezas por padre. Si una lista pide una fracción por motor, hay que tener la pieza
+# entera; redondear a seis decimales antes quita la basura de la cuenta (10 * 1.1 da 11.000000000000002).
 fn bruto_dia(m: Mundo, p: Parte, d: Flotante fecha, padres: Lista[Plan]) -> Flotante pz supuesto
     efectos: ninguno
 =
@@ -387,7 +389,7 @@ fn bruto_dia(m: Mundo, p: Parte, d: Flotante fecha, padres: Lista[Plan]) -> Flot
                       para l en bom_sub()
                       para pl en padres
                       si l.hijo == p.clave y pl.parte == l.padre])
-    directo + de_padres
+    techo(redondear(directo + de_padres, 6))
 
 # La orden que cubre un neto: al menos el lote mínimo, en múltiplos del lote de compra o fabricación.
 fn lote(p: Parte, neto: Flotante pz supuesto) -> Flotante pz supuesto

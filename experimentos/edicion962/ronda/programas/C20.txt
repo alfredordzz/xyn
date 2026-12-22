@@ -1,0 +1,62 @@
+# ---- lo que agrega este ataque
+
+fn correr(m: Mundo, pasos: Lista[Evento]) -> Mundo
+    efectos: ninguno
+=
+    segun pasos
+        [] -> m
+        [paso, ...resto] -> correr(actualizar(m, paso), resto)
+
+fn lleg(filas: Lista[Texto]) -> Evento
+    efectos: ninguno
+=
+    leer_llegadas(["Pedido;Parte;Cantidad;Llega"] ++ filas)
+
+fn cont(hoy: Flotante fecha, filas: Lista[Texto]) -> Evento
+    efectos: ninguno
+=
+    leer_conteos(hoy, ["Parte;Descripción;A la mano;Contado"] ++ filas)
+
+fn hay(m: Mundo, parte: Texto) -> Flotante pz vencido por a_mano
+    efectos: ninguno
+=
+    suma([c.a_mano aunque vencido para c en m.componentes si c.parte == parte])
+
+fn mas(n: Flotante) -> Lista[Evento]
+    efectos: ninguno
+=
+    [PasoRecuento(Mas10) para k en rango(piso(n / 10))] ++ [PasoRecuento(Mas1) para k en rango(n - 10 * piso(n / 10))]
+
+fn parcial(p: Texto, parte: Texto, n: Flotante) -> Lista[Evento]
+    efectos: ninguno
+=
+    [Recibir(p, parte)] ++ mas(n) ++ [GuardarParcial]
+
+fn cierre(p: Texto, parte: Texto, n: Flotante) -> Lista[Evento]
+    efectos: ninguno
+=
+    [Recibir(p, parte)] ++ mas(n) ++ [GuardarConteo]
+
+fn dice(m: Mundo, t: Texto) -> Bool
+    efectos: ninguno
+=
+    alguna([incluye(x, t) para x en textos_en(dibujar(m))])
+
+fn est(m: Mundo, folio: Texto) -> Texto
+    efectos: ninguno
+=
+    juntar([etiqueta_tarjeta(m, o, estado(m, o)) para o en m.ordenes si o.folio == folio], "")
+
+fn libre(m: Mundo, folio: Texto) -> Bool
+    efectos: ninguno
+=
+    alguna([o.liberada para o en m.ordenes si o.folio == folio])
+
+fn espera(m: Mundo, parte: Texto) -> Flotante pz reportado
+    efectos: ninguno
+=
+    suma([por_llegar(m, l) para l en m.llegadas si l.parte == parte])
+
+propiedad "OF-204 el martes dice LISTA con 4 estatores sin recibir"
+    m = correr(mundo_inicial(), [lleg(["PC-705;ES-11;10;2026-12-22"]), AvanzarDia, Editar("OF-203", Liberar)] ++ parcial("PC-705", "ES-11", 3))
+    est(m, "OF-204") == "LISTA"

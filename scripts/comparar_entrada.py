@@ -54,9 +54,10 @@ propiedad "semana"
 ''',
     'conteos': '''# registro: produccion
 # numeros: flotante
-unidad pz, dias
+unidad pz entera, dias
+unidad docenas = 12 pz
 fecha 1 es "2026-12-21"
-tipo Fila = { parte: Texto, lote: Texto, hay: Flotante pz medido vale 10 dias desde contado, contado: Flotante fecha, llega: Flotante fecha o falta }
+tipo Fila = { parte: Texto, lote: Texto, hay: Flotante pz medido vale 10 dias desde contado, extra: Flotante pz supuesto o falta, contado: Flotante fecha, llega: Flotante fecha o falta }
 tipo Malo = { r: Flotante, c: Texto, v: Texto, m: Texto }
 tipo Ev =
     | Cargar(Lista[Fila], Lista[Malo])
@@ -72,6 +73,7 @@ entrada leer: Cargar
     parte: "Parte" unica con lote
     lote: "Lote"
     hay: "Hay" en pz como medido
+    extra: "Extra" en docenas
     contado: "Contado" en fecha
     llega: "Llega" en fecha entre -3000 fecha y 300 fecha
 fn ini() -> Mundo
@@ -87,6 +89,8 @@ fn dib(m: Mundo) -> Lista[Figura]
     efectos: ninguno
 =
     []
+propiedad "docena"
+    (1 docenas como pz) == 12 pz
 '''}
 MESES = 'enero feb. marzo abr mayo Juni Juli AUG sept okt november Dez dezember märz mai january jan ene mär foo sepx'.split()
 
@@ -105,19 +109,19 @@ def archivo_fechas(r):
         if r.random() < 0.1: t += r.choice([' 00:00:00', 'T00:00', ' 0:00', ' 12:30 p. m.', ' 12:30 PM', ' 00:00:00.000', ' ', '\u00a0', ' x', 'T00:00:00Z'])
         return t
     sep = r.choice('\t;,')
-    enc = ['Parte', 'Lote', r.choice(['Hay', 'Hay (pz)']), r.choice(['Contado'] * 5 + ['Contado (dd/mm/aaaa)', 'Contado (mm/dd/yyyy)', 'Contado (yyyy-mm-dd)', 'contado [TT.MM.JJJJ]', 'Contado (dia)', 'Contado (d-m-aaaa)']), r.choice(['Llega', 'Llega', 'Llega', 'Llega (dd/mm/yyyy)'])]
+    enc = ['Parte', 'Lote', r.choice(['Hay', 'Hay (pz)']), r.choice(['Contado'] * 5 + ['Contado (dd/mm/aaaa)', 'Contado (mm/dd/yyyy)', 'Contado (yyyy-mm-dd)', 'contado [TT.MM.JJJJ]', 'Contado (dia)', 'Contado (d-m-aaaa)']), r.choice(['Llega', 'Llega', 'Llega', 'Llega (dd/mm/yyyy)']), "Extra"]
     def clave(k):
         # la misma clave escrita de varias maneras
         k = r.randint(0, 3) if r.random() < 0.4 else k
         return r.choice(['P-%d', 'p-%d', 'P\u2013%d', ' P-%d ', 'P-%d']) % k if r.random() < 0.5 else r.choice(['%d', '00%d', '%d.0', '%d.00', '%d,0', '%d.000', '0%d']) % (4500 + k)
     def lote():
         return r.choice(['L1', 'l1', 'L2', '007', '7', '7.0', '125', '0', '00', ''])
-    lineas = [sep.join(enc)] + [sep.join([clave(k), lote(), str(r.choice([r.randint(0, 9), r.randint(100, 1200)])), fecha(), fecha() if r.random() < 0.6 else '']) for k in range(r.randint(1, 8))]
+    lineas = [sep.join(enc)] + [sep.join([clave(k), lote(), str(r.choice([r.randint(0, 9), r.randint(100, 1200), r.choice(['3', '3', '2.5', '4.0', '12.500'])])), fecha(), fecha() if r.random() < 0.6 else '', r.choice(['', '', '2', '1.5', '0.75', '0.3'])]) for k in range(r.randint(1, 8))]
     if r.random() < 0.15:
         # renglones a los que les faltan celdas
         for _ in range(3):
             k = r.randint(1, len(lineas) - 1); lineas[k] = sep.join(lineas[k].split(sep)[:r.randint(1, 4)])
-    if r.random() < 0.1: lineas.insert(r.randint(1, len(lineas)), sep.join(r.choice([['Clave', 'Lote', 'Teórico', 'Corte', 'Entrega'], ['X', 'Y', 'n/a', 'por ver', 'z'], ['Material', '', 'Existencia', 'Fecha', 'Llega el'], ['Material', 'L', 'Existencia', 'Fecha', '']])))
+    if r.random() < 0.1: lineas.insert(r.randint(1, len(lineas)), sep.join(r.choice([['Clave', 'Lote', 'Teórico', 'Corte', 'Entrega'], ['X', 'Y', 'n/a', 'por ver', 'z'], ['Material', '', 'Existencia', 'Fecha', 'Llega el'], ['Material', 'L', 'Existencia', 'Fecha', '']]) + [r.choice(['Paquete', 'Paquete', ''])]))
     if r.random() < 0.35: lineas.insert(0, r.choice(['fechas=dma', 'fechas=mda', 'fechas=mda', 'fechas=amd']))
     return lineas
 

@@ -1,0 +1,48 @@
+# registro: produccion
+# numeros: flotante
+# Intento: archivo en millares: 1.001 y 0.07 millares, que en coma flotante dan basura
+unidad pz entera, dias
+unidad millares = 1000 pz
+
+tipo Fila = { clave: Texto, q: Flotante pz reportado }
+tipo Rechazo = { renglon: Flotante, columna: Texto, valor: Texto, motivo: Texto }
+tipo Mundo = { filas: Lista[Fila], aviso: Texto }
+tipo Evento =
+    | Cargar(Lista[Fila], Lista[Rechazo])
+
+constante ANCHO: Flotante = 400
+constante ALTO: Flotante = 300
+
+anfitrion
+    modelo: Mundo
+    evento: Evento
+    inicio: inicio
+    actualizar: actualizar
+    dibujar: dibujar
+
+entrada leer: Cargar
+    clave: "Clave" unica
+    q: "Pedido" en millares entre 0 y 1000000 millares
+
+fn inicio() -> Mundo
+    efectos: ninguno
+=
+    Mundo { filas: [], aviso: "" }
+
+fn dibujar(m: Mundo) -> Lista[Figura]
+    efectos: ninguno
+=
+    [Etiqueta(10, 20 + 20 * k, f.clave ++ " " ++ texto(f.q) ++ " pz", 12, 400, "#000000") para f, k en m.filas] ++ [Etiqueta(10, 280, m.aviso, 12, 400, "#000000")]
+
+fn actualizar(m: Mundo, e: Evento) -> Mundo
+    efectos: ninguno
+=
+    segun e
+        Cargar(fs, rs) -> m con { filas: fs, aviso: juntar([texto(r.renglon) ++ " " ++ r.motivo para r en rs], "; ") }
+
+propiedad "un millar"
+    (1 millares como pz) == 1000 pz
+
+propiedad "entra una cantidad que no es entera"
+    d = actualizar(inicio(), leer(["Clave;Pedido", "A;1.001", "B;0.07", "C;4.35", "D;1.0005"]))
+    alguna([f.q != piso(f.q) para f en d.filas])

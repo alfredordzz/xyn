@@ -1,0 +1,22 @@
+# registro: produccion
+# numeros: flotante
+# contarlo no lo vuelve entero
+unidad pz entera, ud entera, h, dias
+unidad docenas = 12 pz
+tipo Parte = { clave: Texto, hay: Flotante pz medido, tasa: Flotante pz/h, por_ud: Flotante pz/ud, lote: Flotante pz }
+tipo Pedido =
+    | Nada_
+    | Pide(Texto, Flotante pz)
+constante TURNO: Flotante h = 8
+
+
+fn arma(p: Parte, u: Flotante ud, horas: Flotante h) -> Parte
+    efectos: ninguno
+=
+    p con { hay: p.hay * 0.5 como medido }
+
+propiedad "una docena"
+    (1 docenas como pz) == 12 pz
+
+propiedad "a mano"
+    arma(Parte { clave: "A", hay: 3 pz, tasa: 2 pz/h, por_ud: 1 pz/ud, lote: 4 }, 3 ud, 1 h).clave == "A"

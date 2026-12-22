@@ -191,6 +191,10 @@ function __leer(E, lineas, hoy) {
     return s !== "" && !enIso(s) && !["no_fecha", "no_se_lee_fecha", "serial"].includes(leerFecha(s, null).mal?.[0]);
   }));
   const contradice = decimal !== null && hojas.some((h) => completa(h) && nums.some((c) => (numero(pelar(h.celdas[lugar[c.campo]]), decimal).mal ?? [""])[0] === "otro_decimal"));
+  // en una columna que se cuenta de uno en uno, «1.250» delata que «1.000» era mil: la persona eligió mal el decimal
+  const enMiles = /^-?[0-9]{1,3}[.,][0-9]{3}$/;
+  const deMiles = decimal === null ? [] : nums.filter((c) => c.entera && hojas.some((h) => { if (!completa(h)) return false;
+    const s = pelar(h.celdas[lugar[c.campo]]); return enMiles.test(s) && (numero(s, decimal).v ?? 0) * c.factor % 1 !== 0; }));
   // 1,400 sin comillas son dos celdas; si además falta otra, el renglón cuadra y un pedazo cae en una columna de texto
   const clase = {}; for (const c of E.columnas) clase[lugar[c.campo]] = c.numero ? "n" : c.fecha ? "f" : "t";
   const partido = (cs) => {
@@ -214,9 +218,10 @@ function __leer(E, lineas, hoy) {
         if (perdidas.test(s)) { mal(t, "letras"); continue; }
         if (deExcel.test(s)) { mal(t, "excel"); continue; }
         let r = numero(s, decimal);
-        if (contradice && !r.mal && numero(s, null).mal) r = numero(s, null);
+        if ((contradice || (deMiles.includes(c) && enMiles.test(s))) && !r.mal && numero(s, null).mal) r = numero(s, null);
         if (r.mal) { if (r.mal[0] === "no_numero" && c.unidad) mal(t, "no_numero_u", c.unidad); else mal(t, ...r.mal); }
         else if (c.minimo !== null && (r.v < c.minimo || r.v > c.maximo)) mal(t, "fuera", c.minimo, c.maximo);
+        else if (c.entera && r.v * c.factor % 1) mal(t, "no_entera", c.entera);
         else fila[c.campo] = r.v * c.factor;
         continue;
       }

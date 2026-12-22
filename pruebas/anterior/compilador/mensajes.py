@@ -257,6 +257,23 @@ EN = {
         '«as {0} since {1}» gets a number in {2}: remove the «since», because the number already says its unit',
     'suma dos fechas: a una fecha se le suman {}, no otra fecha':
         'adds two dates: you add {0} to a date, not another date',
+    '{} se cuenta de uno en uno, en {}, y recibe {}: di hacia dónde se redondea, con «techo(...)» o «piso(...)», o guárdalo en un campo de otra unidad':
+        '{0} is counted one by one, in {1}, and gets {2}: say which way it rounds, with «ceil(...)» or «floor(...)», or keep it in a field with another unit',
+    'el dato {} de «{}»': 'value {0} of «{1}»',
+    'el resultado de «{}»': 'the result of «{0}»',
+    'la constante «{}»': 'the constant «{0}»',
+    '«{}» de «{}»': '«{0}» of «{1}»',
+    '{}, que trae decimales': '{0}, which has decimals',
+    'el dato {} de «{}», que puede traer decimales': 'value {0} of «{1}», which may have decimals',
+    '«{}», que trae decimales': '«{0}», which has decimals',
+    '«.{}», que puede traer decimales': '«.{0}», which may have decimals',
+    '«.{}», un campo sin unidad, que puede traer decimales (si es lo mismo que se cuenta, ponle la unidad al campo)':
+        '«.{0}», a field without a unit, which may have decimals (if it is the same thing that is counted, give the field its unit)',
+    '«{}», que puede traer decimales': '«{0}», which may have decimals',
+    'una conversión a {}, que puede dar una fracción': 'a conversion to {0}, which may give a fraction',
+    'una división, que puede dar una fracción': 'a division, which may give a fraction',
+    'un número redondeado a decimales': 'a number rounded to decimals',
+    'una raíz, que puede dar una fracción': 'a root, which may give a fraction',
     '«{} {}» no cambia el número, solo le cambia la unidad: si es una conversión, usa «como»; si depende del material, multiplica por el dato que lo dice (por ejemplo, las piezas por motor de cada parte)':
         '«{0} {1}» does not change the number, it only changes its unit: if it is a conversion, use «as»; if it depends on the material, multiply by the value that says so (for example, the pieces per motor of each part)',
     ' que vale 1)':

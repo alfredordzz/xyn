@@ -1,0 +1,16 @@
+ops = [o for r in trabajos for o in r]
+de = [j for j, r in enumerate(trabajos) for o in r]
+n = len(ops)
+total = sum(o.duracion for o in ops)
+carga = max([sum(o.duracion for o in ops if o.maquina == m) for m in [o.maquina for o in ops]] + [0])
+ruta = max([sum(o.duracion for o in r) for r in trabajos] + [0])
+pares = [(a, b) for a in range(n) for b in range(a + 1, n) if ops[a].maquina == ops[b].maquina and de[a] != de[b]]
+decide s[a] de 0 a total for a in range(n)
+decide y[a, b] de 0 a 1 for a, b in pares
+decide fin de max(carga, ruta) a total
+sujeto s[a] + ops[a].duracion <= fin for a in range(n)
+sujeto s[a] + ops[a].duracion <= s[a + 1] for a in range(n - 1) if de[a] == de[a + 1]
+sujeto s[a] + ops[a].duracion <= s[b] + total * (1 - y[a, b]) for a, b in pares
+sujeto s[b] + ops[b].duracion <= s[a] + total * y[a, b] for a, b in pares
+t = minimiza fin
+da tiempo_minimo=t, carga_maxima=carga, cumple=t <= fecha_limite

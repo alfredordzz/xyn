@@ -1,0 +1,11 @@
+a = defectos[0]
+b = defectos[1]
+pa = a.probabilidad
+pb = b.probabilidad
+ra = a.ritmo_reparacion
+rb = b.ritmo_reparacion
+doble = 1/ra + 1/rb - 1/(ra + rb)
+t = minutos_fijos + pa*(1 - pb)/ra + pb*(1 - pa)/rb + pa*pb*doble
+cap = 60/t
+uso = demanda_por_hora/cap
+da minutos_promedio=t, capacidad_por_hora=cap, uso, estable=1 - uso > 0.000000001

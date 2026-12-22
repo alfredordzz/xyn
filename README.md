@@ -33,7 +33,7 @@ Xyn es un lenguaje de programación experimental, diseñado como una interlingua
 
 ## Carpeta de trabajo
 
-Estado al 21 de diciembre de 2026: edición 9.58 del compilador, ocho herramientas, ensayos 2 a 70, la propuesta de forma estable y «La lengua común» v19, con un capítulo sobre lo que enseñó el lenguaje, con el diccionario de Xyn en su anexo E. Todos los datos de las herramientas son inventados.
+Estado al 21 de diciembre de 2026: edición 9.58 del compilador, ocho herramientas, ensayos 2 a 70, la propuesta de forma estable y «La lengua común» v20, que cuenta las fases 3 a 8, con el diccionario de Xyn en español, alemán e inglés en su anexo E. Todos los datos de las herramientas son inventados.
 
 ## Qué hay
 
@@ -49,7 +49,7 @@ Estado al 21 de diciembre de 2026: edición 9.58 del compilador, ocho herramient
 | `corpus/` | 300 programas distintos escritos desde la edición 2 (los duplicados se quitaron); son la base de la regresión |
 | `pruebas/` | `regresion.py`, `test_compilador.py` (`python3 -m unittest pruebas/test_compilador.py`) y la versión anterior del compilador y del traductor en `anterior/` |
 | `scripts/` | `actualizar_pagina.py`, `verificar_cli.py`, `comparar.py`, `toc.py` y la plantilla de los ensayos en `ensayo/` |
-| `documentos/` | «La lengua común» en PDF y sus fuentes en `lengua_comun/`; los ensayos 2 a 50 en `ensayos/` |
+| `documentos/` | «La lengua común» en PDF y sus fuentes en `lengua_comun/` (`hacer.sh` arma el PDF); los ensayos 2 a 70 en `ensayos/` |
 
 ## Páginas (artefactos)
 

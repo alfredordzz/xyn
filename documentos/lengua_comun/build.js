@@ -1,5 +1,5 @@
 const fs = require('fs');
-const { Document, Packer, Paragraph, TextRun, AlignmentType, BorderStyle, Footer, Header, PageNumber, LevelFormat, TableOfContents } = require('docx');
+const { Document, Packer, Paragraph, TextRun, AlignmentType, BorderStyle, Footer, Header, PageNumber, LevelFormat, TabStopType, LeaderType, InternalHyperlink } = require('docx');
 const H = require('./helpers.js');
 const { c, p, h1, h2, tabla, caja, link, fuente, nums, NEG, GRIS, AMARILLO, BRONCE } = H;
 
@@ -8,11 +8,12 @@ c.push(new Paragraph({ spacing: { before: 2400, after: 200 }, border: { left: { 
 c.push(new Paragraph({ spacing: { after: 300 }, border: { bottom: { style: BorderStyle.SINGLE, size: 36, color: AMARILLO, space: 10 } }, children: [new TextRun({ text: 'La lengua común', bold: true, size: 64, color: NEG })] }));
 c.push(new Paragraph({ spacing: { after: 200 }, children: [new TextRun({ text: 'De Babel a Pentecostés: lo que catorce lenguajes de programación, diecinueve lenguas humanas, la lengua de las matemáticas y tres sistemas operativos enseñan sobre cómo se entienden muchas lenguas sin volverse una, y por qué la lengua común de esta época es una traducción que se puede verificar, hasta donde la verificación es posible.', size: 28, color: GRIS })] }));
 c.push(new Paragraph({ spacing: { before: 700, after: 80 }, children: [new TextRun({ text: 'Alfredo Rodríguez Villarreal', size: 24, color: GRIS })] }));
-c.push(new Paragraph({ spacing: { after: 80 }, children: [new TextRun({ text: 'Monterrey, diciembre de 2026 · Versión 19', size: 22, color: GRIS })] }));
+c.push(new Paragraph({ spacing: { after: 80 }, children: [new TextRun({ text: 'Monterrey, diciembre de 2026 · Versión 20', size: 22, color: GRIS })] }));
 c.push(new Paragraph({ spacing: { before: 500 }, children: [new TextRun({ text: 'Este texto se redactó con ayuda de Claude, un modelo de Anthropic. Varios de los casos citados involucran a esa empresa, y conviene leerlo con esa salvedad. Todos los datos de los ejemplos son inventados.', italics: true, size: 20, color: GRIS })] }));
 
 c.push(new Paragraph({ pageBreakBefore: true, spacing: { after: 200 }, children: [new TextRun({ text: 'Contenido', bold: true, size: 36, color: NEG })] }));
-c.push(new TableOfContents('Contenido', { hyperlink: true, headingStyleRange: '1-2' }));
+// LibreOffice no llena el índice automático: se escribe aquí con las páginas que hacer.sh lee del PDF anterior
+const LUGAR_CONTENIDO = c.length;
 
 require('./argumento.js')(H);
 c.push(new Paragraph({ pageBreakBefore: true, spacing: { after: 200 }, children: [new TextRun({ text: 'SEGUNDA PARTE', bold: true, size: 28, color: BRONCE, characterSpacing: 60 })] }));
@@ -148,17 +149,27 @@ c.push(...tabla(['Versión', 'Ensayo', 'Edición', 'Pregunta y resultado'], [
   ['19', '58', 'Fase 1', 'Un kanban escrito por un agente solo con la guía: 54 de 55 pruebas aparte, 10 dañinos cerrados, 8 huecos del lenguaje'],
   ['19', '59', '9.47', 'El tiempo en horas: la cuenta de un turno vuelve a revisarse; de 68 intentos, ningún dañino'],
   ['19', '60', '9.48', '«vencido por»: el pronóstico vencido ya no entra a la carga; de 43 intentos no pasa ninguno'],
+  ['20', '61', '9.49', 'El aviso XP01: una propiedad que se prueba a sí misma; 13 anclas a mano'],
+  ['20', '62', '9.50', 'La guía estable y su apéndice; tres agentes con la misma herramienta: 14, 16 y 11 preguntas'],
+  ['20', '63', '9.51', 'Cada etapa del compilador declara qué usa y qué entrega'],
+  ['20', '64', '9.52', 'WebAssembly, los números: 3,994 llamadas iguales bit a bit'],
+  ['20', '65', '9.53', 'WebAssembly, registros y casos: 10,067 llamadas iguales'],
+  ['20', '66', '9.54', 'WebAssembly, listas y recorridos: 17,471 llamadas iguales'],
+  ['20', '67', '9.55', 'WebAssembly, textos: las 781 funciones de las herramientas, 290,177 llamadas iguales'],
+  ['20', '68', '9.56', 'El anfitrión: 48,000 clics iguales en las ocho herramientas; el kanban corre en WebAssembly'],
+  ['20', '69', '9.57', 'Xyn en inglés y el alemán completo; un programa usa un solo idioma'],
+  ['20', '70', '9.58', 'Errores y guía en inglés; un agente escribe con ella; 27 programas que debían rechazarse'],
 ], [1000, 1000, 1000, 6360], { primeraCol: true }));
 c.push(h2('Lo que existe hoy'));
 c.push(...tabla(['Pieza', 'Estado'], [
-  ['Intérprete y verificador', 'Un compilador por etapas en Python, unas 4,400 líneas en diez archivos, con errores que llevan código, columnas exactas y avisos; la línea de comandos xync y sus propias pruebas'],
-  ['Traductor a JavaScript', 'Unas 300 líneas; traduce también las propiedades, que se revisan sobre el código de la página'],
-  ['Dos idiomas', 'Español y alemán, con el mismo árbol en la ida y la vuelta'],
-  ['Programas escritos', 'Unos 300 programas distintos en el corpus; en la edición 9.48, los 270 válidos en la 9.47 dan el mismo árbol, y 2,055 propiedades de 222 programas el mismo JavaScript'],
-  ['Herramientas publicadas', 'Ocho: plan de embarques (91 propiedades), liberación a piso (72), MRP (37), gemelo digital de rines (53), pronóstico de demanda (47), revisión de datos maestros (45), carga contra capacidad (52) y supermercado de línea con kanban (50), escrito por un agente que solo leyó la guía y la especificación'],
-  ['Guía', 'Edición 9.48, unas 560 líneas: lo único que lee un agente antes de escribir Xyn, con el capítulo «Datos de fuera», los datos que faltan, el tiempo en otra unidad y de qué dato viene lo vencido'],
+  ['Compilador', 'Doce etapas en Python, unas 5,800 líneas, cada una con su interfaz declarada; errores con código, columnas exactas y avisos, en español y en inglés; la línea de comandos xync y sus propias pruebas'],
+  ['Tres caminos', 'Un intérprete de referencia, un traductor a JavaScript de unas 300 líneas y otro a WebAssembly de unas 1,400; los tres se comparan entre sí'],
+  ['Tres idiomas', 'Español, alemán e inglés, con el mismo árbol en la ida y la vuelta; el alemán todavía recibe los errores en español'],
+  ['Programas escritos', '300 archivos en el corpus; con las herramientas, los 273 programas válidos en la edición 9.57 dan el mismo árbol en la 9.58, y 2,224 propiedades de 225 programas el mismo resultado'],
+  ['Herramientas publicadas', 'Ocho: plan de embarques (92 propiedades), liberación a piso (74), carga contra capacidad (57), gemelo digital de rines (53), supermercado de línea con kanban (50), pronóstico de demanda (48), revisión de datos maestros (47) y MRP (39). El kanban corre en WebAssembly; las otras siete, en JavaScript'],
+  ['Guía', 'Edición 9.58, unas 650 líneas en español y 850 en inglés, que trae además una herramienta completa: lo único que lee un agente antes de escribir Xyn'],
   ['Repositorio', 'alfredordzz/xyn, con cada cambio en una rama propia y su revisión'],
-  ['Siguiente paso', 'Las fases que quedan del plan (la 4 se salta): propiedades que no se prueban a sí mismas, la guía estable como documento propio, etapas con interfaces, WebAssembly y un tercer idioma'],
+  ['Siguiente paso', 'El plan de ocho fases terminó; la 4 se saltó porque no hizo falta. Quedan abiertos los errores y la guía en alemán, las otras siete páginas en WebAssembly y las notas del agente que escribió en inglés'],
 ], [2600, 6760], { primeraCol: true }));
 
 // ---------- Anexo E ----------
@@ -245,15 +256,23 @@ c.push(fuente(['Kirby, Cornish y Smith, ', link('Cumulative cultural evolution i
 F('Las nueve ideas');
 c.push(fuente(['Queneau, *Exercices de style* (1947); Perec, *La Disparition* (1969); Borges, «Funes el memorioso» (1942) y «El jardín de senderos que se bifurcan» (1941); Cortázar, *Rayuela* (1963); Pynchon, *Gravity’s Rainbow* (1973); Hofstadter, *Gödel, Escher, Bach* (1979).']));
 c.push(fuente(['Rodríguez Villarreal, ensayos 23 a 34, de *Una regla que solo sirve con estos datos* a *De dónde viene un número*, complementos de este documento (diciembre de 2026), en el repositorio alfredordzz/xyn.']));
+c.push(fuente(['Rodríguez Villarreal, ensayos 35 a 70, de *Lo que se pierde al traducir* a *Aprender Xyn en inglés*, complementos de este documento (diciembre de 2026), en el repositorio alfredordzz/xyn.']));
 F('La era de los agentes');
 c.push(fuente(['Lesse y Orosz, ', link('How Anthropic builds software in 2026 with Katelyn Lesse', 'https://www.youtube.com/watch?v=9oNvKMd7xJo'), ', *The Pragmatic Engineer* (25 de noviembre de 2026), citado de la transcripción del video.']));
 c.push(fuente(['Anthropic, ', link('Introducing Claude Fable 5.2 and Claude Mythos 5.2', 'https://www.anthropic.com/claude-fable-and-mythos-5-2'), ' (9 de noviembre de 2026).']));
 c.push(fuente(['Karpathy, publicación en X sobre el inglés como lenguaje de programación (enero de 2023).']));
 
+const paginas = fs.existsSync('paginas.json') ? JSON.parse(fs.readFileSync('paginas.json')) : [];
+const fuentes = H.titulos.findIndex(t => t[1].startsWith('Anexo C'));  // de las fuentes, solo el título
+c.splice(LUGAR_CONTENIDO, 0, ...H.titulos.slice(0, fuentes + 1).map(([nivel, texto, id], i) => new Paragraph({
+  spacing: { before: nivel === 1 ? 100 : 0, after: 20 }, indent: { left: nivel === 1 ? 0 : 280, right: 500 },
+  tabStops: [{ type: TabStopType.RIGHT, position: 9360, leader: LeaderType.DOT }],
+  children: [new InternalHyperlink({ anchor: id, children: [new TextRun({ text: texto, bold: nivel === 1, size: 20, color: GRIS }), new TextRun({ text: '\t' + (paginas[i] || ''), size: 20, color: GRIS })] })],
+})));
+
 const doc = new Document({
   creator: 'Alfredo Rodríguez Villarreal',
   title: 'La lengua común. Catorce lenguajes de programación y el diseño de un lenguaje universal',
-  features: { updateFields: true },
   styles: {
     default: { document: { run: { font: 'Calibri', size: 23, color: '1F2937' } } },
     paragraphStyles: [
@@ -273,4 +292,4 @@ const doc = new Document({
     children: c,
   }],
 });
-Packer.toBuffer(doc).then(buf => { fs.writeFileSync('La lengua comun - lenguajes de programacion (v19).docx', buf); console.log('ok'); });
+Packer.toBuffer(doc).then(buf => { fs.writeFileSync('La lengua comun - lenguajes de programacion (v20).docx', buf); console.log('ok'); });

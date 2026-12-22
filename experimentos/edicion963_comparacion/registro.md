@@ -30,3 +30,5 @@ Escrito el 22 de diciembre de 2026, antes de lanzar a ningún agente.
 **Resultado de la primera ronda** (199 casos, 115 graves): ninguna de las seis herramientas falla un caso grave. Las tres de Xyn fallan 1 no grave, el mismo; las de Python, 0. Se anotó antes de lanzar la segunda ronda.
 
 **Medida exploratoria, agregada después de la primera ronda.** Como nadie falló un caso grave, las pruebas ocultas quizá no distingan. Se agrega otra pregunta: si alguien se equivoca al mantener la herramienta, ¿qué red lo detiene? A cada herramienta de la segunda ronda se le hacen los mismos tipos de cambio al azar (comparaciones, signos, `y` por `o`, quitar una negación, un número más uno, mínimo por máximo), solo en el código que decide, no en la pantalla ni en las pruebas. Cuentan los cambios que hacen fallar un caso oculto. De esos se mide cuántos detiene el verificador de la propia herramienta y cuántos detiene antes el compilador o mypy. No decide quién gana.
+
+**Casos de la segunda ronda.** 163, 117 graves. Se revisaron antes de correrlos y no se quitó ninguno.

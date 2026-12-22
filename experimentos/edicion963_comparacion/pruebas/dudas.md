@@ -39,3 +39,24 @@
 - Deshacer en el inicio deja aviso.
 
 Ninguna de estas seis se marca grave, salvo la celda de más: ahí entraría un peso o un costo cortado.
+
+# Segunda ronda: dudas de cambio.md
+
+24. **Camión vacío sin tarifa o con tarifa vencida.** R6 dice que sin tarifa el costo no se sabe; C3 dice que un camión vacío cuesta 0. Con tarifa vigente sí se prueba el 0.
+25. **Encabezado que dice la unidad propia.** `Peso (lb)` en la báscula de libras o `Peso (kg)` en la de kilos. C1 solo rechaza la unidad de la otra, pero no dice que la propia se acepte.
+26. **Tipo escrito parecido.** `Refrigerada`, `REFRIGERADA`, `refrigerado`, `seco` o con espacios.
+27. **Encabezado `Mínimo` con acento.** La especificación lo escribe sin acento.
+28. **Libras con una sola lectura dentro de los límites.** `1,500` lb es 1.5 lb (0.68 kg, fuera) o 1500 lb. Es la duda 4 aplicada a libras. Se usan `2,500` y `3.000`, que caben de las dos formas.
+29. **Cambio de tipo con un renglón malo.** Si T-1 está en la lista y vuelve con un tipo ilegible, es la duda 2: no dice si sale o se queda.
+30. **Mínimo con más de dos decimales.** No dice si el mínimo se redondea al cargarlo.
+
+## Interpretaciones que sí se probaron en casos2.json
+
+- Un `Tipo` vacío no entra (grave): la especificación dice qué celdas pueden venir vacías y esa no está.
+- El peso en libras se guarda sin redondear (graves): solo se manda redondear el costo. Afecta "costo sin redondear el peso" y "sobrepeso por gramos en libras".
+- Con `Minimo` pero sin `Costo`, el destino queda sin tarifa y el costo no se sabe (grave).
+- Una tarifa nueva sin mínimo quita el mínimo anterior (grave).
+- `12,500` y `50.000` en `Minimo` son ambiguos, porque las dos lecturas caben entre 0 y 50000 (grave).
+- Un mínimo `1200,50` sin comillas deja una celda de más en ese renglón y no entra (grave). No es una columna desconocida: el encabezado está completo.
+- Pasar de refrigerada a seca puede volver vigente una pesada vencida.
+- Con sobrepeso, el costo se sigue calculando con el mínimo.

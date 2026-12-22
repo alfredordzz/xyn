@@ -26,3 +26,5 @@ Escrito el 22 de diciembre de 2026, antes de lanzar a ningún agente.
 **El cambio de la segunda ronda** está en `kit/cambio.md`. Se escribió mientras los agentes trabajaban en la primera, sin haber visto nada de lo suyo.
 
 **Casos de la primera ronda.** El séptimo agente entregó 200. Antes de correrlos sobre ninguna herramienta se quitó 1 («una columna de más no estorba»): la especificación no dice qué hacer con una columna que no conoce. Quedan 199, 115 graves.
+
+**Resultado de la primera ronda** (199 casos, 115 graves): ninguna de las seis herramientas falla un caso grave. Las tres de Xyn fallan 1 no grave, el mismo; las de Python, 0. Se anotó antes de lanzar la segunda ronda.

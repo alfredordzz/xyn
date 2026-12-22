@@ -17,6 +17,7 @@ class Xyn:
         d = X.compilar(open(ruta, encoding='utf-8').read())[0]
         self.it = X.Interprete(d, [])
         self.pide_hoy = {n: bool(e['hoy']) for n, e in X.entradas_de(d).items()}
+        self.pide_hoy.update({x[1]: len(x[2]) == 2 for x in d if x[0] == 'fn'})
     def inicio(self): return self.it.llamar('inicio', [])
     def leer(self, fn, hoy, ls): return self.it.llamar(fn, ([float(hoy)] if self.pide_hoy[fn] else []) + [ls])
     def evento(self, n, args): return self.X.Ctor(n, [float(a) if isinstance(a, (int, float)) else a for a in args])

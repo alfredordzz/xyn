@@ -4,6 +4,7 @@ from math import floor as _piso
 from decimal import Decimal, getcontext
 
 # lo que esta etapa recibe de las otras (fase 6: cada etapa dice qué usa de las demás)
+from .entrada import entradas_de, leer_entrada
 from .lexico import ContratoRoto, FALTA, XynError
 from .origen import desarmar_vigencia, vigencias_de
 from .sintaxis import texto_expr
@@ -152,6 +153,7 @@ class Interprete:
         self.ctores = {c for d in decl if d[0] == 'tipo' for c in d[2]}
         self.ctor_args = {c: a for d in decl if d[0] == 'tipo' for c, a in zip(d[2], d[4])}
         self.vig = vigencias_de(decl)
+        self.entradas = entradas_de(decl)
         self.salida = salida
         self.pila = []
         self.consts = {}
@@ -175,6 +177,9 @@ class Interprete:
             return args[0].sqrt()
         if nombre in self.ctor_args:
             return Ctor(nombre, args)
+        if nombre in self.entradas:
+            filas, rechazos, _ = leer_entrada(self.entradas[nombre], list(args[0]))
+            return Ctor(self.entradas[nombre]['caso'], [filas, rechazos])
         if nombre == 'aplanar':
             return [x for sub in args[0] for x in sub]
         if nombre == 'todas' and nombre not in self.fns:

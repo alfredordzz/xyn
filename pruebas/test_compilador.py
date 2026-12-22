@@ -55,6 +55,18 @@ TRAMPAS = {
     'edicion945/L02_minutos_como_horas.xyn': 'XU02',
     'edicion946/M01_falta_sin_marca.xyn': 'XD01',
     'edicion946/M02_hay_y_falta_juntos.xyn': 'XD01',
+    'edicion959/N01_tira_los_rechazos.xyn': 'XN03',
+    'edicion959/N02_medido_de_un_archivo.xyn': 'XN02',
+    'edicion959/N03_el_archivo_cuenta.xyn': 'XN02',
+    'edicion959/N04_columna_sin_unidad.xyn': 'XN01',
+    'edicion959/N05_columna_que_falta.xyn': 'XN01',
+    'edicion959/N06_sin_marca.xyn': 'XN01',
+    'edicion959/N07_inventa_lo_vacio.xyn': 'XN01',
+    'edicion959/N08_semanas_sin_conversion.xyn': 'XN01',
+    'edicion959/N09_dos_campos_una_columna.xyn': 'XN01',
+    'edicion959/N10_ignora_con_nombre.xyn': 'XN03',
+    'edicion959/N11_boton_que_recarga.xyn': 'XN04',
+    'edicion959/N12_semanas_leidas_en_dias.xyn': 'XN01',
 }
 
 
@@ -163,13 +175,18 @@ class Idiomas(unittest.TestCase):
     def test_cada_mensaje_tiene_su_ingles(self):
         # toda plantilla de más de una palabra que el compilador puede decir está en el catálogo, y no sobra ninguna
         import ast, re, compilador.mensajes as M
-        no_son_mensajes = ('\n', 'línea (', '^línea', 'línea {}: {}')
+        no_son_mensajes = ('\n', 'línea (', '^línea', 'línea {}: {}', 'sep=')
         vistas = set()
-        for f in ('lexico', 'sintaxis', 'unidades', 'origen', 'referencias', 'tipos', 'interprete', 'propiedades', 'herramientas', 'etapas'):
+        for f in ('lexico', 'sintaxis', 'entrada', 'unidades', 'origen', 'referencias', 'tipos', 'interprete', 'propiedades', 'herramientas', 'etapas'):
             t = ast.parse(open(os.path.join(RAIZ, 'compilador', f + '.py')).read())
             padre = {c: n for n in ast.walk(t) for c in ast.iter_child_nodes(n)}
+            # los motivos de un rechazo los dice el lector, también en la página: por ahora solo en español
+            motivos = {id(v) for n in ast.walk(t) if isinstance(n, ast.Assign) and getattr(n.targets[0], 'id', '') == 'MOTIVOS' for v in ast.walk(n.value)}
             for n in ast.walk(t):
-                if isinstance(padre.get(n), ast.Expr):
+                q = padre.get(n)
+                if isinstance(q, ast.Call) and isinstance(q.func, ast.Attribute) and getattr(q.func.value, 'id', '') == 're' and n is q.args[0]:
+                    continue             # una expresión regular no es un mensaje
+                if isinstance(padre.get(n), ast.Expr) or id(n) in motivos:
                     continue
                 if isinstance(n, ast.JoinedStr):
                     x = ''.join(p.value if isinstance(p, ast.Constant) else '{}' for p in n.values)
@@ -238,6 +255,38 @@ class Idiomas(unittest.TestCase):
             with self.subTest(f), self.assertRaises(X.ErrorCompilacion) as c:
                 X.compilar(open(os.path.join(base, f + '.xyn')).read())
             self.assertIn(codigo, [d.codigo for d in X.diagnosticos(c.exception)])
+
+    def test_la_entrada_no_adivina(self):
+        # escrito a mano: cada celda, lo que se lee o el principio del motivo; con el decimal sin decir, punto y coma
+        esperado = [
+            ('12', 12, 12, 12), ('12.5', 12.5, 12.5, 'no se puede leer'), ('12,5', 12.5, 'no se puede leer', 12.5),
+            ('1,250', 'puede ser 1250 o 1.250', 1250, 1.25), ('1.250', 'puede ser 1.250 o 1250', 1.25, 1250), ('-1,250', 'puede ser -1250 o -1.250', -1250, -1.25),
+            ('1,234.5', 1234.5, 1234.5, 'no se puede leer'), ('1.234,5', 1234.5, 'no se puede leer', 1234.5), ('1,234,567', 1234567, 1234567, 'no se puede leer'),
+            ('0,125', .125, 'no se puede leer', .125), ('.5', .5, .5, 'no se puede leer'), ('12.50.1', *['no es un número'] * 3),
+            ('1,23,456', *['no es un número'] * 3), ('5 dias', *['no es un número: escribe solo la cantidad, en dias'] * 3), ('$5', *['no es un número'] * 3),
+            ('1e3', *['no es un número'] * 3), ('#N/A', *['es un error o una fórmula de Excel'] * 3), ('', *['está vacía'] * 3), ('1234567890123456', *['tiene más dígitos'] * 3)]
+        E = {'caso': 'C', 'registro': 'R', 'campos': ['x', 'y'], 'rechazo': ['r', 'c', 'v', 'm'], 'columnas': [
+            {'campo': 'x', 'columnas': ['X'], 'numero': True, 'unidad': 'dias', 'nombres_unidad': ['dias'], 'factor': 1.0, 'minimo': None, 'maximo': None,
+             'valores': None, 'vacia': False, 'falta': False, 'unica': False},
+            {'campo': 'y', 'columnas': ['Y'], 'numero': False, 'unidad': None, 'nombres_unidad': [], 'factor': 1.0, 'minimo': None, 'maximo': None,
+             'valores': None, 'vacia': False, 'falta': False, 'unica': False}]}
+        for celda, *casos in esperado:
+            for dec, bien in zip((None, '.', ','), casos):
+                with self.subTest(celda=celda, decimal=dec):
+                    filas, malos, _ = X.leer_entrada(E, (['decimal=' + dec] if dec else []) + ['X;Y', celda + ';z'])
+                    if isinstance(bien, str):
+                        self.assertEqual(filas, []); self.assertTrue(malos[0]['m'].startswith(bien), malos[0]['m']); self.assertEqual(malos[0]['r'], 2)
+                    else:
+                        self.assertEqual((filas, malos), ([{'x': bien, 'y': 'z'}], []))
+
+    def test_los_dos_lectores(self):
+        # el de la página y el del intérprete, escritos aparte, con archivos sucios al azar
+        sys.path.insert(0, os.path.join(RAIZ, 'scripts'))
+        import comparar_entrada
+        r = comparar_entrada.comparar(4000, 7)
+        self.assertEqual(r['difieren'], [])
+        self.assertEqual(set(X.MOTIVOS) - set(r['motivos']) - {'y_mas'}, set())
+        self.assertGreater(r['filas'], 2000)
 
     def test_una_propiedad_fija_que_falla(self):
         # con --interprete, «2 + 2 == 5» salía aprobada: su contraejemplo no tiene variables y se leía como que no había falla

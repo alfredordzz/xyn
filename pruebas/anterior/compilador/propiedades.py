@@ -4,6 +4,7 @@ from math import floor as _piso
 from decimal import Decimal, getcontext
 
 # lo que esta etapa recibe de las otras (fase 6: cada etapa dice qué usa de las demás)
+from .entrada import MOTIVOS, carga_valida, entradas_de
 from .interprete import Ctor, Interprete, Res, fmt
 from .lexico import ContratoRoto, FALTA, XynError
 from .tipos import nombre_tipo
@@ -82,6 +83,8 @@ class Generador:
         self.dominio = ()
         self.anf = next((dict(d[1]) for d in decl if d[0] == 'anfitrion'), None)
         self.decl = decl
+        # los casos del evento que entrega una entrada: solo se prueban cargas que el lector podría dar
+        self.cargas = {e['caso']: e for e in entradas_de(decl).values()}
         self.it = None
         self.ultimo = []
         # En un caso «pequeño» todos los números salen de 0 a 10: así dos cálculos distintos coinciden
@@ -134,7 +137,8 @@ class Generador:
             # prefiere un clic que lleve a un estado nuevo: así el recorrido avanza en vez de dar vueltas
             e = sig = None
             for _ in range(4):
-                e = r.choice(zonas)
+                # una carga no es un clic: llega de un archivo, en cualquier momento
+                e = self.carga(r.choice(sorted(self.cargas))) if self.cargas and r.random() < 0.08 else r.choice(zonas)
                 self.ultimo = clics + [e]
                 sig = it.llamar(a['actualizar'], [m, e])
                 if sig not in vistos:
@@ -143,6 +147,37 @@ class Generador:
             m = sig
             vistos.append(m)
         return clics
+
+    def carga(self, caso):
+        """Lo que podría entregar una entrada: filas que cumplen su declaración, y algunos rechazos."""
+        r, e = self.rng, self.cargas[caso]
+        tipos = dict(self.registros[e['registro']])
+        filas = []
+        for _ in range(min(int(r.expovariate(1 / 6)), 30)):
+            fila = {}
+            for c in e['columnas']:
+                cn = c['campo']
+                if c['falta'] and r.random() < 0.25:
+                    fila[cn] = FALTA
+                elif c['vacia'] and r.random() < 0.2:
+                    fila[cn] = ''
+                elif c['numero']:
+                    if c['minimo'] is None:
+                        x = self.valor(('Flotante',))
+                    else:
+                        a, b = c['minimo'], c['maximo']
+                        x = r.choice((a, b, min(b, a + r.randint(0, 10)), min(b, a + r.randint(0, 10)), a + (b - a) * r.random()))
+                    fila[cn] = x * c['factor']
+                elif c['valores'] is not None:
+                    fila[cn] = r.choice(c['valores'])
+                else:
+                    fila[cn] = ' '.join(self.valor(tipos[cn]).split()) or 'x'
+            if carga_valida(e, filas + [fila]):
+                filas.append({cn: fila[cn] for cn in e['campos']})
+        nr, nc, nv, nm = e['rechazo']
+        rechazos = [{nr: float(r.randint(2, 60)), nc: r.choice(e['columnas'])['columnas'][0], nv: self.valor(('Texto',)), nm: MOTIVOS['no_numero']}
+                    for _ in range(r.randint(12, 60) if r.random() < 0.15 else min(int(r.expovariate(1 / 2)), 20))]
+        return Ctor(caso, [filas, rechazos])
 
     def evento(self):
         return self.anf['evento'] if self.anf else ('?',)
@@ -202,6 +237,8 @@ class Generador:
             if prof <= 0 and any(not a for _, a in opciones):
                 opciones = [o for o in opciones if not o[1]]
             c, a = r.choice(opciones)
+            if c in self.cargas:
+                return self.carga(c)
             return Ctor(c, [self.valor(x, prof - 1) for x in a])
         raise XynError(f'no sé generar valores de tipo {nombre_tipo(t)}')
 
@@ -253,6 +290,8 @@ class Generador:
             a = dict(zip(ctors, args))[v.nombre]
             for i, x in enumerate(v.args):
                 out += [Ctor(v.nombre, v.args[:i] + (y,) + v.args[i + 1:]) for y in self.mas_simples(x, a[i])]
+            if v.nombre in self.cargas:
+                out = [x for x in out if x.nombre != v.nombre or carga_valida(self.cargas[v.nombre], x.args[0])]
             return out
         return []
 

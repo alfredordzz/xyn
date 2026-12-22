@@ -14,6 +14,22 @@ __all__ = ['AVISOS', 'AVISOS_SUAVES', 'CODIGOS', 'CODIGOS_EN', 'Diagnostico', 'd
 
 # código, familia, cómo reconocerlo en el mensaje, título, explicación, sección de la guía
 CODIGOS = [
+    ('XN02', 'entrada', r'y el campo es «medido»|le deja «(cuenta|regresa)»: un archivo reporta',
+     'Un archivo no cuenta',
+     'Lo que llega en un archivo alguien lo escribió: es un dato reportado, o supuesto si es una estimación. Contarlo es otra cosa, y lo hace la herramienta con un evento.',
+     'Datos que llegan en un archivo'),
+    ('XN03', 'entrada', r'tira los rechazos',
+     'Los renglones rechazados se pierden',
+     'El evento de una entrada trae dos listas: lo leído y lo rechazado. Si la herramienta tira la segunda, un archivo que entró a medias se ve igual que uno completo.',
+     'Datos que llegan en un archivo'),
+    ('XN04', 'entrada', r'dentro de la herramienta: ese evento solo llega',
+     'Una carga que no viene de un archivo',
+     'El evento de una entrada trae lo que se leyó y lo que se rechazó de un archivo. Si la herramienta lo arma por su cuenta, puede decir que no hubo rechazos cuando sí los hubo.',
+     'Datos que llegan en un archivo'),
+    ('XN01', 'entrada', r'^la entrada «',
+     'Una entrada que no corresponde con sus datos',
+     'Una entrada dice de qué columna sale cada campo del registro: todos, una sola vez, con la unidad en que viene el archivo y de dónde viene el dato. Lo que el campo no pueda guardar no se lee.',
+     'Datos que llegan en un archivo'),
     ('XS01', 'sintaxis', r'palabra reservada|se esperaba|inesperad|índices de lista|no puede ir dentro de otra expresión|funciones como valor',
      'El texto no se puede leer como Xyn',
      'El programa no tiene la forma que Xyn espera: falta o sobra una palabra, un paréntesis o un renglón. El mensaje dice qué se esperaba.',
@@ -103,6 +119,10 @@ CODIGOS = [
 
 # los mismos códigos en inglés: título, explicación, sección de la guía en inglés
 CODIGOS_EN = {
+    'XN02': ('A file does not count', 'What arrives in a file was written by someone: it is a reported value, or an assumed one if it is an estimate. Counting it is something else, and the tool does it with an event.', 'Data that arrives in a file'),
+    'XN03': ('The rejected rows are lost', 'The event of an input carries two lists: what was read and what was rejected. If the tool throws the second away, a file that got in halfway looks the same as a complete one.', 'Data that arrives in a file'),
+    'XN04': ('A load that does not come from a file', 'The event of an input carries what was read and what was rejected from a file. If the tool builds it on its own, it can say there were no rejections when there were.', 'Data that arrives in a file'),
+    'XN01': ('An input that does not match its data', 'An input says which column each field of the record comes from: all of them, once each, with the unit the file uses and where the value comes from. What the field cannot hold is not read.', 'Data that arrives in a file'),
     'XS01': ('The text cannot be read as Xyn', 'The program does not have the form Xyn expects: a word, a parenthesis or a line is missing or left over. The message says what was expected.', 'Expressions over several lines'),
     'XE03': ('The tool calls update', 'Inside the tool each event arrives only once and through the host. Calling update with another event would bypass the permissions of «counts» and «rewinds».', 'Counting and going back a day'),
     'XE02': ('An event uses a permission the host does not give it', 'The host block says which events may count (counts:) and which may go back a day (rewinds:). If the branch of another event reaches one of those effects, it does not compile. Give it the permission openly, or remove the call from that branch.', 'Counting and going back a day'),

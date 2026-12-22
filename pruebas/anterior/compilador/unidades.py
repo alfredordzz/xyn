@@ -7,7 +7,7 @@ from decimal import Decimal, getcontext
 from .lexico import Linea, Pos
 
 # su interfaz: lo que entrega a otras etapas y al paquete (ver INTERFACES.md)
-__all__ = ['MARCAS', 'MARCAS_COMO', 'analizar_unidades', 'u_norm', 'u_texto']
+__all__ = ['MARCAS', 'MARCAS_COMO', 'analizar_unidades', 'u_norm', 'u_texto', 'NOMBRES_LARGOS']
 
 
 # ---------------------------------------------------------------- unidades

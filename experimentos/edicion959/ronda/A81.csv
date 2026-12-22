@@ -1,0 +1,4 @@
+decimal=.
+sep=;
+Material;Descripción;Unidad;Proveedor;Parte del proveedor;Precio;Entrega;Dueño;Estado
+T-1;Placa;KG;PRV-01;AN-1;x;7;Compras;Activo

@@ -1,0 +1,4 @@
+Material;Descripción;Unidad;Proveedor;Parte del proveedor;Precio;Entrega;Dueño;Estado;Notas
+T-1;Placa;KG;PRV-01;AN-1;12.5;7;Compras;Activo;"ojo
+T-2;x;KG;PRV-01;AN-1;12.5;7;Compras;Activo;fin"
+T-3;Placa;KG;PRV-01;AN-1;12.5;7;Compras;Activo;

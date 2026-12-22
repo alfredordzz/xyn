@@ -5,6 +5,7 @@ from decimal import Decimal, getcontext
 
 # lo que esta etapa recibe de las otras (fase 6: cada etapa dice qué usa de las demás)
 from .diagnosticos import AVISOS, AVISOS_SUAVES, Diagnostico
+from .entrada import analizar_entradas
 from .lexico import ErrorCompilacion, Linea
 from .origen import analizar_origenes, desarmar_vigencia, vigencias_de
 from .referencias import analizar_referencias
@@ -149,6 +150,11 @@ class Verificador:
         self.ctor_args = {c: a for d in decl if d[0] == 'tipo' for c, a in zip(d[2], d[4])}
         self.ctor_tipo = {c: t for t, cs in self.tipos.items() for c in cs}
         self.fns = {d[1]: d for d in decl if d[0] == 'fn'}
+        # una entrada es una función de los renglones de un archivo al evento que entrega
+        for d in decl:
+            if d[0] == 'entrada' and d[1] not in self.fns:
+                ev = next((dict(x[1]).get('evento') for x in decl if x[0] == 'anfitrion'), None)
+                self.fns[d[1]] = ('fn', d[1], (('renglones', ('Lista', TXT)),), ev or COMODIN, (), None, None, ('bloque', ()), d[-1])
         self.registros = {d[1]: dict(d[2]) for d in decl if d[0] == 'registro'}
         self.vig = vigencias_de(decl)
         # campos que pueden faltar: «seguridad: Flotante pz o falta»
@@ -292,6 +298,8 @@ class Verificador:
                 if not compatible(t, BOOL):
                     self.err(d[4], f'la propiedad «{d[1]}» debe ser Bool y es {nombre_tipo(t)}')
                 self.en_propiedad = False
+        for n, msg in analizar_entradas(decl):
+            self.err(n, msg)
         etapa = [0] * len(self.errores)          # tipos
         for n, msg in analizar_origenes(decl, self.vig, self.reg_de):
             self.err(n, msg)

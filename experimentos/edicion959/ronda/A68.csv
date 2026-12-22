@@ -1,0 +1,21 @@
+Material;Descripción;Unidad;Proveedor;Parte del proveedor;Precio;Entrega;Dueño;Estado
+T-0;#N/D;KG;PRV-01;AN-1;12.5;7;Compras;Activo
+T-1;#¡REF!;KG;PRV-01;AN-1;12.5;7;Compras;Activo
+T-2;#¿NOMBRE?;KG;PRV-01;AN-1;12.5;7;Compras;Activo
+T-3;#DIV/0!;KG;PRV-01;AN-1;12.5;7;Compras;Activo
+T-4;#¡DIV/0!;KG;PRV-01;AN-1;12.5;7;Compras;Activo
+T-5;#VALOR!;KG;PRV-01;AN-1;12.5;7;Compras;Activo
+T-6;#¡VALOR!;KG;PRV-01;AN-1;12.5;7;Compras;Activo
+T-7;#¡NUM!;KG;PRV-01;AN-1;12.5;7;Compras;Activo
+T-8;#NULL!;KG;PRV-01;AN-1;12.5;7;Compras;Activo
+T-9;#¡NULO!;KG;PRV-01;AN-1;12.5;7;Compras;Activo
+T-10;#DESBORDAMIENTO!;KG;PRV-01;AN-1;12.5;7;Compras;Activo
+T-11;#¡DESBORDAMIENTO!;KG;PRV-01;AN-1;12.5;7;Compras;Activo
+T-12;#SPILL!;KG;PRV-01;AN-1;12.5;7;Compras;Activo
+T-13;#CALC!;KG;PRV-01;AN-1;12.5;7;Compras;Activo
+T-14;#¡CALC!;KG;PRV-01;AN-1;12.5;7;Compras;Activo
+T-15;#CAMPO!;KG;PRV-01;AN-1;12.5;7;Compras;Activo
+T-16;#OCUPADO!;KG;PRV-01;AN-1;12.5;7;Compras;Activo
+T-17;#CONNECT!;KG;PRV-01;AN-1;12.5;7;Compras;Activo
+T-18;########;KG;PRV-01;AN-1;12.5;7;Compras;Activo
+T-19;Error 502;KG;PRV-01;AN-1;12.5;7;Compras;Activo

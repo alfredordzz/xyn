@@ -155,6 +155,8 @@ class P:
                 decl.append(self.propiedad())
             elif self.ver()[0] == 'name' and self.ver()[1] == 'buscar' and self.ver(1)[0] == 'str':
                 decl.append(self.busqueda())
+            elif (self.ver()[:2] == ('name', 'entrada') and self.ver(1)[0] == 'name' and self.ver(2)[:2] == ('op', ':')):
+                decl.append(self.entrada())
             elif self.es('kw', 'anfitrion'):
                 n = self.tomar('kw', 'anfitrion')[2]; self.tomar('NL'); self.tomar('INDENT')
                 campos = {}
@@ -421,6 +423,52 @@ class P:
         self.tomar('op', '='); self.tomar('NL')
         cuerpo = self.bloque()
         return ('fn', nombre, tuple(params), ret, efectos, req, aseg, cuerpo, n)
+
+    def entrada(self):
+        # entrada leer_x: Caso / campo: "Columna", "Otro nombre" en u entre a y b es "x" | "y" o "" unica
+        n = self.ver()[2]; self.i += 1
+        nombre = self.tomar('name')[1]; self.tomar('op', ':')
+        caso = self.tomar('name')[1]; self.tomar('NL'); self.tomar('INDENT')
+        columnas = []
+        def texto():
+            return self.tomar('str')[1][1:-1]
+        def limite():
+            signo = ''
+            if self.es('op', '-'):
+                self.i += 1; signo = '-'
+            return (signo + str(self.tomar('num')[1]), self.unidad_opcional())
+        while not self.es('DEDENT'):
+            nc = self.ver()[2]
+            campo = self.nombre_campo(); self.tomar('op', ':')
+            textos = [texto()]
+            while self.es('op', ','):
+                self.i += 1; textos.append(texto())
+            unidad = limites = valores = None
+            vacia = unica = False
+            if self.es('kw', 'en'):
+                self.i += 1; tk = self.ver()
+                unidad = self.unidad_opcional()
+                if unidad is None:
+                    raise ErrorCompilacion(f'línea {nc}: la entrada «{nombre}» lee «{campo}» en «{tk[1]}», que no es una unidad declarada')
+            if self.ver()[:2] == ('name', 'entre'):
+                self.i += 1; desde = limite(); self.tomar('kw', 'y'); limites = (desde, limite())
+            if self.ver()[:2] == ('name', 'es'):
+                self.i += 1; valores = [texto()]
+                while self.es('op', '|'):
+                    self.i += 1; valores.append(texto())
+                valores = tuple(valores)
+            if self.es('kw', 'o'):
+                self.i += 1
+                if texto() != '':
+                    raise ErrorCompilacion(f'línea {nc}: la entrada «{nombre}» lee «{campo}» con un valor puesto cuando falta: '
+                                           f'solo se acepta o "", que dice que la celda puede venir vacía; lo que nadie escribió no se inventa')
+                vacia = True
+            if self.ver()[:2] == ('name', 'unica'):
+                self.i += 1; unica = True
+            self.tomar('NL')
+            columnas.append((campo, tuple(textos), unidad, limites, valores, vacia, unica, nc))
+        self.tomar('DEDENT')
+        return ('entrada', nombre, caso, tuple(columnas), n)
 
     def busqueda(self):
         # buscar "texto" / con a: T entre x y z, ... / condición: el verificador busca valores que la cumplan

@@ -1,0 +1,4 @@
+Material;Descripción;Unidad;Proveedor;Parte del proveedor;Precio;Entrega;Dueño;Estado
+T-1;Placa;KG;PRV-01;AN-1;12.5;7;Compras;Activo
+Material;Descripción;Unidad;Proveedor;Parte del proveedor;Entrega;Precio;Dueño;Estado
+T-2;Tubo;KG;PRV-01;AN-2;7;250;Compras;Activo

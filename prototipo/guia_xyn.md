@@ -1,4 +1,4 @@
-# Guía de Xyn · forma estable · edición 9.58
+# Guía de Xyn · forma estable · edición 9.59
 
 Xyn es un lenguaje experimental. Sus programas se revisan antes de correr: el verificador comprueba tipos, efectos, casos completos y contratos, unidades, el origen de cada dato y su vigencia, y prueba las propiedades con miles de casos al azar. Esta guía describe la **forma estable** del lenguaje: todo lo que necesitas para escribir una herramienta, y nada que pueda cambiar sin aviso.
 
@@ -645,6 +645,40 @@ Una propiedad pide que algo valga siempre; una búsqueda pide valores con los qu
 `python3 scripts/buscar.py programa.xyn` dice cuántas combinaciones cumplen y la primera. Si todas las variables tienen rango con límites enteros y las combinaciones caben en 20,000, las prueba todas, de menor a mayor, con números enteros; si no, prueba 2,000 valores al azar, que casi nunca encuentran una lista larga con una forma precisa.
 
 - **Lo que le falta para entrar:** casi todo. No tiene código propio, ni trampas, ni ronda en contra, y ninguna herramienta la usa: es una forma para explorar parámetros, no para escribir herramientas.
+
+### Datos que llegan en un archivo
+
+Una herramienta sin entradas solo conoce los datos escritos en su código. Una `entrada` dice cómo se lee una tabla pegada o un archivo CSV: un renglón por campo del registro, con el nombre de su columna. Va fuera de las funciones, después de los tipos y del `anfitrion`.
+
+    tipo Parte = { clave: Texto, dueno: Texto, precio: Flotante pesos/pz reportado o falta, entrega: Flotante dias reportado }
+    tipo Rechazo = { renglon: Flotante, columna: Texto, valor: Texto, motivo: Texto }
+    tipo Evento =
+        | CargarPartes(Lista[Parte], Lista[Rechazo])
+        | ...
+
+    entrada leer_partes: CargarPartes
+        clave: "Material", "Clave" unica
+        dueno: "Dueño" es "Compras" | "Calidad" o ""
+        precio: "Precio" en pesos/pz entre 0 y 100000 pesos/pz
+        entrega: "Entrega" en semanas entre 0 y 104 semanas
+
+- Declara una función pura, `leer_partes(renglones: Lista[Texto]) -> Evento`. La página la llama con lo que pega la persona y entrega el evento a `actualizar`. En las propiedades la llamas tú, con los renglones escritos a mano: `actualizar(mundo_inicial(), leer_partes(["Material;Dueño;Precio;Entrega", "A-1;Compras;12.5;2"]))`.
+- El evento lleva dos listas: los registros leídos y los rechazos. El registro de los rechazos lo declaras tú, con cuatro campos en este orden: un `Flotante` (el renglón del archivo) y tres `Texto` (la columna, lo que decía y el motivo).
+- Cada campo sale de una columna, y ninguno se queda sin decir (XN01). Varios nombres separados por coma son maneras de llamar a la misma columna. No importan el orden, las mayúsculas ni los espacios de más.
+- **Un número dice en qué unidad viene:** `en semanas`. Si no es la del campo, se convierte con una conversión declarada. Si el encabezado del archivo trae otra unidad, `Entrega (dias)`, no se lee nada.
+- **Un archivo reporta, no cuenta:** el campo de un número va marcado `reportado`, o `supuesto` si es una estimación. Un campo `medido` no se llena de un archivo, y el anfitrión no le puede dar `cuenta` a ese evento (XN02).
+- `unica`: la columna no se repite. Si una clave sale dos veces, se rechazan los dos renglones: no se sabe cuál es el bueno. Dos claves que solo cambian en mayúsculas, espacios o tipo de guion son la misma. Sin `unica`, una clave repetida entra dos veces.
+- `es "A" | "B"`: los únicos valores que se aceptan. «activo» se lee como «Activo». `entre a y b`: los límites, en la unidad de la columna.
+- Una celda vacía es `Falta` si el campo es `o falta`; es `""` si la columna dice `o ""`; si no, se rechaza. No se puede poner otro valor en su lugar.
+- **El lector no adivina.** `1,250` puede ser mil doscientos cincuenta o uno y cuarto: se rechaza y dice las dos lecturas, salvo que el primer renglón sea `decimal=.` o `decimal=,` (la página lo pone cuando la persona lo elige). También rechaza errores de Excel (`#N/A`), claves que Excel volvió número (`4.41E+12`), renglones con celdas de más o de menos y letras perdidas.
+- **Una columna que nadie lee detiene la carga.** «Moneda» o «Cantidad base» cambian lo que dice el precio. La persona la confirma en la página, que lo pone antes del archivo: `ignora=Moneda`, con un tabulador entre nombres. Esos renglones (`decimal=`, `ignora=`) van primero, en cualquier orden, y no cuentan en el número de renglón; `sep=;` es del archivo y sí cuenta.
+- El nombre de una columna no puede decir otra unidad: `"Semanas de entrega" en dias` no compila. Las conversiones son entre unidades sueltas: de `semanas` a `dias` sí, de `pesos/millar` a `pesos/pz` no.
+- También se detiene si a media tabla hay otro encabezado, o si el primer renglón trae las unidades. A los textos se les quitan los espacios de la orilla; uno con caracteres que no se ven se rechaza. Una celda no puede tener un salto de línea.
+- **Los rechazos se usan.** La rama que recibe el evento les pone nombre y los usa; con `_` no compila (XN03). El compilador no sabe si los usas bien: `primeros(rs, 0)` pasa. Vienen uno por celda, no uno por renglón. El evento solo lo arma la entrada: la herramienta no puede construirlo (XN04), solo tus propiedades. Muéstralos: un archivo que entró a medias no debe verse como uno completo. Escribe una propiedad que diga cuántos renglones no entraron.
+- Si no se pudo leer ningún renglón, la primera lista llega vacía. Decide qué pasa: casi siempre, dejar la tabla que había y avisar.
+- Los recorridos y los eventos al azar también traen cargas que cumplen la declaración, así que tus propiedades corren con tablas que no son las tuyas. Las que decían «al inicio hay 24» valen solo para el inicio.
+
+- **Lo que le falta para entrar:** se usa en una sola herramienta (datos maestros) y no lee fechas. Tiene su sección, sus códigos, sus trampas y su ronda en contra (ensayo 71).
 
 ### Lo que quedó fuera
 

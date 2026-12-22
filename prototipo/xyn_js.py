@@ -4,7 +4,7 @@ Los números de Xyn se vuelven números de JavaScript (doble precisión), los ca
 tipo suma se vuelven textos, los registros se vuelven objetos y los contratos se
 comprueban al ejecutar cada llamada.
 """
-import json
+import json, os
 from xyn import caso_suelto
 import xyn
 
@@ -227,6 +227,12 @@ class JS:
         partes.append('throw new Error("segun sin caso");')
         return '(() => { ' + ' '.join(partes) + ' })()'
 
+    def recuerda(self, params, efectos):
+        if not any(d[0] == 'entrada' for d in self.decl) or efectos != ():
+            return False
+        regs = {d[1] for d in self.decl if d[0] == 'registro'}
+        return any(t and (t[0] == 'Lista' or t[0] in regs) for _, t in params)
+
     def programa(self):
         out = ['"use strict";',
                'const __host = { mostrar: (t) => console.log(t) };',
@@ -258,6 +264,14 @@ class JS:
                 lineas.append(f'    if (!(__r && __r.ok === false) && !({self.e(aseg, env2)})) throw new ContratoRoto("contrato roto: «{nombre}» asegura {self.texto(aseg)}"); }}')
             lineas.append('  return __r;')
             lineas.append('}')
+            if self.recuerda(params, efectos):
+                # con datos de un archivo, una misma lista se recorre muchas veces en un dibujo. Nada cambia después de
+                # creado: si llegan los mismos valores (los mismos objetos), el resultado es el de la vez anterior
+                a, k = [f'v_{pn}' for pn, _ in params], f'__u_{nombre}'
+                lineas[0] = f'function __f_{nombre}({ps}) {{'
+                lineas.append(f'let {k} = null;')
+                lineas.append(f'function f_{nombre}({ps}) {{ if ({k} && ' + ' && '.join(f'{k}[{i}] === {x}' for i, x in enumerate(a)) +
+                              f') return {k}[{len(a)}]; const r = __f_{nombre}({ps}); {k} = [{ps}, r]; return r; }}')
             out.append('\n'.join(lineas))
         if self.con_propiedades:
             # las propiedades también se traducen, para revisarlas sobre el mismo código que corre en la página
@@ -270,6 +284,14 @@ class JS:
                 args = ', '.join('v_' + v for v, _ in vars_)
                 ps.append(f'{{ texto: {json.dumps(texto, ensure_ascii=False)}, f: ({args}) => {self.e(cuerpo, env)} }}')
             out.append('const __propiedades = [' + ',\n'.join(ps) + '];')
+        entradas = xyn.entradas_de(self.decl)
+        if entradas:
+            # el lector de los datos de fuera va solo en los programas que tienen una entrada
+            out.append('const __MOTIVOS = ' + json.dumps(xyn.MOTIVOS, ensure_ascii=False) + ';')
+            out.append(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'entrada.js')).read().rstrip())
+            out.append('const __entradas = ' + json.dumps(entradas, ensure_ascii=False) + ';')
+            for n in entradas:
+                out.append(f'function f_{n}(v_renglones) {{ const r = __leer(__entradas.{n}, v_renglones); return {{c: __entradas.{n}.caso, a: [r.filas, r.rechazos]}}; }}')
         exporta = ', '.join(f'{f}: f_{f}' for f in self.fns)
         # el tamaño del lienzo: ANCHO y ALTO, o WIDTH y HEIGHT en un programa en inglés; la página lee los primeros
         tam = [f'{e}: C_{i}' for e, i in (('ANCHO', 'WIDTH'), ('ALTO', 'HEIGHT')) if self.anfitrion and i in self.consts and e not in self.consts]
@@ -278,6 +300,8 @@ class JS:
         if self.anfitrion:
             a = self.anfitrion
             fr = f', anfitrion: {{ inicio: f_{a["inicio"]}, actualizar: f_{a["actualizar"]}, dibujar: f_{a["dibujar"]} }}'
+        if entradas:
+            fr += ', entradas: { ' + ', '.join(f'{n}: {{ esquema: __entradas.{n}, leer: (l) => __leer(__entradas.{n}, l), evento: f_{n} }}' for n in entradas) + ' }'
         extra = ', propiedades: __propiedades' if self.con_propiedades else ''
         out.append(f'const Xyn = {{ {exporta + ", " if exporta else ""}constantes: {{ {consts} }}, __host{fr}{extra} }};')
         return '\n'.join(out)

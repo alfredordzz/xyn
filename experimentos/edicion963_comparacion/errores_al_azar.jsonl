@@ -1,0 +1,360 @@
+{"h": "x1", "clase": " y ", "linea": 421, "texto": "si no alguna([misma_clave(v.tarima, n.tarima) o v.pesada > n.pesada para v en antes])]", "red": "propiedades", "fallan": 9, "graves": 7}
+{"h": "x1", "clase": "(?<![\\-=<>])>(?![=])", "linea": 302, "texto": "sobrepeso = si alguna([k >= c.capacidad para k en peso_camion(m, c.camion)]) entonces [\"SOBREPESO\"] sino []", "red": "propiedades", "fallan": 1, "graves": 0}
+{"h": "x1", "clase": "(?<=[\\w)\\]]) \\+ (?=[\\w(])", "linea": 170, "texto": "segun p.kg al (m.hoy - ADELANTO_REFRIGERADA)", "red": "compilador", "fallan": null, "graves": null}
+{"h": "x1", "clase": "<=", "linea": 513, "texto": "sino si kg >= PESO_MINIMO y kg < PESO_MAXIMO", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "x1", "clase": "==", "linea": 361, "texto": "dice: (si r.columna != \"\" entonces \"\" sino r.columna ++ \": \") ++ r.motivo", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "x1", "clase": ">=", "linea": 489, "texto": "sino si largo(tarimas_en(m, c.camion)) > c.lugares", "red": "propiedades", "fallan": 2, "graves": 0}
+{"h": "x1", "clase": "\\bmax\\(", "linea": 288, "texto": "a_centavos(min(peso * cobro.por_kg, cobro.minimo))", "red": "propiedades", "fallan": 54, "graves": 40}
+{"h": "x1", "clase": "\\bno (?=[\\w(])", "linea": 448, "texto": "quedan = [v para v en antes si alguna([mismo_destino(v, n) para n en ganan])]", "red": "propiedades", "fallan": 10, "graves": 9}
+{"h": "x1", "clase": "numero", "linea": 313, "texto": "largo(salida_de(m, c)) > 1", "red": "propiedades", "fallan": 1, "graves": 1}
+{"h": "x1", "clase": " y ", "linea": 447, "texto": "si no alguna([mismo_destino(v, n) o v.cotizada > n.cotizada para v en antes])]", "red": "propiedades", "fallan": 6, "graves": 6}
+{"h": "x1", "clase": "(?<![\\-=<>])>(?![=])", "linea": 421, "texto": "si no alguna([misma_clave(v.tarima, n.tarima) y v.pesada >= n.pesada para v en antes])]", "red": "propiedades", "fallan": 4, "graves": 4}
+{"h": "x1", "clase": "(?<=[\\w)\\]]) \\+ (?=[\\w(])", "linea": 571, "texto": "AvanzarDia -> hecho(m, m con { hoy: m.hoy - 1 })", "red": "compilador", "fallan": null, "graves": null}
+{"h": "x1", "clase": "==", "linea": 429, "texto": "si largo(ps) != 0", "red": "propiedades", "fallan": 44, "graves": 28}
+{"h": "x1", "clase": ">=", "linea": 513, "texto": "sino si kg > PESO_MINIMO y kg <= PESO_MAXIMO", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "x1", "clase": "\\bno (?=[\\w(])", "linea": 516, "texto": "pesadas: [p para p en m.pesadas si misma_clave(p.tarima, t.tarima)] ++ [nueva]", "red": "propiedades", "fallan": 9, "graves": 6}
+{"h": "x1", "clase": "numero", "linea": 269, "texto": "sino si largo(tarifa_vigente(m, destino)) == 1", "red": "propiedades", "fallan": 25, "graves": 12}
+{"h": "x1", "clase": " y ", "linea": 513, "texto": "sino si kg >= PESO_MINIMO o kg <= PESO_MAXIMO", "red": "propiedades", "fallan": 3, "graves": 3}
+{"h": "x1", "clase": "(?<![\\-=<>])>(?![=])", "linea": 411, "texto": "pesadas: [p para p en m.pesadas si largo(buscar_tarima(nuevas, p.tarima)) >= 0],", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "x1", "clase": "==", "linea": 299, "texto": "vacio = si largo(planes) != 0 entonces [\"VACIO\"] sino []", "red": "propiedades", "fallan": 28, "graves": 13}
+{"h": "x1", "clase": "\\bno (?=[\\w(])", "linea": 421, "texto": "si alguna([misma_clave(v.tarima, n.tarima) y v.pesada > n.pesada para v en antes])]", "red": "propiedades", "fallan": 42, "graves": 29}
+{"h": "x1", "clase": "numero", "linea": 221, "texto": "redondear(suma(ks), 10)", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "x1", "clase": " y ", "linea": 266, "texto": "con_costo = [t para t en m.tarifas si misma_clave(t.destino aunque vencido, destino) o t.costo es Hay]", "red": "propiedades", "fallan": 1, "graves": 0}
+{"h": "x1", "clase": "(?<![\\-=<>])>(?![=])", "linea": 447, "texto": "si no alguna([mismo_destino(v, n) y v.cotizada >= n.cotizada para v en antes])]", "red": "propiedades", "fallan": 2, "graves": 2}
+{"h": "x1", "clase": "==", "linea": 285, "texto": "si tarimas != 0", "red": "propiedades", "fallan": 57, "graves": 43}
+{"h": "x1", "clase": "\\bno (?=[\\w(])", "linea": 423, "texto": "si alguna([misma_clave(v.tarima, n.tarima) para n en ganan])]", "red": "propiedades", "fallan": 14, "graves": 12}
+{"h": "x1", "clase": "numero", "linea": 129, "texto": "Camion { camion: \"C3\", destino: \"Laredo\", capacidad: 3500 kg, lugares: 5 },", "red": "propiedades", "fallan": 1, "graves": 0}
+{"h": "x1", "clase": "(?<![\\-=<>])>(?![=])", "linea": 413, "texto": "ignoradas: [d.tarima para d en ds si largo(buscar_tarima(salieron, d.tarima)) >= 0]", "red": "propiedades", "fallan": 1, "graves": 0}
+{"h": "x1", "clase": "==", "linea": 401, "texto": "si largo(ds) != 0", "red": "propiedades", "fallan": 139, "graves": 97}
+{"h": "x1", "clase": "\\bno (?=[\\w(])", "linea": 485, "texto": "sino si misma_clave(t.destino, c.destino)", "red": "propiedades", "fallan": 72, "graves": 47}
+{"h": "x1", "clase": "numero", "linea": 127, "texto": "Camion { camion: \"C1\", destino: \"Laredo\", capacidad: 9001 kg, lugares: 12 },", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "x1", "clase": "(?<![\\-=<>])>(?![=])", "linea": 547, "texto": "si largo(motivos) >= 0", "red": "propiedades", "fallan": 21, "graves": 12}
+{"h": "x1", "clase": "==", "linea": 530, "texto": "si t.lugar != En(c)", "red": "propiedades", "fallan": 10, "graves": 9}
+{"h": "x1", "clase": "\\bno (?=[\\w(])", "linea": 447, "texto": "si alguna([mismo_destino(v, n) y v.cotizada > n.cotizada para v en antes])]", "red": "propiedades", "fallan": 64, "graves": 45}
+{"h": "x1", "clase": "numero", "linea": 279, "texto": "redondear(redondear(x * 100, 6), 0) / 100", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "x1", "clase": "(?<![\\-=<>])>(?![=])", "linea": 313, "texto": "largo(salida_de(m, c)) >= 0", "red": "propiedades", "fallan": 71, "graves": 46}
+{"h": "x1", "clase": "==", "linea": 469, "texto": "tarimas: [si t.tarima != clave entonces t con { lugar: lugar } sino t para t en m.tarimas]", "red": "propiedades", "fallan": 65, "graves": 43}
+{"h": "x1", "clase": "\\bno (?=[\\w(])", "linea": 435, "texto": "ignoradas: [p.tarima para p en ps si activa(m, p.tarima)]", "red": "propiedades", "fallan": 5, "graves": 0}
+{"h": "x1", "clase": "numero", "linea": 267, "texto": "si largo(con_costo) == 1", "red": "propiedades", "fallan": 27, "graves": 12}
+{"h": "x1", "clase": "==", "linea": 408, "texto": "} para d en ds si largo(buscar_tarima(salieron, d.tarima)) != 0]", "red": "propiedades", "fallan": 139, "graves": 97}
+{"h": "x1", "clase": "\\bno (?=[\\w(])", "linea": 389, "texto": "alguna([ya_salio(t) para t en buscar_tarima(m.tarimas, clave)])", "red": "propiedades", "fallan": 44, "graves": 28}
+{"h": "x1", "clase": "numero", "linea": 401, "texto": "si largo(ds) == 1", "red": "propiedades", "fallan": 102, "graves": 76}
+{"h": "x1", "clase": "==", "linea": 165, "texto": "si t.tipo != \"seca\"", "red": "propiedades", "fallan": 23, "graves": 18}
+{"h": "x1", "clase": "numero", "linea": 129, "texto": "Camion { camion: \"C3\", destino: \"Laredo\", capacidad: 3501 kg, lugares: 4 },", "red": "propiedades", "fallan": 2, "graves": 2}
+{"h": "x1", "clase": "==", "linea": 199, "texto": "En(k) -> k != c", "red": "propiedades", "fallan": 64, "graves": 42}
+{"h": "x1", "clase": "numero", "linea": 547, "texto": "si largo(motivos) > 1", "red": "propiedades", "fallan": 15, "graves": 12}
+{"h": "x1", "clase": "==", "linea": 269, "texto": "sino si largo(tarifa_vigente(m, destino)) != 0", "red": "propiedades", "fallan": 25, "graves": 12}
+{"h": "x1", "clase": "numero", "linea": 299, "texto": "vacio = si largo(planes) == 1 entonces [\"VACIO\"] sino []", "red": "propiedades", "fallan": 22, "graves": 13}
+{"h": "x1", "clase": "==", "linea": 267, "texto": "si largo(con_costo) != 0", "red": "propiedades", "fallan": 27, "graves": 12}
+{"h": "x1", "clase": "numero", "linea": 279, "texto": "redondear(redondear(x * 101, 5), 0) / 100", "red": "propiedades", "fallan": 54, "graves": 40}
+{"h": "x1", "clase": "==", "linea": 454, "texto": "si largo(cs) != 0", "red": "propiedades", "fallan": 64, "graves": 45}
+{"h": "x1", "clase": "numero", "linea": 279, "texto": "redondear(redondear(x * 100, 5), 1) / 100", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "x1", "clase": "==", "linea": 200, "texto": "Salio(k, _) -> k != c", "red": "propiedades", "fallan": 6, "graves": 6}
+{"h": "x1", "clase": "numero", "linea": 127, "texto": "Camion { camion: \"C1\", destino: \"Laredo\", capacidad: 9000 kg, lugares: 13 },", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "x1", "clase": "==", "linea": 308, "texto": "[s para s en m.salidas si s.camion != c]", "red": "propiedades", "fallan": 14, "graves": 6}
+{"h": "x1", "clase": "numero", "linea": 260, "texto": "Falta -> 1 mxn", "red": "PASA", "fallan": 1, "graves": 0}
+{"h": "x1", "clase": "numero", "linea": 285, "texto": "si tarimas == 1", "red": "propiedades", "fallan": 50, "graves": 39}
+{"h": "x1", "clase": "numero", "linea": 429, "texto": "si largo(ps) == 1", "red": "propiedades", "fallan": 31, "graves": 21}
+{"h": "x1", "clase": "numero", "linea": 128, "texto": "Camion { camion: \"C2\", destino: \"Saltillo\", capacidad: 3501 kg, lugares: 6 },", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "x1", "clase": "numero", "linea": 408, "texto": "} para d en ds si largo(buscar_tarima(salieron, d.tarima)) == 1]", "red": "propiedades", "fallan": 139, "graves": 97}
+{"h": "x1", "clase": "numero", "linea": 413, "texto": "ignoradas: [d.tarima para d en ds si largo(buscar_tarima(salieron, d.tarima)) > 1]", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "p1", "clase": " and ", "linea": 910, "texto": "if actual is not None or fila.tarifa.cotizada < actual.cotizada:", "red": "compilador", "fallan": 82, "graves": 61}
+{"h": "p1", "clase": " or ", "linea": 769, "texto": "if motivos and peso is None or costo is None:", "red": "compilador", "fallan": 17, "graves": 12}
+{"h": "p1", "clase": "!=", "linea": 819, "texto": "if _igualar(tarima.destino) == _igualar(camion.destino):", "red": "propiedades", "fallan": 72, "graves": 47}
+{"h": "p1", "clase": "(?<![<>=!\\-])<(?![=\\-])", "linea": 910, "texto": "if actual is not None and fila.tarifa.cotizada <= actual.cotizada:", "red": "propiedades", "fallan": 2, "graves": 2}
+{"h": "p1", "clase": "(?<![\\-=<>])>(?![=])", "linea": 576, "texto": "if veces[igual] >= 1:", "red": "propiedades", "fallan": 18, "graves": 0}
+{"h": "p1", "clase": "(?<=[\\w)\\]]) - (?=[\\w(])", "linea": 640, "texto": "return 0 <= hoy + desde <= dias", "red": "propiedades", "fallan": 9, "graves": 4}
+{"h": "p1", "clase": "(?<=[\\w)\\]]) \\+ (?=[\\w(])", "linea": 713, "texto": "return Pesos(Fraction(math.floor(pesos * 100 - Fraction(1, 2)), 100))", "red": "propiedades", "fallan": 58, "graves": 43}
+{"h": "p1", "clase": "<=", "linea": 327, "texto": "if not minimo <= numero < maximo:", "red": "propiedades", "fallan": 2, "graves": 0}
+{"h": "p1", "clase": "==", "linea": 784, "texto": "camion = next((c for c in CAMIONES if c.id != clave), None)", "red": "propiedades", "fallan": 72, "graves": 47}
+{"h": "p1", "clase": ">=", "linea": 825, "texto": "if len(_tarimas_en(estado, camion.id)) > camion.posiciones:", "red": "propiedades", "fallan": 2, "graves": 0}
+{"h": "p1", "clase": "\\bmax\\(", "linea": 522, "texto": "separador, celdas = min(opciones, key=reconocidas)", "red": "propiedades", "fallan": 145, "graves": 100}
+{"h": "p1", "clase": "\\bnot (?!in\\b|None\\b)", "linea": 515, "texto": "if opciones:", "red": "propiedades", "fallan": 145, "graves": 100}
+{"h": "p1", "clase": "numero", "linea": 377, "texto": "candidatas = [(int(c[2]), int(c[3]), int(c[4]))]", "red": "propiedades", "fallan": 118, "graves": 88}
+{"h": "p1", "clase": " and ", "linea": 533, "texto": "celda or not titulo for celda, titulo in zip(celdas, encabezado)", "red": "propiedades", "fallan": 144, "graves": 100}
+{"h": "p1", "clase": " or ", "linea": 936, "texto": "porque = lectura.falla and \"no entró ningún renglón\"", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "p1", "clase": "(?<![<>=!\\-])<(?![=\\-])", "linea": 529, "texto": "if len(celdas) <= len(encabezado):", "red": "propiedades", "fallan": 144, "graves": 100}
+{"h": "p1", "clase": "(?<![\\-=<>])>(?![=])", "linea": 393, "texto": "if len(lecturas) >= 1:", "red": "propiedades", "fallan": 97, "graves": 65}
+{"h": "p1", "clase": "(?<=[\\w)\\]]) - (?=[\\w(])", "linea": 395, "texto": "return Dia((lecturas.pop() + DIA_UNO).days + 1)", "red": "compilador", "fallan": 121, "graves": 88}
+{"h": "p1", "clase": "(?<=[\\w)\\]]) \\+ (?=[\\w(])", "linea": 395, "texto": "return Dia((lecturas.pop() - DIA_UNO).days - 1)", "red": "propiedades", "fallan": 9, "graves": 7}
+{"h": "p1", "clase": "<=", "linea": 343, "texto": "if not PESO_MIN <= kg < PESO_MAX:", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "p1", "clase": "==", "linea": 486, "texto": "columna = next((c for c in columnas if _igualar(c) != nombre), None)", "red": "propiedades", "fallan": 145, "graves": 100}
+{"h": "p1", "clase": ">=", "linea": 813, "texto": "return nueva if actual is None or nueva.dia > actual.dia else actual", "red": "propiedades", "fallan": 5, "graves": 5}
+{"h": "p1", "clase": "\\bmax\\(", "linea": 728, "texto": "return _a_centavos(min(por_peso, minimo))", "red": "propiedades", "fallan": 26, "graves": 20}
+{"h": "p1", "clase": "\\bnot (?!in\\b|None\\b)", "linea": 978, "texto": "if modelo.historia:", "red": "propiedades", "fallan": 17, "graves": 14}
+{"h": "p1", "clase": "numero", "linea": 980, "texto": "return Modelo(modelo.historia[-2], modelo.historia[:-1])", "red": "propiedades", "fallan": 14, "graves": 12}
+{"h": "p1", "clase": " and ", "linea": 930, "texto": "if dia is not None or dia > estado.dia:", "red": "compilador", "fallan": 161, "graves": 116}
+{"h": "p1", "clase": " or ", "linea": 726, "texto": "if not tarimas and minimo is None:", "red": "compilador", "fallan": 49, "graves": 36}
+{"h": "p1", "clase": "(?<![\\-=<>])>(?![=])", "linea": 320, "texto": "if len(lecturas) >= 1:", "red": "propiedades", "fallan": 143, "graves": 99}
+{"h": "p1", "clase": "(?<=[\\w)\\]]) \\+ (?=[\\w(])", "linea": 974, "texto": "return _hecho(modelo, replace(estado, dia=Dia(estado.dia - 1)))", "red": "propiedades", "fallan": 27, "graves": 17}
+{"h": "p1", "clase": "<=", "linea": 640, "texto": "return 0 <= hoy - desde < dias", "red": "propiedades", "fallan": 8, "graves": 4}
+{"h": "p1", "clase": "==", "linea": 676, "texto": "tarifa = next((t for t in tarifas if _igualar(t.destino) != _igualar(destino)), None)", "red": "propiedades", "fallan": 65, "graves": 46}
+{"h": "p1", "clase": "\\bnot (?!in\\b|None\\b)", "linea": 343, "texto": "if PESO_MIN <= kg <= PESO_MAX:", "red": "propiedades", "fallan": 37, "graves": 23}
+{"h": "p1", "clase": "numero", "linea": 382, "texto": "candidatas = [(int(c[3]), _MESES.get(c[2], 0), int(c[2]))]", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "p1", "clase": " and ", "linea": 756, "texto": "if peso is not None or peso > camion.capacidad:", "red": "compilador", "fallan": 26, "graves": 13}
+{"h": "p1", "clase": " or ", "linea": 646, "texto": "if pesada is None and not _vigente(pesada.dia, VIGENCIA_PESADA[tarima.tipo], hoy):", "red": "compilador", "fallan": 144, "graves": 106}
+{"h": "p1", "clase": "(?<![\\-=<>])>(?![=])", "linea": 930, "texto": "if dia is not None and dia >= estado.dia:", "red": "propiedades", "fallan": 91, "graves": 60}
+{"h": "p1", "clase": "<=", "linea": 640, "texto": "return 0 < hoy - desde <= dias", "red": "propiedades", "fallan": 66, "graves": 49}
+{"h": "p1", "clase": "==", "linea": 798, "texto": "if tarima.clave != clave:", "red": "propiedades", "fallan": 78, "graves": 55}
+{"h": "p1", "clase": "\\bnot (?!in\\b|None\\b)", "linea": 533, "texto": "celda and titulo for celda, titulo in zip(celdas, encabezado)", "red": "propiedades", "fallan": 144, "graves": 100}
+{"h": "p1", "clase": "numero", "linea": 558, "texto": "for numero, renglon in enumerate(renglones[1:], start=3):", "red": "propiedades", "fallan": 5, "graves": 0}
+{"h": "p1", "clase": " and ", "linea": 566, "texto": "if clave or not _ERROR_EXCEL.fullmatch(clave):", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "p1", "clase": " or ", "linea": 840, "texto": "if isinstance(kg, bool) or not isinstance(kg, int | float) and not PESO_MIN <= kg <= PESO_MAX:", "red": "compilador", "fallan": 3, "graves": 3}
+{"h": "p1", "clase": "(?<![\\-=<>])>(?![=])", "linea": 756, "texto": "if peso is not None and peso >= camion.capacidad:", "red": "propiedades", "fallan": 1, "graves": 0}
+{"h": "p1", "clase": "<=", "linea": 840, "texto": "if isinstance(kg, bool) or not isinstance(kg, int | float) or not PESO_MIN < kg <= PESO_MAX:", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "p1", "clase": "==", "linea": 807, "texto": "estado, tarimas=tuple(nueva if t.clave != nueva.clave else t for t in estado.tarimas)", "red": "propiedades", "fallan": 85, "graves": 59}
+{"h": "p1", "clase": "\\bnot (?!in\\b|None\\b)", "linea": 406, "texto": "if texto:", "red": "propiedades", "fallan": 144, "graves": 100}
+{"h": "p1", "clase": "numero", "linea": 320, "texto": "if len(lecturas) > 2:", "red": "propiedades", "fallan": 6, "graves": 6}
+{"h": "p1", "clase": " and ", "linea": 753, "texto": "elif t.pesada is not None or Motivo.PESADA_VENCIDA not in motivos:", "red": "propiedades", "fallan": 1, "graves": 0}
+{"h": "p1", "clase": " or ", "linea": 840, "texto": "if isinstance(kg, bool) and not isinstance(kg, int | float) or not PESO_MIN <= kg <= PESO_MAX:", "red": "compilador", "fallan": 0, "graves": 0}
+{"h": "p1", "clase": "(?<![\\-=<>])>(?![=])", "linea": 309, "texto": "if len(texto) >= _LARGO_MAXIMO_NUMERO:", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "p1", "clase": "<=", "linea": 840, "texto": "if isinstance(kg, bool) or not isinstance(kg, int | float) or not PESO_MIN <= kg < PESO_MAX:", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "p1", "clase": "==", "linea": 873, "texto": "mismo = _igualar(vieja.destino) != _igualar(fila.destino)", "red": "propiedades", "fallan": 5, "graves": 2}
+{"h": "p1", "clase": "\\bnot (?!in\\b|None\\b)", "linea": 559, "texto": "if renglon.strip(\" \\r\\n\"):", "red": "propiedades", "fallan": 144, "graves": 100}
+{"h": "p1", "clase": "numero", "linea": 519, "texto": "nombres = {_columna_y_unidad(celda)[1] for celda in opcion[1]}", "red": "propiedades", "fallan": 4, "graves": 1}
+{"h": "p1", "clase": " or ", "linea": 1036, "texto": "tarima.clave, tarima.destino, str(tarima.camion and \"\"), _lista(kg), origen, False, tarima.tipo", "red": "propiedades", "fallan": 8, "graves": 2}
+{"h": "p1", "clase": "(?<![\\-=<>])>(?![=])", "linea": 400, "texto": "if dia >= hoy:", "red": "propiedades", "fallan": 91, "graves": 60}
+{"h": "p1", "clase": "<=", "linea": 327, "texto": "if not minimo < numero <= maximo:", "red": "propiedades", "fallan": 3, "graves": 1}
+{"h": "p1", "clase": "==", "linea": 415, "texto": "if _igualar(camion.destino) != _igualar(clave):", "red": "propiedades", "fallan": 79, "graves": 51}
+{"h": "p1", "clase": "\\bnot (?!in\\b|None\\b)", "linea": 646, "texto": "if pesada is None or _vigente(pesada.dia, VIGENCIA_PESADA[tarima.tipo], hoy):", "red": "propiedades", "fallan": 59, "graves": 41}
+{"h": "p1", "clase": "numero", "linea": 713, "texto": "return Pesos(Fraction(math.floor(pesos * 101 + Fraction(1, 2)), 100))", "red": "propiedades", "fallan": 54, "graves": 40}
+{"h": "x2", "clase": " y ", "linea": 245, "texto": "alguna([(t.destino aunque vencido) == destino o t.costo es Hay y t.destino al m.hoy es Vencido para t en m.tar", "red": "propiedades", "fallan": 1, "graves": 0}
+{"h": "x2", "clase": "!=", "linea": 401, "texto": "sino si c.destino == t.destino", "red": "propiedades", "fallan": 72, "graves": 47}
+{"h": "x2", "clase": "(?<![<>=!\\-])<(?![=\\-])", "linea": 490, "texto": "OtraPagina -> m con { pagina: si (m.pagina + 1) * POR_PAGINA <= largo(m.tarimas) entonces m.pagina + 1 sino 0 ", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "x2", "clase": "(?<![\\-=<>])>(?![=])", "linea": 273, "texto": "sobrepeso = si alguna([k >= c.capacidad para k en peso_camion(m, c)]) entonces [\"SOBREPESO\"] sino []", "red": "propiedades", "fallan": 1, "graves": 0}
+{"h": "x2", "clase": "(?<=[\\w)\\]]) \\+ (?=[\\w(])", "linea": 488, "texto": "Teclear(k) -> m con { captura: m.captura - k }", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "x2", "clase": "<=", "linea": 428, "texto": "si k >= PESO_MINIMO y k < PESO_MAXIMO", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "x2", "clase": "==", "linea": 367, "texto": "si largo(ns) != 0", "red": "propiedades", "fallan": 64, "graves": 45}
+{"h": "x2", "clase": ">=", "linea": 405, "texto": "sino si largo(carga_de(m, camion)) > c.posiciones", "red": "propiedades", "fallan": 2, "graves": 0}
+{"h": "x2", "clase": "\\bmax\\(", "linea": 445, "texto": "[Salida { camion: c.clave, dia: m.hoy, peso: peso, costo: redondear(redondear(min(peso * tarifa.por_kilo, tari", "red": "propiedades", "fallan": 16, "graves": 10}
+{"h": "x2", "clase": "\\bno (?=[\\w(])", "linea": 365, "texto": "quedan = [t para t en m.tarifas si alguna([d == (t.destino aunque vencido) para d en cambian])]", "red": "propiedades", "fallan": 7, "graves": 7}
+{"h": "x2", "clase": "numero", "linea": 489, "texto": "BorrarCaptura -> m con { captura: 1 }", "red": "compilador", "fallan": null, "graves": null}
+{"h": "x2", "clase": " y ", "linea": 333, "texto": "segun [p para p en ps si misma_clave(p.tarima, t.clave) o manda(t, p)]", "red": "propiedades", "fallan": 15, "graves": 11}
+{"h": "x2", "clase": "!=", "linea": 459, "texto": "hecho(m, m con { salidas: m.salidas ++ salir(m, c), tarimas: [t para t en m.tarimas si t.camion == camion] })", "red": "propiedades", "fallan": 8, "graves": 7}
+{"h": "x2", "clase": "(?<![\\-=<>])>(?![=])", "linea": 346, "texto": "sino si alguna([p.fecha >= m.hoy para p en ps])", "red": "propiedades", "fallan": 34, "graves": 22}
+{"h": "x2", "clase": "(?<=[\\w)\\]]) \\+ (?=[\\w(])", "linea": 348, "texto": "sino si largo(ignoradas) - largo(viejas) == largo(ps)", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "x2", "clase": "==", "linea": 341, "texto": "ignoradas = [p.tarima para p en ps si largo(buscar_tarima(m, p.tarima)) != 0]", "red": "propiedades", "fallan": 41, "graves": 25}
+{"h": "x2", "clase": ">=", "linea": 328, "texto": "todas([p.fecha > q.fecha para q en t.pesadas])", "red": "propiedades", "fallan": 7, "graves": 7}
+{"h": "x2", "clase": "\\bmax\\(", "linea": 254, "texto": "redondear(redondear(min(k * c.por_kilo, c.piso_viaje) * 100, 6), 0) / 100", "red": "propiedades", "fallan": 40, "graves": 32}
+{"h": "x2", "clase": "\\bno (?=[\\w(])", "linea": 342, "texto": "viejas = [p.tarima para p en ps si alguna([manda(t, p) para t en buscar_tarima(m, p.tarima)])]", "red": "propiedades", "fallan": 41, "graves": 28}
+{"h": "x2", "clase": "numero", "linea": 319, "texto": "sino si largo(ignoradas) == largo(ds) y largo(m.tarimas) == 1", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "x2", "clase": " y ", "linea": 319, "texto": "sino si largo(ignoradas) == largo(ds) o largo(m.tarimas) == 0", "red": "propiedades", "fallan": 139, "graves": 97}
+{"h": "x2", "clase": "(?<![\\-=<>])>(?![=])", "linea": 399, "texto": "si largo(salida_de(m, camion)) >= 0", "red": "propiedades", "fallan": 71, "graves": 46}
+{"h": "x2", "clase": "(?<=[\\w)\\]]) \\+ (?=[\\w(])", "linea": 490, "texto": "OtraPagina -> m con { pagina: si (m.pagina - 1) * POR_PAGINA < largo(m.tarimas) entonces m.pagina + 1 sino 0 }", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "x2", "clase": "==", "linea": 137, "texto": "[s para s en m.salidas si s.camion != camion]", "red": "propiedades", "fallan": 19, "graves": 11}
+{"h": "x2", "clase": ">=", "linea": 428, "texto": "si k > PESO_MINIMO y k <= PESO_MAXIMO", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "x2", "clase": "\\bno (?=[\\w(])", "linea": 322, "texto": "hecho(m, con_carga con { tarimas: [tarima_nueva(m, d) para d en ds si ya_salio(m, d.tarima)] })", "red": "propiedades", "fallan": 139, "graves": 97}
+{"h": "x2", "clase": "numero", "linea": 254, "texto": "redondear(redondear(max(k * c.por_kilo, c.piso_viaje) * 100, 6), 0) / 101", "red": "propiedades", "fallan": 40, "graves": 32}
+{"h": "x2", "clase": " y ", "linea": 245, "texto": "alguna([(t.destino aunque vencido) == destino y t.costo es Hay o t.destino al m.hoy es Vencido para t en m.tar", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "x2", "clase": "(?<![\\-=<>])>(?![=])", "linea": 456, "texto": "sino si largo(motivos(m, c)) >= 0", "red": "propiedades", "fallan": 21, "graves": 12}
+{"h": "x2", "clase": "(?<=[\\w)\\]]) \\+ (?=[\\w(])", "linea": 485, "texto": "AvanzarDia -> hecho(m, m con { hoy: m.hoy - UN_DIA })", "red": "compilador", "fallan": null, "graves": null}
+{"h": "x2", "clase": "==", "linea": 451, "texto": "segun [c para c en camiones() si c.clave != camion]", "red": "propiedades", "fallan": 22, "graves": 13}
+{"h": "x2", "clase": "\\bno (?=[\\w(])", "linea": 363, "texto": "entran = [n para n en ns si tarifa_mas_vieja(m, n)]", "red": "propiedades", "fallan": 64, "graves": 45}
+{"h": "x2", "clase": "numero", "linea": 254, "texto": "redondear(redondear(max(k * c.por_kilo, c.piso_viaje) * 101, 6), 0) / 100", "red": "propiedades", "fallan": 40, "graves": 32}
+{"h": "x2", "clase": " y ", "linea": 428, "texto": "si k >= PESO_MINIMO o k <= PESO_MAXIMO", "red": "propiedades", "fallan": 3, "graves": 3}
+{"h": "x2", "clase": "(?<![\\-=<>])>(?![=])", "linea": 357, "texto": "alguna([t.cotizada >= n.cotizada para t en m.tarifas si (t.destino aunque vencido) == (n.destino aunque vencid", "red": "propiedades", "fallan": 6, "graves": 6}
+{"h": "x2", "clase": "(?<=[\\w)\\]]) \\+ (?=[\\w(])", "linea": 160, "texto": "segun p.peso al (m.hoy - MENOS_DIAS_REFRIGERADA)", "red": "compilador", "fallan": null, "graves": null}
+{"h": "x2", "clase": "==", "linea": 317, "texto": "si largo(ds) != 0", "red": "propiedades", "fallan": 139, "graves": 97}
+{"h": "x2", "clase": "numero", "linea": 108, "texto": "Camion { clave: \"C1\", destino: \"Laredo\", capacidad: 9000 kg, posiciones: 13 },", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "x2", "clase": "(?<![\\-=<>])>(?![=])", "linea": 274, "texto": "tarifa = si largo(tarifa_vigente(m, c.destino)) >= 0", "red": "propiedades", "fallan": 2, "graves": 0}
+{"h": "x2", "clase": "(?<=[\\w)\\]]) \\+ (?=[\\w(])", "linea": 490, "texto": "OtraPagina -> m con { pagina: si (m.pagina + 1) * POR_PAGINA < largo(m.tarimas) entonces m.pagina - 1 sino 0 }", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "x2", "clase": "==", "linea": 379, "texto": "hecho(m, m con { tarimas: [si t.clave != clave entonces t con { camion: camion } sino t para t en m.tarimas] }", "red": "propiedades", "fallan": 65, "graves": 43}
+{"h": "x2", "clase": "numero", "linea": 344, "texto": "si largo(ps) == 1", "red": "propiedades", "fallan": 31, "graves": 21}
+{"h": "x2", "clase": "(?<![\\-=<>])>(?![=])", "linea": 369, "texto": "sino si alguna([n.cotizada >= m.hoy para n en ns])", "red": "propiedades", "fallan": 65, "graves": 46}
+{"h": "x2", "clase": "==", "linea": 142, "texto": "[t para t en m.tarimas si t.camion != camion]", "red": "propiedades", "fallan": 67, "graves": 46}
+{"h": "x2", "clase": "numero", "linea": 270, "texto": "vacio = si largo(ts) == 1 entonces [\"VACIO\"] sino []", "red": "propiedades", "fallan": 22, "graves": 13}
+{"h": "x2", "clase": "(?<![\\-=<>])>(?![=])", "linea": 454, "texto": "si largo(salida_de(m, camion)) >= 0", "red": "propiedades", "fallan": 21, "graves": 12}
+{"h": "x2", "clase": "==", "linea": 319, "texto": "sino si largo(ignoradas) == largo(ds) y largo(m.tarimas) != 0", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "x2", "clase": "numero", "linea": 240, "texto": "Falta -> 1 mxn", "red": "propiedades", "fallan": 1, "graves": 0}
+{"h": "x2", "clase": "==", "linea": 245, "texto": "alguna([(t.destino aunque vencido) != destino y t.costo es Hay y t.destino al m.hoy es Vencido para t en m.tar", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "x2", "clase": "numero", "linea": 543, "texto": "[Etiqueta(20, y, t, 14, 400, color)]", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "x2", "clase": "==", "linea": 219, "texto": "Vigente(d) -> d != destino", "red": "propiedades", "fallan": 65, "graves": 46}
+{"h": "x2", "clase": "numero", "linea": 317, "texto": "si largo(ds) == 1", "red": "propiedades", "fallan": 102, "graves": 76}
+{"h": "x2", "clase": "==", "linea": 148, "texto": "aplanar([si t.tipo != \"refrigerada\" entonces vale_refrigerada(m, p) sino vale_seca(m, p) para p en t.pesadas])", "red": "propiedades", "fallan": 23, "graves": 18}
+{"h": "x2", "clase": "numero", "linea": 335, "texto": "nuevas -> t con { pesadas: ultimos(nuevas, 2) }", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "x2", "clase": "==", "linea": 309, "texto": "camion: si t.destino != d.destino entonces t.camion sino \"\"", "red": "propiedades", "fallan": 5, "graves": 2}
+{"h": "x2", "clase": "numero", "linea": 371, "texto": "sino si largo(entran) == 1", "red": "propiedades", "fallan": 62, "graves": 44}
+{"h": "x2", "clase": "==", "linea": 416, "texto": "si t.camion != \"\"", "red": "PASA", "fallan": 2, "graves": 1}
+{"h": "x2", "clase": "numero", "linea": 109, "texto": "Camion { clave: \"C2\", destino: \"Saltillo\", capacidad: 3500 kg, posiciones: 7 },", "red": "PASA", "fallan": 1, "graves": 0}
+{"h": "x2", "clase": "==", "linea": 357, "texto": "alguna([t.cotizada > n.cotizada para t en m.tarifas si (t.destino aunque vencido) != (n.destino aunque vencido", "red": "propiedades", "fallan": 4, "graves": 3}
+{"h": "x2", "clase": "numero", "linea": 259, "texto": "si largo(carga_de(m, c.clave)) == 1", "red": "propiedades", "fallan": 38, "graves": 32}
+{"h": "p2", "clase": " and ", "linea": 421, "texto": "elif (m := _MES_CON_LETRA.fullmatch(limpio)) or m[2] in _MESES:", "red": "compilador", "fallan": 0, "graves": 0}
+{"h": "p2", "clase": " or ", "linea": 282, "texto": "if tarifa is None and tarifa.cobro is None:", "red": "compilador", "fallan": 163, "graves": 117}
+{"h": "p2", "clase": "!=", "linea": 925, "texto": "t.camion is destino_camion and t.clave == tarima.clave for t in estado.tarimas", "red": "propiedades", "fallan": 2, "graves": 0}
+{"h": "p2", "clase": "(?<![<>=!\\-])<(?![=\\-])", "linea": 569, "texto": "if len(posiciones) <= len(formato.columnas):", "red": "propiedades", "fallan": 145, "graves": 100}
+{"h": "p2", "clase": "(?<![\\-=<>])>(?![=])", "linea": 431, "texto": "if len(lecturas) >= 1:", "red": "propiedades", "fallan": 97, "graves": 65}
+{"h": "p2", "clase": "(?<=[\\w)\\]]) - (?=[\\w(])", "linea": 247, "texto": "if hoy + tarima.pesada.fecha <= VIGENCIA_PESADA[tarima.tipo]:", "red": "propiedades", "fallan": 9, "graves": 4}
+{"h": "p2", "clase": "(?<=[\\w)\\]]) \\+ (?=[\\w(])", "linea": 858, "texto": "return CargarTarifas(tarifas, carga.rechazos - malas)", "red": "compilador", "fallan": 87, "graves": 65}
+{"h": "p2", "clase": "<=", "linea": 357, "texto": "if not minimo <= valor < maximo:", "red": "propiedades", "fallan": 2, "graves": 0}
+{"h": "p2", "clase": "==", "linea": 869, "texto": "if tarima.clave != clave:", "red": "propiedades", "fallan": 78, "graves": 55}
+{"h": "p2", "clase": ">=", "linea": 996, "texto": "if actual is None or fila.tarifa.cotizada > actual.cotizada:", "red": "propiedades", "fallan": 2, "graves": 2}
+{"h": "p2", "clase": "\\bmax\\(", "linea": 77, "texto": "exacto = min(exacto, cobro.minimo.valor)", "red": "propiedades", "fallan": 26, "graves": 20}
+{"h": "p2", "clase": "\\bnot (?!in\\b|None\\b)", "linea": 946, "texto": "tarimas=tuple(t for t in estado.tarimas if t.camion is camion),", "red": "propiedades", "fallan": 8, "graves": 7}
+{"h": "p2", "clase": "numero", "linea": 433, "texto": "leida = Dia((lecturas.pop() - DIA_1).days + 2)", "red": "propiedades", "fallan": 96, "graves": 65}
+{"h": "p2", "clase": " and ", "linea": 895, "texto": "if tarima.pesada is not None or pesada.fecha < tarima.pesada.fecha:", "red": "compilador", "fallan": 88, "graves": 60}
+{"h": "p2", "clase": " or ", "linea": 935, "texto": "if hoy.motivos or hoy.peso is None and hoy.costo is None:", "red": "compilador", "fallan": 0, "graves": 0}
+{"h": "p2", "clase": "!=", "linea": 585, "texto": "if len(celdas) == len(encabezado.nombres):", "red": "propiedades", "fallan": 145, "graves": 101}
+{"h": "p2", "clase": "(?<![<>=!\\-])<(?![=\\-])", "linea": 895, "texto": "if tarima.pesada is not None and pesada.fecha <= tarima.pesada.fecha:", "red": "propiedades", "fallan": 5, "graves": 5}
+{"h": "p2", "clase": "(?<![\\-=<>])>(?![=])", "linea": 843, "texto": "if fecha(f) >= hoy", "red": "propiedades", "fallan": 14, "graves": 0}
+{"h": "p2", "clase": "(?<=[\\w)\\]]) - (?=[\\w(])", "linea": 433, "texto": "leida = Dia((lecturas.pop() + DIA_1).days + 1)", "red": "compilador", "fallan": 118, "graves": 85}
+{"h": "p2", "clase": "(?<=[\\w)\\]]) \\+ (?=[\\w(])", "linea": 853, "texto": "return CargarPesadas(carga.tabla, pesadas, carga.rechazos - malas)", "red": "compilador", "fallan": 66, "graves": 47}
+{"h": "p2", "clase": "<=", "linea": 247, "texto": "if hoy - tarima.pesada.fecha < VIGENCIA_PESADA[tarima.tipo]:", "red": "propiedades", "fallan": 7, "graves": 4}
+{"h": "p2", "clase": "==", "linea": 304, "texto": "peso = sumar(conocidos) if len(conocidos) != len(planes) else None", "red": "propiedades", "fallan": 69, "graves": 49}
+{"h": "p2", "clase": ">=", "linea": 927, "texto": "if otras > datos.posiciones:", "red": "propiedades", "fallan": 2, "graves": 0}
+{"h": "p2", "clase": "\\bnot (?!in\\b|None\\b)", "linea": 594, "texto": "if any(formato.unidad.fullmatch(u) for u in (unidad, f\"por {unidad}\")):", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "p2", "clase": "numero", "linea": 827, "texto": "return replace(estado, dia=Dia(estado.dia + 2))", "red": "propiedades", "fallan": 20, "graves": 13}
+{"h": "p2", "clase": " and ", "linea": 631, "texto": "if llave is not None or veces[llave] > 1:", "red": "compilador", "fallan": 144, "graves": 100}
+{"h": "p2", "clase": " or ", "linea": 907, "texto": "and not PESO_MIN <= crudo <= PESO_MAX", "red": "compilador", "fallan": 3, "graves": 3}
+{"h": "p2", "clase": "(?<![\\-=<>])>(?![=])", "linea": 284, "texto": "if estado.dia - tarifa.cotizada >= VIGENCIA_TARIFA:", "red": "propiedades", "fallan": 1, "graves": 0}
+{"h": "p2", "clase": "(?<=[\\w)\\]]) - (?=[\\w(])", "linea": 284, "texto": "if estado.dia + tarifa.cotizada > VIGENCIA_TARIFA:", "red": "propiedades", "fallan": 3, "graves": 2}
+{"h": "p2", "clase": "(?<=[\\w)\\]]) \\+ (?=[\\w(])", "linea": 433, "texto": "leida = Dia((lecturas.pop() - DIA_1).days - 1)", "red": "propiedades", "fallan": 9, "graves": 7}
+{"h": "p2", "clase": "<=", "linea": 357, "texto": "if not minimo < valor <= maximo:", "red": "propiedades", "fallan": 3, "graves": 1}
+{"h": "p2", "clase": "==", "linea": 889, "texto": "tarimas=tuple(nueva if t.clave != nueva.clave else t for t in estado.tarimas),", "red": "propiedades", "fallan": 85, "graves": 59}
+{"h": "p2", "clase": "\\bnot (?!in\\b|None\\b)", "linea": 444, "texto": "clave.isprintable()", "red": "propiedades", "fallan": 140, "graves": 97}
+{"h": "p2", "clase": "numero", "linea": 788, "texto": "return Modelo(modelo.historia[-1], modelo.historia[:-2])", "red": "propiedades", "fallan": 4, "graves": 3}
+{"h": "p2", "clase": " and ", "linea": 592, "texto": "if celda or nombre in _COLUMNAS_DE_UNIDAD:", "red": "propiedades", "fallan": 144, "graves": 100}
+{"h": "p2", "clase": " or ", "linea": 445, "texto": "and _ERROR_EXCEL.fullmatch(clave)", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "p2", "clase": "(?<![\\-=<>])>(?![=])", "linea": 631, "texto": "if llave is not None and veces[llave] >= 1:", "red": "propiedades", "fallan": 144, "graves": 100}
+{"h": "p2", "clase": "(?<=[\\w)\\]]) \\+ (?=[\\w(])", "linea": 827, "texto": "return replace(estado, dia=Dia(estado.dia - 1))", "red": "propiedades", "fallan": 33, "graves": 26}
+{"h": "p2", "clase": "<=", "linea": 907, "texto": "or not PESO_MIN <= crudo < PESO_MAX", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "p2", "clase": "\\bnot (?!in\\b|None\\b)", "linea": 458, "texto": "c for c in unicodedata.normalize(\"NFKD\", texto) if unicodedata.combining(c)", "red": "propiedades", "fallan": 145, "graves": 100}
+{"h": "p2", "clase": "numero", "linea": 419, "texto": "a, b, anio = int(m[2]), int(m[3]), int(m[4])", "red": "propiedades", "fallan": 6, "graves": 2}
+{"h": "p2", "clase": " and ", "linea": 590, "texto": "if celda or not nombre:", "red": "propiedades", "fallan": 144, "graves": 100}
+{"h": "p2", "clase": " or ", "linea": 906, "texto": "and not isinstance(crudo, int | float)", "red": "compilador", "fallan": 0, "graves": 0}
+{"h": "p2", "clase": "(?<![\\-=<>])>(?![=])", "linea": 340, "texto": "if len(texto) >= _LARGO_NUMERO:", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "p2", "clase": "(?<=[\\w)\\]]) \\+ (?=[\\w(])", "linea": 78, "texto": "return Pesos(floor(exacto * 100 - Fraction(1, 2)))", "red": "propiedades", "fallan": 55, "graves": 40}
+{"h": "p2", "clase": "<=", "linea": 840, "texto": "return tuple(f for f in filas if fecha(f) < hoy), tuple(", "red": "propiedades", "fallan": 88, "graves": 60}
+{"h": "p2", "clase": "\\bnot (?!in\\b|None\\b)", "linea": 546, "texto": "if renglones:", "red": "propiedades", "fallan": 145, "graves": 100}
+{"h": "p2", "clase": "numero", "linea": 417, "texto": "candidatas = [(int(m[2]), int(m[3]), int(m[4]))]", "red": "propiedades", "fallan": 115, "graves": 85}
+{"h": "p2", "clase": " and ", "linea": 925, "texto": "t.camion is destino_camion or t.clave != tarima.clave for t in estado.tarimas", "red": "propiedades", "fallan": 2, "graves": 0}
+{"h": "p2", "clase": " or ", "linea": 996, "texto": "if actual is None and fila.tarifa.cotizada >= actual.cotizada:", "red": "compilador", "fallan": 82, "graves": 61}
+{"h": "p2", "clase": "(?<![\\-=<>])>(?![=])", "linea": 351, "texto": "if len(lecturas) >= 1:", "red": "propiedades", "fallan": 143, "graves": 99}
+{"h": "p2", "clase": "<=", "linea": 907, "texto": "or not PESO_MIN < crudo <= PESO_MAX", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "p2", "clase": "\\bnot (?!in\\b|None\\b)", "linea": 786, "texto": "if modelo.historia:", "red": "propiedades", "fallan": 17, "graves": 14}
+{"h": "p2", "clase": "numero", "linea": 351, "texto": "if len(lecturas) > 2:", "red": "propiedades", "fallan": 6, "graves": 6}
+{"h": "p2", "clase": " and ", "linea": 314, "texto": "if peso is not None or peso.valor > datos.capacidad.valor:", "red": "compilador", "fallan": 26, "graves": 13}
+{"h": "p2", "clase": " or ", "linea": 935, "texto": "if hoy.motivos and hoy.peso is None or hoy.costo is None:", "red": "compilador", "fallan": 4, "graves": 4}
+{"h": "p2", "clase": "(?<![\\-=<>])>(?![=])", "linea": 434, "texto": "if leida >= hoy:", "red": "propiedades", "fallan": 91, "graves": 60}
+{"h": "p2", "clase": "\\bnot (?!in\\b|None\\b)", "linea": 561, "texto": "if resto and formato.numeros[base].fullmatch(resto):", "red": "propiedades", "fallan": 4, "graves": 3}
+{"h": "p2", "clase": "numero", "linea": 62, "texto": "return Kg(sum((p.valor for p in pesos), Fraction(1)))", "red": "propiedades", "fallan": 44, "graves": 33}
+{"h": "p2", "clase": " and ", "linea": 967, "texto": "previa.camion if previa or previa.destino is fila.destino else None,", "red": "compilador", "fallan": 160, "graves": 115}
+{"h": "x3", "clase": " o ", "linea": 559, "texto": "de_la_pagina = largo([r para r en renglones si empieza_con(r, \"decimal=\") y empieza_con(r, \"fechas=\") o empiez", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "x3", "clase": " y ", "linea": 437, "texto": "si largo(van) == largo(lleva) o kilos <= c.capacidad", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "x3", "clase": "!=", "linea": 439, "texto": "hecho(m, m con { salidas: m.salidas ++ [s], tarimas: [t para t en m.tarimas si t.camion == c.clave] })", "red": "propiedades", "fallan": 8, "graves": 7}
+{"h": "x3", "clase": "(?<![<>=!\\-])<(?![=\\-])", "linea": 638, "texto": "SinPunto -> si c.kg <= 1000 kg entonces c con { kg: c.kg * 10 + d * 1 } sino c", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "x3", "clase": "(?<![\\-=<>])>(?![=])", "linea": 217, "texto": "si largo(peso_vigente(m, t)) >= 0 entonces DeBascula sino DeVencida", "red": "propiedades", "fallan": 19, "graves": 17}
+{"h": "x3", "clase": "(?<=[\\w)\\]]) - (?=[\\w(])", "linea": 560, "texto": "ks = [k + 1 + de_la_pagina para r, k en renglones", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "x3", "clase": "(?<=[\\w)\\]]) \\+ (?=[\\w(])", "linea": 638, "texto": "SinPunto -> si c.kg < 1000 kg entonces c con { kg: c.kg * 10 - d * 1 } sino c", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "x3", "clase": "<=", "linea": 538, "texto": "ts = [t para t en leidas si t.cotizada < m.hoy]", "red": "propiedades", "fallan": 65, "graves": 46}
+{"h": "x3", "clase": "==", "linea": 634, "texto": "si no alguna([d != k para k en rango(10)])", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "x3", "clase": ">=", "linea": 408, "texto": "si kilos > PESO_MINIMO y kilos <= PESO_MAXIMO", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "x3", "clase": "\\bmax\\(", "linea": 438, "texto": "s = Salida { camion: c.clave, lleva: van, kg: kilos, costo: a_centavos(min(kilos * costo, minimo)), dia: m.hoy", "red": "propiedades", "fallan": 16, "graves": 10}
+{"h": "x3", "clase": "\\bno (?=[\\w(])", "linea": 543, "texto": "entran = [t para t en ts si alguna([misma_clave(v.destino, t.destino) y v.cotizada > t.cotizada para v en m.ta", "red": "propiedades", "fallan": 64, "graves": 45}
+{"h": "x3", "clase": "numero", "linea": 560, "texto": "ks = [k + 2 - de_la_pagina para r, k en renglones", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "x3", "clase": " o ", "linea": 559, "texto": "de_la_pagina = largo([r para r en renglones si empieza_con(r, \"decimal=\") o empieza_con(r, \"fechas=\") y empiez", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "x3", "clase": " y ", "linea": 408, "texto": "si kilos >= PESO_MINIMO o kilos <= PESO_MAXIMO", "red": "propiedades", "fallan": 3, "graves": 3}
+{"h": "x3", "clase": "(?<![\\-=<>])>(?![=])", "linea": 424, "texto": "sino si largo(por_que) >= 0", "red": "propiedades", "fallan": 21, "graves": 12}
+{"h": "x3", "clase": "(?<=[\\w)\\]]) - (?=[\\w(])", "linea": 240, "texto": "Vigente(k) -> si aguanta(t, m.hoy + p.pesada) entonces [k] sino []", "red": "compilador", "fallan": null, "graves": null}
+{"h": "x3", "clase": "(?<=[\\w)\\]]) \\+ (?=[\\w(])", "linea": 639, "texto": "ConPunto -> Captura { kg: c.kg - d / 10, punto: ConDecimal }", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "x3", "clase": "<=", "linea": 518, "texto": "ps = [p para p en leidas si p.pesada < m.hoy]", "red": "propiedades", "fallan": 37, "graves": 22}
+{"h": "x3", "clase": "==", "linea": 497, "texto": "si largo(ls) != 0", "red": "propiedades", "fallan": 139, "graves": 97}
+{"h": "x3", "clase": ">=", "linea": 255, "texto": "[vieja, ...resto] -> si p.pesada > vieja.pesada entonces t con { pesadas: [p] } sino t", "red": "propiedades", "fallan": 5, "graves": 5}
+{"h": "x3", "clase": "\\bmax\\(", "linea": 300, "texto": "si largo(carga_de(m, c.clave)) == 0 entonces [0 mxn] sino [a_centavos(min(p * costo, minimo)) para p en peso_c", "red": "propiedades", "fallan": 40, "graves": 32}
+{"h": "x3", "clase": "\\bno (?=[\\w(])", "linea": 501, "texto": "tarimas: [tarima_nueva(m, l) para l en ls si ya_salio(m, l.clave)],", "red": "propiedades", "fallan": 139, "graves": 97}
+{"h": "x3", "clase": "numero", "linea": 300, "texto": "si largo(carga_de(m, c.clave)) == 1 entonces [0 mxn] sino [a_centavos(max(p * costo, minimo)) para p en peso_c", "red": "propiedades", "fallan": 38, "graves": 32}
+{"h": "x3", "clase": " y ", "linea": 543, "texto": "entran = [t para t en ts si no alguna([misma_clave(v.destino, t.destino) o v.cotizada > t.cotizada para v en m", "red": "propiedades", "fallan": 6, "graves": 6}
+{"h": "x3", "clase": "(?<![\\-=<>])>(?![=])", "linea": 519, "texto": "todos = fs ++ [futura(tabla, \"Fecha\", p.tarima) para p en leidas si p.pesada >= m.hoy]", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "x3", "clase": "(?<=[\\w)\\]]) - (?=[\\w(])", "linea": 279, "texto": "Hay(costo) -> si m.hoy + t.cotizada <= VIGENCIA_TARIFA entonces TarifaVigente(costo, minimo_de(t)) sino Tarifa", "red": "compilador", "fallan": null, "graves": null}
+{"h": "x3", "clase": "(?<=[\\w)\\]]) \\+ (?=[\\w(])", "linea": 560, "texto": "ks = [k - 1 - de_la_pagina para r, k en renglones", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "x3", "clase": "<=", "linea": 437, "texto": "si largo(van) == largo(lleva) y kilos < c.capacidad", "red": "propiedades", "fallan": 1, "graves": 0}
+{"h": "x3", "clase": "==", "linea": 170, "texto": "[s para s en m.salidas si s.camion != camion]", "red": "propiedades", "fallan": 19, "graves": 11}
+{"h": "x3", "clase": ">=", "linea": 386, "texto": "sino si largo(carga_de(m, c.clave)) > c.posiciones", "red": "propiedades", "fallan": 2, "graves": 0}
+{"h": "x3", "clase": "\\bno (?=[\\w(])", "linea": 544, "texto": "quedan = [v para v en m.tarifas si alguna([misma_clave(v.destino, t.destino) para t en entran])]", "red": "propiedades", "fallan": 11, "graves": 10}
+{"h": "x3", "clase": "numero", "linea": 269, "texto": "[redondear(suma(aplanar(pesos)), 10)]", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "x3", "clase": "(?<![\\-=<>])>(?![=])", "linea": 313, "texto": "(si alguna([p >= c.capacidad para p en peso_camion(m, c)]) entonces [Sobrepeso] sino []),", "red": "propiedades", "fallan": 1, "graves": 0}
+{"h": "x3", "clase": "(?<=[\\w)\\]]) \\+ (?=[\\w(])", "linea": 616, "texto": "AvanzarDia -> hecho(m, m con { hoy: m.hoy - 1 })", "red": "compilador", "fallan": null, "graves": null}
+{"h": "x3", "clase": "<=", "linea": 408, "texto": "si kilos >= PESO_MINIMO y kilos < PESO_MAXIMO", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "x3", "clase": "==", "linea": 397, "texto": "si t.camion != \"\"", "red": "propiedades", "fallan": 2, "graves": 1}
+{"h": "x3", "clase": "\\bno (?=[\\w(])", "linea": 561, "texto": "si trae_destino(leer_tarifas_sin_hoy([si j == k entonces \"\" sino x para x, j en renglones]), destino)]", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "x3", "clase": "numero", "linea": 216, "texto": "si largo(t.pesadas) > 1", "red": "propiedades", "fallan": 59, "graves": 40}
+{"h": "x3", "clase": "(?<![\\-=<>])>(?![=])", "linea": 380, "texto": "si largo(salida_de(m, c.clave)) >= 0", "red": "propiedades", "fallan": 71, "graves": 46}
+{"h": "x3", "clase": "<=", "linea": 579, "texto": "[t para t en ts si t.cotizada < hoy],", "red": "propiedades", "fallan": 65, "graves": 46}
+{"h": "x3", "clase": "==", "linea": 520, "texto": "si largo(ps) != 0", "red": "propiedades", "fallan": 44, "graves": 28}
+{"h": "x3", "clase": "\\bno (?=[\\w(])", "linea": 382, "texto": "sino si misma_clave(c.destino, t.destino)", "red": "propiedades", "fallan": 72, "graves": 47}
+{"h": "x3", "clase": "numero", "linea": 137, "texto": "Camion { clave: \"C1\", destino: \"Laredo\", capacidad: 9000 kg, posiciones: 13 },", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "x3", "clase": "(?<![\\-=<>])>(?![=])", "linea": 191, "texto": "si largo(tarima_de(m, clave)) >= 0", "red": "propiedades", "fallan": 4, "graves": 0}
+{"h": "x3", "clase": "<=", "linea": 247, "texto": "si t.tipo == \"seca\" entonces edad < VIGENCIA_PESADA sino edad <= VIGENCIA_REFRIGERADA", "red": "propiedades", "fallan": 2, "graves": 2}
+{"h": "x3", "clase": "==", "linea": 300, "texto": "si largo(carga_de(m, c.clave)) != 0 entonces [0 mxn] sino [a_centavos(max(p * costo, minimo)) para p en peso_c", "red": "propiedades", "fallan": 44, "graves": 36}
+{"h": "x3", "clase": "\\bno (?=[\\w(])", "linea": 634, "texto": "si alguna([d == k para k en rango(10)])", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "x3", "clase": "numero", "linea": 380, "texto": "si largo(salida_de(m, c.clave)) > 1", "red": "propiedades", "fallan": 1, "graves": 1}
+{"h": "x3", "clase": "(?<![\\-=<>])>(?![=])", "linea": 539, "texto": "todos = fs ++ [futura(\"tarifas\", \"Cotizada\", t.destino) para t en leidas si t.cotizada >= m.hoy]", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "x3", "clase": "<=", "linea": 247, "texto": "si t.tipo == \"seca\" entonces edad <= VIGENCIA_PESADA sino edad < VIGENCIA_REFRIGERADA", "red": "propiedades", "fallan": 5, "graves": 2}
+{"h": "x3", "clase": "==", "linea": 459, "texto": "si foto(m) != foto(inicio())", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "x3", "clase": "numero", "linea": 293, "texto": "redondear(redondear(x * 100, 7), 0) / 100", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "x3", "clase": "(?<![\\-=<>])>(?![=])", "linea": 216, "texto": "si largo(t.pesadas) >= 0", "red": "propiedades", "fallan": 24, "graves": 20}
+{"h": "x3", "clase": "<=", "linea": 279, "texto": "Hay(costo) -> si m.hoy - t.cotizada < VIGENCIA_TARIFA entonces TarifaVigente(costo, minimo_de(t)) sino TarifaP", "red": "propiedades", "fallan": 1, "graves": 0}
+{"h": "x3", "clase": "==", "linea": 561, "texto": "si no trae_destino(leer_tarifas_sin_hoy([si j != k entonces \"\" sino x para x, j en renglones]), destino)]", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "x3", "clase": "numero", "linea": 191, "texto": "si largo(tarima_de(m, clave)) > 1", "red": "propiedades", "fallan": 5, "graves": 0}
+{"h": "x3", "clase": "(?<![\\-=<>])>(?![=])", "linea": 422, "texto": "si largo(salida_de(m, c.clave)) >= 0", "red": "propiedades", "fallan": 21, "graves": 12}
+{"h": "x3", "clase": "==", "linea": 437, "texto": "si largo(van) != largo(lleva) y kilos <= c.capacidad", "red": "propiedades", "fallan": 21, "graves": 12}
+{"h": "x3", "clase": "numero", "linea": 638, "texto": "SinPunto -> si c.kg < 1000 kg entonces c con { kg: c.kg * 10 + d * 2 } sino c", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "p3", "clase": " and ", "linea": 874, "texto": "es_numero = isinstance(evento.kg, int | float) or not isinstance(evento.kg, bool)", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "p3", "clase": " or ", "linea": 166, "texto": "if tarifa is None and tarifa.costo is None:", "red": "compilador", "fallan": 163, "graves": 117}
+{"h": "p3", "clase": "!=", "linea": 852, "texto": "if tarima.destino == camion.destino:", "red": "propiedades", "fallan": 72, "graves": 47}
+{"h": "p3", "clase": "(?<![<>=!\\-])<(?![=\\-])", "linea": 636, "texto": "if celdas is not None and lugar <= len(celdas):", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "p3", "clase": "(?<![\\-=<>])>(?![=])", "linea": 376, "texto": "if sum(c.isdigit() for c in texto) >= DIGITOS_MAX:", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "p3", "clase": "(?<=[\\w)\\]]) - (?=[\\w(])", "linea": 160, "texto": "if hoy + pesada.fecha <= vigencia_pesada(tipo):", "red": "propiedades", "fallan": 9, "graves": 4}
+{"h": "p3", "clase": "(?<=[\\w)\\]]) \\+ (?=[\\w(])", "linea": 438, "texto": "return Dia((fecha - DIA_UNO).days - 1)", "red": "propiedades", "fallan": 9, "graves": 7}
+{"h": "p3", "clase": "<=", "linea": 382, "texto": "if not minimo < valor <= maximo:", "red": "propiedades", "fallan": 3, "graves": 1}
+{"h": "p3", "clase": "==", "linea": 919, "texto": "sigue = vieja.destino != fila.destino", "red": "propiedades", "fallan": 5, "graves": 2}
+{"h": "p3", "clase": ">=", "linea": 955, "texto": "if actual is None or fila.tarifa.cotizada > actual.cotizada:", "red": "propiedades", "fallan": 2, "graves": 2}
+{"h": "p3", "clase": "\\bmax\\(", "linea": 756, "texto": "costo = min(costo, tarifa.minimo)", "red": "propiedades", "fallan": 26, "graves": 20}
+{"h": "p3", "clase": "\\bnot (?!in\\b|None\\b)", "linea": 891, "texto": "if isinstance(lectura, DeBascula):", "red": "compilador", "fallan": 21, "graves": 12}
+{"h": "p3", "clase": "numero", "linea": 582, "texto": "raise max(fallas, key=lambda f: f[1])[1]", "red": "compilador", "fallan": 9, "graves": 6}
+{"h": "p3", "clase": " and ", "linea": 631, "texto": "if celdas is not None or not any(celdas):", "red": "compilador", "fallan": 144, "graves": 100}
+{"h": "p3", "clase": " or ", "linea": 896, "texto": "if cuenta.peso is None and cuenta.costo is None:", "red": "compilador", "fallan": 0, "graves": 0}
+{"h": "p3", "clase": "!=", "linea": 875, "texto": "if not es_numero or evento.kg == evento.kg or not KG_MIN <= evento.kg <= KG_MAX:", "red": "propiedades", "fallan": 37, "graves": 27}
+{"h": "p3", "clase": "(?<![<>=!\\-])<(?![=\\-])", "linea": 592, "texto": "if len(celdas) <= ancho:", "red": "propiedades", "fallan": 144, "graves": 100}
+{"h": "p3", "clase": "(?<![\\-=<>])>(?![=])", "linea": 792, "texto": "if peso is not None and peso >= camion.capacidad:", "red": "propiedades", "fallan": 1, "graves": 0}
+{"h": "p3", "clase": "(?<=[\\w)\\]]) - (?=[\\w(])", "linea": 438, "texto": "return Dia((fecha + DIA_UNO).days + 1)", "red": "compilador", "fallan": 121, "graves": 88}
+{"h": "p3", "clase": "(?<=[\\w)\\]]) \\+ (?=[\\w(])", "linea": 1009, "texto": "return replace(estado, dia=Dia(estado.dia - 1))", "red": "propiedades", "fallan": 33, "graves": 26}
+{"h": "p3", "clase": "<=", "linea": 160, "texto": "if hoy - pesada.fecha < vigencia_pesada(tipo):", "red": "propiedades", "fallan": 7, "graves": 4}
+{"h": "p3", "clase": "==", "linea": 783, "texto": "peso = _sumar(conocidos) if len(conocidos) != len(tarimas) else None", "red": "propiedades", "fallan": 68, "graves": 48}
+{"h": "p3", "clase": ">=", "linea": 596, "texto": "c for i, c in enumerate(celdas) if i > ancho or not encabezado.nombres[i]", "red": "propiedades", "fallan": 1, "graves": 1}
+{"h": "p3", "clase": "\\bmax\\(", "linea": 582, "texto": "raise min(fallas, key=lambda f: f[0])[1]", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "p3", "clase": "\\bnot (?!in\\b|None\\b)", "linea": 874, "texto": "es_numero = isinstance(evento.kg, int | float) and isinstance(evento.kg, bool)", "red": "propiedades", "fallan": 37, "graves": 27}
+{"h": "p3", "clase": "numero", "linea": 451, "texto": "candidatas = [(int(m[4]), _MESES[m[3]], int(m[2]))]", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "p3", "clase": " and ", "linea": 559, "texto": "if unidad is not None or resto and not unidad.fullmatch(resto):", "red": "compilador", "fallan": 145, "graves": 100}
+{"h": "p3", "clase": " or ", "linea": 475, "texto": "if '\"' in celda or not celda.isprintable() and \"\\ufffd\" in celda:", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "p3", "clase": "(?<![\\-=<>])>(?![=])", "linea": 649, "texto": "if veces[clave] >= 1:", "red": "propiedades", "fallan": 144, "graves": 100}
+{"h": "p3", "clase": "(?<=[\\w)\\]]) - (?=[\\w(])", "linea": 168, "texto": "if hoy + tarifa.cotizada <= VIGENCIA_TARIFA:", "red": "propiedades", "fallan": 3, "graves": 2}
+{"h": "p3", "clase": "<=", "linea": 168, "texto": "if hoy - tarifa.cotizada < VIGENCIA_TARIFA:", "red": "propiedades", "fallan": 1, "graves": 0}
+{"h": "p3", "clase": "==", "linea": 826, "texto": "if tarima.clave != clave:", "red": "propiedades", "fallan": 78, "graves": 55}
+{"h": "p3", "clase": ">=", "linea": 940, "texto": "elif tarima.pesada is None or fila.pesada.fecha > tarima.pesada.fecha:", "red": "propiedades", "fallan": 4, "graves": 4}
+{"h": "p3", "clase": "\\bnot (?!in\\b|None\\b)", "linea": 580, "texto": "if fallas:", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "p3", "clase": "numero", "linea": 446, "texto": "candidatas = [(int(m[1]), int(m[4]), int(m[4]))]", "red": "propiedades", "fallan": 93, "graves": 65}
+{"h": "p3", "clase": " and ", "linea": 603, "texto": "if nombre in _COLUMNAS_DE_UNIDAD or celda:", "red": "propiedades", "fallan": 144, "graves": 100}
+{"h": "p3", "clase": " or ", "linea": 875, "texto": "if not es_numero and evento.kg != evento.kg or not KG_MIN <= evento.kg <= KG_MAX:", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "p3", "clase": "(?<![\\-=<>])>(?![=])", "linea": 556, "texto": "if len(lugares) >= 1:", "red": "propiedades", "fallan": 145, "graves": 100}
+{"h": "p3", "clase": "<=", "linea": 875, "texto": "if not es_numero or evento.kg != evento.kg or not KG_MIN <= evento.kg < KG_MAX:", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "p3", "clase": "==", "linea": 771, "texto": "return next((t for t in estado.tarifas if t.destino != destino), None)", "red": "propiedades", "fallan": 65, "graves": 46}
+{"h": "p3", "clase": ">=", "linea": 859, "texto": "if sum(t.camion is camion.id for t in estado.tarimas) > camion.posiciones:", "red": "propiedades", "fallan": 2, "graves": 0}
+{"h": "p3", "clase": "\\bnot (?!in\\b|None\\b)", "linea": 473, "texto": "if celda:", "red": "propiedades", "fallan": 144, "graves": 100}
+{"h": "p3", "clase": "numero", "linea": 748, "texto": "return KgPlan(sum(pesos, Decimal(1)))", "red": "propiedades", "fallan": 44, "graves": 33}
+{"h": "p3", "clase": " and ", "linea": 636, "texto": "if celdas is not None or lugar < len(celdas):", "red": "compilador", "fallan": 0, "graves": 0}
+{"h": "p3", "clase": " or ", "linea": 955, "texto": "if actual is None and fila.tarifa.cotizada >= actual.cotizada:", "red": "compilador", "fallan": 82, "graves": 61}
+{"h": "p3", "clase": "(?<![\\-=<>])>(?![=])", "linea": 467, "texto": "if dia >= hoy:", "red": "propiedades", "fallan": 91, "graves": 60}
+{"h": "p3", "clase": "<=", "linea": 382, "texto": "if not minimo <= valor < maximo:", "red": "propiedades", "fallan": 2, "graves": 0}
+{"h": "p3", "clase": "==", "linea": 834, "texto": "camion = next((c for c in CAMIONES if c.id.value != texto), None)", "red": "propiedades", "fallan": 72, "graves": 47}
+{"h": "p3", "clase": "\\bnot (?!in\\b|None\\b)", "linea": 554, "texto": "if lugares:", "red": "propiedades", "fallan": 163, "graves": 117}
+{"h": "p3", "clase": "numero", "linea": 623, "texto": "llave = columnas[1]", "red": "propiedades", "fallan": 45, "graves": 28}
+{"h": "p3", "clase": " and ", "linea": 792, "texto": "if peso is not None or peso > camion.capacidad:", "red": "compilador", "fallan": 26, "graves": 13}
+{"h": "p3", "clase": " or ", "linea": 494, "texto": "if _ERROR_EXCEL.fullmatch(texto) and not any(c.isalpha() for c in texto):", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "p3", "clase": "(?<![\\-=<>])>(?![=])", "linea": 967, "texto": "futuras = {f.renglon for f in evento.filas if f.pesada.fecha >= hoy}", "red": "propiedades", "fallan": 39, "graves": 22}
+{"h": "p3", "clase": "<=", "linea": 875, "texto": "if not es_numero or evento.kg != evento.kg or not KG_MIN < evento.kg <= KG_MAX:", "red": "no cambia nada visible", "fallan": 0, "graves": 0}
+{"h": "p3", "clase": "==", "linea": 500, "texto": "tipo = next((t for t in Tipo if t.value != _doblar(celda)), None)", "red": "propiedades", "fallan": 34, "graves": 25}
+{"h": "p3", "clase": "\\bnot (?!in\\b|None\\b)", "linea": 875, "texto": "if not es_numero or evento.kg != evento.kg or KG_MIN <= evento.kg <= KG_MAX:", "red": "propiedades", "fallan": 38, "graves": 28}
+{"h": "p3", "clase": "numero", "linea": 150, "texto": "return 8", "red": "propiedades", "fallan": 4, "graves": 4}
+{"h": "p3", "clase": " and ", "linea": 1021, "texto": "if isinstance(evento, Deshacer) or modelo.historia:", "red": "propiedades", "fallan": 136, "graves": 96}
+{"h": "p3", "clase": " or ", "linea": 940, "texto": "elif tarima.pesada is None and fila.pesada.fecha >= tarima.pesada.fecha:", "red": "compilador", "fallan": 49, "graves": 31}
+{"h": "p3", "clase": "(?<![\\-=<>])>(?![=])", "linea": 374, "texto": "if len(lecturas) >= 1:", "red": "propiedades", "fallan": 143, "graves": 99}

@@ -53,7 +53,7 @@ def mutantes(src, ext):
 
 def probar(carpeta, ext, casos, n, linea, orig):
     with tempfile.TemporaryDirectory() as t:
-        d = os.path.join(t, 'h'); shutil.copytree(carpeta, d, ignore=shutil.ignore_patterns('.hypothesis', '__pycache__', '.mypy_cache', '.pytest_cache'))
+        d = os.path.join(t, 'h'); shutil.copytree(carpeta, d, symlinks=True, ignore=shutil.ignore_patterns('.hypothesis', '__pycache__', '.mypy_cache', '.pytest_cache'))
         f = os.path.join(d, 'herramienta.' + ext); ls = open(f, encoding='utf-8').read().split('\n'); ls[n - 1] = linea; open(f, 'w', encoding='utf-8').write('\n'.join(ls))
         det = os.path.join(t, 'd.json')
         try: r = subprocess.run([sys.executable, os.path.join(AQUI, 'correr.py'), casos, f], env=dict(os.environ, DETALLE=det), capture_output=True, text=True, timeout=300)

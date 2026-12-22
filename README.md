@@ -29,11 +29,15 @@ Every edition is checked against a 272-program corpus (identical syntax trees) a
 
 ---
 
-Xyn es un lenguaje de programación experimental, diseñado como una interlingua entre lenguajes de programación y probado con agentes que lo aprenden solo con su guía. Este repositorio tiene el prototipo, sus cinco herramientas de ejemplo, las pruebas y los documentos que cuentan su desarrollo.
+Xyn es un lenguaje de programación experimental, diseñado como una interlingua entre lenguajes de programación y probado con agentes que lo aprenden solo con su guía. Este repositorio tiene el prototipo, sus ocho herramientas de ejemplo, las pruebas y los documentos que cuentan su desarrollo.
 
 ## Carpeta de trabajo
 
-Estado al 22 de diciembre de 2026: edición 9.62 del compilador, ocho herramientas, ensayos 2 a 74, la propuesta de forma estable y «La lengua común» v20, que cuenta las fases 3 a 8, con el diccionario de Xyn en español, alemán e inglés en su anexo E. Todos los datos de las herramientas son inventados.
+Estado al 22 de diciembre de 2026: edición 9.62 del compilador, ocho herramientas, ensayos 2 a 75, la propuesta de forma estable y «La lengua común» v20, que cuenta las fases 3 a 8, con el diccionario de Xyn en español, alemán e inglés en su anexo E. Todos los datos de las herramientas son inventados.
+
+## Xyn contra Python
+
+En la comparación de `experimentos/edicion963_comparacion/`, tres agentes escribieron la misma herramienta en Xyn y tres en Python cuidado. Ninguna de las seis falló un caso grave de 232: es un empate, y Xyn costó alrededor de 50 % más tokens. El criterio se escribió antes (`registro.md`); el ensayo 75 lo cuenta.
 
 ## Qué hay
 
@@ -41,15 +45,15 @@ Estado al 22 de diciembre de 2026: edición 9.62 del compilador, ocho herramient
 |---|---|
 | `compilador/` | El compilador por etapas, un archivo por etapa: `lexico`, `sintaxis`, `tipos`, `unidades`, `origen`, `interprete`, `propiedades`, `herramientas`, `etapas` y `diagnosticos` (errores con código, renglón y explicación) |
 | `xync` | La línea de comandos: `xync revisar archivo.xyn`, `xync js`, `xync traducir`, `xync explicar XU01`, `xync codigos`, `xync etapas` |
-| `prototipo/` | `xyn.py` (da los nombres de `compilador/` para el código que hace `import xyn`), `xyn_js.py` (traductor a JavaScript), `verificar_js.py` (propiedades sobre el JavaScript, repartidas entre los núcleos) y `guia_xyn.md` (guía 9.46, lo único que lee un agente) |
-| `herramientas/` | Las ocho herramientas vigentes: `planeador.xyn` (91 propiedades), `liberacion.xyn` (104), `mrp.xyn` (37), `gemelo_rines.xyn` (53), `pronostico_demanda.xyn` (47), `datos_maestros.xyn` (59), `capacidad.xyn` (52) y `kanban.xyn` (50) |
+| `prototipo/` | `xyn.py` (da los nombres de `compilador/` para el código que hace `import xyn`), `xyn_js.py` (traductor a JavaScript), `verificar_js.py` (propiedades sobre el JavaScript, repartidas entre los núcleos) y `guia_xyn.md` (guía 9.62, lo único que lee un agente) |
+| `herramientas/` | Las ocho herramientas vigentes: `planeador.xyn` (92 propiedades), `liberacion.xyn` (120), `mrp.xyn` (39), `gemelo_rines.xyn` (53), `pronostico_demanda.xyn` (48), `datos_maestros.xyn` (59), `capacidad.xyn` (57) y `kanban.xyn` (50) |
 | `herramientas/especificaciones/` | Las especificaciones con que dos agentes nuevos escribieron el gemelo y el pronóstico |
 | `herramientas/referencias/` | Simulaciones de referencia en Python, escritas aparte, para comparar el gemelo y el pronóstico |
 | `paginas/` | Las ocho páginas, una por herramienta, como artefactos, con su código en español, alemán, inglés y JavaScript |
 | `corpus/` | 300 programas distintos escritos desde la edición 2 (los duplicados se quitaron); son la base de la regresión |
 | `pruebas/` | `regresion.py`, `test_compilador.py` (`python3 -m unittest pruebas/test_compilador.py`) y la versión anterior del compilador y del traductor en `anterior/` |
 | `scripts/` | `actualizar_pagina.py`, `verificar_cli.py`, `comparar.py`, `toc.py` y la plantilla de los ensayos en `ensayo/` |
-| `documentos/` | «La lengua común» en PDF y sus fuentes en `lengua_comun/` (`hacer.sh` arma el PDF); los ensayos 2 a 73 en `ensayos/` |
+| `documentos/` | «La lengua común» en PDF y sus fuentes en `lengua_comun/` (`hacer.sh` arma el PDF); los ensayos 2 a 75 en `ensayos/` |
 
 ## Páginas (artefactos)
 

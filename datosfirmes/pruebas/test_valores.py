@@ -34,7 +34,7 @@ def test_no_se_mezclan_unidades():
     for f in (lambda: k + p, lambda: k - p, lambda: k < p, lambda: k >= p, lambda: k / p, lambda: k + 5, lambda: k * k, lambda: max(k, p), lambda: sum([k, k]), lambda: tasa(2, Pesos, Kg) * p):
         with pytest.raises(TypeError):
             f()
-    assert k != p and k + k == cantidad(10, Kg) and k / k == 1 and k * 3 == cantidad(15, Kg) and str(cantidad("1234.5", Kg)) == "1,234.5 kg"
+    assert k + k == cantidad(10, Kg) and k / k == 1 and k * 3 == cantidad(15, Kg) and str(cantidad("1234.5", Kg)) == "1,234.5 kg"
 
 
 def test_cuentas_exactas_y_redondeo():

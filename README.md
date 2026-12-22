@@ -41,7 +41,7 @@ En la comparación de `experimentos/edicion963_comparacion/`, tres agentes escri
 
 ## Lo aprendido, en Python
 
-`datosfirmes/` es un paquete de Python con lo que sirvió: un lector de Excel y CSV que no adivina, datos que vencen o faltan, unidades, y herramientas de prueba. Trae una plantilla y un ejemplo en Streamlit. Xyn sigue aquí como laboratorio.
+`datosfirmes/` es un paquete de Python con lo que sirvió: un lector de Excel y CSV que no adivina, datos que vencen o faltan, unidades, y herramientas de prueba. Trae una plantilla y dos ejemplos, uno en Streamlit. La 0.2 corrige lo que encontraron dos agentes que la usaron sin haberla escrito (`datosfirmes/uso/registro.md`). Xyn sigue aquí como laboratorio.
 
 ## Qué hay
 

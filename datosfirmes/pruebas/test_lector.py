@@ -105,8 +105,8 @@ def test_separadores_comillas_orden_y_numero_de_renglon():
 
 
 def test_celdas_de_mas_y_de_menos():
-    x = lee("Tarima,Peso,Fecha", "T-1,812,5,2026-12-20", "T-2,700", "T-3,700,2026-12-20,,", 'T-4,"700,2026-12-20')
-    assert [f.texto("Tarima") for f in x.filas] == ["T-3"] and [r.clave for r in x.rechazos] == ["celdas", "celdas", "comillas"]
+    x = lee("Tarima,Peso,Fecha", "T-1,812,5,2026-12-20", "T-2,700", "T-3,700,2026-12-20", "T-5,700,2026-12-20,,", 'T-4,"700,2026-12-20')
+    assert [f.texto("Tarima") for f in x.filas] == ["T-3"] and [r.clave for r in x.rechazos] == ["celdas", "celdas", "celdas", "comillas"]
 
 
 def test_un_numero_partido_por_su_coma_junto_a_una_columna_que_puede_ir_vacia():

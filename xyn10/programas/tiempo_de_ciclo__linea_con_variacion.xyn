@@ -1,0 +1,9 @@
+T = minutos_entre_entradas
+llenas = [i + 1 for i, e in enumerate(estaciones) if e.minutos / T >= 1 - 1e-9]
+alto si llenas: estable=False, saturada=llenas[0]
+recorre e in estaciones con c=variacion_entradas ** 2:
+    u = e.minutos / T
+    w = (c + e.variacion ** 2) / 2 * u / (1 - u) * e.minutos
+    c = u ** 2 * e.variacion ** 2 + (1 - u ** 2) * c
+total = sum(w) + sum(e.minutos for e in estaciones)
+da estable=True, saturada=None, esperas=w, tiempo_total=total, piezas_en_fila=[x / T for x in w], piezas_en_linea=total / T

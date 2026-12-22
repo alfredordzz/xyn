@@ -160,14 +160,22 @@ class Modelo:
         r = milp(c, integrality=np.array([int(e) for _, _, e in self.cotas]), bounds=Bounds([float(a) for a, _, _ in self.cotas], [float(b) for _, b, _ in self.cotas]),
                  constraints=LinearConstraint(coo_matrix((dat, (f, col)), shape=(len(lo), n)), lo, hi) if lo else None, options={"mip_rel_gap": 0})
         if r.x is None:
-            if r.status == 3:
-                raise Error("no tiene tope: falta un límite en una decisión")
+            # «no hay plan» solo se dice si de verdad se comprobó que no lo hay
+            if r.status != 2:
+                sin_tope = any(math.isinf(z) for a, b, _ in self.cotas for z in (a, b))
+                raise Error("la meta no tiene tope: ponle límite a cada decisión" if sin_tope else f"no se pudo resolver: {r.message}")
             self.x = None
             return None
         self.x = [round(v) if e else v for v, (_, _, e) in zip(r.x.tolist(), self.cotas)]
+        # el motor trabaja con decimales: lo que se da se comprueba aparte, con las cuentas exactas
+        enteras = all(e for *_, e in self.cotas)
+        for que, l in self.reglas:
+            d = l.valor()
+            if (d if que == "<=" else -d if que == ">=" else abs(d)) > (0 if enteras else 1e-6 * max(1, abs(l.c))):
+                raise Error("el plan encontrado no cumple un «sujeto» al redondearlo: usa números menos grandes")
         v = meta.valor()
         # lo que sigue no puede empeorar lo ya logrado
-        self.reglas.append((">=" if signo > 0 else "<=", meta - v + (signo * 1e-7 if not all(e for *_, e in self.cotas) else 0)))
+        self.reglas.append((">=" if signo > 0 else "<=", meta - v + (0 if enteras else signo * 1e-7)))
         return v
 
 

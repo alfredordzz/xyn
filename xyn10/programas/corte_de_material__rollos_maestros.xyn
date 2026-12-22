@@ -1,0 +1,12 @@
+pide = [p for p in pedido if p.rollos]
+total = sum(p.ancho * p.rollos for p in pide)
+fn patrones(i, libre):
+    alto si i == len(pide): lista=[[]]
+    a = pide[i].ancho
+    da lista=[[k, *r] for k in range(libre // a + 1) for r in patrones(i + 1, libre - k * a).lista]
+alto si any(p.ancho > ancho_maestro for p in pide): factible=False, alcanza=False
+pat = patrones(0, ancho_maestro).lista
+decide x[j] de 0 a sum(p.rollos for p in pide) for j in range(len(pat))
+sujeto sum(r[i] * x[j] for j, r in enumerate(pat)) >= p.rollos for i, p in enumerate(pide)
+n = minimiza sum(x.values())
+da factible=True, maestros=n, desperdicio=1 - total / (n * ancho_maestro) if n else 0, alcanza=n <= disponibles

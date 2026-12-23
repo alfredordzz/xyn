@@ -15,7 +15,7 @@ Regla (criterio.md): una palabra entra si la piden 3 problemas de 2 fuentes o m�
 |---|---|---|
 | Redondear a un lote | neteo, central_y_regionales; después, plan maestro | Con los 20 llega a 3 problemas, pero como función ahorra menos de un renglón. Queda como función |
 | Recorrer un pedido por su plazo de entrega | neteo, central_y_regionales | Solo 2 problemas |
-| Demanda al azar (Poisson) | compra_que_caduca, minimo_y_tope | Solo 2 problemas |
+| Demanda al azar (Poisson) | compra_que_caduca, minimo_y_tope | Solo 2 problemas. Después de cerrar el experimento se agregó como función, `poisson(k, media)`, no como palabra |
 | Lista de materiales, balanceo, eficiencia, tiempo de agotamiento | 1 problema cada una, o ninguno | Nadie más las usa |
 | Escoger el mejor con desempate | proveedor, dos_centros, minimo_y_tope | `min` y `sorted` ya lo hacen |
 

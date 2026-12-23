@@ -82,6 +82,18 @@ def promedio(xs: Any) -> Any:
     return entre(sum(ys), len(ys)) if ys else None
 
 
+def poisson(k: Any, media: Any) -> float:
+    """Qué tan probable es vender exactamente `k` piezas si en promedio se venden `media`."""
+    if media < 0:
+        raise Error("la media de «poisson» no puede ser negativa")
+    if k < 0 or k != int(k):
+        return 0.0
+    if media == 0:
+        return 1.0 if k == 0 else 0.0
+    # e^-media * media^k / k!, con logaritmos: directo, media^k y k! se salen de rango con medias grandes
+    return math.exp(k * math.log(media) - media - math.lgamma(k + 1))
+
+
 # ---------------------------------------------------------------- optimiza
 
 class Lineal:
@@ -427,7 +439,7 @@ class _Exacto(ast.NodeTransformer):
 
 BASE = {"sum": sum, "max": max, "min": min, "len": len, "range": range, "zip": zip, "sorted": sorted, "enumerate": enumerate, "abs": abs, "any": any, "all": all,
         "list": list, "reversed": lambda x: list(reversed(x)), "int": int, "set": set, "str": str, "sqrt": math.sqrt, "exp": math.exp, "log": math.log, "inf": math.inf,
-        "redondea": redondea, "arriba": arriba, "abajo": abajo, "sin": sin, "promedio": promedio, "valor": lambda x: x.valor() if isinstance(x, Lineal) else x,
+        "redondea": redondea, "arriba": arriba, "abajo": abajo, "sin": sin, "promedio": promedio, "poisson": poisson, "valor": lambda x: x.valor() if isinstance(x, Lineal) else x,
         "Registro": Registro, "Modelo": Modelo, "Fraction": Fraction, "_entre": entre}
 
 

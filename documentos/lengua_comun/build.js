@@ -8,7 +8,7 @@ c.push(new Paragraph({ spacing: { before: 2400, after: 200 }, border: { left: { 
 c.push(new Paragraph({ spacing: { after: 300 }, border: { bottom: { style: BorderStyle.SINGLE, size: 36, color: AMARILLO, space: 10 } }, children: [new TextRun({ text: 'La lengua común', bold: true, size: 64, color: NEG })] }));
 c.push(new Paragraph({ spacing: { after: 200 }, children: [new TextRun({ text: 'De Babel a Pentecostés: lo que catorce lenguajes de programación, diecinueve lenguas humanas, la lengua de las matemáticas y tres sistemas operativos enseñan sobre cómo se entienden muchas lenguas sin volverse una, y por qué la lengua común de esta época es una traducción que se puede verificar, hasta donde la verificación es posible.', size: 28, color: GRIS })] }));
 c.push(new Paragraph({ spacing: { before: 700, after: 80 }, children: [new TextRun({ text: 'Alfredo Rodríguez Villarreal', size: 24, color: GRIS })] }));
-c.push(new Paragraph({ spacing: { after: 80 }, children: [new TextRun({ text: 'Monterrey, diciembre de 2026 · Versión 20', size: 22, color: GRIS })] }));
+c.push(new Paragraph({ spacing: { after: 80 }, children: [new TextRun({ text: 'Monterrey, diciembre de 2026 · Versión 21', size: 22, color: GRIS })] }));
 c.push(new Paragraph({ spacing: { before: 500 }, children: [new TextRun({ text: 'Este texto se redactó con ayuda de Claude, un modelo de Anthropic. Varios de los casos citados involucran a esa empresa, y conviene leerlo con esa salvedad. Todos los datos de los ejemplos son inventados.', italics: true, size: 20, color: GRIS })] }));
 
 c.push(new Paragraph({ pageBreakBefore: true, spacing: { after: 200 }, children: [new TextRun({ text: 'Contenido', bold: true, size: 36, color: NEG })] }));
@@ -160,16 +160,19 @@ c.push(...tabla(['Versión', 'Ensayo', 'Edición', 'Pregunta y resultado'], [
   ['20', '69', '9.57', 'Xyn en inglés y el alemán completo; un programa usa un solo idioma'],
   ['20', '70', '9.58', 'Errores y guía en inglés; un agente escribe con ella; 27 programas que debían rechazarse'],
 ], [1000, 1000, 1000, 6360], { primeraCol: true }));
+require('./version21.js').bitacora(H);
 c.push(h2('Lo que existe hoy'));
 c.push(...tabla(['Pieza', 'Estado'], [
-  ['Compilador', 'Doce etapas en Python, unas 5,800 líneas, cada una con su interfaz declarada; errores con código, columnas exactas y avisos, en español y en inglés; la línea de comandos xync y sus propias pruebas'],
+  ['Compilador', 'Trece etapas en Python, unas 7,000 líneas, con el lector de archivos, cada una con su interfaz declarada; errores con código, columnas exactas y avisos, en español y en inglés; la línea de comandos xync y sus propias pruebas'],
   ['Tres caminos', 'Un intérprete de referencia, un traductor a JavaScript de unas 300 líneas y otro a WebAssembly de unas 1,400; los tres se comparan entre sí'],
   ['Tres idiomas', 'Español, alemán e inglés, con el mismo árbol en la ida y la vuelta; el alemán todavía recibe los errores en español'],
-  ['Programas escritos', '300 archivos en el corpus; con las herramientas, los 273 programas válidos en la edición 9.57 dan el mismo árbol en la 9.58, y 2,224 propiedades de 225 programas el mismo resultado'],
-  ['Herramientas publicadas', 'Ocho: plan de embarques (92 propiedades), liberación a piso (74), carga contra capacidad (57), gemelo digital de rines (53), supermercado de línea con kanban (50), pronóstico de demanda (48), revisión de datos maestros (47) y MRP (39). El kanban corre en WebAssembly; las otras siete, en JavaScript'],
-  ['Guía', 'Edición 9.58, unas 650 líneas en español y 850 en inglés, que trae además una herramienta completa: lo único que lee un agente antes de escribir Xyn'],
+  ['Programas escritos', '275 programas válidos en el corpus, que se comparan en cada edición'],
+  ['Herramientas publicadas', 'Ocho: liberación a piso (120 propiedades), plan de embarques (92), revisión de datos maestros (59), carga contra capacidad (57), gemelo digital de rines (53), supermercado de línea con kanban (50), pronóstico de demanda (48) y MRP (39). Las de liberación y datos maestros leen archivos. El kanban corre en WebAssembly; las otras siete, en JavaScript'],
+  ['Guía', 'Edición 9.62, unas 710 líneas en español y 910 en inglés, que trae además una herramienta completa: lo único que lee un agente antes de escribir Xyn'],
+  ['Xyn 10', 'Un lenguaje aparte y pequeño, para planeación: un motor, una guía de una página y 20 programas. Cerrado como experimento'],
+  ['En Python', '`datosfirmes` 0.2, una biblioteca con las reglas de Xyn que sirvieron: leer sin adivinar, datos que vencen, datos que faltan y unidades'],
   ['Repositorio', 'alfredordzz/xyn, con cada cambio en una rama propia y su revisión'],
-  ['Siguiente paso', 'El plan de ocho fases terminó; la 4 se saltó porque no hizo falta. Quedan abiertos los errores y la guía en alemán, las otras siete páginas en WebAssembly y las notas del agente que escribió en inglés'],
+  ['Siguiente paso', 'Ninguno pendiente para el lenguaje: la búsqueda de una ventaja sobre Python está cerrada. Quedarían los errores y la guía en alemán, y medir con personas'],
 ], [2600, 6760], { primeraCol: true }));
 
 // ---------- Anexo E ----------
@@ -177,6 +180,7 @@ require('./diccionario.js')(H);
 
 // ---------- Fuentes ----------
 c.push(h1('Anexo C. Fuentes'));
+const X = 'https://github.com/alfredordzz/xyn/tree/main/experimentos/';
 
 const F = t => c.push(h2(t));
 F('La lengua perfecta');
@@ -257,6 +261,8 @@ F('Las nueve ideas');
 c.push(fuente(['Queneau, *Exercices de style* (1947); Perec, *La Disparition* (1969); Borges, «Funes el memorioso» (1942) y «El jardín de senderos que se bifurcan» (1941); Cortázar, *Rayuela* (1963); Pynchon, *Gravity’s Rainbow* (1973); Hofstadter, *Gödel, Escher, Bach* (1979).']));
 c.push(fuente(['Rodríguez Villarreal, ensayos 23 a 34, de *Una regla que solo sirve con estos datos* a *De dónde viene un número*, complementos de este documento (diciembre de 2026), en el repositorio alfredordzz/xyn.']));
 c.push(fuente(['Rodríguez Villarreal, ensayos 35 a 70, de *Lo que se pierde al traducir* a *Aprender Xyn en inglés*, complementos de este documento (diciembre de 2026), en el repositorio alfredordzz/xyn.']));
+c.push(fuente(['Rodríguez Villarreal, ensayos 71 a 76, de *Datos que llegan en un archivo* a *Más corto no es más barato* (diciembre de 2026), y los registros de ', link('Xyn contra Python', X + 'edicion963_comparacion'), ', ', link('Xyn 10', X + 'edicion1000_uso'), ', ', link('el programa largo', X + 'programa_largo'), ' y ', link('los huecos', X + 'huecos'), ', cada uno con la regla escrita antes de medir.']));
+c.push(fuente(['Okrent, ', link('The Guy Who Tried to Edit English', 'https://mentalfloss.com/article/63973/guy-who-tried-edit-english'), ', *Mental Floss*, sobre el Basic English de Charles Ogden y sus 850 palabras; ', link('Basic English', 'https://en.wikipedia.org/wiki/Basic_English'), ', Wikipedia.']));
 F('La era de los agentes');
 c.push(fuente(['Lesse y Orosz, ', link('How Anthropic builds software in 2026 with Katelyn Lesse', 'https://www.youtube.com/watch?v=9oNvKMd7xJo'), ', *The Pragmatic Engineer* (25 de noviembre de 2026), citado de la transcripción del video.']));
 c.push(fuente(['Anthropic, ', link('Introducing Claude Fable 5.2 and Claude Mythos 5.2', 'https://www.anthropic.com/claude-fable-and-mythos-5-2'), ' (9 de noviembre de 2026).']));
@@ -292,4 +298,4 @@ const doc = new Document({
     children: c,
   }],
 });
-Packer.toBuffer(doc).then(buf => { fs.writeFileSync('La lengua comun - lenguajes de programacion (v20).docx', buf); console.log('ok'); });
+Packer.toBuffer(doc).then(buf => { fs.writeFileSync('La lengua comun - lenguajes de programacion (v21).docx', buf); console.log('ok'); });

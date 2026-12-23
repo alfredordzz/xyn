@@ -1,22 +1,63 @@
-# Un portafolio con datos inventados. El rendimiento real se saca en pesos, contra inflación en pesos.
-from datetime import date
+# Mi portafolio en pesos. TODOS LOS DATOS SON INVENTADOS: cambia solo la parte 1.
 
+# ---------- 1. Los datos ----------
+
+# Un renglón por compra. "dolar" es lo que costaba un dólar ese día, en pesos.
 compras = [
-    {"ticker": "AAA", "precio": 40.00 en USD, "titulos": 2.5, "comision": 0.25 en USD, "dolar": 18.10},
-    {"ticker": "BBB", "precio": 150.00 en USD, "titulos": 0.4, "comision": 0.10 en USD, "dolar": 18.40},
-    {"ticker": "CCC", "precio": 80.00 en USD, "titulos": 1.0, "comision": 0.20 en USD, "dolar": 18.25},
+    {"accion": "AAA", "mes": "2026-08", "titulos": 2.5, "precio": 40.00 en USD, "comision": 0.25 en USD, "dolar": 18.10},
+    {"accion": "AAA", "mes": "2026-10", "titulos": 1.0, "precio": 44.00 en USD, "comision": 0.11 en USD, "dolar": 17.90},
+    {"accion": "BBB", "mes": "2026-09", "titulos": 0.4, "precio": 150.00 en USD, "comision": 0.10 en USD, "dolar": 18.40},
+    {"accion": "CCC", "mes": "2026-09", "titulos": 1.0, "precio": 80.00 en USD, "comision": 0.20 en USD, "dolar": 18.25},
 ]
-precios = {"AAA": 46.10, "BBB": 141.00, "CCC": None}   # de CCC no llegó precio
-dolar_hoy = 17.60
-inflacion = 0.012   # de México, en el mismo periodo
 
-for c in compras:
-    costo = c["precio"] * c["titulos"] + c["comision"]
-    precio = intenta precios[c["ticker"]] en USD
-    valor = precio * c["titulos"]
-    ganancia = valor - costo
-    costo_mxn = costo en MXN a c["dolar"]
-    valor_mxn = valor en MXN a dolar_hoy
-    real = valor_mxn / costo_mxn / (1 + inflacion) - 1
-    muestra c["ticker"], ganancia, ganancia / costo como %, real como %
+# El precio de hoy. Si no lo tienes, pon None: esa acción sale como N/A y no entra al total.
+precios = {
+    "AAA": 46.10 en USD,
+    "BBB": 141.00 en USD,
+    "CCC": None,
+}
+dolar_hoy = 17.60
+
+# El índice de precios de México (INPC) de cada mes de compra, y el último publicado.
+inpc = {"2026-08": 100.0, "2026-09": 100.3, "2026-10": 100.7}
+inpc_hoy = 101.2
+
+# ---------- 2. Las cuentas: no hace falta tocarlas ----------
+
+total_costo = total_valor = total_ajustado = 0 en MXN
+sin_total = []
+
+for accion in sorted({c["accion"] for c in compras}):
+    costo = valor = ajustado = 0 en MXN
+    for c in compras:
+        if c["accion"] != accion:
+            continue
+        pagado = (c["precio"] * c["titulos"] + c["comision"]) en MXN a c["dolar"]
+        inflacion = intenta inpc_hoy / inpc[c["mes"]] - 1
+        precio = intenta precios[accion]
+        costo = costo + pagado
+        ajustado = ajustado + pagado * (1 + inflacion)      # lo que pagaste, en pesos de hoy
+        valor = valor + (precio * c["titulos"]) en MXN a dolar_hoy
+
+    print("==", accion)
+    muestra costo, valor, valor - costo
+    ganancia = valor / costo - 1
+    real = valor / ajustado - 1
+    muestra ganancia como %, real como %
     print()
+
+    if falta(valor) or falta(ajustado):
+        sin_total.append(accion)
+    else:
+        total_costo = total_costo + costo
+        total_valor = total_valor + valor
+        total_ajustado = total_ajustado + ajustado
+
+print("== TOTAL")
+if sin_total:
+    print("No incluye:", ", ".join(sin_total), "(les falta un dato)")
+if total_costo > 0:
+    ganancia = total_valor / total_costo - 1
+    real = total_valor / total_ajustado - 1
+    muestra total_costo, total_valor, total_valor - total_costo
+    muestra ganancia como %, real como %

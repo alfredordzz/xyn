@@ -1,0 +1,11 @@
+n = len(demanda)
+cap = sin(capacidad, sum(demanda))
+corto = [t + 1 for t in range(n) if sum(demanda[:t + 1]) > inventario_inicial + cap * (t + 1)]
+alto si corto: factible=False, primer_periodo_sin_cubrir=corto[0]
+# basta fabricar 0, la capacidad, o lo que con lotes llenos después deja el inventario en 0 en algún periodo u
+recorre t in range(n) con mejor={inventario_inicial: 0}:
+    faltan = [sum(demanda[t:u + 1]) for u in range(t, n)]
+    pasos = [(inv + x - demanda[t], c + (costo_preparar[t] if x > 0 else 0)) for inv, c in mejor.items() for x in sorted(set([0, cap] + [(f - inv) % cap for f in faltan if cap > 0 and f > inv])) if x == 0 or inv + x <= faltan[-1]]
+    planes = sorted([(c + costo_mantener * k, k) for k, c in pasos if k >= 0], reverse=True)
+    mejor = {k: c for c, k in planes}
+da factible=True, costo_minimo=min(mejor[-1].values()), primer_periodo_sin_cubrir=None

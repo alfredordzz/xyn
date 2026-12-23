@@ -3,7 +3,7 @@
 Un programa es una lista de definiciones que termina en `da`. Las llaves de la entrada ya son nombres: se usan directo. Las expresiones son las de Python (listas, `for ... in ... if` dentro de corchetes, `lambda`, `sum`, `min`, `max`, `sorted`, `zip`, `range`, `enumerate`), con estas diferencias:
 
 - Los números son exactos: `0.1 + 0.2 == 0.3`. `sqrt`, `exp` y `log` dan decimales.
-- Un registro se lee con punto: `pedido.horas`. Lo que falta es `None`.
+- Un registro se lee con punto: `pedido.horas`. `a, b = lista` reparte una lista. Lo que falta es `None`.
 - No hay `if`, `while`, `append` ni asignación a una posición. Hay `a if c else b`.
 
 ## Funciones propias
@@ -31,4 +31,4 @@ margen = maximiza sum(p.margen * x[j] for j, p in enumerate(productos))
 usadas = minimiza sum(p.horas * x[j] for j, p in enumerate(productos))
 da margen, usadas
 ```
-Las decisiones son enteras; con `continua` al final de las cotas, no. Las dos cotas son obligatorias. `x` es un registro: `for k in x`, `x.values()`. Una segunda meta se busca sin empeorar la primera. Si no hay plan, la meta es `None`. Todo debe ser lineal: para un costo fijo, `decide y de 0 a 1` y `sujeto x <= tope * y`. `valor(x[j])` es lo decidido, para usarlo en otra cuenta.
+Las decisiones son enteras; con `continua` después de las cotas, no: `decide x[i] de 0 a 10 continua for i in ...`. Las dos cotas son obligatorias. `x` es un registro: `for k in x`, `x.values()`. Una segunda meta se busca sin empeorar la primera. Si no hay plan, la meta es `None`. Todo debe ser lineal: para un costo fijo, `decide y de 0 a 1` y `sujeto x <= tope * y`. `valor(x[j])` es lo decidido, para usarlo en otra cuenta.

@@ -1,13 +1,17 @@
 """Xyn 10: un lenguaje chico para problemas de planeación. python3 motor.py programa.xyn entrada.json
 
+Si el archivo trae una lista de entradas, corre todas y da un resultado por renglón.
+
 Las expresiones son las que ya conoce quien sabe Python; lo propio son las palabras de `guia.md`. Un programa es una
 lista de definiciones que termina en `da`. Aquí se traduce a un árbol de Python y se corre.
 """
 from __future__ import annotations
 
 import ast
+import contextlib
 import json
 import math
+import os
 import re
 import sys
 from fractions import Fraction
@@ -115,6 +119,20 @@ class Lineal:
         return sum((c * self.m.x[v] for v, c in self.t.items()), self.c)
 
 
+@contextlib.contextmanager
+def _callado() -> Any:
+    """HiGHS a veces escribe avisos en la salida, y ahí va el resultado."""
+    sys.stdout.flush()
+    copia, nada = os.dup(1), os.open(os.devnull, os.O_WRONLY)
+    os.dup2(nada, 1)
+    try:
+        yield
+    finally:
+        os.dup2(copia, 1)
+        os.close(copia)
+        os.close(nada)
+
+
 class Modelo:
     def __init__(self) -> None:
         self.cotas: list[tuple[Any, Any, bool]] = []
@@ -157,8 +175,9 @@ class Modelo:
             for v, k in l.t.items():
                 f.append(i); col.append(v); dat.append(float(k))
             lo.append(-math.inf if que == "<=" else -float(l.c)); hi.append(math.inf if que == ">=" else -float(l.c))
-        r = milp(c, integrality=np.array([int(e) for _, _, e in self.cotas]), bounds=Bounds([float(a) for a, _, _ in self.cotas], [float(b) for _, b, _ in self.cotas]),
-                 constraints=LinearConstraint(coo_matrix((dat, (f, col)), shape=(len(lo), n)), lo, hi) if lo else None, options={"mip_rel_gap": 0})
+        with _callado():
+            r = milp(c, integrality=np.array([int(e) for _, _, e in self.cotas]), bounds=Bounds([float(a) for a, _, _ in self.cotas], [float(b) for _, b, _ in self.cotas]),
+                     constraints=LinearConstraint(coo_matrix((dat, (f, col)), shape=(len(lo), n)), lo, hi) if lo else None, options={"mip_rel_gap": 0})
         if r.x is None:
             # «no hay plan» solo se dice si de verdad se comprobó que no lo hay
             if r.status != 2:
@@ -167,6 +186,11 @@ class Modelo:
             self.x = None
             return None
         self.x = [round(v) if e else v for v, (_, _, e) in zip(r.x.tolist(), self.cotas)]
+        # una respuesta con decimales casi siempre es una fracción sencilla: si cumple todo exacto, es esa
+        justa = [v if e else Fraction(v).limit_denominator(100_000) for v, (_, _, e) in zip(self.x, self.cotas)]
+        casi, self.x = self.x, justa
+        if not (all(a <= v <= b for v, (a, b, _) in zip(justa, self.cotas)) and all((l.valor() <= 0 if que == "<=" else l.valor() >= 0 if que == ">=" else l.valor() == 0) for que, l in self.reglas)):
+            self.x = casi
         # el motor trabaja con decimales: lo que se da se comprueba aparte, con las cuentas exactas
         enteras = all(e for *_, e in self.cotas)
         for que, l in self.reglas:
@@ -267,8 +291,8 @@ def traduce(fuente: str) -> ast.Module:
             for _, s2, t2 in rs[k + 1:]:
                 if s2 <= s:
                     break
-                if s2 == rs[k + 1][1] and (m2 := re.match(r"(\w+)\s*=(?!=)", t2)):
-                    nombres.append(m2[1])
+                if s2 == rs[k + 1][1] and (m2 := re.match(r"(\w+(?:\s*,\s*\w+)*)\s*=(?!=)", t2)):
+                    nombres += [x.strip() for x in m2[1].split(",")]
             h = f"_h{n}"
             pon(n, S, f"{h} = Registro({{x: [] for x in {nombres!r}}})")
             for a in _lista(con, n) if con else []:
@@ -296,6 +320,8 @@ def traduce(fuente: str) -> ast.Module:
             resto = t[m.end():]
             f = _nivel(resto, " for ")
             cotas, para = (resto, "") if f < 0 else (resto[:f], resto[f:])
+            if para.endswith(" continua"):
+                raise Error(f"renglón {n}: «continua» va antes del for: decide x[i] de 0 a 10 continua for i in ...")
             entera = not cotas.endswith(" continua")
             cotas = cotas.removesuffix(" continua")
             a = _nivel(cotas, " a ")
@@ -308,7 +334,7 @@ def traduce(fuente: str) -> ast.Module:
             pon(n, S, f"_m.sujeto(({t[7:f] if f > 0 else t[7:]}) {t[f:] if f > 0 else 'for _ in [0]'})")
         elif m := re.match(r"(\w+)\s*=\s*(maximiza|minimiza)\s+(.+)$", t):
             pon(n, S, f"{m[1]} = _m.mejor({1 if m[2] == 'maximiza' else -1}, {m[3]})")
-        elif re.match(r"\w+\s*=(?!=)", t):
+        elif re.match(r"\w+(\s*,\s*\w+)*\s*=(?!=)", t):
             pon(n, S, t)
         else:
             raise Error(f"renglón {n}: no entiendo «{t}»")
@@ -357,6 +383,14 @@ class _Exacto(ast.NodeTransformer):
     def visit_Constant(self, n: ast.Constant) -> ast.AST:
         return ast.copy_location(ast.Call(ast.Name("Fraction", ast.Load()), [ast.Constant(repr(n.value))], []), n) if isinstance(n.value, float) else n
 
+    def visit_Dict(self, n: ast.Dict) -> ast.AST:
+        self.generic_visit(n)
+        return ast.copy_location(ast.Call(ast.Name("Registro", ast.Load()), [n], []), n)
+
+    def visit_DictComp(self, n: ast.DictComp) -> ast.AST:
+        self.generic_visit(n)
+        return ast.copy_location(ast.Call(ast.Name("Registro", ast.Load()), [n], []), n)
+
     def visit_BinOp(self, n: ast.BinOp) -> ast.AST:
         self.generic_visit(n)
         return ast.copy_location(ast.Call(ast.Name("_entre", ast.Load()), [n.left, n.right], []), n) if isinstance(n.op, ast.Div) else n
@@ -385,4 +419,9 @@ def corre(fuente: str, entrada: dict[str, Any]) -> Any:
 
 
 if __name__ == "__main__":
-    print(json.dumps(corre(open(sys.argv[1], encoding="utf-8").read(), json.load(open(sys.argv[2], encoding="utf-8"))), ensure_ascii=False))
+    programa, entradas = open(sys.argv[1], encoding="utf-8").read(), json.load(open(sys.argv[2], encoding="utf-8"))
+    for una in entradas if isinstance(entradas, list) else [entradas]:
+        try:
+            print(json.dumps(corre(programa, una), ensure_ascii=False))
+        except Error as x:
+            print(f"ERROR {x}")

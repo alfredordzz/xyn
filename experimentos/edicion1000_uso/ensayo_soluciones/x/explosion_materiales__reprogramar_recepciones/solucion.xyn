@@ -1,0 +1,12 @@
+n = len(ordenes)
+cola = sorted(range(n), key=lambda j: (ordenes[j].semana, j))
+acum = [sum(ordenes[j].cantidad for j in cola[:m]) for m in range(n + 1)]
+recorre r in requerimientos con inv=inventario_inicial, usadas=0:
+    hasta = min([m for m in range(usadas, n + 1) if inv + acum[m] - acum[usadas] >= r] + [n])
+    trae = acum[hasta] - acum[usadas]
+    neto = max(0, r - inv - trae)
+    inv = max(0, inv + trae - r)
+    usadas = hasta
+nueva = [min([w + 1 for w, u in enumerate(usadas) if u > cola.index(j)] + [inf]) for j in range(n)]
+acciones = [{"accion": "cancelar" if s == inf else "adelantar" if s < o.semana else "aplazar" if s > o.semana else "dejar", "semana_nueva": None if s == inf else s} for o, s in zip(ordenes, nueva)]
+da recepciones_ajustadas=trae, inventario_cierre=inv, netos=neto, acciones

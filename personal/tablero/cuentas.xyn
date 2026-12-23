@@ -1,0 +1,119 @@
+# Las cuentas del tablero. Los datos están en mis_compras.xyn y las gráficas en tablero.py
+from datetime import date, timedelta
+import yfinance as yf
+
+
+def cierres(ticker, desde, moneda="USD"):
+    """El último precio de cada día, desde una semana antes de `desde`."""
+    y = yf.Ticker(ticker)
+    serie = y.history(start=(desde - timedelta(days=7)).isoformat(), auto_adjust=False)["Close"].dropna()
+    if serie.empty:
+        raise ValueError(f"Yahoo no dio precios de {ticker}")
+    dice = (y.history_metadata or {}).get("currency") or moneda
+    if dice != moneda:
+        raise ValueError(f"{ticker} cotiza en {dice}, no en {moneda}")
+    return {d.date(): float(v) for d, v in serie.items()}
+
+
+def en_el_dia(historia, dia, que):
+    """El valor de ese día. En fin de semana o festivo, el último anterior, de hasta 5 días atrás."""
+    if falta(historia):
+        return historia
+    for atras in range(6):
+        if dia - timedelta(days=atras) in historia:
+            return historia[dia - timedelta(days=atras)]
+    raise ValueError(f"no hay {que} del {dia}")
+
+
+def inflacion_desde(dia, inpc):
+    mes = f"{dia:%Y-%m}"
+    if mes not in inpc:
+        raise ValueError(f"falta el INPC de {mes}")
+    return inpc[max(inpc)] / inpc[mes] - 1
+
+
+def en_pesos(x):
+    """La cantidad como número simple, para las gráficas. None si falta."""
+    return None if falta(x) else x / (1 en MXN)
+
+
+def numero(x):
+    return None if falta(x) else x
+
+
+def motivo(*xs):
+    return next((x.motivo for x in xs if falta(x)), "")
+
+
+def calcula(compras, inpc, hoy=None):
+    hoy = hoy or date.today()
+    inicio = min(c["fecha"] for c in compras)
+    dolares = intenta cierres("MXN=X", inicio, "MXN")
+    dolar_hoy = intenta en_el_dia(dolares, hoy, "dólar")
+    historias = {}
+    filas = []
+    total = {"costo": 0 en MXN, "valor": 0 en MXN, "por_accion": 0 en MXN, "ajustado": 0 en MXN}
+
+    for ticker in sorted({c["ticker"] for c in compras}):
+        historia = historias[ticker] = intenta cierres(ticker, inicio)
+        precio = (intenta en_el_dia(historia, hoy, f"precio de {ticker}")) en USD
+        costo = valor = ajustado = por_accion = 0 en MXN
+        titulos = 0
+        for c in compras:
+            if c["ticker"] != ticker:
+                continue
+            dolar = intenta en_el_dia(dolares, c["fecha"], "dólar")
+            inflacion = intenta inflacion_desde(c["fecha"], inpc)
+            pagado = (c["precio"] en USD) * c["titulos"] + (c["comision"] en USD)
+            vale = precio * c["titulos"]
+            titulos = titulos + c["titulos"]
+            costo = costo + (pagado en MXN a dolar)
+            valor = valor + (vale en MXN a dolar_hoy)
+            por_accion = por_accion + ((vale - pagado) en MXN a dolar)      # si el dólar no se hubiera movido
+            ajustado = ajustado + (pagado en MXN a dolar) * (1 + inflacion)
+
+        completa = not (falta(costo) or falta(valor))
+        if completa:
+            total["costo"] = total["costo"] + costo
+            total["valor"] = total["valor"] + valor
+            total["por_accion"] = total["por_accion"] + por_accion
+            total["ajustado"] = total["ajustado"] + ajustado
+        filas.append({
+            "ticker": ticker, "titulos": titulos, "precio": numero(precio / (1 en USD)),
+            "costo": en_pesos(costo), "valor": en_pesos(valor), "ganancia": en_pesos(valor - costo),
+            "por_accion": en_pesos(por_accion), "por_dolar": en_pesos(valor - costo - por_accion),
+            "pct": numero(valor / costo - 1), "real": numero(valor / ajustado - 1),
+            "motivo": motivo(valor, costo), "motivo_real": motivo(ajustado),
+        })
+
+    hay = total["costo"] > 0
+    return {
+        "filas": filas,
+        "dolar_hoy": numero(dolar_hoy),
+        "costo": en_pesos(total["costo"]), "valor": en_pesos(total["valor"]),
+        "por_accion": en_pesos(total["por_accion"]),
+        "por_dolar": en_pesos(total["valor"] - total["costo"] - total["por_accion"]),
+        "pct": numero(total["valor"] / total["costo"] - 1) if hay else None,
+        "real": numero(total["valor"] / total["ajustado"] - 1) if hay else None,
+        "motivo_real": motivo(total["ajustado"]),
+        "dias": por_dia(compras, historias, dolares, {f["ticker"] for f in filas if not f["motivo"]}, hoy),
+    }
+
+
+def por_dia(compras, historias, dolares, completas, hoy):
+    """Lo pagado y lo que valía el portafolio cada día, en pesos, solo con las acciones que tienen todos sus datos."""
+    compras = [c for c in compras if c["ticker"] in completas]
+    if not compras:
+        return []
+    inicio = min(c["fecha"] for c in compras)
+    salida = []
+    for dia in sorted({d for t in completas for d in historias[t] if inicio <= d <= hoy}):
+        pagado = valor = 0 en MXN
+        for c in compras:
+            if c["fecha"] <= dia:
+                precio = intenta en_el_dia(historias[c["ticker"]], dia, "precio")
+                pagado = pagado + ((c["precio"] * c["titulos"] + c["comision"]) en USD en MXN a en_el_dia(dolares, c["fecha"], "dólar"))
+                valor = valor + ((precio * c["titulos"]) en USD en MXN a (intenta en_el_dia(dolares, dia, "dólar")))
+        if not falta(valor):
+            salida.append({"dia": dia, "Lo que pagaste": en_pesos(pagado), "Lo que valía": en_pesos(valor)})
+    return salida

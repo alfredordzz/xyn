@@ -1,0 +1,113 @@
+[
+ {
+  "nombre": "ejemplo",
+  "entrada": {
+   "lote": "L-204",
+   "piezas": 500,
+   "muestra": 5,
+   "minimo": 9.9,
+   "maximo": 10.1,
+   "medidas": [
+    10.0,
+    9.95,
+    10.02,
+    10.1,
+    9.98
+   ]
+  },
+  "estado": "bien"
+ },
+ {
+  "nombre": "una fuera",
+  "entrada": {
+   "lote": "L-204",
+   "piezas": 500,
+   "muestra": 5,
+   "minimo": 9.9,
+   "maximo": 10.1,
+   "medidas": [
+    10.0,
+    9.95,
+    10.11,
+    10.1,
+    9.98
+   ]
+  },
+  "estado": "mal"
+ },
+ {
+  "nombre": "en los límites",
+  "entrada": {
+   "lote": "L-204",
+   "piezas": 500,
+   "muestra": 5,
+   "minimo": 9.9,
+   "maximo": 10.1,
+   "medidas": [
+    9.9,
+    10.1,
+    9.9,
+    10.1,
+    10.0
+   ]
+  },
+  "estado": "bien"
+ },
+ {
+  "nombre": "sin medidas",
+  "entrada": {
+   "lote": "L-204",
+   "piezas": 500,
+   "muestra": 5,
+   "minimo": 9.9,
+   "maximo": 10.1,
+   "medidas": []
+  },
+  "hueco": "nadie midió"
+ },
+ {
+  "nombre": "una medida vacía",
+  "entrada": {
+   "lote": "L-204",
+   "piezas": 500,
+   "muestra": 5,
+   "minimo": 9.9,
+   "maximo": 10.1,
+   "medidas": [
+    10.0,
+    9.95,
+    null,
+    10.1,
+    9.98
+   ]
+  },
+  "hueco": "falta una medida"
+ },
+ {
+  "nombre": "menos que la muestra",
+  "entrada": {
+   "lote": "L-204",
+   "piezas": 500,
+   "muestra": 5,
+   "minimo": 9.9,
+   "maximo": 10.1,
+   "medidas": [
+    10.0,
+    9.95
+   ]
+  },
+  "hueco": "se midieron 2 de 5"
+ },
+ {
+  "nombre": "ni muestra ni medidas",
+  "entrada": {
+   "lote": "L-204",
+   "piezas": 500,
+   "muestra": null,
+   "minimo": 9.9,
+   "maximo": 10.1,
+   "medidas": []
+  },
+  "hueco": "ni muestra ni medidas"
+ }
+]

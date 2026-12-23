@@ -1,0 +1,275 @@
+[
+ {
+  "nombre": "ejemplo",
+  "entrada": {
+   "orden": {
+    "producto": "Bomba A",
+    "piezas": 10
+   },
+   "lista_de_materiales": [
+    {
+     "producto": "Bomba A",
+     "componente": "Carcasa",
+     "cantidad": 1
+    },
+    {
+     "producto": "Bomba A",
+     "componente": "Tornillo",
+     "cantidad": 8
+    },
+    {
+     "producto": "Bomba B",
+     "componente": "Carcasa",
+     "cantidad": 2
+    }
+   ],
+   "inventario": [
+    {
+     "componente": "Carcasa",
+     "piezas": 12,
+     "situacion": "disponible"
+    },
+    {
+     "componente": "Tornillo",
+     "piezas": 100,
+     "situacion": "disponible"
+    }
+   ]
+  },
+  "estado": "bien"
+ },
+ {
+  "nombre": "justo",
+  "entrada": {
+   "orden": {
+    "producto": "Bomba A",
+    "piezas": 12
+   },
+   "lista_de_materiales": [
+    {
+     "producto": "Bomba A",
+     "componente": "Carcasa",
+     "cantidad": 1
+    },
+    {
+     "producto": "Bomba A",
+     "componente": "Tornillo",
+     "cantidad": 8
+    },
+    {
+     "producto": "Bomba B",
+     "componente": "Carcasa",
+     "cantidad": 2
+    }
+   ],
+   "inventario": [
+    {
+     "componente": "Carcasa",
+     "piezas": 12,
+     "situacion": "disponible"
+    },
+    {
+     "componente": "Tornillo",
+     "piezas": 100,
+     "situacion": "disponible"
+    }
+   ]
+  },
+  "estado": "bien"
+ },
+ {
+  "nombre": "faltan tornillos",
+  "entrada": {
+   "orden": {
+    "producto": "Bomba A",
+    "piezas": 13
+   },
+   "lista_de_materiales": [
+    {
+     "producto": "Bomba A",
+     "componente": "Carcasa",
+     "cantidad": 1
+    },
+    {
+     "producto": "Bomba A",
+     "componente": "Tornillo",
+     "cantidad": 8
+    },
+    {
+     "producto": "Bomba B",
+     "componente": "Carcasa",
+     "cantidad": 2
+    }
+   ],
+   "inventario": [
+    {
+     "componente": "Carcasa",
+     "piezas": 50,
+     "situacion": "disponible"
+    },
+    {
+     "componente": "Tornillo",
+     "piezas": 100,
+     "situacion": "disponible"
+    }
+   ]
+  },
+  "estado": "mal"
+ },
+ {
+  "nombre": "producto sin lista",
+  "entrada": {
+   "orden": {
+    "producto": "Bomba C",
+    "piezas": 10
+   },
+   "lista_de_materiales": [
+    {
+     "producto": "Bomba A",
+     "componente": "Carcasa",
+     "cantidad": 1
+    },
+    {
+     "producto": "Bomba A",
+     "componente": "Tornillo",
+     "cantidad": 8
+    },
+    {
+     "producto": "Bomba B",
+     "componente": "Carcasa",
+     "cantidad": 2
+    }
+   ],
+   "inventario": [
+    {
+     "componente": "Carcasa",
+     "piezas": 12,
+     "situacion": "disponible"
+    },
+    {
+     "componente": "Tornillo",
+     "piezas": 100,
+     "situacion": "disponible"
+    }
+   ]
+  },
+  "hueco": "nadie sabe qué lleva"
+ },
+ {
+  "nombre": "cantidad vacía",
+  "entrada": {
+   "orden": {
+    "producto": "Bomba A",
+    "piezas": 10
+   },
+   "lista_de_materiales": [
+    {
+     "producto": "Bomba A",
+     "componente": "Carcasa",
+     "cantidad": 1
+    },
+    {
+     "producto": "Bomba A",
+     "componente": "Tornillo",
+     "cantidad": null
+    }
+   ],
+   "inventario": [
+    {
+     "componente": "Carcasa",
+     "piezas": 12,
+     "situacion": "disponible"
+    },
+    {
+     "componente": "Tornillo",
+     "piezas": 100,
+     "situacion": "disponible"
+    }
+   ]
+  },
+  "hueco": "no se sabe cuántos tornillos"
+ },
+ {
+  "nombre": "material retenido",
+  "entrada": {
+   "orden": {
+    "producto": "Bomba A",
+    "piezas": 10
+   },
+   "lista_de_materiales": [
+    {
+     "producto": "Bomba A",
+     "componente": "Carcasa",
+     "cantidad": 1
+    },
+    {
+     "producto": "Bomba A",
+     "componente": "Tornillo",
+     "cantidad": 8
+    },
+    {
+     "producto": "Bomba B",
+     "componente": "Carcasa",
+     "cantidad": 2
+    }
+   ],
+   "inventario": [
+    {
+     "componente": "Carcasa",
+     "piezas": 12,
+     "situacion": "retenido"
+    },
+    {
+     "componente": "Tornillo",
+     "piezas": 100,
+     "situacion": "disponible"
+    }
+   ]
+  },
+  "hueco": "calidad retuvo las carcasas"
+ },
+ {
+  "nombre": "una parte retenida",
+  "entrada": {
+   "orden": {
+    "producto": "Bomba A",
+    "piezas": 10
+   },
+   "lista_de_materiales": [
+    {
+     "producto": "Bomba A",
+     "componente": "Carcasa",
+     "cantidad": 1
+    },
+    {
+     "producto": "Bomba A",
+     "componente": "Tornillo",
+     "cantidad": 8
+    },
+    {
+     "producto": "Bomba B",
+     "componente": "Carcasa",
+     "cantidad": 2
+    }
+   ],
+   "inventario": [
+    {
+     "componente": "Carcasa",
+     "piezas": 4,
+     "situacion": "disponible"
+    },
+    {
+     "componente": "Carcasa",
+     "piezas": 8,
+     "situacion": "retenido"
+    },
+    {
+     "componente": "Tornillo",
+     "piezas": 100,
+     "situacion": "disponible"
+    }
+   ]
+  },
+  "hueco": "solo 4 carcasas se pueden usar"
+ }
+]

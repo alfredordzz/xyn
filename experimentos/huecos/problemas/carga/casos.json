@@ -1,0 +1,212 @@
+[
+ {
+  "nombre": "ejemplo",
+  "entrada": {
+   "centros": [
+    {
+     "nombre": "Torno",
+     "horas": 40
+    },
+    {
+     "nombre": "Fresa",
+     "horas": 40
+    }
+   ],
+   "ordenes": [
+    {
+     "folio": 1,
+     "centro": "Torno",
+     "piezas": 200,
+     "minutos_por_pieza": 6
+    },
+    {
+     "folio": 2,
+     "centro": "Fresa",
+     "piezas": 100,
+     "minutos_por_pieza": 12
+    }
+   ]
+  },
+  "estado": "bien"
+ },
+ {
+  "nombre": "justo",
+  "entrada": {
+   "centros": [
+    {
+     "nombre": "Torno",
+     "horas": 20
+    },
+    {
+     "nombre": "Fresa",
+     "horas": 20
+    }
+   ],
+   "ordenes": [
+    {
+     "folio": 1,
+     "centro": "Torno",
+     "piezas": 200,
+     "minutos_por_pieza": 6
+    },
+    {
+     "folio": 2,
+     "centro": "Fresa",
+     "piezas": 100,
+     "minutos_por_pieza": 12
+    }
+   ]
+  },
+  "estado": "bien"
+ },
+ {
+  "nombre": "no cabe",
+  "entrada": {
+   "centros": [
+    {
+     "nombre": "Torno",
+     "horas": 40
+    },
+    {
+     "nombre": "Fresa",
+     "horas": 19
+    }
+   ],
+   "ordenes": [
+    {
+     "folio": 1,
+     "centro": "Torno",
+     "piezas": 200,
+     "minutos_por_pieza": 6
+    },
+    {
+     "folio": 2,
+     "centro": "Fresa",
+     "piezas": 100,
+     "minutos_por_pieza": 12
+    }
+   ]
+  },
+  "estado": "mal"
+ },
+ {
+  "nombre": "horas vacías",
+  "entrada": {
+   "centros": [
+    {
+     "nombre": "Torno",
+     "horas": 40
+    },
+    {
+     "nombre": "Fresa",
+     "horas": null
+    }
+   ],
+   "ordenes": [
+    {
+     "folio": 1,
+     "centro": "Torno",
+     "piezas": 200,
+     "minutos_por_pieza": 6
+    },
+    {
+     "folio": 2,
+     "centro": "Fresa",
+     "piezas": 100,
+     "minutos_por_pieza": 12
+    }
+   ]
+  },
+  "hueco": "no se sabe cuántas horas tiene Fresa"
+ },
+ {
+  "nombre": "tiempo vacío",
+  "entrada": {
+   "centros": [
+    {
+     "nombre": "Torno",
+     "horas": 40
+    },
+    {
+     "nombre": "Fresa",
+     "horas": 40
+    }
+   ],
+   "ordenes": [
+    {
+     "folio": 1,
+     "centro": "Torno",
+     "piezas": 200,
+     "minutos_por_pieza": 6
+    },
+    {
+     "folio": 2,
+     "centro": "Fresa",
+     "piezas": 100,
+     "minutos_por_pieza": null
+    }
+   ]
+  },
+  "hueco": "no se sabe cuánto tarda la orden 2"
+ },
+ {
+  "nombre": "centro que no está",
+  "entrada": {
+   "centros": [
+    {
+     "nombre": "Torno",
+     "horas": 40
+    },
+    {
+     "nombre": "Fresa",
+     "horas": 40
+    }
+   ],
+   "ordenes": [
+    {
+     "folio": 1,
+     "centro": "Torno",
+     "piezas": 200,
+     "minutos_por_pieza": 6
+    },
+    {
+     "folio": 2,
+     "centro": "Prensa",
+     "piezas": 900,
+     "minutos_por_pieza": 12
+    }
+   ]
+  },
+  "hueco": "Prensa no está en la lista de centros"
+ },
+ {
+  "nombre": "orden sin centro",
+  "entrada": {
+   "centros": [
+    {
+     "nombre": "Torno",
+     "horas": 40
+    },
+    {
+     "nombre": "Fresa",
+     "horas": 40
+    }
+   ],
+   "ordenes": [
+    {
+     "folio": 1,
+     "centro": "Torno",
+     "piezas": 200,
+     "minutos_por_pieza": 6
+    },
+    {
+     "folio": 2,
+     "centro": null,
+     "piezas": 900,
+     "minutos_por_pieza": 12
+    }
+   ]
+  },
+  "hueco": "nadie sabe dónde se hace la orden 2"
+ }
+]

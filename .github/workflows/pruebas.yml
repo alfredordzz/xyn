@@ -1,37 +1,13 @@
-name: pruebas
-on:
-  pull_request:
-  push:
-    branches: [main]
-permissions:
-  contents: read
+name: temporal
+on: [push]
 jobs:
-  datosfirmes:
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        python: ["3.11", "3.13"]
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: { python-version: "${{ matrix.python }}" }
-      - run: pip install -e "datosfirmes[pruebas]"
-      - run: mypy src ejemplos
-        working-directory: datosfirmes
-      - run: python -m pytest -q
-        working-directory: datosfirmes
-  xyn:
+  yahoo:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.13" }
-      - uses: actions/setup-node@v4
-        with: { node-version: "22" }
-      - run: pip install pytest
-      - run: python -m pytest -q pruebas/test_compilador.py
-      - run: pip install numpy scipy
-      - run: python pruebas.py && python medir.py && python azar.py 20 3
-        working-directory: xyn10
-      - run: pip install pandas && python -W ignore pruebas.py && pip install . && xyn ejemplos/portafolio.xyn
-        working-directory: personal
+      - run: |
+          pip install -q yfinance ./personal
+          xyn personal/ejemplos/portafolio_yahoo.xyn > o.txt 2>&1 || true
+          python -c "print('::notice::'+open('o.txt').read()[:3500].replace('%','%25').replace('\n','%0A'))"

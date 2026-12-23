@@ -41,6 +41,10 @@ Estado al 22 de diciembre de 2026: edición 9.62 del compilador, ocho herramient
 
 En la comparación de `experimentos/edicion963_comparacion/`, tres agentes escribieron la misma herramienta en Xyn y tres en Python cuidado. Ninguna de las seis falló un caso grave de 232: es un empate, y Xyn costó alrededor de 50 % más tokens. El criterio se escribió antes (`registro.md`); el ensayo 75 lo cuenta.
 
+## Xyn personal
+
+`personal/` es la línea que sigue viva: todo Python, y encima tres palabras de su dueño: `en` (números con unidad, dólares y pesos no se mezclan), `intenta` (un dato que no llegó queda como faltante) y `muestra`. No busca ganarle a Python; se mide con su uso hasta el 31 de enero de 2027.
+
 ## Xyn 10: definido por su uso
 
 `xyn10/` es un lenguaje nuevo y chico para planeación, sacado de 20 problemas públicos. Entraron dos palabras: `recorre`, periodo por periodo, y `decide ... maximiza`, para el mejor plan. Su guía cabe en una página. El criterio, escrito antes, está en `experimentos/edicion1000_uso/criterio.md`; en dos pruebas acertó igual que Python y gastó más tokens: 196 % en la primera (`ensayo.md`) y 117 % en la última, ya con un motor que comprueba el programa solo (`ultimo_intento.md`). La regla pedía 65 % o menos, así que **está cerrado** y los 10 problemas ocultos quedan sin abrirse. El ensayo 76, «Más corto no es más barato», cuenta qué se buscaba, cómo se midió y por qué se cerró. Después se probó un programa largo, un plan completo de planta con sus pruebas: Xyn mide 81 % de las piezas de Python y la regla pedía 50 %, así que ese camino también se descartó (`experimentos/programa_largo/`). Y se midió si la IA contesta «bien» cuando falta un dato que la especificación no menciona: 1 de 48 veces en Python, así que ahí tampoco hay algo que un lenguaje arregle (`experimentos/huecos/`). La última pregunta fue si la duda sobre un dato se pierde al pasar por cinco agentes: 0 de 24 veces (`experimentos/cadena/`). Con eso termina la búsqueda. No comparte código con `compilador/`.

@@ -1,0 +1,22 @@
+# Un portafolio con datos inventados. El rendimiento real se saca en pesos, contra inflación en pesos.
+from datetime import date
+
+compras = [
+    {"ticker": "AAA", "precio": 40.00 en USD, "titulos": 2.5, "comision": 0.25 en USD, "dolar": 18.10},
+    {"ticker": "BBB", "precio": 150.00 en USD, "titulos": 0.4, "comision": 0.10 en USD, "dolar": 18.40},
+    {"ticker": "CCC", "precio": 80.00 en USD, "titulos": 1.0, "comision": 0.20 en USD, "dolar": 18.25},
+]
+precios = {"AAA": 46.10, "BBB": 141.00, "CCC": None}   # de CCC no llegó precio
+dolar_hoy = 17.60
+inflacion = 0.012   # de México, en el mismo periodo
+
+for c in compras:
+    costo = c["precio"] * c["titulos"] + c["comision"]
+    precio = intenta precios[c["ticker"]] en USD
+    valor = precio * c["titulos"]
+    ganancia = valor - costo
+    costo_mxn = costo en MXN a c["dolar"]
+    valor_mxn = valor en MXN a dolar_hoy
+    real = valor_mxn / costo_mxn / (1 + inflacion) - 1
+    muestra c["ticker"], ganancia, ganancia / costo como %, real como %
+    print()

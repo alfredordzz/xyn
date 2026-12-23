@@ -33,3 +33,5 @@ jobs:
       - run: pip install numpy scipy
       - run: python pruebas.py && python medir.py && python azar.py 20 3
         working-directory: xyn10
+      - run: pip install pandas && python -W ignore pruebas.py && python xyn.py ejemplos/portafolio.xyn
+        working-directory: personal

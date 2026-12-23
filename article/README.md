@@ -37,7 +37,7 @@ Token counts for Xyn 10 leave out the roughly 56,000 that any agent spends just 
 
 ## Why shorter was not cheaper
 
-On short problems, Xyn 10 programs were 36% shorter than Python's and passed every test case. The agents still did not spend less. My best explanation has three parts.
+On short problems, Xyn 10 programs were 36% shorter than Python's and passed every test case. The agents still did not spend less. My best explanation:
 
 **Checking takes as much as writing.** The test rules were almost as long as the programs. A good test computes the answer another way, and no special word makes that shorter.
 
@@ -49,15 +49,13 @@ English went through something similar. In 1930 Charles Ogden proposed [Basic En
 
 ## The test I should have run first
 
-The last idea was a different goal: a language where a program cannot say "fine" if something is missing. This time I built nothing. Four agents got six short requests in Python, with 24 hidden gaps: a pallet nobody weighed, material on quality hold, a machine that was not on the list.
+The last idea was a different goal: a language where a program cannot say "fine" if something is missing. I built nothing this time. Four agents got six short requests in Python, with 24 hidden gaps: a pallet nobody weighed, material on quality hold, a machine that was not on the list.
 
-Two agents had no warning and made one mistake in 48. The other two got one extra line: *if something is missing or does not add up, do not answer "fine."* They made none, and both invented an "unknown" status on their own. That is what the language was going to force them to write.
-
-It took a few minutes. The whole project could have started there.
+Two agents had no warning and made one mistake in 48. The other two got one extra line: *if something is missing or does not add up, do not answer "fine."* They made none, and both invented an "unknown" status on their own. That is what the language was going to force them to write. The test took minutes, and the whole project could have started there.
 
 ## What I got wrong
 
-- **My first target was impossible.** I compared total tokens, but startup alone was more than half of the total. Xyn could not have reached 50% even by spending nothing. I changed the measure after the first run, before the final one.
+- **My first target was impossible.** I compared total tokens, but startup alone was more than half of the total. Xyn could not have reached 50% even by spending nothing. I changed the measure before the final run.
 - **I never measured where the tokens went.** I assumed writing was the expensive part and designed a language to shorten it.
 - **I asked the deciding question late.** By then there were more than 70 short reports about the language, and only a few compared it with anything.
 
@@ -67,9 +65,9 @@ These were small programs, a handful of agents and one AI model. The same model 
 
 ## What I kept
 
-The useful part was never the syntax. It was a few rules: never guess when a value can be read two ways, never turn a missing number into zero, and never use an old count without saying what day it is. They now live in a small Python library, [`datosfirmes`](https://github.com/alfredordzz/xyn/tree/main/datosfirmes).
+The useful part was never the syntax. It was a few rules: never guess when a value can be read two ways, never turn a missing number into zero, and never use an old count without saying what day it is. They now live in a Python library, [`datosfirmes`](https://github.com/alfredordzz/xyn/tree/main/datosfirmes).
 
-I also kept a habit. Before testing an idea, I write down the result that would make me drop it. It works for a supplier, a forecast or a new system as well as for a language.
+I also kept a habit. Before testing an idea, I write down the result that would make me drop it. It works for a supplier or a forecast as well as for a language.
 
 ---
 

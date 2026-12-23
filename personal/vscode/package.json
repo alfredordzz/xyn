@@ -1,0 +1,15 @@
+{
+  "name": "xyn-personal",
+  "displayName": "Xyn personal",
+  "description": "Colores para programas .xyn: los de Python, más en, intenta y muestra",
+  "version": "1.0.0",
+  "publisher": "alfredordzz",
+  "license": "UNLICENSED",
+  "repository": { "type": "git", "url": "https://github.com/alfredordzz/xyn" },
+  "engines": { "vscode": "^1.70.0" },
+  "categories": ["Programming Languages"],
+  "contributes": {
+    "languages": [{ "id": "xyn", "aliases": ["Xyn"], "extensions": [".xyn"], "configuration": "./language-configuration.json" }],
+    "grammars": [{ "language": "xyn", "scopeName": "source.xyn", "path": "./syntaxes/xyn.tmLanguage.json" }]
+  }
+}

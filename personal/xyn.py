@@ -1,8 +1,10 @@
 """Xyn personal: todo Python, y encima unas pocas palabras propias.
 
-    python3 xyn.py programa.xyn            corre un programa
-    python3 xyn.py                         abre una consola para probar
-    python3 xyn.py --python programa.xyn   enseña el Python que resulta
+    xyn programa.xyn            corre un programa
+    xyn                         abre una consola para probar
+    xyn --python programa.xyn   enseña el Python que resulta
+
+Sin instalar, es lo mismo con «python3 xyn.py» en lugar de «xyn».
 
 Cada palabra nueva se reconoce solo donde Python daría error de sintaxis (dos nombres seguidos,
 como «muestra total»). La excepción es «muestra (» e «intenta (», con espacio, que son las palabras si el
@@ -15,6 +17,7 @@ import io
 import keyword
 import linecache
 import math
+import os
 import sys
 import tokenize
 import traceback
@@ -407,25 +410,54 @@ class Consola(code.InteractiveConsole):
         return super().runsource(source, filename, symbol)
 
 
-def main(args: list[str]) -> int:
+def _error(e: BaseException, archivo: str) -> str:
+    """El error sin los renglones internos de Xyn, y en uno solo si el mensaje ya lo dice todo."""
+    if not isinstance(e, (ErrorXyn, SyntaxError, tokenize.TokenError)):
+        dentro = e.__traceback__
+        while dentro is not None and dentro.tb_frame.f_code.co_filename != archivo:
+            dentro = dentro.tb_next
+        return "".join(traceback.format_exception(type(e), e, dentro or e.__traceback__)).rstrip()
+    if isinstance(e, tokenize.TokenError):
+        return f"{archivo}: un paréntesis, un corchete o un texto se quedó sin cerrar"
+    if isinstance(e, SyntaxError):
+        donde, n, que = e.filename or archivo, e.lineno, e.msg
+    else:
+        donde, que = archivo, str(e)
+        n = next((r.lineno for r in reversed(traceback.extract_tb(e.__traceback__)) if r.filename == archivo), None)
+    donde = archivo if donde == "<string>" else donde
+    return f"{donde}, renglón {n}: {que}\n    {linecache.getline(donde, n or 0).strip()}"
+
+
+def main(args: list[str] | None = None) -> int:
+    args = sys.argv[1:] if args is None else args
     if not args:
+        sys.path.insert(0, "")
         Consola(dict(BASE)).interact("Xyn personal. Todo Python, más: x en USD, intenta, muestra. Para salir, exit()", "")
         return 0
-    archivo = args[-1]
-    with open(archivo, encoding="utf-8") as f:
-        fuente = f.read()
-    if args[0] == "--python":
-        print(traduce(fuente), end="")
-        return 0
+    solo_python = args[0] == "--python"
+    args = args[solo_python:]
+    if not args or args[0].startswith("-"):
+        print("Uso: xyn [--python] programa.xyn", file=sys.stderr)
+        return 2
+    archivo = args[0]
     try:
-        corre(fuente, archivo)
-    except (ErrorXyn, SyntaxError) as e:
-        n = e.lineno if isinstance(e, SyntaxError) else next((r.lineno for r in reversed(traceback.extract_tb(e.__traceback__)) if r.filename == archivo), None)
-        que = e.msg if isinstance(e, SyntaxError) else e
-        print(f"{archivo}, renglón {n}: {que}\n    {linecache.getline(archivo, n or 0).strip()}", file=sys.stderr)
+        with open(archivo, encoding="utf-8-sig") as f:
+            fuente = f.read()
+    except OSError as e:
+        print(f"no se pudo abrir {archivo}: {e.strerror}", file=sys.stderr)
+        return 2
+    try:
+        if solo_python:
+            print(traduce(fuente), end="")
+        else:
+            sys.argv = args   # como con python: el programa ve sus propios argumentos y encuentra los módulos de su carpeta
+            sys.path.insert(0, os.path.dirname(os.path.abspath(archivo)))
+            corre(fuente, archivo)
+    except Exception as e:
+        print(_error(e, archivo), file=sys.stderr)
         return 1
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main())

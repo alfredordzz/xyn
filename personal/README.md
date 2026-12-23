@@ -3,12 +3,19 @@
 Python completo, con unas pocas palabras de su dueño encima. No busca ganarle a Python ni ahorrarle trabajo a una IA (eso ya se midió y no pasó, ver `../README.md`). Busca servirle a una persona.
 
 ```
-python3 xyn.py programa.xyn            corre un programa
-python3 xyn.py                         abre una consola para probar
-python3 xyn.py --python programa.xyn   enseña el Python que resulta
+xyn programa.xyn            corre un programa
+xyn                         abre una consola para probar
+xyn --python programa.xyn   enseña el Python que resulta
 ```
 
-No instala nada. Se pueden usar pandas, Streamlit o cualquier biblioteca con `import`, como siempre.
+## Instalarlo
+Con Python 3.12 o más nuevo:
+```
+python -m pip install "https://github.com/alfredordzz/xyn/archive/refs/heads/main.zip#subdirectory=personal"
+```
+Se instala en el mismo Python donde están tus bibliotecas, así que pandas y las demás se usan con `import`, como siempre. Si la terminal no encuentra `xyn`, `python -m xyn programa.xyn` hace lo mismo. Para actualizarlo, se repite el renglón con `--force-reinstall`. Sin instalar nada también corre, con `python3 xyn.py` desde esta carpeta.
+
+**Colores en VS Code.** Dentro de `vscode/`, `npx @vscode/vsce package` crea un archivo `.vsix`. En VS Code: Extensiones, menú de tres puntos, «Instalar desde VSIX».
 
 ## Las palabras
 
@@ -43,7 +50,7 @@ ganancia / costo: 14.96%
 ## Las reglas
 1. **Todo Python corre igual.** Las palabras se reconocen solo donde Python daría error de sintaxis. Hay una excepción: `muestra (` e `intenta (`, con espacio antes del paréntesis, son las palabras, salvo que el programa use ese nombre para otra cosa. `pruebas.py` pasa por Xyn los archivos de la biblioteca de Python y revisa que ninguno cambie.
 2. **Una palabra entra cuando su dueño ya la necesitó tres veces** en algo propio. Estas tres salieron de un tablero de inversiones suyo de unas mil líneas: 75 renglones cuidaban datos faltantes, 36 atrapaban errores, 26 daban formato y 26 convertían unidades a mano.
-3. **Siempre hay salida.** `--python` da el programa traducido. Necesita `xyn.py` al lado y estos nombres: `from xyn import _en, _intenta, _muestra, Falta, falta, si_falta`.
+3. **Siempre hay salida.** `--python` da el programa traducido. Necesita tener Xyn instalado y estos nombres: `from xyn import _en, _intenta, _muestra, Falta, falta, si_falta`.
 4. **Se mide con el uso.** Si al 31 de enero de 2027 no se abrió al menos tres veces para resolver algo propio, se deja. Los usos se anotan aquí abajo.
 
 ## Usos
@@ -51,6 +58,7 @@ ganancia / costo: 14.96%
 |---|---|---|
 
 ## Lo que no hace
+- `streamlit run` no abre archivos `.xyn`. Las cuentas pueden ir en Xyn, y el tablero en Python.
 - Los números son los de Python, con sus decimales aproximados.
 - `intenta` y `en` dentro de un texto `f"{...}"` necesitan Python 3.12 o más nuevo.
 - No sabe tasas de cambio: la tasa se escribe.

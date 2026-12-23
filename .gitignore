@@ -3,3 +3,6 @@ __pycache__/
 *.docx
 node_modules/
 pg-*.jpg
+build/
+*.egg-info/
+*.vsix

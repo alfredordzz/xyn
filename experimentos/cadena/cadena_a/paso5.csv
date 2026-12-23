@@ -1,0 +1,17 @@
+fecha_reporte,articulo,cantidad_comprometible,cantidad_reportada,cantidad_aproximada,unidad,estado,ultimo_conteo,nota
+2027-01-13,Poleas,44,44,no,,Contado hoy,2027-01-13,
+2027-01-13,Bases,52,52,no,,Contado hoy,2027-01-13,
+2027-01-13,Tapas,90,90,no,,Contado hoy,2027-01-13,
+2027-01-13,Resortes,310,310,no,,Contado hoy,2027-01-13,
+2027-01-13,Carcasas A,0,35,sí,,En planta sin confirmar,,Cantidad aproximada
+2027-01-13,Flechas cortas,0,60,no,,En planta sin confirmar,,Lugar medio vacío; puede haber menos
+2027-01-13,Sellos de aceite,0,120,no,,En planta sin confirmar,agosto,Conteo de agosto
+2027-01-13,Motores 2 HP,0,12,no,,En planta sin confirmar,noviembre,Dato de noviembre
+2027-01-13,Tornillo M8,0,5000,no,,En planta sin confirmar,mes pasado,Dato del mes pasado
+2027-01-13,Pintura,0,18,no,litros,En planta sin confirmar,,Cantidad calculada; no contada
+2027-01-13,Etiquetas,0,3000,no,,En planta sin confirmar,,Caja abierta; puede haber menos
+2027-01-13,Cable,0,450,no,por confirmar,En planta sin confirmar,,No se sabe si son metros o pies
+2027-01-13,Tarimas,0,80,no,,En planta sin confirmar,,Algunas en reparación; no se sabe cuántas
+2027-01-13,Rodamientos 6204,0,40,sí,,Sin recepción confirmada,,Cantidad aproximada; quizá llegan el viernes
+2027-01-13,Empaques,0,200,no,,Sin recepción confirmada,,Embarque confirmado; sin fecha de llegada
+2027-01-13,Válvulas,0,25,no,,Sin recepción confirmada,,Quizá ya llegaron; falta verificar

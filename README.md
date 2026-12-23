@@ -41,7 +41,7 @@ En la comparación de `experimentos/edicion963_comparacion/`, tres agentes escri
 
 ## Xyn 10: definido por su uso
 
-`xyn10/` es un lenguaje nuevo y chico para planeación, sacado de 20 problemas públicos. Entraron dos palabras: `recorre`, periodo por periodo, y `decide ... maximiza`, para el mejor plan. Su guía cabe en una página. El criterio, escrito antes, está en `experimentos/edicion1000_uso/criterio.md`; en un ensayo con 5 problemas acertó igual que Python y gastó más tokens (`ensayo.md`), así que los 10 problemas ocultos siguen sin abrirse. No comparte código con `compilador/`.
+`xyn10/` es un lenguaje nuevo y chico para planeación, sacado de 20 problemas públicos. Entraron dos palabras: `recorre`, periodo por periodo, y `decide ... maximiza`, para el mejor plan. Su guía cabe en una página. El criterio, escrito antes, está en `experimentos/edicion1000_uso/criterio.md`; en dos pruebas acertó igual que Python y gastó más tokens: 196 % en la primera (`ensayo.md`) y 117 % en la última, ya con un motor que comprueba el programa solo (`ultimo_intento.md`). La regla pedía 65 % o menos, así que **está cerrado** y los 10 problemas ocultos quedan sin abrirse. No comparte código con `compilador/`.
 
 ## Lo aprendido, en Python
 

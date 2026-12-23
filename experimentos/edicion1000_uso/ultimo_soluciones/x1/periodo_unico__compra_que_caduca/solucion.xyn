@@ -1,0 +1,32 @@
+# Poisson: pesos relativos a la moda, normalizados; fuera de la ventana la probabilidad es despreciable (< 1e-20)
+fn poisson(m):
+    moda = abajo(m, 1)
+    ancho = arriba(12 * sqrt(m) + 40, 1)
+    base = max(0, moda - ancho)
+    uno = exp(0)
+    recorre k in range(moda + 1, moda + ancho + 1) con sube=uno:
+        sube = sube * (uno * m / k)
+    recorre q in range(moda, base, -1) con baja=uno:
+        baja = baja * (uno * q / m)
+    pesos = [*baja[::-1], uno, *sube]
+    total = sum(pesos)
+    da valores=list(range(base, moda + ancho + 1)), probs=[w / total for w in pesos]
+
+d = poisson(demanda.media) if demanda.tipo == "poisson" else {"valores": demanda.valores, "probs": demanda.probabilidades}
+pares = sorted([[v, p] for v, p in zip(d.valores, d.probs)])
+meta = costo_faltante / (costo_faltante + costo_sobrante) - 0.000000001
+recorre v, p in pares con acum=0:
+    acum = acum + p
+    llega = acum >= meta
+nivel_ideal = 0 if meta <= 0 else min([par[0] for par, s in zip(pares, llega) if s] or [pares[-1][0]])
+compra = max(0, nivel_ideal - existencia)
+y = existencia + compra
+sobra = sum([(y - par[0]) * par[1] for par in pares if par[0] < y])
+falta = sum([(par[0] - y) * par[1] for par in pares if par[0] > y])
+da nivel_ideal, compra, costo_esperado=costo_sobrante * sobra + costo_faltante * falta, probabilidad_de_cubrir=min(1, sum([par[1] for par in pares if par[0] <= y]))
+
+ejemplo demanda={"tipo": "tabla", "valores": [30, 10, 20], "probabilidades": [0.3, 0.2, 0.5]}, costo_sobrante=3, costo_faltante=7, existencia=4
+ejemplo demanda={"tipo": "poisson", "media": 4.5}, costo_sobrante=2, costo_faltante=8, existencia=0
+donde costo_sobrante > 0 and costo_faltante >= 0 and existencia >= 0
+donde demanda.media > 0 if demanda.tipo == "poisson" else len(demanda.valores) == len(demanda.probabilidades) and sum(demanda.probabilidades) == 1 and min(demanda.probabilidades) >= 0 and min(demanda.valores) >= 0 and len(set(demanda.valores)) == len(demanda.valores)
+cumple compra == max(0, nivel_ideal - existencia) and costo_esperado >= 0

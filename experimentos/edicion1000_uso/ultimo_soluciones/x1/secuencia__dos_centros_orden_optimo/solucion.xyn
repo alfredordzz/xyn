@@ -1,0 +1,15 @@
+primeros = sorted([t for t in trabajos if t.centro_a <= t.centro_b], key=lambda t: t.centro_a)
+ultimos = sorted([t for t in trabajos if t.centro_a > t.centro_b], key=lambda t: t.centro_b)
+fila = [*primeros, *ultimos[::-1]]
+recorre t in fila con fa=0, fb=0:
+    fa = fa + t.centro_a
+    fb = max(fa, fb) + t.centro_b
+total = max([0, *fb])
+da orden=[t.nombre for t in fila], tiempo_total=total, ocio_b=total - sum([t.centro_b for t in trabajos]), cabe=not trabajos or total <= horas_disponibles + 0.000000001
+
+ejemplo trabajos=[{"nombre": "p", "centro_a": 5, "centro_b": 2}, {"nombre": "q", "centro_a": 1, "centro_b": 6}, {"nombre": "r", "centro_a": 9, "centro_b": 7}, {"nombre": "s", "centro_a": 3, "centro_b": 8}, {"nombre": "t", "centro_a": 10, "centro_b": 4}], horas_disponibles=30
+ejemplo trabajos=[{"nombre": "p", "centro_a": 5, "centro_b": 2}, {"nombre": "q", "centro_a": 2, "centro_b": 2}, {"nombre": "r", "centro_a": 3, "centro_b": 2}, {"nombre": "s", "centro_a": 2, "centro_b": 4}], horas_disponibles=11.5
+donde horas_disponibles >= 0 and all([min(t.centro_a, t.centro_b) >= 0 for t in trabajos])
+donde len(set([t.nombre for t in trabajos])) == len(trabajos)
+cumple sorted(orden) == sorted([t.nombre for t in trabajos]) and ocio_b >= 0
+cumple tiempo_total == max([0, *[sum([t.centro_a for n in orden[:k + 1] for t in trabajos if t.nombre == n]) + sum([t.centro_b for n in orden[k:] for t in trabajos if t.nombre == n]) for k in range(len(orden))]])

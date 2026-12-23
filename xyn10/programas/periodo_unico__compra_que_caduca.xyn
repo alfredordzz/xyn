@@ -1,9 +1,5 @@
-fn poisson(m):
-    recorre d in range(int(m + 20 * sqrt(m) + 60)) con p=exp(-m) :
-        p = p * m / d if d else p
-    da p
 D = demanda
-prob = list(enumerate(poisson(D.media).p)) if D.tipo == "poisson" else list(zip(D.valores, D.probabilidades))
+prob = [(d, poisson(d, D.media)) for d in range(int(D.media + 20 * sqrt(D.media) + 60))] if D.tipo == "poisson" else list(zip(D.valores, D.probabilidades))
 cubre = lambda y: sum(p for d, p in prob if d <= y)
 ideal = min(y for y in {0} | {d for d, _ in prob} if cubre(y) >= costo_faltante / (costo_faltante + costo_sobrante) - 1e-9)
 y = max(ideal, existencia)

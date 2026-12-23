@@ -1,6 +1,5 @@
 m = demanda_media
-recorre d in range(351) con p=exp(-m):
-    p = p * m / d if d else p
+p = [poisson(d, m) for d in range(351)]
 recorre j in range(100):
     v = 1 / (1 - p[0]) if j == 0 else sum(p[d] * antes.v[j - d] for d in range(1, j + 1)) / (1 - p[0])
 base = redondea(m)

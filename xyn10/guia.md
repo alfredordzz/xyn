@@ -7,7 +7,7 @@ Un programa es una lista de definiciones que termina en `da`. Las llaves de la e
 - No hay `if`, `while`, `append` ni asignación a una posición. Hay `a if c else b`.
 
 ## Funciones propias
-`arriba(x, lote)`, `abajo(x, lote)` y `redondea(x)`: al múltiplo de arriba, de abajo o más cercano (la mitad sube). `sin(x, y)`: `y` si `x` es `None`; un tope que puede faltar es `sin(tope, inf)`. `promedio(xs)` no cuenta los `None`.
+`arriba(x, lote)`, `abajo(x, lote)` y `redondea(x)`: al múltiplo de arriba, de abajo o más cercano (la mitad sube). `sin(x, y)`: `y` si `x` es `None`; un tope que puede faltar es `sin(tope, inf)`. `promedio(xs)` no cuenta los `None`. `poisson(k, media)`: probabilidad de vender exactamente `k`.
 
 ## Terminar
 `da a, b=expresión` da el resultado con las llaves `a` y `b`.

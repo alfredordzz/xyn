@@ -1,0 +1,32 @@
+# Poisson: pesos relativos en una ventana de 12 desviaciones, normalizados (exp(-media) se haría 0 con medias grandes)
+es_poisson = demanda.tipo == "poisson"
+media = demanda.media if es_poisson else 1
+ancho = 12 * sqrt(media) + 40
+desde = max(0, abajo(media - ancho, 1))
+hasta = arriba(media + ancho, 1)
+niveles = range(int(desde), int(hasta) + 1)
+recorre k in niveles con lw=0.0:
+    lw = lw + (log(media / k) if i > 0 else 0)
+tope = max(lw)
+pesos = [exp(w - tope) for w in lw]
+total = sum(pesos)
+tabla = [[a, w / total] for a, w in zip(niveles, pesos)] if es_poisson else sorted(zip(demanda.valores, demanda.probabilidades))
+
+meta = costo_faltante / (costo_faltante + costo_sobrante) - 0.000000001
+recorre v, p in tabla con acum=0:
+    acum = acum + p
+nivel_ideal = 0 if meta <= 0 else min([a for (a, q), c in zip(tabla, acum) if c >= meta] or [max(a for a, q in tabla)])
+compra = max(0, nivel_ideal - existencia)
+y = existencia + compra
+sobra = sum((y - a) * q for a, q in tabla if a < y)
+falta = sum((a - y) * q for a, q in tabla if a > y)
+da nivel_ideal, compra, costo_esperado=costo_sobrante * sobra + costo_faltante * falta, probabilidad_de_cubrir=min(1, sum(q for a, q in tabla if a <= y))
+
+ejemplo demanda={"tipo": "tabla", "valores": [20, 0, 10], "probabilidades": [0.3, 0.2, 0.5]}, costo_sobrante=3, costo_faltante=7, existencia=4
+ejemplo demanda={"tipo": "poisson", "media": 2}, costo_sobrante=1, costo_faltante=3, existencia=0
+ejemplo demanda={"tipo": "poisson", "media": 2000.5}, costo_sobrante=1, costo_faltante=1, existencia=0
+ejemplo demanda={"tipo": "poisson", "media": 0.01}, costo_sobrante=1, costo_faltante=0, existencia=3
+donde costo_sobrante > 0
+donde (demanda.media > 0) if demanda.tipo == "poisson" else (len(demanda.valores) == len(demanda.probabilidades) and sum(demanda.probabilidades) == 1 and len([a for a in demanda.valores if demanda.valores.count(a) > 1]) == 0)
+cumple compra == 0 or existencia + compra == nivel_ideal
+cumple 0 <= probabilidad_de_cubrir <= 1

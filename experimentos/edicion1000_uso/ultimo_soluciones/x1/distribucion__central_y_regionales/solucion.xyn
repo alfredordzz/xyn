@@ -1,0 +1,19 @@
+fn almacen(a, demanda):
+    n = len(demanda)
+    recorre d in demanda con inv=a.inventario:
+        recibe = arriba(max(0, a.seguridad + d - inv), a.lote)
+        inv = inv + recibe - d
+    pedidos = [sum([recibe[t] for t in range(n) if max(0, t - a.plazo) == s]) for s in range(n)]
+    vencido = sum([recibe[t] for t in range(n) if t < a.plazo])
+    da pedidos, cierre=inv, vencido
+
+planes = [almacen(r, r.demanda) for r in regionales]
+pedida = [sum([p.pedidos[t] for p in planes]) for t in range(len(regionales[0].demanda))]
+c = almacen(central, pedida)
+da regionales=[{"nombre": r.nombre, "pedidos": p.pedidos, "cierre": p.cierre, "vencido": p.vencido} for r, p in zip(regionales, planes)], central={"demanda": pedida, "pedidos": c.pedidos, "cierre": c.cierre, "vencido": c.vencido}, factible=c.vencido == 0 and all([p.vencido == 0 for p in planes])
+
+ejemplo central={"inventario": 50, "lote": 40, "seguridad": 10, "plazo": 1}, regionales=[{"nombre": "N", "inventario": 20, "lote": 15, "seguridad": 5, "plazo": 1, "demanda": [10, 12, 8, 20]}, {"nombre": "S", "inventario": 5, "lote": 10, "seguridad": 5, "plazo": 2, "demanda": [3, 0, 9, 4]}]
+ejemplo central={"inventario": 100, "lote": 1, "seguridad": 0, "plazo": 0}, regionales=[{"nombre": "N", "inventario": 20, "lote": 7, "seguridad": 5, "plazo": 0, "demanda": [15, 1, 8]}]
+donde len(regionales) > 0 and all([len(r.demanda) == len(regionales[0].demanda) for r in regionales])
+donde all([r.lote >= 1 and min([r.inventario, r.seguridad, r.plazo, *r.demanda]) >= 0 for r in regionales])
+donde central.lote >= 1 and min(central.inventario, central.seguridad, central.plazo) >= 0

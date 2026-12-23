@@ -1,0 +1,17 @@
+plan = turno - sum(descansos)
+marcha = plan - paros
+alto si plan < 0 or marcha < 0 or piezas_rechazadas > piezas_totales: valido=False
+buenas = piezas_totales - piezas_rechazadas
+disp = marcha / plan if plan > 0 else 0
+des = ciclo_ideal * piezas_totales / (60 * marcha) if marcha > 0 else 0
+cal = buenas / piezas_totales if piezas_totales > 0 else 0
+da valido=True, tiempo_planeado=plan, tiempo_en_marcha=marcha, piezas_buenas=buenas, disponibilidad=disp, desempeno=des, calidad=cal, oee=disp * des * cal, dato_sospechoso=des > 1 + 0.000000001
+
+ejemplo turno=480, descansos=[30, 15.5], paros=40, ciclo_ideal=30, piezas_totales=700, piezas_rechazadas=20
+ejemplo turno=60, descansos=[], paros=0, ciclo_ideal=60, piezas_totales=61, piezas_rechazadas=0
+ejemplo turno=60, descansos=[60], paros=0, ciclo_ideal=60, piezas_totales=0, piezas_rechazadas=0
+ejemplo turno=60, descansos=[30], paros=31, ciclo_ideal=60, piezas_totales=5, piezas_rechazadas=0
+donde min([turno, paros, piezas_totales, piezas_rechazadas, *descansos]) >= 0 and ciclo_ideal > 0
+cumple valido == (sum(descansos) + paros <= turno and piezas_rechazadas <= piezas_totales)
+cumple not valido or tiempo_en_marcha == 0 or oee * tiempo_planeado * 60 == ciclo_ideal * piezas_buenas
+cumple valido or oee is None and dato_sospechoso is None

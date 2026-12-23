@@ -12,8 +12,10 @@ import contextlib
 import json
 import math
 import os
+import random
 import re
 import sys
+import time
 from fractions import Fraction
 from typing import Any
 
@@ -140,6 +142,25 @@ class Modelo:
         self.x: list[Any] | None = None
         self.imposible = False
 
+    revisar = False
+    revisados = 0
+
+    def _todas(self, signo: int, meta: Lineal) -> Any:
+        """La mejor meta probando todas las combinaciones; False si son demasiadas."""
+        import numpy as np
+        if any(not e or math.isinf(b) for _, b, e in self.cotas) or math.prod(max(0, math.floor(b) - math.ceil(a) + 1) for a, b, _ in self.cotas) > 4000 or len(self.cotas) > 12:
+            return False
+        ejes = [np.arange(math.ceil(a), math.floor(b) + 1) for a, b, _ in self.cotas]
+        x = np.stack([g.ravel() for g in np.meshgrid(*ejes, indexing="ij")]).astype(float)
+        def cuenta(l: Lineal) -> Any:
+            return sum((float(k) * x[v] for v, k in l.t.items()), np.full(x.shape[1], float(l.c)))
+        bien = np.ones(x.shape[1], bool)
+        for que, l in self.reglas:
+            d = cuenta(l)
+            bien &= d <= 1e-7 if que == "<=" else d >= -1e-7 if que == ">=" else abs(d) <= 1e-7
+        Modelo.revisados += 1
+        return None if not bien.any() else float((signo * cuenta(meta)[bien]).max() * signo)
+
     def decide(self, quien: dict[Any, tuple[Any, Any]], entera: bool) -> Registro:
         r = Registro()
         for k, (a, b) in quien.items():
@@ -167,6 +188,7 @@ class Modelo:
         if n == 0:
             self.x = []
             return meta.valor()
+        todas = self._todas(signo, meta) if Modelo.revisar else False
         c = np.zeros(n)
         for v, k in meta.t.items():
             c[v] = -signo * float(k)
@@ -184,6 +206,8 @@ class Modelo:
                 sin_tope = any(math.isinf(z) for a, b, _ in self.cotas for z in (a, b))
                 raise Error("la meta no tiene tope: ponle límite a cada decisión" if sin_tope else f"no se pudo resolver: {r.message}")
             self.x = None
+            if todas not in (False, None):
+                raise Error(f"el optimizador dice que no hay plan, y sí lo hay: {todas}")
             return None
         self.x = [round(v) if e else v for v, (_, _, e) in zip(r.x.tolist(), self.cotas)]
         # una respuesta con decimales casi siempre es una fracción sencilla: si cumple todo exacto, es esa
@@ -198,6 +222,8 @@ class Modelo:
             if (d if que == "<=" else -d if que == ">=" else abs(d)) > (0 if enteras else 1e-6 * max(1, abs(l.c))):
                 raise Error("el plan encontrado no cumple un «sujeto» al redondearlo: usa números menos grandes")
         v = meta.valor()
+        if todas is None or todas is not False and abs(todas - float(v)) > 1e-6 * max(1, abs(todas)):
+            raise Error(f"el optimizador dio {sale(v)} y lo mejor es {todas}")
         # lo que sigue no puede empeorar lo ya logrado
         self.reglas.append((">=" if signo > 0 else "<=", meta - v + (0 if enteras else signo * 1e-7)))
         return v
@@ -240,8 +266,11 @@ def _nivel(t: str, palabra: str) -> int:
     return -1
 
 
+_PRUEBA = re.compile(r"(ejemplo|donde|cumple)\s+(?!=)")
+
+
 def traduce(fuente: str) -> ast.Module:
-    rs = _renglones(fuente)
+    rs = [r for r in _renglones(fuente) if not (r[1] == 0 and _PRUEBA.match(r[2]))]
     py: list[str] = []
     origen: list[int] = []
     pila: list[tuple[int, str, list[str]]] = []      # bloques recorre abiertos
@@ -403,11 +432,14 @@ BASE = {"sum": sum, "max": max, "min": min, "len": len, "range": range, "zip": z
 
 
 def corre(fuente: str, entrada: dict[str, Any]) -> Any:
+    return sale(_corre(compile(traduce(fuente), "<xyn>", "exec"), entrada))
+
+
+def _corre(codigo: Any, entrada: dict[str, Any]) -> Any:
     ambiente = {"__builtins__": {}, **BASE, **entra(entrada), "_m": Modelo()}
-    codigo = compile(traduce(fuente), "<xyn>", "exec")
     try:
         exec(codigo, ambiente)
-        return sale(ambiente["_programa"]())
+        return ambiente["_programa"]()
     except Error:
         raise
     except Exception as x:
@@ -418,7 +450,176 @@ def corre(fuente: str, entrada: dict[str, Any]) -> Any:
         raise Error(f"renglón {n}: {type(x).__name__}: {x}") from x
 
 
+# ---------------------------------------------------------------- prueba
+
+def _otra(r: random.Random, ejemplos: list[dict[str, Any]]) -> dict[str, Any]:
+    """Una entrada parecida a los ejemplos: otros tamaños, ceros, números chicos y grandes, y faltantes donde los hay."""
+    falta: set[str] = set()
+    numeros: dict[str, list[Any]] = {}
+    negativos: set[str] = set()
+
+    def mira(k: str, x: Any) -> None:
+        if isinstance(x, dict):
+            for a, b in x.items():
+                mira(a, b)
+        elif isinstance(x, list):
+            for b in x:
+                mira(k, b)
+        elif x is None:
+            falta.add(k)
+        elif isinstance(x, (int, float)) and not isinstance(x, bool):
+            numeros.setdefault(k, []).append(x)
+            if x < 0:
+                negativos.add(k)
+    for e in ejemplos:
+        mira("", e)
+    largos: dict[int, int] = {}
+    grande = r.random() < .15
+
+    def cambia(k: str, x: Any) -> Any:
+        if isinstance(x, dict):
+            return {a: cambia(a, b) for a, b in x.items()}
+        if isinstance(x, list):
+            if not x:
+                return []
+            n = largos.setdefault(len(x), r.choice([0, 1, 1, 2, 2, 3, 3, 4, 5, len(x)]))
+            ys = [cambia(k, x[i] if i < len(x) else r.choice(x)) for i in range(n)]
+            # lo que en el ejemplo no se repite, como un nombre, tampoco aquí
+            if all(isinstance(y, dict) for y in x):
+                for c in x[0]:
+                    vs = [y.get(c) for y in x]
+                    if all(isinstance(v, str) for v in vs) and len(set(vs)) == len(vs):
+                        for i, y in enumerate(ys):
+                            y[c] = f"{y[c]}{i}" if any(z[c] == y[c] for z in ys[:i]) else y[c]
+            elif all(isinstance(y, str) for y in x) and len(set(x)) == len(x):
+                ys = [f"{y}{i}" if y in ys[:i] else y for i, y in enumerate(ys)]
+            return ys
+        if isinstance(x, bool):
+            return r.random() < .5
+        if k in falta and r.random() < .3:
+            return None
+        if x is None:
+            x = r.choice(numeros.get(k, [None]))
+        if not isinstance(x, (int, float)) or r.random() < .3:
+            return x
+        if r.random() < .12:
+            return 0
+        if isinstance(x, int):
+            v = r.randint(0, r.choice([3, max(3, abs(x)), max(3, 2 * abs(x))])) * (1000 if grande else 1)
+            return -v if k in negativos and r.random() < .5 else v
+        return round(x * r.choice([.25, .5, .9, 1.1, 2]), 4)
+    return {k: cambia(k, v) for k, v in r.choice(ejemplos).items()}
+
+
+def prueba(fuente: str, cuantas: int = 400, segundos: float = 20) -> str:
+    """Corre los ejemplos y cientos de entradas parecidas, y revisa cada `cumple`."""
+    codigo = compile(traduce(fuente), "<xyn>", "exec")
+    ejemplos, donde, cumple = [], [], []
+    for n, s, t in _renglones(fuente):
+        m = _PRUEBA.match(t) if s == 0 else None
+        if m is None:
+            continue
+        resto = t[m.end():]
+        if m[1] == "ejemplo":
+            pone = _lista(resto, n)
+            if any(not isinstance(a, ast.keyword) or a.arg is None for a in pone):
+                raise Error(f"renglón {n}: «ejemplo» lleva llave=valor, ...")
+            ejemplos.append({a.arg: ast.literal_eval(a.value) for a in pone})
+        else:
+            try:
+                e = compile(ast.fix_missing_locations(_Exacto().visit(ast.parse(resto, mode="eval"))), "<regla>", "eval")
+            except SyntaxError as x:
+                raise Error(f"renglón {n}: {x.msg}") from None
+            (donde if m[1] == "donde" else cumple).append((n, resto, e))
+    if not ejemplos:
+        raise Error("falta un «ejemplo llave=valor, ...» con una entrada completa")
+    def cierto(e: Any, *de: dict[str, Any]) -> bool:
+        ambiente: dict[str, Any] = {"__builtins__": {}, **BASE}
+        for d in de:
+            ambiente.update(d)
+        return bool(eval(e, ambiente))
+    def limpia(x: Any) -> Any:
+        return x.valor() if isinstance(x, Lineal) else Registro({k: limpia(v) for k, v in x.items()}) if isinstance(x, dict) else [limpia(v) for v in x] if isinstance(x, (list, tuple)) else x
+    r, fin, out = random.Random(0), time.monotonic() + segundos, []
+    peor: tuple[int, str] | None = None
+    corridas = fuera = 0
+    notadas: dict[str, bool] = {}
+    Modelo.revisar, Modelo.revisados = True, 0
+    for i in range(cuantas):
+        if time.monotonic() > fin:
+            break
+        entrada = ejemplos[i] if i < len(ejemplos) else _otra(r, ejemplos)
+        dentro, falla, da = entra(entrada), "", None
+        try:
+            if not all(cierto(e, dentro) for _, _, e in donde):
+                fuera += 1
+                continue
+        except Exception:
+            fuera += 1
+            continue
+        corridas += 1
+        try:
+            da = limpia(_corre(codigo, entrada))
+        except Error as x:
+            falla = str(x)
+        if i < len(ejemplos) or len(out) < len(ejemplos) + 2 and da is not None and i > 20:
+            out.append(f"{'ejemplo' if i < len(ejemplos) else 'otra ' + json.dumps(entrada, ensure_ascii=False)} -> {json.dumps(sale(da), ensure_ascii=False)}")
+        for n, t, e in cumple if da is not None else []:
+            try:
+                bien, por = cierto(e, dentro, da), ""
+            except Exception as x:
+                bien, por = False, f" ({type(x).__name__}: {x})"
+            if not bien:
+                falla = f"renglón {n}, no cumple: {t}{por}"
+                break
+        if falla:
+            texto = f"FALLA {falla}\n  entrada {json.dumps(entrada, ensure_ascii=False)}\n  da {json.dumps(sale(da), ensure_ascii=False)}"
+            if peor is None or len(texto) < peor[0]:
+                peor = (len(texto), texto)
+        elif da is not None and i % 4 == 0:
+            # si una llave cambia y ninguna regla lo nota, esa llave no está cuidada
+            for k, v in da.items():
+                mal = _movida(v)
+                if notadas.get(k) or mal is v:
+                    continue
+                try:
+                    notadas[k] = not all(cierto(e, dentro, {**da, k: mal}) for _, _, e in cumple)
+                except Exception:
+                    notadas[k] = True
+    Modelo.revisar = False
+    if peor:
+        return "\n".join([*out[:len(ejemplos)], peor[1]])
+    out.append(f"{corridas} entradas, todo se cumple" + (f"; {fuera} no pasaron «donde»" if fuera else "") + (f"; el optimizador coincide con probar todas las combinaciones en {Modelo.revisados}" if Modelo.revisados else ""))
+    if sueltas := [k for k, v in notadas.items() if not v]:
+        out.append(f"ninguna regla nota si cambia: {', '.join(sueltas)}")
+    return "\n".join(out)
+
+
+def _movida(x: Any) -> Any:
+    if isinstance(x, bool):
+        return not x
+    if isinstance(x, (int, float, Fraction)):
+        return x + 1
+    if isinstance(x, list):
+        for i, v in enumerate(x):
+            if (w := _movida(v)) is not v:
+                return [*x[:i], w, *x[i + 1:]]
+    if isinstance(x, dict):
+        for k, v in x.items():
+            if (w := _movida(v)) is not v:
+                return Registro({**x, k: w})
+    return x
+
+
 if __name__ == "__main__":
+    if sys.argv[1] == "prueba":
+        for p in sys.argv[2:]:
+            try:
+                r = prueba(open(p, encoding="utf-8").read())
+            except Error as x:
+                r = f"ERROR {x}"
+            print(f"{p}\n{r}" if len(sys.argv) > 3 else r)
+        sys.exit()
     programa, entradas = open(sys.argv[1], encoding="utf-8").read(), json.load(open(sys.argv[2], encoding="utf-8"))
     for una in entradas if isinstance(entradas, list) else [entradas]:
         try:

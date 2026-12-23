@@ -1,0 +1,18 @@
+fn plan(a, demanda):
+    recorre d in demanda con inv=a.inventario:
+        recibe = arriba(max(0, a.seguridad - (inv - d)), a.lote)
+        inv = inv + recibe - d
+    n = len(demanda)
+    pedidos = [sum(r for t, r in enumerate(recibe) if max(0, t - a.plazo) == s) for s in range(n)]
+    da pedidos, cierre=inv, vencido=sum(r for t, r in enumerate(recibe) if t < a.plazo)
+
+planes = [plan(r, r.demanda) for r in regionales]
+pedido_central = [sum(p.pedidos[t] for p in planes) for t in range(len(regionales[0].demanda))]
+c = plan(central, pedido_central)
+salida = [{"nombre": r.nombre, "pedidos": p.pedidos, "cierre": p.cierre, "vencido": p.vencido} for r, p in zip(regionales, planes)]
+da regionales=salida, central={"demanda": pedido_central, "pedidos": c.pedidos, "cierre": c.cierre, "vencido": c.vencido}, factible=c.vencido + sum(p.vencido for p in planes) == 0
+
+ejemplo central={"inventario": 50, "lote": 40, "seguridad": 10, "plazo": 1}, regionales=[{"nombre": "N", "inventario": 30, "lote": 20, "seguridad": 5, "plazo": 1, "demanda": [10, 20, 15, 30]}, {"nombre": "S", "inventario": 5, "lote": 10, "seguridad": 8, "plazo": 2, "demanda": [0, 12, 7, 9]}]
+ejemplo central={"inventario": 100, "lote": 1, "seguridad": 0, "plazo": 0}, regionales=[{"nombre": "N", "inventario": 30, "lote": 20, "seguridad": 5, "plazo": 1, "demanda": [10, 20, 15, 30]}]
+donde len(regionales) > 0 and len([r for r in regionales if len(r.demanda) != len(regionales[0].demanda)]) == 0
+donde central.lote >= 1 and min(r.lote for r in regionales) >= 1

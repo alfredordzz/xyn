@@ -1,0 +1,15 @@
+usos = [e.minutos / minutos_entre_entradas for e in estaciones]
+llenas = [j + 1 for j, u in enumerate(usos) if u >= 1 - 0.000000001]
+alto si len(llenas) > 0: estable=False, saturada=llenas[0]
+recorre e, u in zip(estaciones, usos) con ca2=variacion_entradas * variacion_entradas:
+    ce2 = e.variacion * e.variacion
+    espera = (ca2 + ce2) / 2 * u / (1 - u) * e.minutos
+    ca2 = u * u * ce2 + (1 - u * u) * ca2
+tiempo_total = sum(espera) + sum(e.minutos for e in estaciones)
+da estable=True, saturada=None, esperas=espera, tiempo_total, piezas_en_fila=[w / minutos_entre_entradas for w in espera], piezas_en_linea=tiempo_total / minutos_entre_entradas
+
+ejemplo minutos_entre_entradas=10, variacion_entradas=1, estaciones=[{"minutos": 8, "variacion": 0.5}, {"minutos": 5, "variacion": 2}]
+ejemplo minutos_entre_entradas=10, variacion_entradas=1, estaciones=[{"minutos": 8, "variacion": 0.5}, {"minutos": 10, "variacion": 0}, {"minutos": 12, "variacion": 0}]
+donde minutos_entre_entradas > 0 and len(estaciones) > 0 and min(e.minutos for e in estaciones) > 0
+cumple estable == (max(e.minutos for e in estaciones) < minutos_entre_entradas * (1 - 0.000000001))
+cumple not estable or abs(piezas_en_linea - sum(piezas_en_fila) - sum(e.minutos for e in estaciones) / minutos_entre_entradas) < 0.000001

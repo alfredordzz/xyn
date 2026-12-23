@@ -32,3 +32,16 @@ usadas = minimiza sum(p.horas * x[j] for j, p in enumerate(productos))
 da margen, usadas
 ```
 Las decisiones son enteras; con `continua` después de las cotas, no: `decide x[i] de 0 a 10 continua for i in ...`. Las dos cotas son obligatorias. `x` es un registro: `for k in x`, `x.values()`. Una segunda meta se busca sin empeorar la primera. Si no hay plan, la meta es `None`. Todo debe ser lineal: para un costo fijo, `decide y de 0 a 1` y `sujeto x <= tope * y`. `valor(x[j])` es lo decidido, para usarlo en otra cuenta.
+
+## Comprobar: ejemplo, donde, cumple
+Después de `da`, en el mismo archivo. No cambian el resultado.
+```
+total = sum(p.piezas * p.peso for p in pedidos)
+da total, cabe=total <= tope
+
+ejemplo tope=100, pedidos=[{"piezas": 3, "peso": 20.5}, {"piezas": 1, "peso": 30}]
+donde tope > 0
+cumple cabe == (total <= tope)
+cumple total >= max([0, *[p.peso for p in pedidos if p.piezas]])
+```
+`python3 xyn.py prueba a.xyn b.xyn` corre cada `ejemplo` y otras 400 entradas parecidas: listas vacías y de otros tamaños, ceros, números grandes, y `None` en las llaves que lo traen en algún `ejemplo`. Enseña el resultado de los ejemplos, para compararlo con una cuenta a mano, y la entrada más corta que truena o que rompe un `cumple`. `donde` descarta entradas que la especificación no permite. En `cumple` se usan las llaves de la entrada y las del resultado; ahí conviene calcular lo mismo por otro camino, no repetir la fórmula. Lo que da `maximiza` o `minimiza` se compara solo contra todas las combinaciones, y los planes se verifican con cuentas exactas: no hace falta volver a resolverlo.

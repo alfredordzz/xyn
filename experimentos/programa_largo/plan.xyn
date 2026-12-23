@@ -1,0 +1,68 @@
+T = range(semanas)
+
+# 1. plan maestro
+decide x[p.nombre, t] de 0 a p.maximo for p in productos for t in T
+decide y[p.nombre, t] de 0 a 1 for p in productos for t in T
+decide sobra[p.nombre, t] de 0 a p.inventario + p.maximo * semanas continua for p in productos for t in T
+decide debe[p.nombre, t] de 0 a sum(p.demanda) continua for p in productos for t in T
+decide extra[c.nombre, t] de 0 a c.extra continua for c in centros for t in T
+sujeto x[p.nombre, t] <= p.maximo * y[p.nombre, t] for p in productos for t in T
+sujeto sobra[p.nombre, t] - debe[p.nombre, t] == p.inventario + sum(x[p.nombre, s] - p.demanda[s] for s in range(t + 1)) for p in productos for t in T
+sujeto sum(r.por_pieza * x[r.articulo, t] + r.preparar * y[r.articulo, t] for r in rutas if r.centro == c.nombre and (r.articulo, t) in x) <= sin(c.horas[t], 0) + extra[c.nombre, t] for c in centros for t in T
+costo = minimiza sum(p.costo_mantener * sobra[p.nombre, t] + p.costo_tarde * debe[p.nombre, t] for p in productos for t in T) + sum(c.costo_extra * extra[c.nombre, t] for c in centros for t in T)
+producir = {p.nombre: [valor(x[p.nombre, t]) for t in T] for p in productos}
+
+# 2. componentes
+fn explota(c, lanza):
+    recorre r in c.recibos con inv=c.inventario:
+        falta = inv + r - sum(s.cantidad * lanza[s.padre][i] for s in estructura if s.hijo == c.nombre)
+        rec = arriba(max(0, c.seguridad - falta), c.lote)
+        inv = falta + rec
+        piezas = arriba(rec / c.rendimiento)
+    da nombre=c.nombre, recibir=rec, cierre=inv, lanzar=[sum(q for k, q in enumerate(piezas) if max(0, k - c.plazo) == t) for t in T], vencido=sum(piezas[:c.plazo])
+
+recorre c in componentes con lanza=producir:
+    comp = explota(c, lanza)
+    lanza = {**lanza, c.nombre: comp.lanzar}
+todo = [producir, *lanza][-1]
+
+# 3. carga
+fn carga(c):
+    horas = [sum(r.por_pieza * todo[r.articulo][t] + (r.preparar if todo[r.articulo][t] else 0) for r in rutas if r.centro == c.nombre) for t in T]
+    da nombre=c.nombre, carga=horas, estado=["no se sabe" if h is None else "excede" if q > h + c.extra else "bien" for q, h in zip(horas, c.horas)]
+cargas = [carga(c) for c in centros]
+
+# 4. compras
+fn compra(c):
+    total = sum(todo[c.nombre])
+    mejor = min([[o.cargo + o.precio * max(total, o.minimo), k, o.proveedor] for k, o in enumerate(ofertas) if o.componente == c.nombre] or [None])
+    da componente=c.nombre, proveedor=mejor and mejor[2], costo=mejor and mejor[0]
+compras = [k for k in [compra(c) for c in componentes if sum(todo[c.nombre])] if k.proveedor]
+
+# 5. embarques
+fila = sorted(enumerate(pedidos), key=lambda q: q[1].semana)
+recorre k, q in fila con libre={p.nombre: [p.inventario + sum(producir[p.nombre][:t + 1]) for t in T] for p in productos}, tarimas=[camiones * tarimas_por_camion for t in T]:
+    ocupa = arriba(q.piezas / q.por_tarima)
+    sale = min([t + 1 for t in range(q.semana - 1, semanas) if min(libre[q.producto][t:]) >= q.piezas and tarimas[t] >= ocupa] or [None])
+    tarimas = [n - (ocupa if t + 1 == sale else 0) for t, n in enumerate(tarimas)]
+    libre = {**libre, q.producto: [n - (q.piezas if sale and t + 1 >= sale else 0) for t, n in enumerate(libre[q.producto])]}
+semana = {k: s for (k, q), s in zip(fila, sale)}
+envios = [{"folio": q.folio, "semana": semana[k]} for k, q in enumerate(pedidos)]
+
+# 6. firme
+da producir, costo_plan=costo, materiales=comp, cargas, compras, embarques=envios, firme=not any(c.vencido for c in comp) and all(s == "bien" for c in cargas for s in c.estado) and all(s.semana == q.semana for s, q in zip(envios, pedidos))
+
+ejemplo semanas=3, productos=[{"nombre": "P", "inventario": 5, "demanda": [10, 12, 8], "maximo": 12, "costo_mantener": 1, "costo_tarde": 4}, {"nombre": "Q", "inventario": 0, "demanda": [3, 0, 6], "maximo": 8, "costo_mantener": 0.5, "costo_tarde": 9}], centros=[{"nombre": "C", "horas": [10, None, 10], "extra": 4, "costo_extra": 2.5}], rutas=[{"articulo": "P", "centro": "C", "por_pieza": 0.5, "preparar": 1}, {"articulo": "K", "centro": "C", "por_pieza": 0.1, "preparar": 0}], componentes=[{"nombre": "K", "inventario": 20, "seguridad": 2, "lote": 10, "plazo": 1, "rendimiento": 0.9, "recibos": [0, 5, 0]}, {"nombre": "L", "inventario": 0, "seguridad": 0, "lote": 1, "plazo": 0, "rendimiento": 1, "recibos": [0, 0, 0]}], estructura=[{"padre": "P", "hijo": "K", "cantidad": 2}, {"padre": "K", "hijo": "L", "cantidad": 1}], ofertas=[{"componente": "K", "proveedor": "A", "cargo": 10, "precio": 2, "minimo": 5}, {"componente": "K", "proveedor": "B", "cargo": 0, "precio": 2.5, "minimo": 5}], pedidos=[{"folio": 1, "producto": "P", "piezas": 10, "semana": 1, "por_tarima": 4}, {"folio": 2, "producto": "P", "piezas": 4, "semana": 1, "por_tarima": 4}], camiones=1, tarimas_por_camion=3
+donde semanas > 0 and all(len(q) == semanas for q in [*[p.demanda for p in productos], *[c.horas for c in centros], *[c.recibos for c in componentes]])
+donde all(c.lote > 0 and 0 < c.rendimiento <= 1 for c in componentes) and all(q.por_tarima > 0 and 1 <= q.semana <= semanas for q in pedidos)
+donde {*[r.articulo for r in rutas], *[s.padre for s in estructura]} <= {*[c.nombre for c in productos + componentes]} and {*[r.centro for r in rutas]} <= {*[c.nombre for c in centros]}
+donde {*[s.hijo for s in estructura], *[o.componente for o in ofertas]} <= {*[c.nombre for c in componentes]} and {*[q.producto for q in pedidos]} <= {*[p.nombre for p in productos]}
+cumple all(0 <= k <= p.maximo for p in productos for k in producir[p.nombre]) and all(sum(q.por_pieza * producir[q.articulo][t] + q.preparar * (producir[q.articulo][t] > 0) for q in rutas if q.centro == c.nombre and q.articulo in producir) <= sin(c.horas[t], 0) + c.extra for c in centros for t in range(semanas))
+cumple costo_plan <= sum(p.costo_mantener * max(0, q) + p.costo_tarde * max(0, -q) for p in productos for t in range(semanas) for q in [p.inventario - sum(p.demanda[:t + 1])])
+cumple all(k.cierre[-1] == c.inventario + sum(c.recibos) + sum(k.recibir) - sum(s.cantidad * sum({**producir, **{m.nombre: m.lanzar for m in materiales}}[s.padre]) for s in estructura if s.hijo == c.nombre) for c, k in zip(componentes, materiales))
+cumple all(min(k.cierre) >= c.seguridad and all(q % c.lote == 0 for q in k.recibir) and sum(k.lanzar) * c.rendimiento >= sum(k.recibir) for c, k in zip(componentes, materiales))
+cumple sum(sum(c.carga) for c in cargas) == sum(q.por_pieza * k + q.preparar * (k > 0) for q in rutas for k in {**producir, **{m.nombre: m.lanzar for m in materiales}}[q.articulo])
+cumple all(k.costo <= o.cargo + o.precio * max(o.minimo, sum(m.lanzar)) for k in compras for m in materiales for o in ofertas if m.nombre == o.componente == k.componente)
+cumple all(s.semana is None or s.semana >= q.semana for q, s in zip(pedidos, embarques)) and all(sum(q.piezas for q, s in zip(pedidos, embarques) if q.producto == p.nombre and s.semana and s.semana <= t + 1) <= p.inventario + sum(producir[p.nombre][:t + 1]) for p in productos for t in range(semanas))
+cumple all(sum(arriba(q.piezas / q.por_tarima) for q, s in zip(pedidos, embarques) if s.semana == t + 1) <= camiones * tarimas_por_camion for t in range(semanas))
+cumple not firme or not any(m.vencido for m in materiales) and not any(None in c.horas for c in centros) and all(s.semana == q.semana for q, s in zip(pedidos, embarques))

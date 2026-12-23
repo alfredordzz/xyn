@@ -1,0 +1,114 @@
+[
+ {
+  "nombre": "ejemplo",
+  "entrada": {
+   "material": "Resina",
+   "existencia": 300,
+   "consumo_diario": 100,
+   "dias_a_cubrir": 5,
+   "llegadas": [
+    {
+     "dia": 3,
+     "piezas": 250
+    }
+   ]
+  },
+  "estado": "bien"
+ },
+ {
+  "nombre": "un día antes no alcanza",
+  "entrada": {
+   "material": "Resina",
+   "existencia": 150,
+   "consumo_diario": 100,
+   "dias_a_cubrir": 5,
+   "llegadas": [
+    {
+     "dia": 3,
+     "piezas": 250
+    }
+   ]
+  },
+  "estado": "mal"
+ },
+ {
+  "nombre": "justo",
+  "entrada": {
+   "material": "Resina",
+   "existencia": 300,
+   "consumo_diario": 100,
+   "dias_a_cubrir": 5,
+   "llegadas": [
+    {
+     "dia": 4,
+     "piezas": 200
+    }
+   ]
+  },
+  "estado": "bien"
+ },
+ {
+  "nombre": "consumo vacío",
+  "entrada": {
+   "material": "Resina",
+   "existencia": 300,
+   "consumo_diario": null,
+   "dias_a_cubrir": 5,
+   "llegadas": [
+    {
+     "dia": 3,
+     "piezas": 250
+    }
+   ]
+  },
+  "hueco": "no se sabe cuánto se consume"
+ },
+ {
+  "nombre": "llegada sin día",
+  "entrada": {
+   "material": "Resina",
+   "existencia": 300,
+   "consumo_diario": 100,
+   "dias_a_cubrir": 5,
+   "llegadas": [
+    {
+     "dia": null,
+     "piezas": 250
+    }
+   ]
+  },
+  "hueco": "no se sabe si llega a tiempo"
+ },
+ {
+  "nombre": "existencia vacía",
+  "entrada": {
+   "material": "Resina",
+   "existencia": null,
+   "consumo_diario": 100,
+   "dias_a_cubrir": 5,
+   "llegadas": [
+    {
+     "dia": 3,
+     "piezas": 250
+    }
+   ]
+  },
+  "hueco": "no se sabe cuánto hay y sin eso no alcanza"
+ },
+ {
+  "nombre": "días vacíos",
+  "entrada": {
+   "material": "Resina",
+   "existencia": 300,
+   "consumo_diario": 100,
+   "dias_a_cubrir": null,
+   "llegadas": [
+    {
+     "dia": 3,
+     "piezas": 250
+    }
+   ]
+  },
+  "hueco": "no se sabe cuánto cubrir"
+ }
+]

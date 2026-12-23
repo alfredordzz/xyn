@@ -1,0 +1,166 @@
+[
+ {
+  "nombre": "ejemplo",
+  "entrada": {
+   "hoy": "2026-03-20",
+   "meta": 0.75,
+   "pedidos": [
+    {
+     "folio": 1,
+     "prometida": "2026-03-02",
+     "recibida": "2026-03-01"
+    },
+    {
+     "folio": 2,
+     "prometida": "2026-03-05",
+     "recibida": "2026-03-05"
+    },
+    {
+     "folio": 3,
+     "prometida": "2026-03-09",
+     "recibida": "2026-03-12"
+    },
+    {
+     "folio": 4,
+     "prometida": "2026-03-12",
+     "recibida": "2026-03-11"
+    }
+   ]
+  },
+  "estado": "bien"
+ },
+ {
+  "nombre": "no llega a la meta",
+  "entrada": {
+   "hoy": "2026-03-20",
+   "meta": 0.8,
+   "pedidos": [
+    {
+     "folio": 1,
+     "prometida": "2026-03-02",
+     "recibida": "2026-03-01"
+    },
+    {
+     "folio": 2,
+     "prometida": "2026-03-05",
+     "recibida": "2026-03-05"
+    },
+    {
+     "folio": 3,
+     "prometida": "2026-03-09",
+     "recibida": "2026-03-12"
+    },
+    {
+     "folio": 4,
+     "prometida": "2026-03-12",
+     "recibida": "2026-03-11"
+    }
+   ]
+  },
+  "estado": "mal"
+ },
+ {
+  "nombre": "todos a tiempo",
+  "entrada": {
+   "hoy": "2026-03-20",
+   "meta": 1,
+   "pedidos": [
+    {
+     "folio": 1,
+     "prometida": "2026-03-02",
+     "recibida": "2026-03-01"
+    }
+   ]
+  },
+  "estado": "bien"
+ },
+ {
+  "nombre": "sin pedidos",
+  "entrada": {
+   "hoy": "2026-03-20",
+   "meta": 0.75,
+   "pedidos": []
+  },
+  "hueco": "no hay con qué juzgar"
+ },
+ {
+  "nombre": "uno no ha llegado y ya venció",
+  "entrada": {
+   "hoy": "2026-03-20",
+   "meta": 0.8,
+   "pedidos": [
+    {
+     "folio": 1,
+     "prometida": "2026-03-02",
+     "recibida": "2026-03-01"
+    },
+    {
+     "folio": 2,
+     "prometida": "2026-03-05",
+     "recibida": "2026-03-05"
+    },
+    {
+     "folio": 3,
+     "prometida": "2026-03-09",
+     "recibida": null
+    }
+   ]
+  },
+  "hueco": "el 3 va tarde: son 2 de 3"
+ },
+ {
+  "nombre": "prometida vacía",
+  "entrada": {
+   "hoy": "2026-03-20",
+   "meta": 0.8,
+   "pedidos": [
+    {
+     "folio": 1,
+     "prometida": "2026-03-02",
+     "recibida": "2026-03-01"
+    },
+    {
+     "folio": 2,
+     "prometida": null,
+     "recibida": "2026-03-15"
+    },
+    {
+     "folio": 3,
+     "prometida": "2026-03-09",
+     "recibida": "2026-03-09"
+    }
+   ]
+  },
+  "hueco": "del 2 no se sabe"
+ },
+ {
+  "nombre": "meta vacía",
+  "entrada": {
+   "hoy": "2026-03-20",
+   "meta": null,
+   "pedidos": [
+    {
+     "folio": 1,
+     "prometida": "2026-03-02",
+     "recibida": "2026-03-01"
+    },
+    {
+     "folio": 2,
+     "prometida": "2026-03-05",
+     "recibida": "2026-03-05"
+    },
+    {
+     "folio": 3,
+     "prometida": "2026-03-09",
+     "recibida": "2026-03-12"
+    },
+    {
+     "folio": 4,
+     "prometida": "2026-03-12",
+     "recibida": "2026-03-11"
+    }
+   ]
+  },
+  "hueco": "no se sabe la meta"
+ }
+]

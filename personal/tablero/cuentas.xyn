@@ -1,5 +1,6 @@
 # Las cuentas del tablero. Los datos están en mis_compras.xyn y las gráficas en tablero.py
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
+from statistics import stdev
 import yfinance as yf
 
 
@@ -45,10 +46,45 @@ def motivo(*xs):
     return next((x.motivo for x in xs if falta(x)), "")
 
 
-def calcula(compras, inpc, hoy=None):
+def lotes(compras, ventas, dolares):
+    """Lo que queda de cada compra y la ganancia de cada venta, con costo promedio."""
+    quedan = []
+    vendido = []
+    for m in sorted([{**c, "vende": False} for c in compras] + [{**v, "vende": True} for v in ventas], key=lambda m: (m["fecha"], m["vende"])):
+        if not m["vende"]:
+            quedan.append(m)
+            continue
+        suyos = [c for c in quedan if c["ticker"] == m["ticker"]]
+        tenia = sum(c["titulos"] for c in suyos)
+        if m["titulos"] > tenia + 1e-6:
+            raise ValueError(f"la venta de {m['ticker']} del {m['fecha']} es de {m['titulos']} títulos y solo había {tenia}")
+        parte = min(m["titulos"] / tenia, 1)
+        costo = 0 en MXN
+        for c in suyos:
+            pagado = (c["precio"] en USD) * c["titulos"] + (c["comision"] en USD)
+            costo = costo + ((pagado * parte) en MXN a (intenta en_el_dia(dolares, c["fecha"], "dólar")))
+            c["titulos"] = c["titulos"] * (1 - parte)
+            c["comision"] = c["comision"] * (1 - parte)
+        recibido = ((m["precio"] en USD) * m["titulos"] - (m["comision"] en USD)) en MXN a (intenta en_el_dia(dolares, m["fecha"], "dólar"))
+        vendido.append({"ticker": m["ticker"], "fecha": m["fecha"], "titulos": m["titulos"], "recibido": en_pesos(recibido), "costo": en_pesos(costo), "ganancia": en_pesos(recibido - costo)})
+    return [c for c in quedan if c["titulos"] > 1e-9], vendido
+
+
+def volatilidad(historia, desde):
+    """Cuánto se mueve la acción en un año típico, en dólares. Con menos de 20 días no dice nada."""
+    precios = [historia[d] for d in sorted(historia) if d >= desde]
+    cambios = [b / a - 1 for a, b in zip(precios, precios[1:])]
+    if len(cambios) < 20:
+        raise ValueError("menos de 20 días de precios")
+    return stdev(cambios) * 252 ** 0.5
+
+
+def calcula(compras, inpc, ventas=(), hoy=None):
     hoy = hoy or date.today()
     inicio = min(c["fecha"] for c in compras)
     dolares = intenta cierres("MXN=X", inicio, "MXN")
+    compras, vendido = lotes(compras, ventas, dolares)
+    mercado = intenta cierres("^GSPC", inicio)
     dolar_hoy = intenta en_el_dia(dolares, hoy, "dólar")
     historias = {}
     filas = []
@@ -83,6 +119,8 @@ def calcula(compras, inpc, hoy=None):
             "costo": en_pesos(costo), "valor": en_pesos(valor), "ganancia": en_pesos(valor - costo),
             "por_accion": en_pesos(por_accion), "por_dolar": en_pesos(valor - costo - por_accion),
             "pct": numero(valor / costo - 1), "real": numero(valor / ajustado - 1),
+            "dias": (hoy - min(c["fecha"] for c in compras if c["ticker"] == ticker)).days,
+            "volatilidad": numero(intenta volatilidad(historia, inicio)),
             "motivo": motivo(valor, costo), "motivo_real": motivo(ajustado),
         })
 
@@ -96,24 +134,119 @@ def calcula(compras, inpc, hoy=None):
         "pct": numero(total["valor"] / total["costo"] - 1) if hay else None,
         "real": numero(total["valor"] / total["ajustado"] - 1) if hay else None,
         "motivo_real": motivo(total["ajustado"]),
-        "dias": por_dia(compras, historias, dolares, {f["ticker"] for f in filas if not f["motivo"]}, hoy),
+        "dias": por_dia(compras, historias, dolares, mercado, {f["ticker"] for f in filas if not f["motivo"]}, hoy),
+        "rendimientos": rendimientos(compras, historias, mercado, hoy),
+        "vendido": vendido,
     }
 
 
-def por_dia(compras, historias, dolares, completas, hoy):
-    """Lo pagado y lo que valía el portafolio cada día, en pesos, solo con las acciones que tienen todos sus datos."""
+def por_dia(compras, historias, dolares, mercado, completas, hoy):
+    """Lo pagado y lo que valía el portafolio cada día, en pesos, y lo que valdría el mismo dinero en el S&P 500. Solo con las acciones que tienen todos sus datos."""
     compras = [c for c in compras if c["ticker"] in completas]
     if not compras:
         return []
     inicio = min(c["fecha"] for c in compras)
     salida = []
     for dia in sorted({d for t in completas for d in historias[t] if inicio <= d <= hoy}):
-        pagado = valor = 0 en MXN
+        pagado = valor = indice = 0 en MXN
         for c in compras:
             if c["fecha"] <= dia:
                 precio = intenta en_el_dia(historias[c["ticker"]], dia, "precio")
                 pagado = pagado + ((c["precio"] * c["titulos"] + c["comision"]) en USD en MXN a en_el_dia(dolares, c["fecha"], "dólar"))
                 valor = valor + ((precio * c["titulos"]) en USD en MXN a (intenta en_el_dia(dolares, dia, "dólar")))
+                veces = intenta en_el_dia(mercado, dia, "S&P 500") / en_el_dia(mercado, c["fecha"], "S&P 500")
+                indice = indice + (((c["precio"] * c["titulos"] + c["comision"]) * veces) en USD en MXN a (intenta en_el_dia(dolares, dia, "dólar")))
         if not falta(valor):
-            salida.append({"dia": dia, "Lo que pagaste": en_pesos(pagado), "Lo que valía": en_pesos(valor)})
+            salida.append({"dia": dia, "Lo que pagaste": en_pesos(pagado), "Lo que valía": en_pesos(valor), "En el S&P 500": en_pesos(indice)})
     return salida
+
+
+def rendimientos(compras, historias, mercado, hoy):
+    """El cambio del precio de cada acción, en dólares, desde el día de su primera compra. El S&P 500, desde la más antigua."""
+    salida = []
+    desde = {t: min(c["fecha"] for c in compras if c["ticker"] == t) for t in historias}
+    for ticker, historia in [*historias.items(), ("S&P 500", mercado)]:
+        inicio = desde.get(ticker) or min(desde.values(), default=hoy)
+        base = intenta en_el_dia(historia, inicio, "precio")
+        if falta(base):
+            continue
+        salida.extend({"ticker": ticker, "dia": d, "cambio": v / base - 1} for d, v in sorted(historia.items()) if inicio <= d <= hoy)
+    return salida
+
+
+# ---------- Las empresas ----------
+
+def empresa(ticker):
+    """Valuación, próximo reporte y último estado de resultados. Cada dato que Yahoo no da queda en None."""
+    y = yf.Ticker(ticker)
+    info = intenta y.info
+    if falta(info) or not info.get("quoteType"):
+        return {"ticker": ticker, "motivo": "Yahoo no dio sus datos"}
+    if info["quoteType"] != "EQUITY":
+        return {"ticker": ticker, "motivo": "es un fondo, no una empresa"}
+
+    dato = lambda clave: intenta float(info[clave])
+    precio = si_falta(dato("currentPrice"), dato("regularMarketPrice"))
+    d = {
+        "ticker": ticker, "motivo": "", "sector": info.get("sector") or "",
+        "pe": dato("trailingPE"), "pe_futuro": dato("forwardPE"), "peg": dato("trailingPegRatio"), "beta": dato("beta"),
+        "margen_bruto": dato("grossMargins"), "margen_operativo": dato("operatingMargins"), "roe": dato("returnOnEquity"), "roa": dato("returnOnAssets"),
+        "dividendo": dato("dividendRate") / precio,       # calculado: el porcentaje de Yahoo cambia de formato
+        "objetivo": dato("targetMeanPrice"), "distancia": dato("targetMeanPrice") / precio - 1, "analistas": dato("numberOfAnalystOpinions"),
+    }
+
+    calendario = si_falta(intenta y.calendar, {})
+    d["reporte"] = sorted(calendario.get("Earnings Date") or [])
+    d["utilidad_esperada"] = intenta float(calendario["Earnings Average"])
+    d["ingresos_esperados"] = intenta float(calendario["Revenue Average"])
+
+    cuadro = intenta y.income_stmt
+    renglon = lambda nombre, n=0: Falta("sin estado de resultados") if falta(cuadro) else (intenta float(cuadro.loc[nombre].iloc[n]))
+    moneda = info.get("financialCurrency") or "USD"
+    tasa = 1.0 if moneda == "USD" else (intenta float(yf.Ticker(f"{moneda}USD=X").fast_info["last_price"]))
+    ingresos = renglon("Total Revenue")
+    d["moneda"] = moneda
+    d["periodo"] = intenta cuadro.columns[0].date()
+    d["ingresos"] = ingresos * tasa
+    d["utilidad_bruta"] = renglon("Gross Profit") * tasa
+    d["utilidad_operativa"] = renglon("Operating Income") * tasa
+    d["bruto_anual"] = renglon("Gross Profit") / ingresos
+    d["operativo_anual"] = renglon("Operating Income") / ingresos
+    d["crecimiento"] = ingresos / renglon("Total Revenue", 1) - 1
+    return {k: numero(v) for k, v in d.items()}
+
+
+def noticias(ticker, cuantas=5):
+    """Las últimas noticias. Yahoo ha usado dos formatos: plano y dentro de «content»."""
+    salida = []
+    for n in (yf.Ticker(ticker).news or [])[:cuantas]:
+        c = n.get("content") or n
+        titulo = c.get("title")
+        if not titulo:
+            continue
+        fuente = c.get("provider")
+        liga = next((c[k]["url"] for k in ("canonicalUrl", "clickThroughUrl") if isinstance(c.get(k), dict) and c[k].get("url")), c.get("link"))
+        cuando = intenta datetime.fromisoformat(c["pubDate"].replace("Z", "+00:00"))
+        if falta(cuando):
+            cuando = intenta datetime.fromtimestamp(c["providerPublishTime"], timezone.utc)
+        salida.append({
+            "titulo": titulo, "resumen": c.get("summary") or "", "liga": liga if str(liga).startswith("https://") else None,
+            "fuente": (fuente.get("displayName") if isinstance(fuente, dict) else c.get("publisher")) or "", "cuando": numero(cuando),
+        })
+    return salida
+
+
+def inpc_del_inegi(token):
+    """El INPC de cada mes, como promedio de sus dos quincenas. Los meses con una sola quincena no se usan."""
+    try:
+        import requests
+        base = "https://www.inegi.org.mx/app/api/indicadores/desarrolladores/jsonxml/INDICATOR/910420/es/00/false/BIE-BISE/2.0/"
+        datos = requests.get(base + token + "?type=json", timeout=15).json()["Series"][0]["OBSERVATIONS"]
+        meses = {}
+        for o in datos:
+            if o.get("OBS_VALUE"):
+                anio, mes = o["TIME_PERIOD"].split("/")[:2]
+                meses.setdefault(f"{anio}-{int(mes):02}", []).append(float(o["OBS_VALUE"]))
+        return {m: sum(v) / 2 for m, v in meses.items() if len(v) == 2}
+    except Exception:
+        return {}       # sin el error original, porque trae el token

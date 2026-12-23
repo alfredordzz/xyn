@@ -60,6 +60,8 @@ ganancia / costo: 14.96%
 ## Para empezar
 `ejemplos/portafolio.xyn` saca la ganancia de varias compras en pesos, con y sin inflación, con datos inventados. Para usarlo, cópialo como `mis_inversiones.xyn` y cambia la parte 1. Git ignora los archivos que empiezan con `mis_`, para que los datos reales no lleguen al repositorio.
 
+`ejemplos/portafolio_yahoo.xyn` hace lo mismo con una lista de compras por fecha: baja de Yahoo Finance el dólar de cada día y los precios de hoy (`python -m pip install yfinance`). El INPC se escribe a mano. Lo que no llega sale como N/A, con el motivo.
+
 ## Lo que no hace
 - `streamlit run` no abre archivos `.xyn`. Las cuentas pueden ir en Xyn, y el tablero en Python.
 - Los números son los de Python, con sus decimales aproximados.

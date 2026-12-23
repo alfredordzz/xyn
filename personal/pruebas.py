@@ -1,5 +1,5 @@
 """python3 pruebas.py: las palabras propias, y que ningún archivo de la biblioteca de Python cambie al pasar por Xyn."""
-import contextlib, io, sysconfig, tokenize
+import contextlib, io, sys, sysconfig, tokenize, types
 from pathlib import Path
 from xyn import BASE, Consola, ErrorXyn, Falta, corre, falta, traduce
 
@@ -72,6 +72,38 @@ with contextlib.redirect_stderr(o):
     c.push("(1 en USD) + (5 en MXN)")
     c.push("1 / 0")
 revisa("consola", o.getvalue().startswith("no se puede sumar USD con MXN") and "ZeroDivisionError" in o.getvalue() and "xyn.py" not in o.getvalue(), o.getvalue())
+
+
+class Yahoo:   # un yfinance simulado: dólar a 18.00 y 17.50 hoy, KO a 80, MSFT no contesta
+    def __init__(self, t):
+        self.t, self.history_metadata = t, {"currency": "USD"}
+
+    def history(self, **_):
+        import datetime as dt
+        import pandas as pd
+        if self.t == "MSFT":
+            raise ConnectionError("sin red")
+        if self.t == "KO":
+            return pd.DataFrame({"Close": [79.0, 80.0]})
+        hoy = dt.date.today()
+        d = {dt.date(2026, 8, 12): 18.0, dt.date(2026, 10, 2): 18.0, dt.date(2026, 9, 17): 18.0, hoy: 17.5}   # el 5 de octubre no viene: usa el del 2
+        return pd.DataFrame({"Close": list(d.values())}, index=pd.DatetimeIndex(list(d)))
+
+
+try:
+    import pandas
+    sys.modules["yfinance"] = types.SimpleNamespace(Ticker=Yahoo)
+    p = (Path(__file__).parent / "ejemplos" / "portafolio_yahoo.xyn").read_text(encoding="utf-8")
+    for q, espera in [(p, ["titulos: 2.5", "precio: $80.00 USD", "costo: $3,175.20 MXN", "valor: $3,500.00 MXN", "ganancia: 10.23%", "real: N/A (ValueError: falta el INPC de 2026-08)",
+                           "precio: N/A (ConnectionError: sin red)", "No incluye: MSFT", "total_costo: $3,175.20 MXN"]),
+                      (p.replace("INPC = {}", 'INPC = {"2026-08": 100, "2026-10": 100, "2026-11": 101}'), ["real: 9.14%"])]:
+        o = io.StringIO()
+        with contextlib.redirect_stdout(o):
+            corre(q)
+        revisa("portafolio con Yahoo simulado", all(e in o.getvalue() for e in espera), o.getvalue())
+    del sys.modules["yfinance"]
+except ImportError:
+    pass
 
 try:
     import numpy as np

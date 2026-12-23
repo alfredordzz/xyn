@@ -1,0 +1,99 @@
+# Mi portafolio en pesos, con el dólar y los precios de Yahoo Finance.
+# Necesita: python -m pip install yfinance
+from datetime import date, timedelta
+import yfinance as yf
+
+# ---------- 1. Tus datos ----------
+
+# Pega aquí la lista TRANSACCIONES de tu dashboard, tal como está. Estas compras son INVENTADAS.
+# Precio y comisión van en dólares. No descuenta ventas, y si una acción se dividió (split), hay que ajustar sus títulos.
+TRANSACCIONES = [
+    {"ticker": "KO", "fecha": date(2026, 8, 12), "precio": 70.00, "titulos": 1.5, "comision": 0.25},
+    {"ticker": "KO", "fecha": date(2026, 10, 5), "precio": 71.00, "titulos": 1.0, "comision": 0.15},
+    {"ticker": "MSFT", "fecha": date(2026, 9, 17), "precio": 500.00, "titulos": 0.2, "comision": 0.20},
+]
+
+# El índice de precios (INPC) del INEGI: el de cada mes en que compraste y el último publicado.
+# Se escribe así: {"2026-08": 123.456, "2026-09": 123.789}. Vacío también corre, y la ganancia real sale N/A.
+INPC = {}
+
+# ---------- 2. Lo que se baja ----------
+
+def precio_de_hoy(ticker):
+    y = yf.Ticker(ticker)
+    cierres = y.history(period="5d")["Close"].dropna()
+    if cierres.empty:
+        raise ValueError(f"Yahoo no dio precio de {ticker}")
+    moneda = (y.history_metadata or {}).get("currency", "USD")
+    if moneda != "USD":
+        raise ValueError(f"{ticker} cotiza en {moneda}, no en USD")
+    return float(cierres.iloc[-1]) en USD
+
+
+def dolares_desde(dia):
+    cierres = yf.Ticker("MXN=X").history(start=(dia - timedelta(days=7)).isoformat())["Close"].dropna()
+    return {d.date(): float(v) for d, v in cierres.items()}
+
+
+def dolar_del(dia):
+    # En fin de semana o día festivo se usa el último anterior, de hasta 5 días atrás
+    for atras in range(6):
+        if dia - timedelta(days=atras) in dolares:
+            return dolares[dia - timedelta(days=atras)]
+    raise ValueError(f"Yahoo no dio el dólar del {dia}")
+
+
+def inflacion_desde(dia):
+    mes = f"{dia:%Y-%m}"
+    if mes not in INPC:
+        raise ValueError(f"falta el INPC de {mes}")
+    return INPC[max(INPC)] / INPC[mes] - 1
+
+
+dolares = si_falta(intenta dolares_desde(min(c["fecha"] for c in TRANSACCIONES)), {})
+dolar_hoy = intenta dolar_del(date.today())
+muestra dolar_hoy
+print()
+
+# ---------- 3. Las cuentas ----------
+
+total_costo = total_valor = total_ajustado = 0 en MXN
+sin_total = []
+
+for ticker in sorted({c["ticker"] for c in TRANSACCIONES}):
+    precio = intenta precio_de_hoy(ticker)
+    costo = valor = ajustado = 0 en MXN
+    titulos = 0
+    for c in TRANSACCIONES:
+        if c["ticker"] != ticker:
+            continue
+        dolar = intenta dolar_del(c["fecha"])
+        inflacion = intenta inflacion_desde(c["fecha"])
+        pagado = ((c["precio"] en USD) * c["titulos"] + (c["comision"] en USD)) en MXN a dolar
+        titulos = titulos + c["titulos"]
+        costo = costo + pagado
+        ajustado = ajustado + pagado * (1 + inflacion)      # lo que pagaste, en pesos de hoy
+        valor = valor + (precio * c["titulos"]) en MXN a dolar_hoy
+
+    print("==", ticker)
+    ganancia = valor / costo - 1
+    real = valor / ajustado - 1
+    muestra titulos, precio, costo, valor, valor - costo
+    muestra ganancia como %, real como %
+    print()
+
+    if falta(valor) or falta(costo):
+        sin_total.append(ticker)
+    else:
+        total_costo = total_costo + costo
+        total_valor = total_valor + valor
+        total_ajustado = total_ajustado + ajustado
+
+print("== TOTAL")
+if sin_total:
+    print("No incluye:", ", ".join(sin_total), "(les falta un dato)")
+if total_costo > 0:
+    ganancia = total_valor / total_costo - 1
+    real = total_valor / total_ajustado - 1
+    muestra total_costo, total_valor, total_valor - total_costo
+    muestra ganancia como %, real como %

@@ -711,6 +711,7 @@ require('./version17.js').atlas(H);
 require('./version18.js').atlas(H);
 require('./version19.js').atlas(H);
 require('./version20.js').atlas(H);
+require('./version21.js').atlas(H);
 
 c.push(h2('Lo que Xyn rechaza'));
 c.push(...tabla(['Rechaza', 'Por qué', 'En su lugar'], [

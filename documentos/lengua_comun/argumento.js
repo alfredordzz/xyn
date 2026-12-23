@@ -11,10 +11,10 @@ c.push(h2('Cómo se pensó y cómo está escrito'));
 c.push(p('Para llegar aquí, cada idea se enfrentó con su contraria y se buscó lo que sobrevivía al choque, el método dialéctico de las versiones anteriores. Esta versión ya no muestra ese andamio: presenta lo que quedó en pie. Está dividida en dos partes:'));
 c.push(...lista([
   '**Primera parte. El argumento.** Nueve capítulos: el problema común a los tres mundos, las cinco fuerzas que gobiernan cualquier lengua común, las tres formas de interlingua, lo que una traducción puede garantizar, lo que ninguna máquina puede comprobar, lo que Xyn resulta ser a la luz de todo esto, sus límites, lo que significa para el trabajo y una conclusión.',
-  '**Segunda parte. El atlas.** El material de consulta: los catorce lenguajes, las diecinueve lenguas, la lengua de las matemáticas, las tres casas y la especificación de Xyn, para quien quiera revisar en qué se apoya cada afirmación. Al final, el anexo D reúne en una bitácora todo el desarrollo de Xyn, de la primera idea a la edición 9.58, y el anexo E es un diccionario de todas sus palabras en español, alemán e inglés.',
+  '**Segunda parte. El atlas.** El material de consulta: los catorce lenguajes, las diecinueve lenguas, la lengua de las matemáticas, las tres casas y la especificación de Xyn, para quien quiera revisar en qué se apoya cada afirmación. Al final, el anexo D reúne en una bitácora todo el desarrollo de Xyn, de la primera idea a la edición 9.62 y a la comparación con Python, y el anexo E es un diccionario de todas sus palabras en español, alemán e inglés.',
 ]));
 c.push(...caja('nota', [
-  'Xyn existe solo como prototipo de laboratorio: un compilador, un traductor a JavaScript, otro a WebAssembly y ocho herramientas de ejemplo, que se leen en español, alemán e inglés. Es un experimento de diseño, no un lenguaje que alguien use. Todos los datos de los ejemplos son inventados.',
+  'Xyn existe solo como prototipo de laboratorio: un compilador, un traductor a JavaScript, otro a WebAssembly y ocho herramientas de ejemplo, que se leen en español, alemán e inglés. Es un experimento de diseño, no un lenguaje que alguien use. Medido contra Python, no mostró una ventaja; el capítulo 6 y el Atlas V dicen cómo se midió. Todos los datos de los ejemplos son inventados.',
 ]));
 
 // ---------- Primera parte ----------
@@ -128,6 +128,7 @@ require('./version17.js').argumento(H);
 require('./version18.js').argumento(H);
 require('./version19.js').argumento(H);
 require('./version20.js').argumento(H);
+require('./version21.js').argumento(H);
 c.push(p('Los dos capítulos anteriores dejan dos reglas más. Por Quine, lo que se firma es la equivalencia de conducta en lo comprobado, así que el agente debe devolver en la lengua de la persona lo que entendió antes de escribir el contrato. Por Turing y Rice, cada contrato lleva su grado de certeza, demostrado, revisado o muestreado, y los contratos del grado más alto se escriben en un sublenguaje restringido donde las propiedades sí se pueden decidir.'));
 c.push(...codigo(`# registro: producción · leído en español
 fn inventario_seguridad(demanda: Lista[Piezas], z: Decimal, entrega: Dias)
@@ -143,10 +144,11 @@ c.push(p('Arriba de ese código puede haber una sola oración en español contro
 // Cap 5
 c.push(h2('7. Lo que todavía no cierra'));
 c.push(p('Un argumento que no dice dónde se rompe es propaganda. Estos son sus límites, y algunos son serios.'));
+require('./version21.js').limites(H);
 c.push(p('**La interlingua diseñada falló fuera de lo controlado.** La traducción automática por interlingua fue una de las grandes apuestas de la inteligencia artificial clásica, y fracasó para el lenguaje general: los sistemas que funcionaron, como el de Caterpillar, lo hicieron en dominios estrechos. Los traductores que hoy funcionan para todo son redes neuronales sin una interlingua explícita. Xyn sobrevive a esta objeción solo porque el código es, justamente, un dominio controlado. La capa de arriba, la lengua natural controlada, es la parte más frágil del diseño.'));
 c.push(p('**La interlingua aprendida no es neutral.** Los modelos comparten un espacio entre lenguas, pero rinden mejor en la lengua dominante de su entrenamiento, que casi siempre es el inglés. Una lengua común que dependa de ellos hereda ese sesgo: escribir la especificación en español o en alemán podría producir, por ahora, peor código que escribirla en inglés.'));
 c.push(p('**La indeterminación no se elimina, se acota.** Quine sigue teniendo razón en lo que no se observó. Un contrato muestreado con diez mil casos puede fallar en el diez mil uno, y una especificación puede cumplirse al pie de la letra sin ser lo que la persona quería. El diseño reduce ese riesgo; no lo elimina.'));
-c.push(p('**Sin hablantes no hay lengua.** La segunda fuerza vale también contra Xyn. Un diseño puede ser coherente con todo lo aprendido y nunca usarse, como el esperanto. Si Xyn tiene un valor, probablemente no está en que alguien lo adopte, sino en servir como vara para medir los lenguajes que sí existen.'));
+c.push(p('**Sin hablantes no hay lengua.** La segunda fuerza vale también contra Xyn. Un diseño puede ser coherente con todo lo aprendido y nunca usarse, como el esperanto. Si Xyn tiene un valor, probablemente no está en que alguien lo adopte, sino en servir como vara para medir los lenguajes que sí existen. La versión 21 lo confirma de una manera inesperada: varias de sus reglas ya se usan fuera de él, en una biblioteca de Python.'));
 c.push(p('**La simulación la diseñó quien diseñó el lenguaje.** El prototipo, la calculadora y los experimentos los escribió el mismo modelo que ayudó a diseñar Xyn, y sabía qué buscar. Parte de la prueba que faltaba ya se hizo: agentes que no conocían el diseño escribieron herramientas completas solo con la guía, un kanban, una de calibración tres veces en español y otra vez en inglés. Pero esos agentes son modelos de la misma familia que el que diseñó el lenguaje y pueden compartir sus costumbres. Falta una persona.'));
 c.push(p('**Hacer verificable cuesta líneas.** En Pong, llevar toda la lógica al lado verificable duplicó el tamaño del módulo. Si los agentes escriben, ese costo importa poco; si una persona tiene que revisarlo todo, importa mucho, y es una razón más para firmar contratos y propiedades en lugar de leer cada línea.'));
 c.push(p('**Una herramienta no es un usuario.** El planeador lo escribió quien diseñó el lenguaje, y lo probaron escenarios, no planeadores. Todavía no se sabe qué pasa cuando alguien que no conoce Xyn tiene que cambiar una regla de la herramienta, que es la prueba que importa para un lenguaje pensado para que muchos lo lean.'));
@@ -169,10 +171,13 @@ c.push(...tabla(['Fuerza', 'En un equipo de cadena de suministro'], [
 ], [2600, 6760], { primeraCol: true }));
 c.push(p('Y hay una consecuencia de aprendizaje. Si la lengua común tiene tres capas, conviene conocer las tres: la propia lengua escrita con precisión, que es la capa de arriba y la que más se descuida; un lenguaje con tipos y contratos, como Python con anotaciones de tipos, TypeScript o Rust, que es la capa donde se verifica; y la línea de comandos de Linux, que es el dialecto común de los servidores y de los entornos donde corren los agentes, y que en Windows se aprende con WSL. Saber SQL a fondo atraviesa las tres, porque es la interlingua negociada de los datos.'));
 
+require('./version21.js').trabajo(H);
+
 // Cap 7
 c.push(h2('9. Conclusión'));
 c.push(p('Leibniz soñó con una lengua en la que las disputas se resolvieran calculando. El sueño se cumplió, pero no como él pensaba: no hay una lengua, hay una red de traducciones. Abajo, una interlingua diseñada que lleva cualquier programa a cualquier máquina. En medio, lenguajes que existen para que lo escrito se pueda comprobar. Arriba, las lenguas de siempre, cada vez más cerca de la máquina gracias a una interlingua aprendida que nadie diseñó y que todavía no sabemos leer del todo.'));
 c.push(p('Babel imaginaba la unidad como una sola lengua y un solo proyecto. Pentecostés la imagina como muchas lenguas que se entienden sin dejar de ser muchas. Los tres mundos que recorrió este documento eligieron, cada uno a su manera, el segundo camino. Lo que le toca a esta época es agregar la pieza que faltaba: que la traducción se pueda verificar, para que entenderse no dependa de confiar a ciegas en el traductor.'));
+require('./version21.js').conclusion(H);
 c.push(...caja('sintesis', [
   'Una lengua común tiene un núcleo pequeño, libertad alrededor, una norma con varios centros, puentes para cambiar, redundancia donde detecta errores y una forma escrita para quien verifica.',
   'Se entiende en la interlingua aprendida y se firma en la diseñada, diciendo qué se comprobó y con qué grado. Ninguna traducción dice exactamente lo mismo, y ninguna máquina lo comprueba todo; lo común es lo que se comprobó y se declara como tal.',
@@ -182,6 +187,7 @@ c.push(...lista([
   '**¿Se puede leer la interlingua aprendida?** Si la interpretabilidad logra mostrar qué entendió un modelo antes de escribir, la frontera entre entender y firmar se movería.',
   '**¿Cuánto control soporta la capa de arriba?** Una lengua demasiado controlada deja de ser natural; una poco controlada deja de ser verificable.',
   '**¿El árbol depende del orden?** Cambiar las palabras resultó posible. Una lengua que ordena la oración de otra manera diría si la forma canónica es de verdad de todas o solo de las que se parecen.',
+  '**¿A quién le ayudaría una lengua así?** A los agentes que se probaron, no. Falta saberlo de una persona que revisa, y de un modelo menos capaz.',
   '**¿Quién gobierna la lengua común?** Las academias tardaron siglos; Linux, décadas. Los agentes avanzan en meses.',
   '**¿Qué pasa con quien no se llama programador?** Excel sigue siendo donde más gente programa. Una lengua común que no lo incluya deja fuera a la mayoría.',
 ]));

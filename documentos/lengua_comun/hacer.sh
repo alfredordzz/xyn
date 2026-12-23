@@ -3,7 +3,7 @@
 # Pide node con docx, LibreOffice y pypdf. SOFFICE puede apuntar a otro lanzador.
 set -e
 cd "$(dirname "$0")"
-V=v20
+V=v21
 DOCX="La lengua comun - lenguajes de programacion ($V).docx"
 : "${NODE_PATH:=$(npm root -g)}"; export NODE_PATH
 rm -f paginas.json

@@ -1,4 +1,4 @@
-// Anexo E. Diccionario de Xyn (edición 9.58). La columna de los otros idiomas sale de las tablas de compilador/lexico.py.
+// Anexo E. Diccionario de Xyn (edición 9.62). La columna de los otros idiomas sale de las tablas de compilador/lexico.py.
 const DIC = [
  [
   "Archivo y declaraciones",
@@ -701,6 +701,74 @@ const DIC = [
   ]
  ],
  [
+  "Archivos y piezas enteras",
+  [
+   [
+    "`entrada`",
+    "`eingabe`\n`input`",
+    "Declara cómo se lee una tabla pegada o un CSV y a qué evento llega. Un renglón por campo, con el nombre de su columna.",
+    "`entrada leer_partes: CargarPartes`",
+    "9.59"
+   ],
+   [
+    "`unica`",
+    "`eindeutig`\n`unique`",
+    "La columna no se repite: si una clave sale dos veces, se rechazan los dos renglones. Con otra columna, la clave son las dos.",
+    "`pedido: \"Pedido\" unica con parte`",
+    "9.59"
+   ],
+   [
+    "`en` (columna)",
+    "`in`\n`in`",
+    "En qué unidad viene la columna. `en fecha` lee fechas del calendario.",
+    "`entrega: \"Entrega\" en semanas`",
+    "9.59"
+   ],
+   [
+    "`entre a y b` (columna)",
+    "`zwischen a und b`\n`between a and b`",
+    "Los límites que se aceptan, en la unidad de la columna.",
+    "`en dias entre 0 y 730 dias`",
+    "9.59"
+   ],
+   [
+    "`es` (columna)",
+    "`ist`\n`is`",
+    "Los únicos textos que se aceptan.",
+    "`dueno: \"Dueño\" es \"Compras\" | \"Calidad\"`",
+    "9.59"
+   ],
+   [
+    "`como medido` (columna)",
+    "`als gemessen`\n`as measured`",
+    "La columna es un conteo. Pide que el dato venza, que su fecha venga en el renglón y que el anfitrión lo permita.",
+    "`a_mano: \"Conteo\" en pz como medido`",
+    "9.60"
+   ],
+   [
+    "`fecha 1 es`",
+    "`datum 1 ist`\n`date 1 is`",
+    "Qué día del calendario es el día 1 del programa. Una sola vez, fuera de las funciones.",
+    "`fecha 1 es \"2026-12-21\"`",
+    "9.60"
+   ],
+   [
+    "`misma_clave`",
+    "`gleicher_schlüssel`\n`same_key`",
+    "Compara dos textos como lo hace `unica`: sin mayúsculas, espacios de más, tipo de guion ni ceros a la izquierda.",
+    "`misma_clave(l.pedido, p.pedido)`",
+    "9.61"
+   ],
+   [
+    "`entera`",
+    "`ganz`\n`whole`",
+    "De esa unidad no existe la mitad: a un campo que la usa solo llega un número que no puede traer decimales.",
+    "`unidad pz entera, dias`",
+    "9.62"
+   ]
+  ]
+ ],
+ [
   "Interfaz",
   [
    [
@@ -772,13 +840,24 @@ const DIC = [
 module.exports = function (H) {
 const { c, p, h1, h2, tabla, caja, lista } = H;
 c.push(h1('Anexo E. Diccionario de Xyn'));
-c.push(p('Todas las palabras y formas de Xyn en la edición 9.58, agrupadas por lo que hacen. Es un diccionario trilingüe, como el lenguaje: la segunda columna da la forma en alemán y, debajo, en inglés. Sale de la tabla de traducción del compilador, la misma que lleva un programa de un idioma al otro sin cambiar su árbol. «Igual» quiere decir que se escribe lo mismo en los otros dos idiomas. En las versiones anteriores faltaban varias palabras en alemán y otras decían «igual» sin serlo; ya están corregidas.'));
+c.push(p('Todas las palabras y formas de Xyn en la edición 9.62, agrupadas por lo que hacen. Es un diccionario trilingüe, como el lenguaje: la segunda columna da la forma en alemán y, debajo, en inglés. Sale de la tabla de traducción del compilador, la misma que lleva un programa de un idioma al otro sin cambiar su árbol. «Igual» quiere decir que se escribe lo mismo en los otros dos idiomas. En las versiones anteriores faltaban varias palabras en alemán y otras decían «igual» sin serlo; ya están corregidas.'));
 c.push(p('La columna «Desde» dice en qué edición entró cada forma, según la bitácora del anexo D. «Base» es el núcleo del diseño, anterior a las herramientas; «antes de 9.5» son las formas que trajeron el juego de Pong y el planeador, que ya estaban cuando se midió el planeador en el ensayo 2; «9.16 o antes» son las que ya estaban en la primera edición del repositorio sin que la bitácora registre cuándo entraron.'));
 c.push(...caja('nota', ['Las palabras van sin acento en el código (`segun`, `anfitrion`, `dias`) para que cualquier teclado las escriba; en alemán sí llevan sus letras propias (`gemäß`, `länge`). Los nombres de varias palabras se unen con guion bajo (`menor_de`). Las palabras clave contextuales, `y`, `o`, `si` y `no`, también pueden ser nombres, porque la inicial de una orden chocaba con la disyunción.'], 'Cómo leer el diccionario'));
 for (const [grupo, filas] of DIC) {
   c.push(h2(grupo));
   c.push(...tabla(['Español', 'Alemán\nInglés', 'Qué hace', 'Ejemplo', 'Desde'], filas, [1900, 2060, 2340, 2200, 860], { primeraCol: true }));
 }
+c.push(h2('Xyn 10, aparte'));
+c.push(p('Xyn 10 es otro lenguaje, sin código en común con este. Sus expresiones son las de Python y solo existe en español. Estas son sus palabras propias.'));
+c.push(...tabla(['Palabra', 'Qué hace'], [
+  ['`recorre ... con`', 'Avanza periodo por periodo y arrastra una cuenta. Al terminar, cada nombre es la lista de sus valores'],
+  ['`decide ... de ... a`', 'Lo que se busca, con sus límites. Entero, salvo que diga `continua`'],
+  ['`sujeto`', 'Lo que el plan tiene que cumplir'],
+  ['`maximiza`, `minimiza`', 'La meta. Una segunda se busca sin empeorar la primera'],
+  ['`fn`, `da`, `alto si`', 'Una función, el resultado y una salida anticipada'],
+  ['`ejemplo`, `donde`, `cumple`', 'Una entrada, qué entradas valen y qué debe cumplir el resultado; el motor lo prueba con cientos de entradas'],
+  ['`arriba`, `abajo`, `redondea`, `sin`, `promedio`', 'Redondear a un múltiplo, dar un valor a lo que falta y promediar sin contarlo'],
+], [3400, 5960], { primeraCol: true }));
 c.push(h2('Lo que no está en el diccionario'));
 c.push(p('Un diccionario también dice qué palabras no existen. Estas son las que más busca quien llega de otro lenguaje, y lo que Xyn usa en su lugar.'));
 c.push(...tabla(['Se busca', 'Viene de', 'En Xyn'], [

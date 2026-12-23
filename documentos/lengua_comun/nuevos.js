@@ -37,6 +37,6 @@ c.push(...tabla(['Grado', 'Cómo se obtiene', 'Qué garantiza', 'Ejemplo en Xyn'
   ['Revisado', 'Tipos y análisis seguros con falsas alarmas', 'Ciertas clases de error no ocurren', 'Tipos, efectos y préstamos'],
   ['Muestreado', 'Pruebas, propiedades y comparación con datos reales', 'Se comporta bien en lo observado', 'Propiedades y pruebas contra datos sintéticos o reales'],
 ], [1600, 2900, 2400, 2460], { primeraCol: true }));
-c.push(p('Firmar sin decir el grado es firmar a ciegas. Por eso Xyn marca cada contrato con el grado en que se comprobó, y la herramienta lo muestra al lado de la firma: no es lo mismo «demostrado» que «probado con diez mil casos».'));
+c.push(p('Firmar sin decir el grado es firmar a ciegas. Por eso el diseño de Xyn pide que cada contrato lleve el grado en que se comprobó, al lado de la firma, aunque el prototipo todavía no lo escribe: no es lo mismo «demostrado» que «probado con diez mil casos».'));
 c.push(...caja('clave', ['Ninguna máquina puede comprobar todo de todos los programas. Se demuestra lo que se restringe, se revisa lo que se acota y se muestrea lo demás, y la firma debe decir cuál de las tres cosas se hizo.']));
 };

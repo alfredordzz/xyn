@@ -4,6 +4,8 @@
 
 Xyn is an experimental programming language for a world where AI agents write most of the code and people sign it. Its question: **what can the person who signs actually verify?** The language and its experiments are written in Spanish; this section is a short guide for English-speaking readers. All data in the tools is invented.
 
+**Start here:** [I built a programming language for AI agents. It didn't beat Python.](article/README.md) What it was, how it was measured and why it stopped.
+
 **What exists**
 - A prototype of about 3,100 lines in `prototipo/`: parser, type and effect checker, contracts, exhaustive case analysis, interpreter, property-based testing with counterexample shrinking, and a translator to JavaScript. Programs read the same in Spanish and German (identical syntax trees both ways).
 - Five complete tools in `herramientas/` (shipment planning, production release, a digital twin, demand forecasting, master data review), each with 43 to 64 properties, all with invented data.

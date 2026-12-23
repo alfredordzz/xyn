@@ -28,7 +28,7 @@ Escrito el 22 de diciembre de 2026, antes de cambiar el lenguaje y de lanzar a n
 1. **El motor nuevo parece haber ayudado, y no alcanzó.** En el ensayo Xyn gastó 196 % de lo que gastó Python; aquí, 117 %. Son otros problemas y otros agentes, así que no toda la diferencia es del motor.
 2. **El programa salió más corto, y comprobarlo se comió la ventaja.** Los programas ocupan 64 % de los bytes de los de Python. Con las reglas de prueba, 125 %. Los bytes de las pruebas de Python no se guardaron, así que esa segunda cifra no compara lo mismo de los dos lados.
 3. **Los dos agentes de Xyn volvieron a comprobar en Python.** Uno repitió por fuera cuatro de los cinco problemas y el otro uno. Los dos dejaron distribución sin ningún `cumple`: la entrada y el resultado comparten llaves y la guía no dice cuál gana.
-4. **Faltaron piezas que Python ya trae.** La demanda de Poisson se tuvo que escribir a mano en los dos programas.
-5. **Aprender el lenguaje cuesta en cada tarea.** Un modelo ya sabe Python. La guía de Xyn hay que leerla siempre.
+4. **Faltó una pieza.** La demanda de Poisson se tuvo que escribir a mano en los dos programas de Xyn. El vocabulario la había dejado fuera porque solo la pedían 2 problemas, y la regla pedía 3.
+5. **Leer la guía no lo explica.** La de Xyn pesa 3.4 KB; la hoja de `datosfirmes` que recibieron los de Python, 8.6 KB, y no la usaron. No se guardó en qué se fue cada token, así que el reparto entre pensar, escribir y comprobar no se conoce.
 
 **Límites.** Son cuatro agentes, cinco problemas cortos y un solo modelo. No prueba que ningún lenguaje chico pueda ahorrar tokens, ni dice qué pasaría con programas largos o con un modelo entrenado en Xyn. Sí contesta la pregunta que se puso: en los problemas que se usaron para diseñarlo, Xyn 10 acierta igual que Python y no ahorra.

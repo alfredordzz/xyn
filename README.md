@@ -33,7 +33,7 @@ Xyn es un lenguaje de programación experimental, diseñado como una interlingua
 
 ## Carpeta de trabajo
 
-Estado al 22 de diciembre de 2026: edición 9.62 del compilador, ocho herramientas, ensayos 2 a 75, la propuesta de forma estable y «La lengua común» v20, que cuenta las fases 3 a 8, con el diccionario de Xyn en español, alemán e inglés en su anexo E. Todos los datos de las herramientas son inventados.
+Estado al 22 de diciembre de 2026: edición 9.62 del compilador, ocho herramientas, ensayos 2 a 76, la propuesta de forma estable y «La lengua común» v20, que cuenta las fases 3 a 8, con el diccionario de Xyn en español, alemán e inglés en su anexo E. Todos los datos de las herramientas son inventados.
 
 ## Xyn contra Python
 
@@ -41,7 +41,7 @@ En la comparación de `experimentos/edicion963_comparacion/`, tres agentes escri
 
 ## Xyn 10: definido por su uso
 
-`xyn10/` es un lenguaje nuevo y chico para planeación, sacado de 20 problemas públicos. Entraron dos palabras: `recorre`, periodo por periodo, y `decide ... maximiza`, para el mejor plan. Su guía cabe en una página. El criterio, escrito antes, está en `experimentos/edicion1000_uso/criterio.md`; en dos pruebas acertó igual que Python y gastó más tokens: 196 % en la primera (`ensayo.md`) y 117 % en la última, ya con un motor que comprueba el programa solo (`ultimo_intento.md`). La regla pedía 65 % o menos, así que **está cerrado** y los 10 problemas ocultos quedan sin abrirse. No comparte código con `compilador/`.
+`xyn10/` es un lenguaje nuevo y chico para planeación, sacado de 20 problemas públicos. Entraron dos palabras: `recorre`, periodo por periodo, y `decide ... maximiza`, para el mejor plan. Su guía cabe en una página. El criterio, escrito antes, está en `experimentos/edicion1000_uso/criterio.md`; en dos pruebas acertó igual que Python y gastó más tokens: 196 % en la primera (`ensayo.md`) y 117 % en la última, ya con un motor que comprueba el programa solo (`ultimo_intento.md`). La regla pedía 65 % o menos, así que **está cerrado** y los 10 problemas ocultos quedan sin abrirse. El ensayo 76, «Más corto no es más barato», cuenta qué se buscaba, cómo se midió y por qué se cerró. No comparte código con `compilador/`.
 
 ## Lo aprendido, en Python
 
@@ -61,7 +61,7 @@ En la comparación de `experimentos/edicion963_comparacion/`, tres agentes escri
 | `corpus/` | 300 programas distintos escritos desde la edición 2 (los duplicados se quitaron); son la base de la regresión |
 | `pruebas/` | `regresion.py`, `test_compilador.py` (`python3 -m unittest pruebas/test_compilador.py`) y la versión anterior del compilador y del traductor en `anterior/` |
 | `scripts/` | `actualizar_pagina.py`, `verificar_cli.py`, `comparar.py`, `toc.py` y la plantilla de los ensayos en `ensayo/` |
-| `documentos/` | «La lengua común» en PDF y sus fuentes en `lengua_comun/` (`hacer.sh` arma el PDF); los ensayos 2 a 75 en `ensayos/` |
+| `documentos/` | «La lengua común» en PDF y sus fuentes en `lengua_comun/` (`hacer.sh` arma el PDF); los ensayos 2 a 76 en `ensayos/` |
 
 ## Páginas (artefactos)
 

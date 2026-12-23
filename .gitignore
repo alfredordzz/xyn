@@ -6,3 +6,6 @@ pg-*.jpg
 build/
 *.egg-info/
 *.vsix
+
+# datos reales de quien lo usa: nunca al repositorio
+mis_*.xyn

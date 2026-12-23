@@ -62,6 +62,8 @@ ganancia / costo: 14.96%
 
 `ejemplos/portafolio_yahoo.xyn` hace lo mismo con una lista de compras por fecha: baja de Yahoo Finance el dólar de cada día y los precios de hoy (`python -m pip install yfinance`). El INPC se escribe a mano. Lo que no llega sale como N/A, con el motivo.
 
+`tablero/` es un tablero de Streamlit con esas mismas compras: cuánto ganaste en pesos y qué parte viene de la acción y qué parte del dólar.
+
 ## Lo que no hace
 - `streamlit run` no abre archivos `.xyn`. Las cuentas pueden ir en Xyn, y el tablero en Python.
 - Los números son los de Python, con sus decimales aproximados.

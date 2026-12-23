@@ -1,0 +1,56 @@
+{
+  "name": "Xyn",
+  "scopeName": "source.xyn",
+  "injections": {
+    "L:source.xyn -comment -string": {
+      "patterns": [
+        {
+          "match": "(?<=[\\w)\\]}'\\\"]\\s)(?<!\\bfor\\s)\\b(en)\\s+(?!(?:in|is|and|or|if|else|not|for|as)\\b)([^\\W\\d]\\w*)(?:\\s+(a)(?=\\s+[\\w(]))?",
+          "captures": {
+            "1": {
+              "name": "keyword.control.xyn"
+            },
+            "2": {
+              "name": "constant.language.xyn"
+            },
+            "3": {
+              "name": "keyword.control.xyn"
+            }
+          }
+        },
+        {
+          "match": "\\bintenta\\b(?=\\s+(?!(?:in|is|and|or|if|else|not|for|as)\\b)[\\w(\\[{'\\\"])",
+          "name": "keyword.control.xyn"
+        },
+        {
+          "match": "(?:(?<=[;:]\\s)|^\\s*)(muestra)\\b(?=\\s+(?!(?:in|is|and|or|if|else|not|for|as)\\b)[\\w(\\[{'\\\"])",
+          "captures": {
+            "1": {
+              "name": "keyword.control.xyn"
+            }
+          }
+        },
+        {
+          "match": "\\b(como)\\s+(%)",
+          "captures": {
+            "1": {
+              "name": "keyword.control.xyn"
+            },
+            "2": {
+              "name": "keyword.control.xyn"
+            }
+          }
+        },
+        {
+          "match": "\\b(?:falta|si_falta|Falta)\\b(?=\\s*\\()",
+          "name": "support.function.builtin.xyn"
+        }
+      ]
+    }
+  },
+  "patterns": [
+    {
+      "include": "source.python"
+    }
+  ]
+}

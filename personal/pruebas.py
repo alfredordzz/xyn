@@ -1,7 +1,7 @@
 """python3 pruebas.py: las palabras propias, y que ningún archivo de la biblioteca de Python cambie al pasar por Xyn."""
 import contextlib, io, sysconfig, tokenize
 from pathlib import Path
-from xyn import ErrorXyn, Falta, corre, falta, traduce
+from xyn import BASE, Consola, ErrorXyn, Falta, corre, falta, traduce
 
 mal = hechas = 0
 
@@ -65,6 +65,13 @@ for p, dice in NO:
     except Exception as e:
         dio = f"{type(e).__name__}: {e}"
     revisa(p, dice in dio, dio)
+
+o = io.StringIO()
+with contextlib.redirect_stderr(o):
+    c = Consola(dict(BASE))
+    c.push("(1 en USD) + (5 en MXN)")
+    c.push("1 / 0")
+revisa("consola", o.getvalue().startswith("no se puede sumar USD con MXN") and "ZeroDivisionError" in o.getvalue() and "xyn.py" not in o.getvalue(), o.getvalue())
 
 try:
     import numpy as np

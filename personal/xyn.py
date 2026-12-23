@@ -409,6 +409,13 @@ class Consola(code.InteractiveConsole):
             pass   # todavía no acaba de escribirse: Python decide si falta algo
         return super().runsource(source, filename, symbol)
 
+    def showtraceback(self) -> None:
+        e = sys.exc_info()[1]
+        if isinstance(e, ErrorXyn):
+            self.write(f"{e}\n")
+        else:
+            super().showtraceback()
+
 
 def _error(e: BaseException, archivo: str) -> str:
     """El error sin los renglones internos de Xyn, y en uno solo si el mensaje ya lo dice todo."""

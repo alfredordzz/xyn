@@ -3,13 +3,14 @@
 Inventario, compras, producción, ventas y contabilidad de una planta pequeña. Todos los datos de ejemplo son inventados.
 
 ```
-python -m pip install streamlit
+python -m pip install streamlit plotly
 python -m streamlit run pantallas.py
 ```
 Abre con una planta inventada para probar sin miedo. En la barra de la izquierda, «La mía» guarda en `mis_erp.db`, en esta carpeta; Git la ignora.
 
 Sin pantallas:
 ```
+xyn ejemplo.xyn             once semanas de una planta que se maneja con sus propias respuestas; es la que abren las pantallas
 xyn planta.xyn              un mes completo de una planta que hace carretillas
 python prueba_erp.py        las pruebas de las reglas
 python prueba_pantallas.py  las pruebas de las pantallas
@@ -27,7 +28,8 @@ Hay una sola tabla, la de los **hechos**: qué pasó, cuándo y quién lo anotó
 - **Lo que no está en los datos lo decide una persona.** `que_se_puede_armar()` va por fecha de entrega; con `que_se_puede_armar([9, 8])` manda quien sabe qué cliente va primero.
 
 ## Las pantallas
-- **Hoy:** caja, lo que te deben y debes, qué pedidos salen, qué comprar, qué llega tarde y qué falta autorizar.
+- **Hoy:** qué hacer, de lo más urgente a lo menos, con un botón que lleva a la forma ya llena. También los pedidos pendientes, cuánto material hay para ellos y lo que viene en los próximos treinta días.
+- **Números:** caja e inventario en el tiempo, y ventas contra materiales por artículo y por cliente.
 - **Pedidos, Compras, Almacén, Artículos:** lo que hay y las formas para anotar.
 - **Libro:** todos los hechos, cancelar uno, y las cuentas.
 
@@ -38,12 +40,14 @@ Las reglas viven en `erp.xyn`; `pantallas.py` es Python, porque Streamlit no abr
 |---|---|
 | `articulo`, `capital`, `compra`, `autoriza`, `recibe`, `paga` | `que_se_puede_armar()`: qué pedidos salen con lo que hay, y qué le falta a cada uno |
 | `pedido`, `produce`, `embarca`, `cobra`, `cancela` | `que_comprar()`: qué pedir y a más tardar cuándo, y qué compra llega tarde |
+| | `que_producir(folio)`: los pasos para completar un pedido, de las partes al producto |
+| | `materiales()`: qué hace falta, qué hay y qué viene; `historia()`: los saldos de cada día |
 | | `balance()`, `utilidad()`, `por_autorizar()` |
 
 ## Cómo se prueba
 `prueba_erp.py` inventa 150 empresas y les hace operaciones al azar. Después de cada una revisa que las cuentas sumen cero, que el almacén valga lo que dice la contabilidad y que no haya existencias negativas. Al final compra lo que `que_comprar` pide y comprueba que los pedidos salgan sin que sobre nada.
 
-Luego se prueba a sí misma: rompe el programa a propósito de 20 maneras y revisa que las pruebas se den cuenta. La primera vez se le escaparon 2, y hubo que mejorarlas.
+Luego se prueba a sí misma: rompe el programa a propósito de 25 maneras y revisa que las pruebas se den cuenta. La primera vez se le escaparon 2, y hubo que mejorarlas.
 
 ## Lo que no hace
 - **Impuestos ni facturas**: no hay IVA ni CFDI. No sirve para llevar la contabilidad legal de un negocio.

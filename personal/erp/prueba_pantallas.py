@@ -42,33 +42,61 @@ with tempfile.TemporaryDirectory() as t:
     a = sin_error(AppTest.from_file(str(AQUI / "pantallas.py"), default_timeout=60).run())
 
     # ---------- el ejemplo ----------
-    assert [m.value for m in a.metric] == ["\\$220,200", "\\$0", "\\$16,350", "\\$7,026", "\\$10,876"], [m.value for m in a.metric]
-    assert "Le falta 77.5 m de TUBO, 90 kg de LAMINA, 20 pz de LLANTA" in a.dataframe[0].value.iloc[0]["Hoy"]
-    aprieta(a, "Comprar")       # lleva a Compras con la propuesta puesta
-    assert busca(a.selectbox, "Artículo").value == "LAMINA" and busca(a.number_input, "Cantidad").value == 90
-    busca(a.text_input, "Proveedor").set_value("Aceros $A$ SA")
-    busca(a.number_input, "Precio").set_value(30.0)
-    aprieta(a, "Anotar compra")
+    assert [m.value for m in a.metric] == ["\\$357,517", "\\$85,904", "\\$37,603", "\\$25,531", "\\$251,350"], [m.value for m in a.metric]
+    hacer = " ".join(m.value for m in a.markdown)
+    assert "Autorizar la compra" in hacer and "Producir **12 pz de CHASIS**" in hacer and "3 días tarde" in hacer, hacer
+    aprieta(a, "Autorizar")
     assert "Escribe tu nombre" in error(a)
     a.text_input(key="quien").set_value("Luis").run()
-    assert busca(a.text_input, "Proveedor").value == "Aceros $A$ SA", "un rechazo borró lo escrito"
-    aprieta(a, "Anotar compra")
-    assert "Folio 24" in aviso(a) and busca(a.text_input, "Proveedor").value == ""
+    aprieta(a, "Autorizar")
+    assert "la autoriza otra persona" in error(a)
+    a.text_input(key="quien").set_value("Eva").run()
+    aprieta(a, "Autorizar")
+    assert "Autorizar" not in [b.label for b in a.button]
+
+    for paso, clave in enumerate(("CHASIS", "DIABLITO")):          # el botón lleva a Almacén con el artículo y la cantidad puestos
+        aprieta(a, "Producir")
+        assert a.segmented_control(key="seccion").value == "Almacén"
+        assert busca(a.selectbox, "Artículo").value == clave and busca(a.number_input, "Cantidad").value == 12
+        aprieta(a, "Producir")
+        aviso(a)
+        ve(a, "Hoy")
+    aprieta(a, "Embarcar")
+    assert busca([s for s in a.selectbox if s.key and s.key.startswith("emb")], "Pedido").value == 127
+    aprieta(a, "Embarcar")
+    aviso(a)
     ve(a, "Hoy")
-    assert [b.label for b in a.button].count("Comprar") == 1, "ya no debe pedir LAMINA"
+    busca(a.multiselect, "¿Quién").set_value([186]).run()
+    sin_error(a)
+
+    aprieta(a, "Comprar")
+    tela = busca(a.selectbox, "Artículo").value
+    assert busca(a.selectbox, "Artículo").value == "LAMINA" and busca(a.number_input, "Cantidad").value == 100
+    busca(a.text_input, "Proveedor").set_value("Aceros $A$ SA")
+    busca(a.number_input, "Precio").set_value(0.0)
+    aprieta(a, "Anotar compra")
+    assert "mayor que cero" in error(a) and busca(a.text_input, "Proveedor").value == "Aceros $A$ SA", "un rechazo borró lo escrito"
+    busca(a.number_input, "Precio").set_value(30.0)
+    aprieta(a, "Anotar compra")
+    aviso(a)
+    assert busca(a.text_input, "Proveedor").value == ""
+    ve(a, "Hoy")
+    assert "de LAMINA**, a más" not in " ".join(m.value for m in a.markdown), "ya no debe pedir LAMINA"
     ve(a, "Libro")
-    assert a.dataframe[0].value.iloc[0]["Qué pasó"] == "Compra a Aceros $A$ SA: 90 kg de LAMINA a $30.00 MXN"
+    assert a.dataframe[0].value.iloc[0]["Qué pasó"] == "Compra a Aceros $A$ SA: 100 kg de LAMINA a $30.00 MXN"
     aprieta(a, "Cancelar este hecho")
     assert "(cancelado)" in a.dataframe[0].value.iloc[1]["Qué pasó"]
+    ve(a, "Números")
+    assert list(a.dataframe[0].value["Artículo"]) == ["ESTANTE", "CARRETILLA", "DIABLITO"]
     ve(a, "Almacén")
-    busca(a.number_input, "Cantidad").set_value(3)
+    busca(a.number_input, "Cantidad").set_value(300)
     aprieta(a, "Producir")
     assert "no alcanza TUBO" in error(a)
 
     # ---------- una empresa vacía, de principio a fin ----------
     sin_error(a.radio(key="empresa").set_value("La mía").run())
     assert a.sidebar.date_input[0].value == date.today()
-    for s in ("Hoy", "Pedidos", "Compras", "Almacén", "Libro", "Artículos"):
+    for s in ("Hoy", "Pedidos", "Compras", "Almacén", "Números", "Libro", "Artículos"):
         ve(a, s)
     busca(a.text_input, "Clave").set_value("tela")
     busca(a.selectbox, "Se cuenta en").set_value("m")

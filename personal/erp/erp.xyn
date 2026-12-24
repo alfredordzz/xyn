@@ -149,7 +149,7 @@ class Estado:
         exige(precio > 0, "el precio tiene que ser mayor que cero")
         en_pesos(precio, 1)     # solo revisa que sea dinero
         self.pedidos[folio] = {"cliente": cliente, "clave": clave, "cantidad": cantidad, "precio": precio, "entrega": dia(entrega),
-                               "embarcado": cantidad * 0, "debe": precio * 0, "debe_pesos": 0 en MXN}
+                               "embarcado": cantidad * 0, "vendido": 0 en MXN, "costo": 0 en MXN, "debe": precio * 0, "debe_pesos": 0 en MXN}
 
     def hecho_produce(self, folio, quien, clave, cantidad):
         receta = self.articulo(clave)["receta"]
@@ -166,8 +166,10 @@ class Estado:
         exige(cantidad <= exacto(p["cantidad"] - p["embarcado"]), f"al pedido {pedido} le faltan {exacto(p['cantidad'] - p['embarcado'])}, y se quieren embarcar {cantidad}")
         monto = centavos(p["precio"] * cantidad.valor)
         pesos = en_pesos(monto, dolar)
-        self.asiento("Costo de ventas", "Inventario", self.sale(p["clave"], cantidad))
+        costo = self.sale(p["clave"], cantidad)
+        self.asiento("Costo de ventas", "Inventario", costo)
         self.asiento("Clientes", "Ventas", pesos)
+        p["vendido"], p["costo"] = centavos(p["vendido"] + pesos), centavos(p["costo"] + costo)
         p["embarcado"], p["debe"], p["debe_pesos"] = exacto(p["embarcado"] + cantidad), centavos(p["debe"] + monto), centavos(p["debe_pesos"] + pesos)
 
     def hecho_cobra(self, folio, quien, pedido, dolar):
@@ -319,6 +321,55 @@ class Empresa:
                 self._toma(hay, faltan, parte, exacto(por_uno * x.valor))
         elif x > 0:
             faltan[clave] = exacto(faltan.get(clave, x * 0) + x)
+
+    def que_producir(self, folio):
+        """Los pasos para completar un pedido con lo que hay, de las partes al producto: [(clave, cantidad)]."""
+        hay, pasos = dict(self.estado.existencias), []
+
+        def arma(clave, x):
+            usa = min(x, hay[clave])
+            hay[clave], x = exacto(hay[clave] - usa), exacto(x - usa)
+            if x > 0:
+                receta = self.estado.articulos[clave]["receta"]
+                exige(receta, f"faltan {x} de {clave}")
+                for parte, por_uno in receta.items():
+                    arma(parte, exacto(por_uno * x.valor))
+                pasos.append((clave, x))
+
+        p = self.estado.el_pedido(folio)
+        arma(p["clave"], exacto(p["cantidad"] - p["embarcado"]))
+        return pasos
+
+    def materiales(self):
+        """De cada material que piden los pedidos pendientes: cuánto hace falta, cuánto hay y cuánto viene en camino."""
+        e = self.estado
+        hay, falta = {k: x if e.articulos[k]["receta"] else x * 0 for k, x in e.existencias.items()}, {}
+        for _, clave, x, _ in self.pendientes():
+            self._toma(hay, falta, clave, x)
+        viene = {k: x * 0 for k, x in falta.items()}
+        for c in e.compras.values():
+            if c["clave"] in viene:
+                viene[c["clave"]] = exacto(viene[c["clave"]] + c["cantidad"] - c["recibido"])
+        return {k: {"hace_falta": x, "hay": e.existencias[k], "viene": viene[k]} for k, x in falta.items()}
+
+    def historia(self):
+        """Cómo quedó cada cuenta al final de cada día: {fecha: {cuenta: saldo}}."""
+        todos = list(self.hechos())
+        cancelados = {d["folio"] for _, _, _, tipo, d in todos if tipo == "cancela"}
+        e, cambios = Estado(), {}
+        for folio, fecha, quien, tipo, d in todos:
+            if tipo != "cancela" and folio not in cancelados:
+                antes = dict(e.cuentas)
+                getattr(e, "hecho_" + tipo)(folio, quien, **d)
+                del_dia = cambios.setdefault(fecha, {})
+                for k, v in e.cuentas.items():
+                    del_dia[k] = del_dia.get(k, 0 en MXN) + v - antes.get(k, 0 en MXN)
+        saldos, dias = {}, {}
+        for fecha in sorted(cambios):       # se pudo anotar hoy algo de ayer: se acomoda por fecha, no por folio
+            for k, v in cambios[fecha].items():
+                saldos[k] = centavos(saldos.get(k, 0 en MXN) + v)
+            dias[fecha] = dict(saldos)
+        return dias
 
     def que_comprar(self):
         """Lo que falta comprar para cumplir todos los pedidos, y las compras que llegarán tarde.

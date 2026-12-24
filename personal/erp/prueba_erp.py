@@ -35,6 +35,8 @@ def cuadra(e):
     bien(abs(sum(x.valor for x in s.valor.values()) - s.cuentas.get("Inventario", C(0, "MXN")).valor) < .005, "el almacén no vale lo que dice la cuenta Inventario")
     bien(all(x.valor >= 0 for x in s.existencias.values()), "hay existencias negativas")
     bien(all(x.valor >= 0 for x in s.valor.values()), "hay inventario con valor negativo")
+    for que, cuenta, signo in (("vendido", "Ventas", -1), ("costo", "Costo de ventas", 1)):
+        bien(abs(sum(p[que].valor for p in s.pedidos.values()) - signo * s.cuentas.get(cuenta, C(0, "MXN")).valor) < .005, f"lo {que} por pedido no cuadra con {cuenta}")
     for lista, cuenta, signo in ((s.compras, "Proveedores", -1), (s.pedidos, "Clientes", 1)):
         bien(abs(sum(d["debe_pesos"].valor for d in lista.values()) - signo * s.cuentas.get(cuenta, C(0, "MXN")).valor) < .005, f"lo que se debe no cuadra con {cuenta}")
 
@@ -95,6 +97,12 @@ def reglas(erp):
         except sqlite3.IntegrityError:
             continue
         raise Mal("se pudo cambiar el pasado")
+    # la historia va por fecha, aunque se anote en desorden
+    e = erp["Empresa"]()
+    e.capital("Ana", "2027-01-10", C(5, "MXN"))
+    e.capital("Ana", "2027-01-05", C(2, "MXN"))
+    e.cancela("Ana", D, e.capital("Ana", "2027-01-07", C(9, "MXN")))
+    bien([(f, c["Caja"].valor) for f, c in e.historia().items()] == [("2027-01-05", 2), ("2027-01-10", 7)], "la historia no va por fecha")
     # prioridad: hay material para uno solo de los dos, y decide quien manda
     e = erp["Empresa"]()
     e.articulo("Ana", D, "A")
@@ -108,6 +116,7 @@ def reglas(erp):
     comprar, tarde = e.que_comprar()
     bien([(c["clave"], c["cantidad"].valor) for c in comprar] == [("A", 2)], "que_comprar no resta lo que hay")
     e.compra("Luis", D, "P", "A", C(2), C(1, "MXN"), "2027-02-09")
+    bien([(m["hace_falta"].valor, m["hay"].valor, m["viene"].valor) for m in e.materiales().values()] == [(7, 5, 2)], "materiales está mal")
     comprar, tarde = e.que_comprar()
     bien(not comprar and [(t["pedido"], t["cantidad"].valor) for t in tarde] == [(uno, 2)], "no avisó de lo que llega tarde")
 
@@ -175,18 +184,15 @@ def al_azar(erp, semilla, pasos=60):
             e.recibe("Eva", D, f, resta, dolar=18)
     bien(not any(e.que_se_puede_armar().values()), "se compró lo que pidió y aun así falta material")
 
-    def arma(clave, x):
-        x = x - min(x, e.estado.existencias[clave])
-        if x > 0:
-            for parte, por_uno in e.estado.articulos[clave]["receta"].items():
-                if e.estado.articulos[parte]["receta"]:
-                    arma(parte, por_uno * x.valor)
-            e.produce("Eva", D, clave, x)
-
+    for k, m in e.materiales().items():
+        bien(m["hace_falta"] <= m["hay"], "materiales dice que falta algo que ya llegó")
     for f, clave, x, _ in e.pendientes():
-        arma(clave, x)
+        for paso in e.que_producir(f):
+            e.produce("Eva", D, *paso)
         e.embarca("Eva", D, f, x, dolar=18)
         cuadra(e)
+    bien(not e.materiales(), "sin pedidos no hace falta material")
+    bien(repr(e.historia()[D]) == repr(e.estado.cuentas), "la historia no termina en el saldo de hoy")
     if comprar:
         usadas = {c["clave"] for c in comprar}
         bien(all(e.estado.existencias[k].valor < 1e-6 for k in usadas), "mandó comprar de más")
@@ -220,6 +226,11 @@ SEMBRADOS = [   # (qué se rompe, cómo estaba, cómo queda)
     ("no ve lo que se anotó en otra ventana", "if ultimo != self.ultimo:", "if False:"),
     ("un rechazo deja la memoria a medias", "self.cuenta()       # el hecho pudo", "pass       # el hecho pudo"),
     ("se puede corregir el pasado", "BEFORE UPDATE ON hechos BEGIN SELECT RAISE(ABORT, 'los hechos no se corrigen: se cancelan'); END;", "BEFORE UPDATE ON hechos BEGIN SELECT 1; END;"),
+    ("la historia, en el orden en que se anotó", "for fecha in sorted(cambios):", "for fecha in cambios:"),
+    ("la historia cuenta lo cancelado", "e, cambios = Estado(), {}", "e, cambios, cancelados = Estado(), {}, ()"),
+    ("materiales no cuenta lo que viene", 'exacto(viene[c["clave"]] + c["cantidad"] - c["recibido"])', "viene[c['clave']]"),
+    ("que_producir olvida lo que ya está hecho", "            usa = min(x, hay[clave])\n            hay[clave], x = exacto(hay[clave] - usa), exacto(x - usa)\n            if x > 0:\n                receta", "            if x > 0:\n                receta"),
+    ("el costo no se apunta en el pedido", 'centavos(p["costo"] + costo)', 'p["costo"]'),
     ("el polvo de los decimales", "return round(x, 6)", "return x"),
 ]
 

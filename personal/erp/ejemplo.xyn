@@ -1,0 +1,81 @@
+# Once semanas de una planta que hace carretillas, diablitos y estantes. TODO ES INVENTADO.
+# Cada lunes la planta se maneja con sus propias respuestas: compra lo que dice que_comprar y embarca lo que se puede armar.
+from datetime import date, timedelta
+from pathlib import Path
+
+from xyn import corre
+
+erp = corre(Path(__file__).with_name("erp.xyn").read_text(encoding="utf-8"), "erp.xyn")
+e = erp["Empresa"]()
+
+INICIO = date(2027, 1, 4)
+PRECIOS = {"LAMINA": ("Aceros SA", 28 en MXN), "TUBO": ("Aceros SA", 45 en MXN), "LLANTA": ("Wheels Inc", 41 en USD),
+           "TORNILLO": ("Tornillera", 1.20 en MXN), "PINTURA": ("Colores del Norte", 96 en MXN)}
+VENTA = {"CARRETILLA": 1_490 en MXN, "DIABLITO": 2_350 en MXN, "ESTANTE": 118 en USD}
+DOLAR = [17.6, 17.7, 17.9, 17.8, 18.1, 18.3, 18.2, 18.0, 17.9, 18.1, 18.2]
+PEDIDOS = [     # (semana, cliente, artículo, piezas, días para entregarlo)
+    (0, "Ferretería Norte", "CARRETILLA", 40, 35), (0, "Texas Tools", "ESTANTE", 30, 28), (1, "Bodegas del Valle", "DIABLITO", 18, 35),
+    (2, "Ferretería Norte", "CARRETILLA", 25, 35), (3, "Texas Tools", "ESTANTE", 45, 30), (3, "Constructora Lobo", "CARRETILLA", 60, 38),
+    (4, "Bodegas del Valle", "DIABLITO", 22, 35), (5, "Mercado Sur", "ESTANTE", 16, 28), (6, "Ferretería Norte", "CARRETILLA", 30, 32),
+    (7, "Constructora Lobo", "DIABLITO", 12, 26), (8, "Texas Tools", "ESTANTE", 40, 24), (9, "Mercado Sur", "CARRETILLA", 20, 30), (10, "Bodegas del Valle", "DIABLITO", 25, 28),
+]
+
+dia = INICIO.isoformat()
+for clave, unidad, dias in [("LAMINA", "kg", 10), ("TUBO", "m", 7), ("LLANTA", "pz", 21), ("TORNILLO", "pz", 3), ("PINTURA", "l", 5)]:
+    e.articulo("Ana", dia, clave, unidad, dias=dias)
+e.articulo("Ana", dia, "CHASIS", receta={"TUBO": 3.5 en m, "TORNILLO": 4 en pz}, dias=2)
+e.articulo("Ana", dia, "CARRETILLA", receta={"CHASIS": 1 en pz, "LAMINA": 6 en kg, "LLANTA": 1 en pz, "TORNILLO": 8 en pz, "PINTURA": 0.3 en l}, dias=1)
+e.articulo("Ana", dia, "DIABLITO", receta={"CHASIS": 1 en pz, "LAMINA": 4 en kg, "LLANTA": 2 en pz, "TORNILLO": 6 en pz, "PINTURA": 0.2 en l}, dias=1)
+e.articulo("Ana", dia, "ESTANTE", receta={"TUBO": 8 en m, "LAMINA": 14 en kg, "TORNILLO": 32 en pz, "PINTURA": 0.6 en l}, dias=2)
+e.capital("Ana", dia, 180_000 en MXN)
+
+for semana, dolar in enumerate(DOLAR):
+    hoy = INICIO + timedelta(days=7 * semana)
+    dia = hoy.isoformat()
+    ultima = semana == len(DOLAR) - 1       # la última semana queda a medias: es lo que se ve al abrir
+    for cuando, cliente, clave, piezas, dias in PEDIDOS:
+        if cuando == semana:
+            e.pedido("Luis", dia, cliente, clave, piezas en pz, VENTA[clave], (hoy + timedelta(days=dias)).isoformat())
+    for folio, c in list(e.estado.compras.items()):
+        if c["autorizo"] and c["llega"] <= dia and c["recibido"] < c["cantidad"]:
+            e.recibe("Eva", dia, folio, c["cantidad"] - c["recibido"], dolar=dolar)
+    if ultima:
+        break
+    for folio, faltan in e.que_se_puede_armar().items():
+        if not faltan:
+            for clave, x in e.que_producir(folio):
+                e.produce("Eva", dia, clave, x)
+            p = e.estado.pedidos[folio]
+            e.embarca("Eva", dia, folio, p["cantidad"], dolar=dolar)
+    for folio, p in list(e.estado.pedidos.items()):
+        if p["debe"] > 0 and semana % 2:            # se cobra y se paga cada dos semanas
+            e.cobra("Ana", dia, folio, dolar=dolar)
+    for folio, c in list(e.estado.compras.items()):
+        if c["debe"] > 0 and semana % 2 and c["debe_pesos"] < e.balance()["Caja"]:
+            e.paga("Ana", dia, folio, dolar=dolar)
+    juntas = {}
+    for c in e.que_comprar()[0]:                    # un solo pedido por material
+        juntas[c["clave"]] = juntas.get(c["clave"], c["cantidad"] * 0) + c["cantidad"]
+    for clave, x in juntas.items():
+        proveedor, precio = PRECIOS[clave]
+        llega = (hoy + timedelta(days=e.estado.articulos[clave]["dias"])).isoformat()
+        folio = e.compra("Luis", dia, proveedor, clave, round(x, 2), precio, llega, dolar=dolar)
+        if folio in e.por_autorizar():
+            e.autoriza("Ana", dia, folio)
+
+# Lo que quedó por decidir el último lunes
+estante = next(f for f, clave, _, _ in e.pendientes() if clave == "ESTANTE")
+for clave, x in e.que_producir(estante):
+    e.produce("Eva", dia, clave, x)
+e.embarca("Eva", dia, estante, e.estado.pedidos[estante]["cantidad"], dolar=DOLAR[-1])
+e.compra("Luis", dia, "Wheels Inc", "LLANTA", 70 en pz, 41 en USD, "2027-04-14", dolar=DOLAR[-1])
+
+for cuenta, saldo in e.balance().items():
+    print(f"{cuenta}: {saldo}")
+print("pendientes:")
+for f, clave, x, entrega in e.pendientes():
+    faltan = e.que_se_puede_armar()[f]
+    print(" ", f, clave, x, entrega, "completo" if not faltan else faltan)
+print("comprar:", e.que_comprar()[0])
+print("tarde:", e.que_comprar()[1])
+print("por autorizar:", e.por_autorizar())

@@ -1,0 +1,359 @@
+"""El corazón de un ERP chico: inventario, compras, producción, ventas y contabilidad.
+
+Hay una sola tabla, la de los hechos: qué pasó, cuándo y quién lo anotó. Nada se corrige ni se borra; lo demás
+(existencias, saldos, faltantes) se calcula volviendo a contar los hechos. Un error se cancela con otro hecho.
+"""
+import json
+import sqlite3
+from datetime import date, timedelta
+
+from xyn import Cantidad, ErrorXyn
+
+
+class NoSePuede(Exception):
+    """Una regla del negocio lo impide. No se anotó nada."""
+
+
+def exige(condicion, motivo):
+    if not condicion:
+        raise NoSePuede(motivo)
+
+
+def dia(texto):
+    try:
+        return date.fromisoformat(texto).isoformat()
+    except (TypeError, ValueError):
+        raise NoSePuede(f"{texto!r} no es una fecha; se escribe así: 2027-01-31") from None
+
+
+def centavos(x):
+    return round(x, 2)
+
+
+def exacto(x):
+    """Quita el polvo de los decimales: 0.1 + 0.2 m son 0.3 m."""
+    return round(x, 6)
+
+
+def en_pesos(x, dolar):
+    """Lo que vale en pesos. Un precio en dólares pide la tasa; uno en pesos, no."""
+    if x.unidad == "MXN":
+        return centavos(x)
+    exige(x.unidad == "USD", f"el dinero va en MXN o en USD, y esto está en {x.unidad}")
+    exige(dolar is not None, "está en dólares: falta decir a cuánto el dólar")
+    exige(dolar > 0, "el dólar tiene que ser mayor que cero")
+    return centavos(x en MXN a dolar)
+
+
+def guarda(x):
+    if isinstance(x, Cantidad):
+        return {"valor": x.valor, "unidad": x.unidad}
+    raise TypeError(f"no sé guardar {x!r}")
+
+
+def lee(d):
+    return _en(d["valor"], d["unidad"]) if d.keys() == {"valor", "unidad"} else d
+
+
+class Estado:
+    """Lo que resulta de contar los hechos en orden."""
+
+    def __init__(self):
+        self.articulos, self.existencias, self.valor = {}, {}, {}
+        self.compras, self.pedidos, self.cuentas = {}, {}, {}
+
+    # ---------- piezas que usan los hechos ----------
+
+    def articulo(self, clave):
+        exige(clave in self.articulos, f"no existe el artículo {clave!r}")
+        return self.articulos[clave]
+
+    def cantidad(self, clave, x):
+        """Revisa que venga en la unidad del artículo y que sea mayor que cero."""
+        u = self.articulo(clave)["unidad"]
+        exige(isinstance(x, Cantidad) and x.unidad == u, f"{clave} se cuenta en {u}, y llegó {x!r}")
+        exige(x > 0, f"la cantidad de {clave} tiene que ser mayor que cero")
+        return x
+
+    def asiento(self, debe, haber, monto):
+        """Partida doble: lo que entra a una cuenta sale de otra. Todas juntas suman cero."""
+        self.cuentas[debe] = centavos(self.cuentas.get(debe, 0 en MXN) + monto)
+        self.cuentas[haber] = centavos(self.cuentas.get(haber, 0 en MXN) - monto)
+
+    def entra(self, clave, x, costo):
+        self.existencias[clave] = exacto(self.existencias[clave] + x)
+        self.valor[clave] = centavos(self.valor[clave] + costo)
+
+    def sale(self, clave, x):
+        """Saca del almacén a costo promedio y dice cuánto costó."""
+        hay = self.existencias[clave]
+        exige(x <= hay, f"no alcanza {clave}: hay {hay} y se necesitan {x}")
+        costo = self.valor[clave] if x == hay else centavos(self.valor[clave] * (x / hay))
+        self.existencias[clave] = exacto(hay - x)
+        self.valor[clave] = centavos(self.valor[clave] - costo)
+        return costo
+
+    # ---------- los hechos ----------
+
+    def hecho_articulo(self, folio, quien, clave, unidad, receta, dias):
+        exige(clave not in self.articulos, f"ya existe {clave}")
+        exige(dias >= 0, "los días de entrega no pueden ser negativos")
+        for parte, x in receta.items():
+            self.cantidad(parte, x)     # las partes se dan de alta antes: así una receta no puede contenerse a sí misma
+        self.articulos[clave] = {"unidad": unidad, "receta": receta, "dias": dias}
+        self.existencias[clave] = _en(0, unidad)
+        self.valor[clave] = 0 en MXN
+
+    def hecho_capital(self, folio, quien, monto):
+        exige(monto > 0, "el capital tiene que ser mayor que cero")
+        self.asiento("Caja", "Capital", centavos(monto en MXN))
+
+    def hecho_compra(self, folio, quien, proveedor, clave, cantidad, precio, llega, dolar, limite):
+        a = self.articulo(clave)
+        exige(not a["receta"], f"{clave} se produce aquí, no se compra")
+        self.cantidad(clave, cantidad)
+        exige(precio > 0, "el precio tiene que ser mayor que cero")
+        total = en_pesos(precio * cantidad.valor, dolar)
+        self.compras[folio] = {"proveedor": proveedor, "clave": clave, "cantidad": cantidad, "precio": precio, "llega": dia(llega), "pidio": quien,
+                               "autorizo": None if total > limite else quien, "total": total,
+                               "recibido": cantidad * 0, "debe": precio * 0, "debe_pesos": 0 en MXN}
+
+    def hecho_autoriza(self, folio, quien, compra):
+        c = self.la_compra(compra)
+        exige(c["autorizo"] is None, f"la compra {compra} ya está autorizada")
+        exige(quien != c["pidio"], f"{quien} pidió la compra {compra}; la autoriza otra persona")
+        c["autorizo"] = quien
+
+    def hecho_recibe(self, folio, quien, compra, cantidad, dolar):
+        c = self.la_compra(compra)
+        exige(c["autorizo"], f"la compra {compra} pasa del límite y nadie la ha autorizado")
+        self.cantidad(c["clave"], cantidad)
+        exige(cantidad <= exacto(c["cantidad"] - c["recibido"]), f"de la compra {compra} faltan {exacto(c['cantidad'] - c['recibido'])}, y llegaron {cantidad}")
+        monto = centavos(c["precio"] * cantidad.valor)
+        pesos = en_pesos(monto, dolar)
+        self.entra(c["clave"], cantidad, pesos)
+        self.asiento("Inventario", "Proveedores", pesos)
+        c["recibido"], c["debe"], c["debe_pesos"] = exacto(c["recibido"] + cantidad), centavos(c["debe"] + monto), centavos(c["debe_pesos"] + pesos)
+
+    def hecho_paga(self, folio, quien, compra, dolar):
+        c = self.la_compra(compra)
+        exige(c["debe"] > 0, f"de la compra {compra} no se debe nada")
+        pesos = en_pesos(c["debe"], dolar)
+        exige(pesos <= self.cuentas.get("Caja", 0 en MXN), f"no alcanza la caja para pagar {pesos}")
+        self.asiento("Proveedores", "Caja", pesos)
+        self.asiento("Proveedores", "Diferencia cambiaria", c["debe_pesos"] - pesos)
+        c["debe"], c["debe_pesos"] = c["debe"] * 0, 0 en MXN
+
+    def hecho_pedido(self, folio, quien, cliente, clave, cantidad, precio, entrega):
+        self.cantidad(clave, cantidad)
+        exige(precio > 0, "el precio tiene que ser mayor que cero")
+        en_pesos(precio, 1)     # solo revisa que sea dinero
+        self.pedidos[folio] = {"cliente": cliente, "clave": clave, "cantidad": cantidad, "precio": precio, "entrega": dia(entrega),
+                               "embarcado": cantidad * 0, "debe": precio * 0, "debe_pesos": 0 en MXN}
+
+    def hecho_produce(self, folio, quien, clave, cantidad):
+        receta = self.articulo(clave)["receta"]
+        exige(receta, f"{clave} no tiene receta: se compra, no se produce")
+        self.cantidad(clave, cantidad)
+        costo = 0 en MXN
+        for parte, x in receta.items():
+            costo = costo + self.sale(parte, exacto(x * cantidad.valor))
+        self.entra(clave, cantidad, costo)      # solo materiales: la mano de obra todavía no se cuenta
+
+    def hecho_embarca(self, folio, quien, pedido, cantidad, dolar):
+        p = self.el_pedido(pedido)
+        self.cantidad(p["clave"], cantidad)
+        exige(cantidad <= exacto(p["cantidad"] - p["embarcado"]), f"al pedido {pedido} le faltan {exacto(p['cantidad'] - p['embarcado'])}, y se quieren embarcar {cantidad}")
+        monto = centavos(p["precio"] * cantidad.valor)
+        pesos = en_pesos(monto, dolar)
+        self.asiento("Costo de ventas", "Inventario", self.sale(p["clave"], cantidad))
+        self.asiento("Clientes", "Ventas", pesos)
+        p["embarcado"], p["debe"], p["debe_pesos"] = exacto(p["embarcado"] + cantidad), centavos(p["debe"] + monto), centavos(p["debe_pesos"] + pesos)
+
+    def hecho_cobra(self, folio, quien, pedido, dolar):
+        p = self.el_pedido(pedido)
+        exige(p["debe"] > 0, f"del pedido {pedido} no se debe nada")
+        pesos = en_pesos(p["debe"], dolar)
+        self.asiento("Caja", "Clientes", pesos)
+        self.asiento("Diferencia cambiaria", "Clientes", p["debe_pesos"] - pesos)
+        p["debe"], p["debe_pesos"] = p["debe"] * 0, 0 en MXN
+
+    def la_compra(self, folio):
+        exige(folio in self.compras, f"no existe la compra {folio}")
+        return self.compras[folio]
+
+    def el_pedido(self, folio):
+        exige(folio in self.pedidos, f"no existe el pedido {folio}")
+        return self.pedidos[folio]
+
+
+class Empresa:
+    def __init__(self, archivo=":memory:", limite=50_000 en MXN):
+        self.limite = limite    # una compra más grande que esto la autoriza otra persona
+        self.db = sqlite3.connect(archivo, isolation_level=None)
+        self.db.executescript("""
+            CREATE TABLE IF NOT EXISTS hechos (folio INTEGER PRIMARY KEY, fecha TEXT NOT NULL, quien TEXT NOT NULL, tipo TEXT NOT NULL, datos TEXT NOT NULL);
+            CREATE TRIGGER IF NOT EXISTS no_se_corrige BEFORE UPDATE ON hechos BEGIN SELECT RAISE(ABORT, 'los hechos no se corrigen: se cancelan'); END;
+            CREATE TRIGGER IF NOT EXISTS no_se_borra BEFORE DELETE ON hechos BEGIN SELECT RAISE(ABORT, 'los hechos no se borran: se cancelan'); END;
+        """)
+        self.cuenta()
+
+    def hechos(self):
+        for folio, fecha, quien, tipo, datos in self.db.execute("SELECT * FROM hechos ORDER BY folio"):
+            yield folio, fecha, quien, tipo, json.loads(datos, object_hook=lee)
+
+    def cuenta(self, sin=()):
+        """Vuelve a contar todos los hechos, menos los cancelados."""
+        todos = list(self.hechos())
+        cancelados = {d["folio"] for _, _, _, tipo, d in todos if tipo == "cancela"} | set(sin)
+        e = Estado()
+        for folio, _, quien, tipo, d in todos:
+            if tipo != "cancela" and folio not in cancelados:
+                getattr(e, "hecho_" + tipo)(folio, quien, **d)
+        if not sin:
+            self.estado, self.ultimo = e, todos[-1][0] if todos else 0
+        return e
+
+    def anota(self, tipo, quien, fecha, **datos):
+        """Anota un hecho si las reglas lo permiten, y regresa su folio."""
+        exige(isinstance(quien, str) and quien.strip(), "cada hecho lleva el nombre de quien lo anota")
+        fecha = dia(fecha)
+        self.db.execute("BEGIN IMMEDIATE")      # mientras se decide, nadie más anota
+        try:
+            ultimo = self.db.execute("SELECT max(folio) FROM hechos").fetchone()[0] or 0
+            if ultimo != self.ultimo:
+                self.cuenta()       # alguien más anotó desde otra ventana
+            folio = ultimo + 1
+            if tipo == "cancela":
+                self.revisa_cancela(datos["folio"])
+            else:
+                getattr(self.estado, "hecho_" + tipo)(folio, quien, **datos)
+            self.db.execute("INSERT INTO hechos VALUES (?, ?, ?, ?, ?)", (folio, fecha, quien, tipo, json.dumps(datos, default=guarda, ensure_ascii=False)))
+            self.db.execute("COMMIT")
+        except BaseException:
+            self.db.execute("ROLLBACK")
+            self.cuenta()       # el hecho pudo quedarse a medias en la memoria
+            raise
+        self.ultimo = folio
+        if tipo == "cancela":
+            self.cuenta()
+        return folio
+
+    def revisa_cancela(self, folio):
+        tipos = {f: t for f, _, _, t, _ in self.hechos()}
+        exige(folio in tipos, f"no existe el folio {folio}")
+        exige(tipos[folio] != "cancela", "una cancelación no se cancela: se anota el hecho otra vez")
+        exige(folio not in {d["folio"] for _, _, _, t, d in self.hechos() if t == "cancela"}, f"el folio {folio} ya está cancelado")
+        try:
+            self.cuenta(sin=[folio])
+        except NoSePuede as e:
+            raise NoSePuede(f"no se puede cancelar el folio {folio}, porque otros dependen de él: {e}") from None
+
+    # ---------- anotar ----------
+
+    def articulo(self, quien, fecha, clave, unidad="pz", receta=None, dias=0):
+        return self.anota("articulo", quien, fecha, clave=clave, unidad=unidad, receta=receta or {}, dias=dias)
+
+    def capital(self, quien, fecha, monto):
+        return self.anota("capital", quien, fecha, monto=monto)
+
+    def compra(self, quien, fecha, proveedor, clave, cantidad, precio, llega, dolar=None):
+        return self.anota("compra", quien, fecha, proveedor=proveedor, clave=clave, cantidad=cantidad, precio=precio, llega=llega, dolar=dolar, limite=self.limite)
+
+    def autoriza(self, quien, fecha, compra):
+        return self.anota("autoriza", quien, fecha, compra=compra)
+
+    def recibe(self, quien, fecha, compra, cantidad, dolar=None):
+        return self.anota("recibe", quien, fecha, compra=compra, cantidad=cantidad, dolar=dolar)
+
+    def paga(self, quien, fecha, compra, dolar=None):
+        return self.anota("paga", quien, fecha, compra=compra, dolar=dolar)
+
+    def pedido(self, quien, fecha, cliente, clave, cantidad, precio, entrega):
+        return self.anota("pedido", quien, fecha, cliente=cliente, clave=clave, cantidad=cantidad, precio=precio, entrega=entrega)
+
+    def produce(self, quien, fecha, clave, cantidad):
+        return self.anota("produce", quien, fecha, clave=clave, cantidad=cantidad)
+
+    def embarca(self, quien, fecha, pedido, cantidad, dolar=None):
+        return self.anota("embarca", quien, fecha, pedido=pedido, cantidad=cantidad, dolar=dolar)
+
+    def cobra(self, quien, fecha, pedido, dolar=None):
+        return self.anota("cobra", quien, fecha, pedido=pedido, dolar=dolar)
+
+    def cancela(self, quien, fecha, folio):
+        return self.anota("cancela", quien, fecha, folio=folio)
+
+    # ---------- preguntar ----------
+
+    def pendientes(self):
+        """Los pedidos que faltan por embarcar, del más urgente al menos: (folio, clave, cantidad, entrega)."""
+        ps = [(f, p["clave"], exacto(p["cantidad"] - p["embarcado"]), p["entrega"]) for f, p in self.estado.pedidos.items()]
+        return sorted((p for p in ps if p[2] > 0), key=lambda p: (p[3], p[0]))
+
+    def por_autorizar(self):
+        return [f for f, c in self.estado.compras.items() if c["autorizo"] is None]
+
+    def que_se_puede_armar(self, orden=None):
+        """Con lo que hay hoy en el almacén, qué pedidos salen completos y qué le falta a cada uno de los demás.
+
+        Van por fecha de entrega. Con `orden` (una lista de folios) decide una persona: los datos no dicen qué cliente va primero.
+        """
+        hay, resultado = dict(self.estado.existencias), {}
+        pendientes = {f: (clave, x) for f, clave, x, _ in self.pendientes()}
+        for folio in orden or list(pendientes):
+            exige(folio in pendientes, f"el pedido {folio} no está pendiente")
+            prueba, faltan = dict(hay), {}
+            self._toma(prueba, faltan, *pendientes[folio])
+            if not faltan:
+                hay = prueba    # un pedido incompleto no aparta material
+            resultado[folio] = faltan
+        return resultado
+
+    def _toma(self, hay, faltan, clave, x):
+        usa = min(x, hay[clave])
+        hay[clave], x = exacto(hay[clave] - usa), exacto(x - usa)
+        receta = self.estado.articulos[clave]["receta"]
+        if x > 0 and receta:
+            for parte, por_uno in receta.items():
+                self._toma(hay, faltan, parte, exacto(por_uno * x.valor))
+        elif x > 0:
+            faltan[clave] = exacto(faltan.get(clave, x * 0) + x)
+
+    def que_comprar(self):
+        """Lo que falta comprar para cumplir todos los pedidos, y las compras que llegarán tarde.
+
+        Cuenta lo que hay y lo ya pedido a proveedores, aunque falte autorizarlo.
+        """
+        e = self.estado
+        lotes = {k: [["", x, None]] for k, x in e.existencias.items()}
+        for f, c in sorted(e.compras.items(), key=lambda fc: fc[1]["llega"]):
+            lotes[c["clave"]].append([c["llega"], exacto(c["cantidad"] - c["recibido"]), f])
+        comprar, tarde = {}, []
+
+        def necesita(pedido, clave, x, para):
+            for lote in lotes[clave]:
+                usa = min(x, lote[1])
+                if usa > 0:
+                    lote[1], x = exacto(lote[1] - usa), exacto(x - usa)
+                    if lote[0] > para:
+                        tarde.append({"pedido": pedido, "compra": lote[2], "clave": clave, "cantidad": usa, "llega": lote[0], "se_ocupa": para})
+            a = e.articulos[clave]
+            if x > 0:
+                antes = (date.fromisoformat(para) - timedelta(days=a["dias"])).isoformat()
+                if a["receta"]:
+                    for parte, por_uno in a["receta"].items():
+                        necesita(pedido, parte, exacto(por_uno * x.valor), antes)
+                else:
+                    comprar[clave, antes, para] = exacto(comprar.get((clave, antes, para), x * 0) + x)
+
+        for folio, clave, x, entrega in self.pendientes():
+            necesita(folio, clave, x, entrega)
+        return [{"clave": k, "cantidad": x, "pedir": antes, "para": para} for (k, antes, para), x in sorted(comprar.items(), key=lambda i: (i[0][1], i[0]))], tarde
+
+    def balance(self):
+        return {k: v for k, v in sorted(self.estado.cuentas.items())}
+
+    def utilidad(self):
+        c = self.estado.cuentas
+        return -sum(c.get(k, 0 en MXN) for k in ("Ventas", "Costo de ventas", "Diferencia cambiaria"))

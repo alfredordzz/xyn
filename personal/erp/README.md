@@ -1,0 +1,43 @@
+# Un ERP chico en Xyn
+
+Inventario, compras, producción, ventas y contabilidad de una planta pequeña. Todos los datos de ejemplo son inventados.
+
+```
+xyn planta.xyn              un mes completo de una planta que hace carretillas
+python prueba_erp.py        las pruebas
+```
+
+Para probar con algo propio, copia `planta.xyn` como `mis_planta.xyn` y dale un archivo: `Empresa("mis_planta.db")`. Git ignora los dos. No pongas datos de una empresa donde trabajes.
+
+## La idea
+Hay una sola tabla, la de los **hechos**: qué pasó, cuándo y quién lo anotó. Existencias, saldos y faltantes no se guardan, se calculan contando los hechos en orden. De ahí sale todo lo demás:
+
+- **El pasado no se corrige.** La base rechaza cambiar o borrar un hecho. Un error se cancela con otro hecho, y solo si nada posterior depende de él.
+- **Todo cuadra siempre.** Cada movimiento de material es también un asiento de partida doble.
+- **Las unidades se cuidan solas.** Recibir 300 piezas de algo que se compra por kilo no pasa.
+- **Lo que cuesta lo firma alguien.** Una compra mayor al límite (50,000 pesos) necesita que la autorice otra persona.
+- **Lo que no está en los datos lo decide una persona.** `que_se_puede_armar()` va por fecha de entrega; con `que_se_puede_armar([9, 8])` manda quien sabe qué cliente va primero.
+
+## Qué se anota y qué se pregunta
+| Se anota | Se pregunta |
+|---|---|
+| `articulo`, `capital`, `compra`, `autoriza`, `recibe`, `paga` | `que_se_puede_armar()`: qué pedidos salen con lo que hay, y qué le falta a cada uno |
+| `pedido`, `produce`, `embarca`, `cobra`, `cancela` | `que_comprar()`: qué pedir y a más tardar cuándo, y qué compra llega tarde |
+| | `balance()`, `utilidad()`, `por_autorizar()` |
+
+## Cómo se prueba
+`prueba_erp.py` inventa 150 empresas y les hace operaciones al azar. Después de cada una revisa que las cuentas sumen cero, que el almacén valga lo que dice la contabilidad y que no haya existencias negativas. Al final compra lo que `que_comprar` pide y comprueba que los pedidos salgan sin que sobre nada.
+
+Luego se prueba a sí misma: rompe el programa a propósito de 20 maneras y revisa que las pruebas se den cuenta. La primera vez se le escaparon 2, y hubo que mejorarlas.
+
+## Lo que no hace
+- **Impuestos ni facturas**: no hay IVA ni CFDI. No sirve para llevar la contabilidad legal de un negocio.
+- **Usuarios y contraseñas**: el nombre de quien anota se escribe y nadie lo comprueba. La autorización es una regla, no un candado.
+- **Mano de obra y máquinas**: el costo es solo de materiales, a costo promedio, y la producción no revisa si hay capacidad.
+- **Cierre de mes**: cancelar un hecho viejo cambia los números de ese mes.
+- **Devoluciones, pagos parciales y varios almacenes.**
+- Vuelve a contar todo al abrir y al cancelar. Está pensado para miles de hechos, no para millones.
+
+## Lo que le faltó a Xyn
+- `en` pide la unidad escrita, y aquí viene en una variable (`x en unidad` pondría la unidad «unidad»). Se resolvió con `_en(x, unidad)`, que es la función interna. Pasó 2 veces; con 3 entraría la palabra.
+- `python3 xyn.py` cargaba dos copias de Xyn cuando el programa hacía `import xyn`. Ya se arregló.

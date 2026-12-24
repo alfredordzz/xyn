@@ -467,4 +467,5 @@ def main(args: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    sys.modules["xyn"] = sys.modules["__main__"]   # que «import xyn» sea este mismo archivo, y no una copia con otras clases
     sys.exit(main())

@@ -114,6 +114,13 @@ try:
 except ImportError:
     print("sin pandas: no se probó")
 
+import subprocess, tempfile
+with tempfile.TemporaryDirectory() as d:
+    f = Path(d) / "p.xyn"
+    f.write_text("from xyn import Cantidad\nprint(isinstance(1 en kg, Cantidad))", encoding="utf-8")
+    s = subprocess.run([sys.executable, str(Path(__file__).with_name("xyn.py")), str(f)], capture_output=True, text=True)
+    revisa("importar xyn desde un programa da las mismas clases", s.stdout.strip() == "True", s.stdout + s.stderr)
+
 lib, iguales = Path(sysconfig.get_paths()["stdlib"]), 0
 for f in sorted(lib.rglob("*.py")):
     if "site-packages" in f.parts or "lib2to3" in f.parts:

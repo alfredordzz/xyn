@@ -9,3 +9,5 @@ build/
 
 # datos reales de quien lo usa: nunca al repositorio
 mis_*.xyn
+
+.streamlit/secrets.toml

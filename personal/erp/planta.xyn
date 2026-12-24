@@ -1,0 +1,73 @@
+# Un mes en una planta que hace carretillas. TODO ES INVENTADO: empresa, personas, precios y fechas.
+# Para usarlo con lo tuyo, cópialo como mis_planta.xyn y ponle archivo: Empresa("mis_planta.db"). Git ignora los dos.
+from pathlib import Path
+
+from xyn import corre
+
+erp = corre(Path(__file__).with_name("erp.xyn").read_text(encoding="utf-8"), "erp.xyn")
+e = erp["Empresa"]()
+
+# ---------- 1. Qué se compra y qué se produce ----------
+e.articulo("Ana", "2027-01-04", "LAMINA", "kg", dias=10)
+e.articulo("Ana", "2027-01-04", "TUBO", "m", dias=7)
+e.articulo("Ana", "2027-01-04", "LLANTA", dias=21)
+e.articulo("Ana", "2027-01-04", "TORNILLO", dias=3)
+e.articulo("Ana", "2027-01-04", "CHASIS", receta={"TUBO": 3.5 en m, "TORNILLO": 4 en pz}, dias=2)
+e.articulo("Ana", "2027-01-04", "CARRETILLA", receta={"CHASIS": 1 en pz, "LAMINA": 6 en kg, "LLANTA": 1 en pz, "TORNILLO": 8 en pz}, dias=1)
+
+# ---------- 2. Lo que pasó ----------
+e.capital("Ana", "2027-01-04", 200_000 en MXN)
+norte = e.pedido("Luis", "2027-01-05", "Ferretería Norte", "CARRETILLA", 40 en pz, 1_450 en MXN, "2027-02-05")
+export = e.pedido("Luis", "2027-01-06", "Texas Tools", "CARRETILLA", 25 en pz, 95 en USD, "2027-02-12")
+
+lamina = e.compra("Luis", "2027-01-06", "Aceros SA", "LAMINA", 300 en kg, 28 en MXN, "2027-01-16")
+tubo = e.compra("Luis", "2027-01-06", "Aceros SA", "TUBO", 150 en m, 45 en MXN, "2027-01-13")
+llanta = e.compra("Luis", "2027-01-06", "Wheels Inc", "LLANTA", 65 en pz, 48 en USD, "2027-02-15", dolar=17.60)
+tornillo = e.compra("Luis", "2027-01-06", "Tornillera", "TORNILLO", 1_000 en pz, 1.20 en MXN, "2027-01-09")
+
+print("== Lo que la regla no deja pasar")
+try:
+    e.autoriza("Luis", "2027-01-06", llanta)
+except erp["NoSePuede"] as motivo:
+    print(motivo)
+try:
+    e.recibe("Eva", "2027-01-16", lamina, 300 en pz)
+except erp["NoSePuede"] as motivo:
+    print(motivo)
+e.autoriza("Ana", "2027-01-07", llanta)
+
+e.recibe("Eva", "2027-01-09", tornillo, 1_000 en pz)
+e.recibe("Eva", "2027-01-13", tubo, 150 en m)
+e.recibe("Eva", "2027-01-16", lamina, 300 en kg)
+e.recibe("Eva", "2027-01-28", llanta, 45 en pz, dolar=17.80)     # llegó una parte, antes de lo prometido
+
+# ---------- 3. Lo que hay que decidir hoy ----------
+print("\n== Qué pedidos salen con lo que hay")
+for folio, faltan in e.que_se_puede_armar().items():
+    p = e.estado.pedidos[folio]
+    print(f"{folio} {p['cliente']}, {p['cantidad']}:", "completo" if not faltan else "le falta " + ", ".join(f"{x} de {k}" for k, x in faltan.items()))
+
+comprar, tarde = e.que_comprar()
+print("\n== Qué comprar")
+for c in comprar:
+    print(f"{c['cantidad']} de {c['clave']}: pedir a más tardar el {c['pedir']}, para el {c['para']}")
+print("\n== Qué llega tarde")
+for t in tarde:
+    print(f"{t['cantidad']} de {t['clave']} (compra {t['compra']}) llegan el {t['llega']}; el pedido {t['pedido']} las ocupa el {t['se_ocupa']}")
+
+# ---------- 4. Se produce, se embarca y se cobra ----------
+e.produce("Eva", "2027-01-29", "CHASIS", 40 en pz)
+e.produce("Eva", "2027-01-30", "CARRETILLA", 40 en pz)
+e.embarca("Eva", "2027-02-01", norte, 40 en pz)
+e.cobra("Ana", "2027-02-03", norte)
+e.paga("Ana", "2027-02-03", llanta, dolar=17.50)
+
+print("\n== Almacén")
+for clave, x in e.estado.existencias.items():
+    print(f"{clave}: {x}, {e.estado.valor[clave]}")
+print("\n== Cuentas (lo que se debe sale negativo)")
+for cuenta, saldo in e.balance().items():
+    print(f"{cuenta}: {saldo}")
+utilidad = e.utilidad()
+ventas = -e.balance()["Ventas"]
+muestra utilidad, utilidad / ventas como %

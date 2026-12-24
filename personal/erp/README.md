@@ -3,8 +3,16 @@
 Inventario, compras, producción, ventas y contabilidad de una planta pequeña. Todos los datos de ejemplo son inventados.
 
 ```
+python -m pip install streamlit
+python -m streamlit run pantallas.py
+```
+Abre con una planta inventada para probar sin miedo. En la barra de la izquierda, «La mía» guarda en `mis_erp.db`, en esta carpeta; Git la ignora.
+
+Sin pantallas:
+```
 xyn planta.xyn              un mes completo de una planta que hace carretillas
-python prueba_erp.py        las pruebas
+python prueba_erp.py        las pruebas de las reglas
+python prueba_pantallas.py  las pruebas de las pantallas
 ```
 
 Para probar con algo propio, copia `planta.xyn` como `mis_planta.xyn` y dale un archivo: `Empresa("mis_planta.db")`. Git ignora los dos. No pongas datos de una empresa donde trabajes.
@@ -17,6 +25,13 @@ Hay una sola tabla, la de los **hechos**: qué pasó, cuándo y quién lo anotó
 - **Las unidades se cuidan solas.** Recibir 300 piezas de algo que se compra por kilo no pasa.
 - **Lo que cuesta lo firma alguien.** Una compra mayor al límite (50,000 pesos) necesita que la autorice otra persona.
 - **Lo que no está en los datos lo decide una persona.** `que_se_puede_armar()` va por fecha de entrega; con `que_se_puede_armar([9, 8])` manda quien sabe qué cliente va primero.
+
+## Las pantallas
+- **Hoy:** caja, lo que te deben y debes, qué pedidos salen, qué comprar, qué llega tarde y qué falta autorizar.
+- **Pedidos, Compras, Almacén, Artículos:** lo que hay y las formas para anotar.
+- **Libro:** todos los hechos, cancelar uno, y las cuentas.
+
+Las reglas viven en `erp.xyn`; `pantallas.py` es Python, porque Streamlit no abre archivos `.xyn`. Si una regla impide algo, la pantalla dice cuál y no borra lo que escribiste.
 
 ## Qué se anota y qué se pregunta
 | Se anota | Se pregunta |

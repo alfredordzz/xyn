@@ -64,7 +64,7 @@ ganancia / costo: 14.96%
 
 `tablero/` es un tablero de Streamlit con esas mismas compras: cuánto ganaste en pesos y qué parte viene de la acción y qué parte del dólar.
 
-`erp/` es un ERP chico: inventario, compras, producción, ventas y contabilidad en una sola tabla de hechos. Trae un mes inventado de una planta.
+`erp/` es un ERP chico: inventario, compras, producción, ventas y contabilidad en una sola tabla de hechos. Trae pantallas en Streamlit y un mes inventado de una planta.
 
 ## Lo que no hace
 - `streamlit run` no abre archivos `.xyn`. Las cuentas pueden ir en Xyn, y el tablero en Python.

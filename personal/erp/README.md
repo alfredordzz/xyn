@@ -27,6 +27,8 @@ Hay una sola tabla, la de los **hechos**: qué pasó, cuándo y quién lo anotó
 - **Lo que cuesta lo firma alguien.** Una compra mayor al límite (50,000 pesos) necesita que la autorice otra persona.
 - **Lo que no está en los datos lo decide una persona.** `que_se_puede_armar()` va por fecha de entrega; con `que_se_puede_armar([9, 8])` manda quien sabe qué cliente va primero.
 
+`agente/` es el esqueleto de un agente que usa este ERP, con su guía y sus pruebas. Está a medias a propósito.
+
 ## Las pantallas
 - **Hoy:** qué hacer, de lo más urgente a lo menos, con un botón que lleva a la forma ya llena. También los pedidos pendientes, cuánto material hay para ellos y lo que viene en los próximos treinta días.
 - **Números:** caja e inventario en el tiempo, y ventas contra materiales por artículo y por cliente.

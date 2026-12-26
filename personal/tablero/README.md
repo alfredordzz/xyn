@@ -38,3 +38,17 @@ INEGI_TOKEN = "tu-token"
 Git ignora ese archivo.
 
 No descuenta impuestos ni dividendos. No muestra el rendimiento anualizado ni el índice de Sharpe: con pocos meses de datos, esos números exageran.
+
+# Gráficas de velas
+
+```
+python -m streamlit run velas.py --theme.base dark -- ANT
+```
+
+`velas.py` es otra pantalla y no necesita Xyn ni tus datos. Después de los dos guiones van las acciones que quieres ver, hasta seis; también se cambian en la pantalla. Muestra el último precio, el de fuera de horario, las velas de 1 día a toda la historia y el volumen.
+
+- **Hueca o llena:** la vela contra su propia apertura. Hueca si cerró arriba.
+- **Verde o roja:** la vela contra el cierre de la anterior.
+- **El 0%** es el cierre anterior al periodo. En «Todo», si Yahoo no lo da, es la primera apertura.
+
+Yahoo no entrega velas de un minuto de hace más de una semana, así que cada periodo ofrece solo los intervalos que existen. Para probarla sin internet: `python prueba_velas.py`.

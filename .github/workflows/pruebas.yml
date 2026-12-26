@@ -37,5 +37,5 @@ jobs:
         working-directory: personal
       - run: python prueba_erp.py && xyn planta.xyn && xyn ejemplo.xyn
         working-directory: personal/erp
-      - run: pip install streamlit plotly && python prueba_tablero.py && python ../erp/prueba_pantallas.py
+      - run: pip install streamlit plotly && python prueba_tablero.py && python prueba_velas.py && python ../erp/prueba_pantallas.py
         working-directory: personal/tablero

@@ -35,7 +35,7 @@ jobs:
         working-directory: xyn10
       - run: pip install pandas && python -W ignore pruebas.py && pip install . && xyn ejemplos/portafolio.xyn
         working-directory: personal
-      - run: python prueba_erp.py && xyn planta.xyn
+      - run: python prueba_erp.py && xyn planta.xyn && xyn ejemplo.xyn
         working-directory: personal/erp
-      - run: pip install streamlit plotly && python prueba_tablero.py && python prueba_velas.py
+      - run: pip install streamlit plotly && python prueba_tablero.py && python prueba_velas.py && python ../erp/prueba_pantallas.py
         working-directory: personal/tablero

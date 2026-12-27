@@ -6,7 +6,7 @@ from decimal import Decimal
 
 import plotly.graph_objects as go
 import streamlit as st
-from piezas import AQUI, AZUL, NARANJA, codigo, cuadros, decisiones, dibuja, dinero, pedazo, pesos, tabla
+from piezas import AQUI, AZUL, NARANJA, cambia, codigo, decisiones, dibuja, dinero, lineas, pedazo, pesos, portada, saca, tabla
 
 CARPETA = AQUI / "banco"
 sys.path.insert(0, str(CARPETA))
@@ -55,24 +55,6 @@ def movimientos(semilla: int) -> list[str]:
     dias = []
     prueba.mes(semilla, lambda m, v, f: (dias.append(v), banco.movimientos_del_dia(m, v, f))[1], lambda *a: (b"", ""))
     return dias
-
-
-def resultado(semilla: int, viejo: list) -> None:
-    original = grabado()[str(semilla)]
-    cuadros([a == prueba.huella(b) for a, b in zip(original["huellas"], viejo, strict=True)], [f"Día {d}" for d in range(1, prueba.DIAS + 1)] + ["Cierre de mes"], "COBOL", "Python")
-    falta = perdido(semilla, TODAS)
-    st.subheader(f"Y aun así, el banco pierde {pesos(sum(falta))} al mes".replace("$", "\\$"), anchor=False)
-    st.write("Que las dos versiones coincidan no quiere decir que estén bien. Al sumar lo que había, más los depósitos, menos los retiros, falta dinero cada día.")
-    acumulado = [sum(falta[:i + 1]) for i in range(len(falta))]
-    fig = go.Figure(go.Scatter(x=list(range(1, len(falta) + 1)), y=acumulado, mode="lines", line=dict(color=NARANJA, width=2, shape="hv"), fill="tozeroy", fillcolor="rgba(231,102,36,.15)", hovertemplate="$%{y:,.2f}<extra></extra>"))
-    fig.update_xaxes(title="Día de diciembre", dtick=5)
-    fig.update_yaxes(tickprefix="$", tickformat=",.0f", rangemode="tozero")
-    dibuja(fig, "perdido")
-    with st.expander("El reporte del cierre, en los dos"):
-        encabezado = f"{'CUENTA':<9}{'PROMEDIO':>14}{'INTERES':>13}{'RETENCION':>13}{'COMISION':>10}{'SALDO':>14}"
-        for pestana, texto in zip(st.tabs(["COBOL", "Python"]), (original["reporte"], viejo[-1][1])):
-            lineas = texto.splitlines()
-            pestana.code("\n".join([encabezado] + lineas[:8] + ["..."] + lineas[-4:]), language=None)
 
 
 def y_si(semilla: int, viejo: list) -> None:
@@ -153,21 +135,33 @@ def el_codigo() -> None:
     codigo(regla, (f"COBOL: {programa}, {parrafo}", "cobol", cobol, viejas), (f"Python: {funcion}", "python", python, nuevas))
 
 
-def pantalla() -> None:
-    st.title("Banco del Cerro", anchor=False)
-    st.caption("De COBOL a Python. El banco, las cuentas y los movimientos son inventados.")
-    a, b = st.columns([3, 1], vertical_alignment="bottom")
-    secciones = ["Resultado", "¿Y si lo arreglo?", "Una cuenta", "El código", "Decisiones"]
-    seccion = a.segmented_control("Sección", secciones, default=secciones[0], label_visibility="collapsed", key="seccion-banco") or secciones[0]
-    semilla = b.selectbox("Datos", [s for s in prueba.GRABADOS if s >= 0] + [-1], format_func=lambda s: "Casos de frontera" if s < 0 else f"Banco al azar {s + 1}", key="datos-banco")
-    viejo = corre(semilla, TODAS)
-    if seccion == secciones[0]:
-        resultado(semilla, viejo)
-    elif seccion == secciones[1]:
-        y_si(semilla, viejo)
-    elif seccion == secciones[2]:
-        una_cuenta(semilla, viejo)
-    elif seccion == secciones[3]:
-        el_codigo()
-    else:
-        decisiones("banco", "Banco del Cerro", {r: (f[0], banco.REGLAS[r], f[1]) for r, f in FICHAS.items()})
+def diferencias() -> list[tuple[str, str, str, str]]:
+    lee = lambda *p: (CARPETA.joinpath(*p)).read_text(encoding="utf-8")
+    cuenta, movdia, python = lee("cobol", "CUENTA.cpy"), lee("cobol", "MOVDIA.cbl"), lee("banco.py")
+    return [
+        ("Un traspaso que falla", f"Antes el dinero salía y no regresaba: {pesos(sum(perdido(0, TODAS)))} al mes. Ahora primero se revisa el destino.",
+         saca(movdia[movdia.index("2400-TRASPASO."):], ["SUBTRACT MOV-IMPORTE", "IF WS-POS = 0", "DESTINO INVALIDO"]), cambia(saca(python, ['invalido and "traspaso_sin_regreso"']), ' and "traspaso_sin_regreso" not in reglas', "") + '\n    return "DESTINO INVALIDO"'),
+        ("El dinero", "Antes cada saldo tenía un tamaño fijo, y al pasarse se borraba sin avisar. Ahora el límite está escrito y se puede revisar.",
+         saca(cuenta, ["CTA-SALDO "]), saca(python, ["    saldo: Decimal"]) + "\n" + saca(python, ["TOPE = "]).split("   #")[0]),
+        ("Encontrar una cuenta", "Antes se recorría la tabla completa en cada movimiento. Ahora se llega directo.",
+         saca(movdia[movdia.index("2900-BUSCA."):], ["PERFORM VARYING WS-POS", "UNTIL WS-POS", "OR T-REG (WS-POS)", "END-PERFORM"]), saca(python, ["c = cuentas.get(numero)"])),
+        ("Un campo con tres significados", "Antes los mismos ocho bytes eran tasa, línea de crédito o empresa, según la cuenta. Ahora cada dato tiene nombre.",
+         saca(cuenta, ["CTA-AHORRO  REDEFINES", "AHO-TASA", "CTA-CHEQUES REDEFINES", "CHE-LINEA"]), saca(python, ["def tasa(self)", "return Decimal(self.datos[:6]"])),
+    ]
+
+
+def principal() -> None:
+    viejo = corre(0, TODAS)
+    iguales = sum(a == prueba.huella(b) for a, b in zip(grabado()["0"]["huellas"], viejo, strict=True))
+    antes, ahora = lineas(*(CARPETA / "cobol").iterdir()), lineas(CARPETA / "banco.py")
+    portada("Un banco que pasa de COBOL a Python: primero idéntico, después corregido.",
+            [(f"{iguales} de {len(viejo)}", "Archivos idénticos"), (f"{antes} → {ahora}", "Líneas de código"), (str(len(TODAS)), "Errores y rarezas que traía")], "COBOL", "Python", diferencias())
+
+
+def mas(cual: str) -> None:
+    if cual == "Decisiones":
+        return decisiones("banco", "Banco del Cerro", {r: (f[0], banco.REGLAS[r], f[1]) for r, f in FICHAS.items()})
+    if cual == "El código":
+        return el_codigo()
+    semilla = st.selectbox("Datos", [s for s in prueba.GRABADOS if s >= 0] + [-1], format_func=lambda s: "Casos de frontera" if s < 0 else f"Banco al azar {s + 1}", key="datos-banco")
+    (y_si if cual == "Los errores" else una_cuenta)(semilla, corre(semilla, TODAS))

@@ -24,16 +24,38 @@ def dibuja(fig: go.Figure, nombre: str, alto: int = 320, **mas) -> None:
     st.plotly_chart(fig, width="stretch", key=nombre, config={"displayModeBar": False})
 
 
-def cuadros(iguales: list[bool], nombres: list[str], viejo: str, nuevo: str) -> None:
-    """Un cuadro por archivo comparado."""
-    if all(iguales):
-        st.success(f"**{len(iguales)} de {len(iguales)} archivos idénticos.** {nuevo} da exactamente lo mismo que {viejo}, incluidos los errores.")
-    else:
-        st.error(f"**{iguales.count(False)} archivos distintos.** {nuevo} ya no da lo mismo que {viejo}. Revisa el último cambio.")
-    st.html('<div style="display:flex;flex-wrap:wrap;gap:4px">' + "".join(
-        f'<div title="{n}: {"idéntico" if ok else "distinto"}" style="width:30px;height:30px;border-radius:5px;background:{VERDE if ok else ROJO};color:#fff;font:600 13px sans-serif;display:flex;align-items:center;justify-content:center">{"✓" if ok else "✗"}</div>'
-        for ok, n in zip(iguales, nombres)) + "</div>")
-    st.caption(f"Un cuadro por archivo, de {nombres[0].lower()} a {nombres[-1].lower()}. Se compara cada byte.")
+def lineas(*archivos: Path) -> int:
+    """Líneas con algo escrito."""
+    return sum(bool(x.strip()) for a in archivos for x in a.read_text(encoding="latin-1").splitlines())
+
+
+def saca(texto: str, pistas: list[str]) -> str:
+    """Las líneas del código real que tienen cada pista, en orden. Si una ya no está, truena: la pantalla no debe enseñar código que no existe."""
+    todas = texto.splitlines()
+    return dedent("\n".join(next(x.rstrip() for x in todas if p in x) for p in pistas))
+
+
+def cambia(texto: str, viejo: str, nuevo: str) -> str:
+    """Resume una línea real. Truena si la línea ya cambió."""
+    if viejo not in texto:
+        raise ValueError(f"el código ya no dice «{viejo}»")
+    return texto.replace(viejo, nuevo)
+
+
+def portada(frase: str, cifras: list[tuple[str, str]], viejo: str, nuevo: str, diferencias: list[tuple[str, str, str, str]]) -> None:
+    """Tres números y las diferencias principales. Cada diferencia es (título, qué cambia, código viejo, código nuevo)."""
+    st.markdown(f"#### {frase}")
+    for col, (cifra, que) in zip(st.columns(len(cifras)), cifras):
+        col.metric(que, cifra)
+    st.space("small")
+    a, b = st.columns(2)
+    a.caption(viejo)
+    b.caption(f"{nuevo}, ya corregido")
+    for titulo, que, antes, ahora in diferencias:
+        st.markdown(f"**{titulo}**  \n:gray[{que}]".replace("$", "\\$"))
+        a, b = st.columns(2)
+        a.code(antes, language=viejo.lower(), wrap_lines=True)
+        b.code(ahora, language=nuevo.lower(), wrap_lines=True)
 
 
 def codigo(regla: str, viejo: tuple, nuevo: tuple) -> None:

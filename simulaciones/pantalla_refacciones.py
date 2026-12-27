@@ -5,7 +5,7 @@ import re
 
 import plotly.graph_objects as go
 import streamlit as st
-from piezas import AQUI, AZUL, NARANJA, codigo, cuadros, decisiones, dibuja, dinero, pedazo, pesos, tabla
+from piezas import AQUI, AZUL, NARANJA, cambia, codigo, decisiones, dibuja, dinero, lineas, pedazo, pesos, portada, saca, tabla
 
 CARPETA = AQUI / "refacciones"
 # regla: nombre, quién decide, (desde qué línea, hasta cuál, líneas clave), (líneas clave en TypeScript)
@@ -93,20 +93,6 @@ def efecto(e: dict, regla: str) -> tuple[str, str, list[float], list[dict]]:
     }[regla]
 
 
-def resultado(e: dict, semanas: list[str]) -> None:
-    cuadros([a["huella"] == b for a, b in zip(e["basic"], e["typescript"], strict=True)], [f"Semana {i}" for i in range(1, len(semanas) + 1)], "BASIC", "TypeScript")
-    cifra, que, serie, _ = efecto(e, "descuento_pegado")
-    st.subheader(f"Y aun así, la empresa regaló {cifra} en ocho semanas".replace("$", "\\$"), anchor=False)
-    st.write("Cuando un cliente compra mucho, el programa le da descuento y se le olvida quitarlo. El siguiente cliente también lo recibe, aunque compre una pieza.")
-    fig = go.Figure(go.Bar(x=[f"Semana {i}" for i in range(1, len(serie) + 1)], y=serie, marker=dict(color=NARANJA, cornerradius=4), hovertemplate="$%{y:,.2f}<extra></extra>"))
-    fig.update_yaxes(tickprefix="$", tickformat=",.0f")
-    dibuja(fig, "regalado", bargap=0.4)
-    with st.expander("El reporte de la última semana, como sale de BASIC"):
-        lineas = e["basic"][-1]["reporte"].splitlines()
-        corte = next(i for i, x in enumerate(lineas) if x.startswith("VENTAS"))
-        st.code("\n".join(["CLAVE     CANT    IMPORTE        IVA"] + lineas[:8] + ["..."] + lineas[corte:corte + 12]), language=None)
-
-
 def reglas(e: dict, semanas: list[str], textos: dict) -> None:
     st.write("Lo que cuesta cada regla heredada en ocho semanas. Escoge una para ver dónde.")
     columnas = st.columns(len(FICHAS))
@@ -169,22 +155,38 @@ def el_codigo(textos: dict) -> None:
     codigo(regla, (f"BASIC: líneas {desde} a {hasta}", "basic", basic, viejas), ("TypeScript: corte", "typescript", ts, nuevas))
 
 
-def pantalla() -> None:
-    st.title("Refacciones El Pino", anchor=False)
-    st.caption("De BASIC a TypeScript. La empresa, los productos y las ventas son inventados.")
+def diferencias() -> list[tuple[str, str, str, str]]:
+    basic = (CARPETA / "basic" / "CORTE.BAS").read_text(encoding="latin-1")
+    ts = (CARPETA / "corte.ts").read_text(encoding="utf-8")
+    e = datos()["empresas"]["0"]
+    return [
+        ("El descuento", f"Antes nadie lo borraba y le tocaba también al siguiente cliente: {efecto(e, 'descuento_pegado')[0]} en ocho semanas. Ahora empieza en cero en cada venta.",
+         saca(basic, ["320 IF", "330 IF"]), cambia(saca(ts, ['has("descuento_pegado")', "cantidad >= 10", "cantidad >= 50"]), 'if (!reglas.has("descuento_pegado")) ', "")),
+        ("Cuando algo falla", f"Antes el programa tapaba el error y seguía: {efecto(e, 'entero_desbordado')[0]} piezas entraron al almacén y no al sistema. Ahora se detiene y dice qué pasó.",
+         saca(basic, ["ON ERROR GOTO", "RESUME NEXT"]), cambia(saca(ts, ["throw new RangeError"]), 'else if (!reglas.has("entero_desbordado")) ', "")),
+        ("Las fechas", "Antes se comparaban como texto, empezando por el mes, y en enero lo recién vendido salía como parado. Ahora va primero el año.",
+         saca(basic, ["720 IF"]), cambia(saca(ts, ["const orden ="]).split(" // ")[0], 'reglas.has("fechas_como_texto") ? (f: string) => f : ', "")),
+        ("El orden de las cosas", "Antes el programa saltaba de una línea a otra. Ahora cada movimiento se lee de arriba abajo.",
+         saca(basic, ["210 IF", "220 INPUT", "280 IF", "390 GOTO"]), saca(ts, ["for (const linea of movimientos", "const [tipo, texto"])),
+    ]
+
+
+def principal() -> None:
+    e = datos()["empresas"]["0"]
+    iguales = sum(a["huella"] == b for a, b in zip(e["basic"], e["typescript"], strict=True))
+    antes, ahora = lineas(CARPETA / "basic" / "CORTE.BAS"), lineas(CARPETA / "corte.ts")
+    portada("Una refaccionaria que pasa de BASIC a TypeScript: primero idéntica, después corregida.",
+            [(f"{iguales} de {len(e['basic'])}", "Semanas idénticas"), (f"{antes} → {ahora}", "Líneas de código"), (str(len(FICHAS)), "Errores que traía")], "BASIC", "TypeScript", diferencias())
+
+
+def mas(cual: str) -> None:
     d = datos()
-    a, b = st.columns([3, 1], vertical_alignment="bottom")
-    secciones = ["Resultado", "Qué cuesta cada regla", "Un producto", "El código", "Decisiones"]
-    seccion = a.segmented_control("Sección", secciones, default=secciones[0], label_visibility="collapsed", key="seccion-pino") or secciones[0]
-    cual = b.selectbox("Datos", ["0", "1", "2", "-1"], format_func=lambda s: "Casos de frontera" if s == "-1" else f"Empresa al azar {int(s) + 1}", key="datos-pino")
-    e, semanas = d["empresas"][cual], d["semanas"]
-    if seccion == secciones[0]:
-        resultado(e, semanas)
-    elif seccion == secciones[1]:
-        reglas(e, semanas, d["reglas"])
-    elif seccion == secciones[2]:
-        una_pieza(e, semanas)
-    elif seccion == secciones[3]:
-        el_codigo(d["reglas"])
+    if cual == "Decisiones":
+        return decisiones("refacciones", "Refacciones El Pino", {r: (f[0], d["reglas"][r], f[1]) for r, f in FICHAS.items()})
+    if cual == "El código":
+        return el_codigo(d["reglas"])
+    e = d["empresas"][st.selectbox("Datos", ["0", "1", "2", "-1"], format_func=lambda s: "Casos de frontera" if s == "-1" else f"Empresa al azar {int(s) + 1}", key="datos-pino")]
+    if cual == "Los errores":
+        reglas(e, d["semanas"], d["reglas"])
     else:
-        decisiones("refacciones", "Refacciones El Pino", {r: (f[0], d["reglas"][r], f[1]) for r, f in FICHAS.items()})
+        una_pieza(e, d["semanas"])

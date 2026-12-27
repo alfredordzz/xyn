@@ -17,6 +17,13 @@ Necesita GnuCOBOL (`sudo apt install gnucobol` en Linux o en WSL). Python no nec
 | `genera.py` | Los bancos inventados: al azar y con casos de frontera |
 | `prueba_banco.py` | Corre meses completos en los dos y compara los archivos byte por byte |
 
+## Verla en pantalla
+```
+python -m pip install streamlit plotly
+python -m streamlit run tablero.py
+```
+No necesita COBOL. `grabado.json` guarda la huella de cada archivo que produjo el programa original y el tablero compara contra ella. Tiene cinco secciones: el resumen, qué pasa si se corrige cada regla, el mes de una cuenta, el código de los dos lados y las decisiones que faltan. Si cambias el COBOL, vuelve a grabar con `python prueba_banco.py --graba`.
+
 ## El método
 1. **Primero igual, después mejor.** La versión nueva copia todo, también los errores. Si se corrige y se migra a la vez, nadie sabe si una diferencia es una mejora o una falla.
 2. **La verdad es el programa que corre**, no el comentario ni el manual.

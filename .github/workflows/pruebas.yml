@@ -39,3 +39,9 @@ jobs:
         working-directory: personal/erp
       - run: pip install streamlit plotly && python prueba_tablero.py && python prueba_velas.py && python ../erp/prueba_pantallas.py
         working-directory: personal/tablero
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq gnucobol && python prueba_banco.py 5
+        working-directory: simulaciones/banco
+      - run: pip install pcbasic && node prueba.ts 3 && node prueba.ts --rapida
+        working-directory: simulaciones/refacciones
+      - run: python prueba_tablero.py
+        working-directory: simulaciones
